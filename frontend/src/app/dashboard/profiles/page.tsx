@@ -44,6 +44,7 @@ type Profile = {
   osVersion: string;
   remark: string | null;
   createdAt: string;
+  lastOpenedAt: string | null;
   proxy: { type: string; host: string | null; port: number | null } | null;
   platforms: { id: string; platformKey: string }[];
 };
@@ -57,6 +58,19 @@ const OS_META: Record<string, { label: string; icon: React.ComponentType<{ size?
   linux: { label: "Linux", icon: FaLinux },
   android: { label: "Android", icon: FaAndroid },
   ios: { label: "iOS", icon: FaApple },
+};
+
+/** "5 min ago", "3 days ago" — এক সপ্তাহের বেশি হলে তারিখ */
+const timeAgo = (iso: string) => {
+  const diff = Date.now() - new Date(iso).getTime();
+  const min = Math.round(diff / 60000);
+  if (min < 1) return "Just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  if (d < 7) return `${d} day${d === 1 ? "" : "s"} ago`;
+  return new Date(iso).toLocaleDateString();
 };
 
 const errorMessage = (err: unknown, fallback: string) =>
@@ -316,7 +330,7 @@ export default function ProfilesPage() {
                   <th className="py-2.5 pr-3">Proxy</th>
                   <th className="py-2.5 pr-3">Platforms</th>
                   <th className="py-2.5 pr-3">Remark</th>
-                  <th className="py-2.5 pr-3">Created</th>
+                  <th className="py-2.5 pr-3">Last opened</th>
                   <th className="w-40 py-2.5 pr-4 text-right">Status</th>
                 </tr>
               </thead>
@@ -397,7 +411,9 @@ export default function ProfilesPage() {
                         {p.remark || <span className="text-subtle-foreground">—</span>}
                       </td>
                       <td className="py-3 pr-3 text-xs text-muted-foreground tabular-nums">
-                        {new Date(p.createdAt).toLocaleDateString()}
+                        <span title={`Created ${new Date(p.createdAt).toLocaleString()}`}>
+                          {p.lastOpenedAt ? timeAgo(p.lastOpenedAt) : "Never"}
+                        </span>
                       </td>
                       <td className="py-3 pr-4">
                         <div className="flex items-center justify-end gap-2">

@@ -1,0 +1,80 @@
+# DiceLogin — বাকি কাজ
+
+> শেষ আপডেট: 2026-11-30 · বিস্তারিত পরিকল্পনা: [PROJECT_PLAN.md](PROJECT_PLAN.md) · Design: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)
+> Priority: 🔴 জরুরি · 🟠 উচ্চ · 🟡 মাঝারি · 🟢 পরে
+
+---
+
+## ✅ যা হয়ে গেছে (সংক্ষেপে)
+
+- DiceLogin brand: logo, icon, light / dark / system theme, design system
+- Login page (Remember email + password — Windows-এ encrypted)
+- Overview, Profiles (search, filter, Open/Stop, edit, delete), New / Edit profile
+- DiceCore (Chromium) — browser user-এর নিজের PC-তে খোলে (Electron launcher)
+- Proxy (HTTP / HTTPS / SOCKS5, quick paste, test connection), WebRTC ও ভাষা setting
+- Auth security: hashed OTP ও refresh token, OTP lock, rate limit
+- Proxy / account password ও 2FA secret DB-তে encrypted
+- Windows installer (`npm run dist` → `frontend/release/DiceLogin-Setup-0.1.0.exe`)
+
+---
+
+## 🔴 জরুরি
+
+- [ ] **`DATA_ENCRYPTION_KEY`-এর backup** — `backend/.env`-এর key password manager-এ রাখা। হারালে সব saved password পড়া যাবে না।
+- [ ] **Backend server-এ deploy** — এখন শুধু `localhost:5000`-এ চলে; installer-ও সেখানেই connect করে।
+  - [ ] Server / hosting ঠিক করা (VPS + managed PostgreSQL)
+  - [ ] Production `.env` (নতুন JWT secret, একই `DATA_ENCRYPTION_KEY`)
+  - [ ] Installer build-এ `NEXT_PUBLIC_API_URL=https://<api-domain>/api`
+- [ ] **Login cookie → Bearer token** — backend অন্য domain-এ গেলে cookie login কাজ করবে না। Refresh token Electron `safeStorage`-এ রাখা।
+- [ ] **Proxy-সহ profile আসল browser-এ যাচাই** — WebRTC ও ভাষার setting browserleaks.com-এ দেখে নিশ্চিত করা।
+
+## 🟠 উচ্চ — মূল feature
+
+- [x] **Trash page** — মুছে ফেলা profile দেখা, restore, স্থায়ীভাবে মোছা (backend-এ soft delete আছে)
+- [ ] **Proxies page** — saved proxy list, bulk import (TXT/CSV), check, profile-এ assign
+- [ ] **Groups & Tags** — backend API + UI, profile-এ group/tag
+- [ ] **Cookie import** — profile-এ cookie রাখা ও browser খোলার সময় বসানো (CDP)
+- [ ] **DiceFox (Firefox) launch** — এখন "Soon"; Firefox binary দিয়ে খোলা
+- [ ] **পুরনো profile-এর browser data** — backend-এর `BROWSER_PROFILES_DIR` থেকে নতুন `userData/profiles`-এ সরানোর script
+- [ ] **Running state backend-এ** — কোন profile কোন device-এ খোলা (lock + heartbeat), যাতে team-এ দুজন একসাথে না খোলে
+
+## 🟡 মাঝারি — Team ও Account
+
+- [ ] **Settings page** — ভাষা, theme, Chrome path, browser data folder
+- [ ] **Team / Members** — invite, role (Owner / Admin / Manager / Member), group access
+- [ ] **Audit log** — কে কখন কোন profile খুলেছে / বদলেছে
+- [ ] **Billing / Plan / Quota** — plan অনুযায়ী profile ও member সীমা, payment
+- [ ] **Cloud sync** — profile data encrypt করে cloud-এ, অন্য PC থেকে একই session
+- [ ] **Password reset** (Forgot password) — OTP দিয়ে
+- [ ] **Device list** — login করা device দেখা ও বাতিল করা
+
+## 🟡 মাঝারি — কোড ও UI
+
+- [ ] নিজে বানানো dropdown → shadcn `Select` / `DropdownMenu`
+- [ ] DB-র পুরনো default মান (`BasedOnIP`, `Close` …) নিজস্ব মানে migration
+- [ ] Backend-এর অব্যবহৃত package সরানো (`playwright*`, `puppeteer*`, `bcryptjs`, `http-errors`, `node-fetch`)
+- [ ] Backend-এর পুরনো server-side open/close API সরানো (Electron launcher চালু হলে)
+- [x] Profiles page-এ "Last opened" কলাম (`lastOpenedAt` আছে)
+
+## 🟢 পরে — Release ও মান
+
+- [ ] **Automated test** — unit (Vitest), API, E2E (Playwright `_electron`)
+- [ ] **Code signing** — Windows SmartScreen সতর্কতা বন্ধ করতে
+- [ ] **Auto-update** (`electron-updater`)
+- [ ] **CI** — GitHub Actions: lint, type-check, test, installer build
+- [ ] **Local API** — নিজের script দিয়ে profile start/stop (Puppeteer/Playwright)
+- [ ] **Extension center** — team-এ extension, group অনুযায়ী install
+- [ ] **Trademark যাচাই** — "DiceLogin", "DiceCore", "DiceFox" নাম; Chromium/Firefox logo ব্যবহারের নিয়ম
+- [ ] macOS build (চাহিদা থাকলে)
+
+---
+
+## চালানোর নিয়ম (dev)
+
+```bash
+cd backend && pnpm dev        # API — http://localhost:5000
+cd frontend && npm run dev    # UI + Electron — http://localhost:8000
+cd frontend && npm run dist   # Windows installer
+```
+
+Test account: `test@dicelogin.dev` (dev database)

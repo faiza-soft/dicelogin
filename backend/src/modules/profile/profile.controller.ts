@@ -9,6 +9,7 @@ import {
   getTrash,
   restoreProfiles,
   purgeProfiles,
+  markProfileOpened,
   openBrowserProfile,
   closeBrowserProfile,
 } from "./profile.service.js";
@@ -122,6 +123,14 @@ export const purgeProfilesController = async (req: Request, res: Response, next:
   try {
     const ids = req.body?.all === true ? undefined : idsFromBody(req);
     res.json({ success: true, ...(await purgeProfiles(req.user!.id, ids)) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const markOpenedController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json(await markProfileOpened(req.user!.id, String(req.params.id)));
   } catch (err) {
     next(err);
   }

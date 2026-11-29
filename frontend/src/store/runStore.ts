@@ -46,6 +46,7 @@ export const useRunStore = create<RunStore>((set) => {
           const result = await local.open(data.profile);
           if (!result.ok) throw new Error(result.error);
           setState(id, "running");
+          void api.post(`/profiles/${id}/opened`).catch(() => {}); // "Last opened" — ব্যর্থ হলে launch-এ প্রভাব নেই
           return;
         }
         await api.post(`/profiles/${id}/open`);

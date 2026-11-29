@@ -10,6 +10,7 @@ import {
   getTrashController,
   restoreProfilesController,
   purgeProfilesController,
+  markOpenedController,
   openProfileController,
   closeProfileController,
 } from "./profile.controller.js";
@@ -27,6 +28,7 @@ router.post("/trash/purge", purgeProfilesController); // POST   /api/profiles/tr
 router.get("/:id", getProfileController); // GET    /api/profiles/:id
 router.patch("/:id", updateProfileController); // PATCH  /api/profiles/:id
 router.delete("/:id", deleteProfileController); // DELETE /api/profiles/:id (soft)
+router.post("/:id/opened", markOpenedController); // POST   /api/profiles/:id/opened (desktop launch হলে সময় লেখা)
 router.post("/:id/open", openProfileController); // POST   /api/profiles/:id/open
 router.post("/:id/close", closeProfileController); // POST   /api/profiles/:id/close
 

@@ -226,6 +226,13 @@ export const purgeProfiles = async (userId: string, ids?: string[]) => {
 
 // ─── Browser ─────────────────────────────────────────────────
 
+/** Desktop app নিজের PC-তে browser খুললে শুধু সময়টা লেখা হয় */
+export const markProfileOpened = async (userId: string, profileId: string) => {
+  await findOwned(userId, profileId);
+  await prisma.profile.update({ where: { id: profileId }, data: { lastOpenedAt: new Date() } });
+  return { success: true };
+};
+
 export const openBrowserProfile = async (userId: string, profileId: string) => {
   const profile = await prisma.profile.findFirst({
     where: { id: profileId, userId, deletedAt: null },
