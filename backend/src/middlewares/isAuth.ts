@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import prisma from "../database/prisma.js";
 import AppError from "../shared/errors/AppError.js";
+import { readAccessToken } from "../shared/utils/authTransport.js";
 
 interface JwtPayloadWithId extends jwt.JwtPayload {
   id: string;
@@ -13,7 +14,7 @@ export const isAuth = async (
   next: NextFunction
 ) => {
   try {
-    const token = req.cookies.accessToken;
+    const token = readAccessToken(req); // Bearer header বা cookie
 
     if (!token) {
       return next(

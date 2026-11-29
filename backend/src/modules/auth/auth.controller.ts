@@ -10,7 +10,8 @@ import {
   forgotPasswordService,
   resetPasswordService,
 } from "./auth.service.js";
-import { clearCookies, setCookies } from "../../shared/utils/cookies.js";
+import { clearCookies } from "../../shared/utils/cookies.js";
+import { readAccessToken, readRefreshToken, sendTokens } from "../../shared/utils/authTransport.js";
 import AppError from "../../shared/errors/AppError.js";
 
 export const sendOtp: RequestHandler = asyncHandler(
@@ -22,49 +23,36 @@ export const sendOtp: RequestHandler = asyncHandler(
 
 export const verifySignup: RequestHandler = asyncHandler(
   async (req: Request, res: Response) => {
-    const { accessToken, refreshToken } = await verifySignupService(
-      req.body.email,
-      req.body.otp,
-      req.body.password,
-    );
-
-    setCookies(res, accessToken, refreshToken);
-
-    res.json({ message: "Signup success" });
+    const tokens = await verifySignupService(req.body.email, req.body.otp, req.body.password);
+    sendTokens(req, res, tokens, { message: "Signup success" });
   },
 );
 
 export const login: RequestHandler = asyncHandler(
   async (req: Request, res: Response) => {
     const tokens = await loginService(req.body.email, req.body.password);
-
-    setCookies(res, tokens.accessToken, tokens.refreshToken);
-
-    res.json({ message: "Login success" });
+    sendTokens(req, res, tokens, { message: "Login success" });
   },
 );
 
 export const refresh: RequestHandler = asyncHandler(
   async (req: Request, res: Response) => {
-    const oldToken = req.cookies.refreshToken;
+    const oldToken = readRefreshToken(req);
 
     if (!oldToken) {
-      throw new AppError("No token", 401);
+      throw new AppError("No token", 401, "NO_REFRESH_TOKEN");
     }
 
     const { access, refresh } = await refreshService(oldToken);
-
-    setCookies(res, access, refresh);
-
-    res.json({ ok: true });
+    sendTokens(req, res, { accessToken: access, refreshToken: refresh }, { ok: true });
   },
 );
 
 export const me:RequestHandler = asyncHandler(async (req, res) => {
-  const token = req.cookies.accessToken;
+  const token = readAccessToken(req);
 
   if (!token) {
-    throw new AppError("Unauthorized", 401);
+    throw new AppError("Unauthorized", 401, "UNAUTHORIZED");
   }
 
   const user = await meService(token);
@@ -74,9 +62,7 @@ export const me:RequestHandler = asyncHandler(async (req, res) => {
 
 export const logout: RequestHandler = asyncHandler(
   async (req: Request, res: Response) => {
-    const token = req.cookies.refreshToken;
-
-    await logoutService(token);
+    await logoutService(readRefreshToken(req));
 
     clearCookies(res);
 

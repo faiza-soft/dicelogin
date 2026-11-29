@@ -31,10 +31,17 @@ interface DiceLoginAppApi {
   openProfilesFolder: () => Promise<boolean | null>;
 }
 
+interface DiceLoginSessionApi {
+  get: () => Promise<string | null>;
+  set: (token: string) => Promise<boolean>;
+  clear: () => Promise<boolean>;
+}
+
 interface Window {
   dicelogin?: {
     savedLogin?: DiceLoginSavedLoginApi;
     browser?: DiceLoginBrowserApi;
     app?: DiceLoginAppApi;
+    session?: DiceLoginSessionApi;
   };
 }

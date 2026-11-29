@@ -1,4 +1,4 @@
-import api from "@/lib/api";
+import api, { clearTokens, getStoredRefreshToken, isDesktopAuth, storeTokens } from "@/lib/api";
 
 
 
@@ -16,15 +16,13 @@ export const verifySignup = async (payload: {
   referral?: string;
 }) => {
   const { data } = await api.post("/auth/verify-signup", payload);
+  await storeTokens(data); // desktop: token রাখা (browser-এ cookie)
   return data;
 };
 
 export const login = async (email: string, password: string) => {
-  const { data } = await api.post("/auth/login", {
-    email,
-    password,
-  });
-
+  const { data } = await api.post("/auth/login", { email, password });
+  await storeTokens(data); // desktop: token রাখা (browser-এ cookie)
   return data;
 };
 
@@ -34,8 +32,13 @@ export const getMe = async () => {
 };
 
 export const logout = async () => {
-  const { data } = await api.post("/auth/logout");
-  return data;
+  try {
+    const body = isDesktopAuth() ? { refreshToken: await getStoredRefreshToken() } : undefined;
+    const { data } = await api.post("/auth/logout", body);
+    return data;
+  } finally {
+    await clearTokens();
+  }
 };
 
 // Forgot / reset password

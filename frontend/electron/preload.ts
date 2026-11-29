@@ -10,6 +10,12 @@ contextBridge.exposeInMainWorld("dicelogin", {
       ipcRenderer.invoke("saved-login:save", { email, password }),
     clear: (): Promise<boolean> => ipcRenderer.invoke("saved-login:clear"),
   },
+  // Desktop login: refresh token OS-encrypted (Bearer auth)
+  session: {
+    get: (): Promise<string | null> => ipcRenderer.invoke("session:get"),
+    set: (token: string): Promise<boolean> => ipcRenderer.invoke("session:set", token),
+    clear: (): Promise<boolean> => ipcRenderer.invoke("session:clear"),
+  },
   // Settings page — app info, Chrome বাছাই, profile data folder
   app: {
     info: () => ipcRenderer.invoke("app:info"),

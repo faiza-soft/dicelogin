@@ -25,7 +25,7 @@
   - [ ] Server / hosting ঠিক করা (VPS + managed PostgreSQL)
   - [ ] Production `.env` (নতুন JWT secret, একই `DATA_ENCRYPTION_KEY`)
   - [ ] Installer build-এ `NEXT_PUBLIC_API_URL=https://<api-domain>/api`
-- [ ] **Login cookie → Bearer token** — backend অন্য domain-এ গেলে cookie login কাজ করবে না। Refresh token Electron `safeStorage`-এ রাখা।
+- [x] **Login cookie → Bearer token** — backend অন্য domain-এ গেলে cookie login কাজ করবে না। Refresh token Electron `safeStorage`-এ রাখা।
 - [ ] **Proxy-সহ profile আসল browser-এ যাচাই** — WebRTC ও ভাষার setting browserleaks.com-এ দেখে নিশ্চিত করা।
 
 ## 🟠 উচ্চ — মূল feature

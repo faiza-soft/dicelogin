@@ -3,6 +3,7 @@ import path from "path";
 import { registerSavedLoginIpc } from "./savedLogin";
 import { registerLauncherIpc } from "./launcher";
 import { registerSettingsIpc } from "./appSettings";
+import { registerSessionIpc } from "./session";
 import { DEV_ORIGIN } from "./origins";
 import { PROD_ORIGIN, startStaticServer } from "./staticServer";
 
@@ -51,6 +52,7 @@ app.whenReady().then(async () => {
   registerSavedLoginIpc();
   registerLauncherIpc();
   registerSettingsIpc();
+  registerSessionIpc();
   if (!useDevServer) {
     try {
       await startStaticServer(rendererRoot());

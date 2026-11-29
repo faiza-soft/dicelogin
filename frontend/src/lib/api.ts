@@ -1,23 +1,47 @@
-import axios, {
-  AxiosError,
-  InternalAxiosRequestConfig,
-  AxiosInstance,
-} from "axios";
+import axios, { AxiosError, InternalAxiosRequestConfig, AxiosInstance } from "axios";
 
-const baseURL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+const baseURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+
+// ─── Auth transport ──────────────────────────────────────────
+// Desktop app (Electron): Bearer token — access token শুধু memory-তে, refresh token
+//   Windows DPAPI দিয়ে encrypted (window.dicelogin.session)। Backend যেকোনো domain-এ চলতে পারে।
+// Browser: httpOnly cookie (আগের মতো)।
+
+const session = () => (typeof window !== "undefined" ? window.dicelogin?.session : undefined);
+export const isDesktopAuth = () => !!session();
+
+let accessToken: string | null = null;
+
+/** Login / signup / refresh-এর response থেকে token রাখা (শুধু desktop) */
+export const storeTokens = async (data: { accessToken?: string; refreshToken?: string }) => {
+  const s = session();
+  if (!s || !data.accessToken || !data.refreshToken) return;
+  accessToken = data.accessToken;
+  await s.set(data.refreshToken);
+};
+
+export const clearTokens = async () => {
+  accessToken = null;
+  await session()?.clear();
+};
+
+export const getStoredRefreshToken = async () => (await session()?.get()) ?? null;
+
+const desktopHeaders = (config: InternalAxiosRequestConfig) => {
+  if (!isDesktopAuth()) return config;
+  config.headers.set("X-DiceLogin-Client", "desktop");
+  if (accessToken) config.headers.set("Authorization", `Bearer ${accessToken}`);
+  return config;
+};
 
 // 🔐 main api
-const api: AxiosInstance = axios.create({
-  baseURL,
-  withCredentials: true,
-});
+const api: AxiosInstance = axios.create({ baseURL, withCredentials: true });
 
-// 🔄 separate refresh instance (no interceptor)
-const refreshApi: AxiosInstance = axios.create({
-  baseURL,
-  withCredentials: true,
-});
+// 🔄 separate refresh instance (no response interceptor)
+const refreshApi: AxiosInstance = axios.create({ baseURL, withCredentials: true });
+
+api.interceptors.request.use(desktopHeaders);
+refreshApi.interceptors.request.use(desktopHeaders);
 
 type QueueItem = {
   resolve: (value?: unknown) => void;
@@ -27,75 +51,58 @@ type QueueItem = {
 let isRefreshing = false;
 let queue: QueueItem[] = [];
 
-// 🔁 queue processor
 const processQueue = (error?: unknown) => {
-  queue.forEach((p) => {
-    if (error) p.reject(error);
-    else p.resolve();
-  });
-
+  queue.forEach((p) => (error ? p.reject(error) : p.resolve()));
   queue = [];
 };
 
-// 🔥 interceptor
+/** Desktop: stored refresh token body-তে; browser: cookie */
+const refreshSession = async () => {
+  if (isDesktopAuth()) {
+    const refreshToken = await getStoredRefreshToken();
+    if (!refreshToken) throw new Error("No saved session");
+    const { data } = await refreshApi.post("/auth/refresh", { refreshToken });
+    await storeTokens(data);
+    return;
+  }
+  await refreshApi.post("/auth/refresh");
+};
+
 api.interceptors.response.use(
   (response) => response,
 
   async (error: AxiosError) => {
-    const originalRequest =
-      error.config as (InternalAxiosRequestConfig & {
-        _retry?: boolean;
-      }) | undefined;
+    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
 
-    // ❌ safety checks
-    if (!originalRequest || !error.response) {
-      return Promise.reject(error);
-    }
+    if (!originalRequest || !error.response) return Promise.reject(error);
+    if (originalRequest.url?.includes("/auth/refresh")) return Promise.reject(error);
 
-    const status = error.response.status;
-
-    // ❌ prevent refresh loop
-    if (originalRequest.url?.includes("/auth/refresh")) {
-      return Promise.reject(error);
-    }
-
-    // 🔐 handle expired access token
-    if (status === 401 && !originalRequest._retry) {
+    // expired / missing access token → একবার refresh করে আবার চেষ্টা
+    if (error.response.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
 
-      // ⏳ if already refreshing → queue requests
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
-          queue.push({
-            resolve: () => resolve(api.request(originalRequest)),
-            reject,
-          });
+          queue.push({ resolve: () => resolve(api.request(originalRequest)), reject });
         });
       }
 
       isRefreshing = true;
-
       try {
-        // 🔄 refresh token call
-        await refreshApi.post("/auth/refresh");
-
-        // ✅ retry queued requests
+        await refreshSession();
         processQueue();
-
-        // ✅ retry original request
         return api.request(originalRequest);
       } catch (err) {
-        // ❌ refresh failed → reject all
         processQueue(err);
-
-        return Promise.reject(err);
+        if (isDesktopAuth()) await clearTokens(); // session বাতিল — আবার login লাগবে
+        return Promise.reject(error);
       } finally {
         isRefreshing = false;
       }
     }
 
     return Promise.reject(error);
-  }
+  },
 );
 
 export default api;
