@@ -75,26 +75,23 @@ export const sendOtpService = async (email: string) => {
   await sendEmail(email, otp);
 };
 
-// 🟢 VERIFY + SIGNUP
-export const verifySignupService = async (email: string, otp: string, password: string) => {
-  if (typeof email !== "string" || typeof otp !== "string" || !/^\d{6}$/.test(otp)) {
-    throw new AppError("Invalid OTP", 400, "INVALID_OTP");
-  }
-  if (typeof password !== "string" || password.length < 6) {
-    throw new AppError("Password must be at least 6 characters", 400, "WEAK_PASSWORD");
-  }
+type OtpPurpose = "signup" | "reset";
 
+/** OTP যাচাই (signup ও reset একই নিয়মে): মেয়াদ, ৫ বার ভুল → ১৫ মিনিট lock। সফল হলে user ফেরত। */
+const consumeOtp = async (email: string, otp: string, purpose: OtpPurpose) => {
+  if (typeof email !== "string" || typeof otp !== "string" || !/^\d{6}$/.test(otp)) {
+    throw new AppError("Invalid code", 400, "INVALID_OTP");
+  }
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !user.otp || !user.otpExpiresAt || user.otpPurpose !== "signup") {
-    throw new AppError("Invalid OTP", 400, "INVALID_OTP");
+  if (!user || !user.otp || !user.otpExpiresAt || user.otpPurpose !== purpose) {
+    throw new AppError("Invalid code", 400, "INVALID_OTP");
   }
   if (user.otpLockedUntil && user.otpLockedUntil > new Date()) {
     throw new AppError("Too many wrong codes. Try again later.", 429, "OTP_LOCKED");
   }
   if (user.otpExpiresAt < new Date()) {
-    throw new AppError("OTP expired", 400, "OTP_EXPIRED");
+    throw new AppError("The code has expired. Request a new one.", 400, "OTP_EXPIRED");
   }
-
   if (!safeEqual(user.otp, sha256(otp))) {
     const attempts = user.otpAttempts + 1;
     const locked = attempts >= OTP_MAX_ATTEMPTS;
@@ -105,26 +102,67 @@ export const verifySignupService = async (email: string, otp: string, password: 
         : { otpAttempts: attempts },
     });
     throw new AppError(
-      locked ? "Too many wrong codes. Request a new code later." : "Invalid OTP",
+      locked ? "Too many wrong codes. Request a new code later." : "Invalid code",
       locked ? 429 : 400,
       locked ? "OTP_LOCKED" : "INVALID_OTP",
     );
   }
+  return user;
+};
 
+const assertPassword = (password: unknown) => {
+  if (typeof password !== "string" || password.length < 6) {
+    throw new AppError("Password must be at least 6 characters", 400, "WEAK_PASSWORD");
+  }
+};
+
+const OTP_CLEARED = { otp: null, otpPurpose: null, otpExpiresAt: null, otpAttempts: 0, otpLockedUntil: null };
+
+// 🟢 VERIFY + SIGNUP
+export const verifySignupService = async (email: string, otp: string, password: string) => {
+  assertPassword(password);
+  const user = await consumeOtp(email, otp, "signup");
   const updated = await prisma.user.update({
     where: { id: user.id },
+    data: { password: await bcrypt.hash(password, 10), isVerified: true, ...OTP_CLEARED },
+  });
+  return issueTokens(updated);
+};
+
+// 🔑 FORGOT PASSWORD — account না থাকলেও একই উত্তর (কোন email-এ account আছে ফাঁস হয় না)
+export const forgotPasswordService = async (email: string) => {
+  if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new AppError("Valid email is required", 400, "INVALID_EMAIL");
+  }
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user || !user.isVerified) return;
+  if (user.otpLockedUntil && user.otpLockedUntil > new Date()) return;
+
+  const otp = generateOTP();
+  await prisma.user.update({
+    where: { id: user.id },
     data: {
-      password: await bcrypt.hash(password, 10),
-      isVerified: true,
-      otp: null,
-      otpPurpose: null,
-      otpExpiresAt: null,
+      otp: sha256(otp),
+      otpPurpose: "reset",
+      otpExpiresAt: new Date(Date.now() + OTP_TTL_MS),
       otpAttempts: 0,
       otpLockedUntil: null,
     },
   });
+  await sendEmail(email, otp, "reset");
+};
 
-  return issueTokens(updated);
+// 🔑 RESET PASSWORD — নতুন password; সব device-এর session বাতিল
+export const resetPasswordService = async (email: string, otp: string, password: string) => {
+  assertPassword(password);
+  const user = await consumeOtp(email, otp, "reset");
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: user.id },
+      data: { password: await bcrypt.hash(password, 10), ...OTP_CLEARED },
+    }),
+    prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } }),
+  ]);
 };
 
 // 🔐 LOGIN

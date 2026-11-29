@@ -9,13 +9,15 @@ type AuthFieldProps = React.InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   icon?: LucideIcon;
   error?: string;
-  /** label-এর ডানে ছোট element (যেমন "Send code") */
+  /** input-এর ডানে element (যেমন "Send code") */
   trailing?: React.ReactNode;
+  /** label লাইনের ডানে ছোট link (যেমন "Forgot password?") */
+  labelAction?: React.ReactNode;
 };
 
 /** Auth form-এর input: label + icon + error + password show/hide */
 const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(function AuthField(
-  { label, icon: Icon, error, trailing, type = "text", id, className, ...rest },
+  { label, icon: Icon, error, trailing, labelAction, type = "text", id, className, ...rest },
   ref,
 ) {
   const [visible, setVisible] = useState(false);
@@ -24,9 +26,12 @@ const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(function AuthFiel
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={inputId} className="text-sm font-medium text-foreground">
-        {label}
-      </label>
+      <div className="flex items-center justify-between">
+        <label htmlFor={inputId} className="text-sm font-medium text-foreground">
+          {label}
+        </label>
+        {labelAction}
+      </div>
       <div className="flex gap-2">
         <div
           className={cn(

@@ -7,12 +7,14 @@ import ThemeToggle from "@/components/theme/ThemeToggle";
 import { cn } from "@/lib/utils";
 import LoginForm from "./LoginForm";
 import SignupForm from "./SignupForm";
+import ResetPasswordForm from "./ResetPasswordForm";
 
-type Mode = "login" | "signup";
+type Mode = "login" | "signup" | "reset";
 
 const copy: Record<Mode, { title: string; subtitle: string }> = {
   login: { title: "Welcome back", subtitle: "Log in to manage your browser profiles." },
   signup: { title: "Create your account", subtitle: "Separate browser profiles, each with its own proxy." },
+  reset: { title: "Reset your password", subtitle: "We'll email you a code to choose a new password." },
 };
 
 // শুধু যা এখন সত্যিই আছে (team / encryption এখনো তৈরি হয়নি — PROJECT_PLAN.md R2)
@@ -50,8 +52,8 @@ export default function AuthLayout() {
             <h1 className="text-2xl font-semibold text-foreground">{copy[mode].title}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{copy[mode].subtitle}</p>
 
-            {/* Mode switch */}
-            <div role="tablist" className="mt-6 grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
+            {/* Mode switch (reset-এ লুকানো) */}
+            <div hidden={mode === "reset"} role="tablist" className="mt-6 grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
               {(["login", "signup"] as const).map((m) => (
                 <button
                   key={m}
@@ -69,8 +71,20 @@ export default function AuthLayout() {
               ))}
             </div>
 
-            <div className="mt-6">{mode === "login" ? <LoginForm /> : <SignupForm />}</div>
+            <div className="mt-6">
+              {mode === "login" && <LoginForm onForgot={() => setMode("reset")} />}
+              {mode === "signup" && <SignupForm />}
+              {mode === "reset" && <ResetPasswordForm onDone={() => setMode("login")} />}
+            </div>
 
+            {mode === "reset" ? (
+              <p className="mt-6 text-center text-sm text-muted-foreground">
+                Remembered it?{" "}
+                <button type="button" onClick={() => setMode("login")} className="font-medium text-primary hover:underline">
+                  Back to log in
+                </button>
+              </p>
+            ) : (
             <p className="mt-6 text-center text-sm text-muted-foreground">
               {mode === "login" ? "New to DiceLogin? " : "Already have an account? "}
               <button
@@ -81,6 +95,7 @@ export default function AuthLayout() {
                 {mode === "login" ? "Create an account" : "Log in"}
               </button>
             </p>
+            )}
           </div>
 
           <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">

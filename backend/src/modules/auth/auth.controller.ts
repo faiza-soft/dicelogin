@@ -7,6 +7,8 @@ import {
   refreshService,
   logoutService,
   meService,
+  forgotPasswordService,
+  resetPasswordService,
 } from "./auth.service.js";
 import { clearCookies, setCookies } from "../../shared/utils/cookies.js";
 import AppError from "../../shared/errors/AppError.js";
@@ -81,3 +83,16 @@ export const logout: RequestHandler = asyncHandler(
     res.json({ message: "Logout success" });
   },
 );
+
+
+export const forgotPassword: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+  await forgotPasswordService(req.body?.email);
+  // account থাকুক বা না থাকুক একই উত্তর
+  res.json({ message: "If an account exists for this email, a reset code has been sent." });
+});
+
+export const resetPassword: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+  await resetPasswordService(req.body?.email, req.body?.otp, req.body?.password);
+  clearCookies(res);
+  res.json({ message: "Password changed. Please log in with your new password." });
+});

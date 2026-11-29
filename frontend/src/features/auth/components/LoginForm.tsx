@@ -17,7 +17,7 @@ type FormData = {
   remember: boolean;
 };
 
-export default function LoginForm() {
+export default function LoginForm({ onForgot }: { onForgot?: () => void }) {
   const router = useRouter();
   const { setUser } = useAuth();
   const [passwordSavable, setPasswordSavable] = useState(false);
@@ -80,6 +80,13 @@ export default function LoginForm() {
 
       <AuthField
         label="Password"
+        labelAction={
+          onForgot && (
+            <button type="button" onClick={onForgot} className="text-xs font-medium text-primary hover:underline">
+              Forgot password?
+            </button>
+          )
+        }
         icon={Lock}
         type="password"
         autoComplete="current-password"
