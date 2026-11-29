@@ -4,6 +4,7 @@ import AppError from "../../shared/errors/AppError.js";
 import { CreateProfileDto } from "./profile.types.js";
 import { launchBrowser, closeBrowser, isBrowserOpen } from "./browser.service.js";
 import { decryptSecret, encryptSecret } from "../../shared/utils/secretBox.js";
+import { savedProxyForProfile } from "../proxy/savedProxy.service.js";
 
 // ─── DTO → Prisma data (create ও update দুটোতেই ব্যবহার) ──────────────
 
@@ -19,10 +20,10 @@ const scalarData = (dto: CreateProfileDto) => ({
   userAgent: dto.userAgent ?? "",
 });
 
-const proxyData = (dto: CreateProfileDto) =>
+const customProxyData = (dto: CreateProfileDto) =>
   dto.proxy && dto.proxy.type !== "no_proxy" && dto.proxy.host
     ? {
-        setting: dto.proxy.setting ?? "custom",
+        setting: "custom",
         type: dto.proxy.type,
         host: dto.proxy.host ?? null,
         port: dto.proxy.port ?? null,
@@ -30,8 +31,15 @@ const proxyData = (dto: CreateProfileDto) =>
         password: encryptSecret(dto.proxy.password),
         changeIpUrl: dto.proxy.changeIpUrl ?? null,
         ipChecker: dto.proxy.ipChecker ?? "ip-api",
+        savedProxyId: null as string | null,
       }
     : null;
+
+/** Proxies page-এর saved proxy বাছলে তার copy, নইলে form-এর custom proxy */
+const proxyData = async (userId: string, dto: CreateProfileDto) =>
+  dto.proxy?.setting === "saved" && dto.proxy.savedProxyId
+    ? savedProxyForProfile(userId, dto.proxy.savedProxyId)
+    : customProxyData(dto);
 
 const platformsData = (dto: CreateProfileDto) =>
   (dto.platforms ?? []).map((p, idx) => ({
@@ -91,7 +99,7 @@ const assertNotRunning = (profileId: string) => {
 // ─── CRUD ────────────────────────────────────────────────────
 
 export const createProfile = async (userId: string, dto: CreateProfileDto) => {
-  const proxy = proxyData(dto);
+  const proxy = await proxyData(userId, dto);
   const platforms = platformsData(dto);
   const tabs = tabsData(dto);
   const fingerprint = fingerprintData(dto);
@@ -135,7 +143,7 @@ export const updateProfile = async (userId: string, profileId: string, dto: Crea
   await findOwned(userId, profileId);
   assertNotRunning(profileId);
 
-  const proxy = proxyData(dto);
+  const proxy = await proxyData(userId, dto);
   const platforms = platformsData(dto);
   const tabs = tabsData(dto);
   const fingerprint = fingerprintData(dto);

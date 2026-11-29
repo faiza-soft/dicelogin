@@ -28,6 +28,7 @@ model User {
   devices        Device[]
   refreshTokens  RefreshToken[]
   profiles       Profile[]
+  savedProxies   SavedProxy[]
 }
 
 model Device {
@@ -84,6 +85,38 @@ model Proxy {
   password    String?
   changeIpUrl String?
   ipChecker   String   @default("IP2Location")
+  // Proxies page-এর saved proxy থেকে এলে — saved proxy বদলালে এখানকার copy-ও বদলায়
+  savedProxyId String?
+  savedProxy   SavedProxy? @relation(fields: [savedProxyId], references: [id], onDelete: SetNull)
+
+  @@index([savedProxyId])
+}
+
+/// Proxies page — user-এর নিজের proxy list (password AES-GCM encrypted)
+model SavedProxy {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String    @default("")
+  type          String    @default("http") // http, https, socks5
+  host          String
+  port          Int
+  username      String?
+  password      String?
+  changeIpUrl   String?
+  remark        String    @default("")
+  // শেষ check-এর ফল
+  checkedAt     DateTime?
+  checkStatus   String?   // ok, failed
+  checkIp       String?
+  checkCountry  String?
+  checkCity     String?
+  checkError    String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  profileProxies Proxy[]
+
+  @@index([userId])
 }
 
 model Platform {

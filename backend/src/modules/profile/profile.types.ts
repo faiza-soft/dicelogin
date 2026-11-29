@@ -16,6 +16,7 @@ export type CreateProfileDto = {
     password?: string;
     changeIpUrl?: string;
     ipChecker?: string;
+    savedProxyId?: string | null; // setting === "saved" হলে
   } | null;
 
   platforms?: {
