@@ -16,6 +16,6 @@
        "typeRoots": ["./node_modules/@types", "./src/types"],
     "types": ["node"]
   },
-  "include": ["src","src/types/declarations.d.ts" ],
+  "include": ["src"],
   "exclude": ["node_modules", "dist"]
 }

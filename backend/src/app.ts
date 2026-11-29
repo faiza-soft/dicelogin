@@ -8,6 +8,7 @@ import { globalLimiter } from "./middlewares/rateLimiter.js";
 import { errorHandler } from "./shared/errors/errorHandler.js";
 import proxyRoutes from "./modules/proxy/proxy.routes.js";
 import morgan from "morgan";
+import helmet from "helmet";
 const app:Express= express();
 
 // CLIENT_URL — comma-separated (dev: localhost:8000, desktop app: localhost:17800)
@@ -23,7 +24,9 @@ app.use(
   }),
 );
 
-app.use(express.json());
+// Security headers (API শুধু JSON দেয়, তাই default helmet নিয়ম যথেষ্ট)
+app.use(helmet());
+app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(express.urlencoded({extended : true}))
 app.use(morgan('dev'))

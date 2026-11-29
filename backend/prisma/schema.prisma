@@ -112,14 +112,14 @@ model Fingerprint {
   id                         String   @id @default(cuid())
   profileId                  String   @unique
   profile                    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  webrtc                     String   @default("Disabled")
+  webrtc                     String   @default("protect") // protect | public_only | default
   timezone                   String   @default("BasedOnIP")
   timezoneCustom             String?
   location                   String   @default("BasedOnIP")
   locationPermission         String   @default("Ask")
-  language                   String   @default("BasedOnIP")
+  language                   String   @default("system") // system | custom
   displayLanguage            String   @default("BasedOnLanguage")
-  customLanguage             String   @default("English")
+  customLanguage             String   @default("") // BCP-47, e.g. en-US
   screenResolution           String   @default("Predefined")
   predefinedScreenResolution String   @default("Based on User-Agent")
   customResolutionValue      String   @default("1280x800") // আগের প্লেরাইটে ব্যবহৃত রেজোলিউশন স্ট্রিং
