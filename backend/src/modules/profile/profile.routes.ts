@@ -7,6 +7,9 @@ import {
   updateProfileController,
   deleteProfileController,
   bulkDeleteProfilesController,
+  getTrashController,
+  restoreProfilesController,
+  purgeProfilesController,
   openProfileController,
   closeProfileController,
 } from "./profile.controller.js";
@@ -18,6 +21,9 @@ router.use(isAuth); // সব route protected
 router.post("/", createProfileController); // POST   /api/profiles
 router.get("/", getProfilesController); // GET    /api/profiles
 router.post("/bulk-delete", bulkDeleteProfilesController); // POST   /api/profiles/bulk-delete { ids }
+router.get("/trash", getTrashController); // GET    /api/profiles/trash
+router.post("/trash/restore", restoreProfilesController); // POST   /api/profiles/trash/restore { ids }
+router.post("/trash/purge", purgeProfilesController); // POST   /api/profiles/trash/purge { ids } | { all: true }
 router.get("/:id", getProfileController); // GET    /api/profiles/:id
 router.patch("/:id", updateProfileController); // PATCH  /api/profiles/:id
 router.delete("/:id", deleteProfileController); // DELETE /api/profiles/:id (soft)

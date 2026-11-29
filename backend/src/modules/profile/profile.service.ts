@@ -180,6 +180,50 @@ export const deleteProfiles = async (userId: string, ids: string[]) => {
   return { deleted: count };
 };
 
+// ─── Trash ───────────────────────────────────────────────────
+
+export const getTrash = async (userId: string) =>
+  prisma.profile.findMany({
+    where: { userId, deletedAt: { not: null } },
+    select: {
+      id: true,
+      name: true,
+      remark: true,
+      browserType: true,
+      browserVersion: true,
+      os: true,
+      deletedAt: true,
+      createdAt: true,
+    },
+    orderBy: { deletedAt: "desc" },
+  });
+
+export const restoreProfiles = async (userId: string, ids: string[]) => {
+  const unique = [...new Set(ids)].filter((id) => typeof id === "string" && id);
+  if (!unique.length || unique.length > 500) {
+    throw new AppError("Choose between 1 and 500 profiles.", 400, "INVALID_SELECTION");
+  }
+  const { count } = await prisma.profile.updateMany({
+    where: { id: { in: unique }, userId, deletedAt: { not: null } },
+    data: { deletedAt: null },
+  });
+  return { restored: count };
+};
+
+/** Trash থেকে স্থায়ীভাবে মোছা — শুধু আগে soft-delete করা profile (cascade: proxy, platform, tab, fingerprint) */
+export const purgeProfiles = async (userId: string, ids?: string[]) => {
+  const where: Prisma.ProfileWhereInput = { userId, deletedAt: { not: null } };
+  if (ids) {
+    const unique = [...new Set(ids)].filter((id) => typeof id === "string" && id);
+    if (!unique.length || unique.length > 500) {
+      throw new AppError("Choose between 1 and 500 profiles.", 400, "INVALID_SELECTION");
+    }
+    where.id = { in: unique };
+  }
+  const { count } = await prisma.profile.deleteMany({ where });
+  return { purged: count };
+};
+
 // ─── Browser ─────────────────────────────────────────────────
 
 export const openBrowserProfile = async (userId: string, profileId: string) => {

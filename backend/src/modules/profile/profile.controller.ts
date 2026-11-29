@@ -6,6 +6,9 @@ import {
   getProfile,
   updateProfile,
   deleteProfiles,
+  getTrash,
+  restoreProfiles,
+  purgeProfiles,
   openBrowserProfile,
   closeBrowserProfile,
 } from "./profile.service.js";
@@ -89,6 +92,36 @@ export const bulkDeleteProfilesController = async (req: Request, res: Response, 
   try {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
     res.json({ success: true, ...(await deleteProfiles(req.user!.id, ids)) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+
+const idsFromBody = (req: Request): string[] => (Array.isArray(req.body?.ids) ? req.body.ids : []);
+
+export const getTrashController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ success: true, profiles: await getTrash(req.user!.id) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** POST /profiles/trash/restore { ids } */
+export const restoreProfilesController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ success: true, ...(await restoreProfiles(req.user!.id, idsFromBody(req))) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** POST /profiles/trash/purge { ids } — ids না দিলে পুরো trash খালি */
+export const purgeProfilesController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ids = req.body?.all === true ? undefined : idsFromBody(req);
+    res.json({ success: true, ...(await purgeProfiles(req.user!.id, ids)) });
   } catch (err) {
     next(err);
   }

@@ -461,7 +461,7 @@ export default function ProfilesPage() {
         open={pendingDelete !== null}
         onOpenChange={(o) => !o && setPendingDelete(null)}
         title={`Delete ${pendingDelete?.label ?? ""}?`}
-        description="The profile moves out of your list. Its browser data stays on disk, and deleted profiles will be restorable from Trash once Trash is available."
+        description="The profile moves to Trash. You can restore it from there."
         confirmLabel="Delete"
         busy={deleting}
         onConfirm={confirmDelete}
