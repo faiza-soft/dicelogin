@@ -1,0 +1,79 @@
+import {
+  LayoutDashboard,
+  AppWindow,
+  Folder,
+  Globe,
+  Puzzle,
+  Trash2,
+  Users,
+  ScrollText,
+  CreditCard,
+  Settings,
+  LucideIcon,
+} from "lucide-react";
+
+export type SidebarItem = {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  path: string;
+  /** শুধু হুবহু path মিললে active (যেমন /dashboard) */
+  exact?: boolean;
+  /** page এখনো তৈরি হয়নি — disabled + "Soon" badge (dead link নয়) */
+  soon?: boolean;
+};
+
+export type SidebarSection = {
+  id: string;
+  label: string;
+  items: SidebarItem[];
+};
+
+// PROJECT_PLAN.md §9 অনুযায়ী navigation structure
+export const sidebarSections: SidebarSection[] = [
+  {
+    id: "browser",
+    label: "Browser",
+    items: [
+      { id: "overview", label: "Overview", icon: LayoutDashboard, path: "/dashboard", exact: true },
+      { id: "profiles", label: "Profiles", icon: AppWindow, path: "/dashboard/profiles" },
+      { id: "groups", label: "Groups", icon: Folder, path: "/dashboard/groups" },
+      { id: "proxies", label: "Proxies", icon: Globe, path: "/dashboard/proxies", soon: true },
+      { id: "extensions", label: "Extensions", icon: Puzzle, path: "/dashboard/extensions", soon: true },
+    ],
+  },
+  {
+    id: "team",
+    label: "Team",
+    items: [
+      { id: "members", label: "Members", icon: Users, path: "/dashboard/team", soon: true },
+      { id: "audit", label: "Audit log", icon: ScrollText, path: "/dashboard/audit", soon: true },
+    ],
+  },
+  {
+    id: "account",
+    label: "Account",
+    items: [
+      { id: "billing", label: "Billing", icon: CreditCard, path: "/dashboard/billing", soon: true },
+      { id: "settings", label: "Settings", icon: Settings, path: "/dashboard/settings", soon: true },
+      { id: "trash", label: "Trash", icon: Trash2, path: "/dashboard/trash", soon: true },
+    ],
+  },
+];
+
+/** Header breadcrumb — path → trail */
+export const pageTitles: Record<string, string[]> = {
+  "/dashboard": ["Overview"],
+  "/dashboard/profiles": ["Browser", "Profiles"],
+  "/dashboard/new-profiles": ["Browser", "Profiles", "New profile"],
+  "/dashboard/groups": ["Browser", "Groups"],
+};
+
+export const newProfileMenuItems = [
+  { id: "identity", label: "Profile", description: "A name and notes so you can find this profile later." },
+  { id: "browser", label: "Browser & system", description: "Which browser opens and which device it reports." },
+  { id: "network", label: "Network", description: "Connect directly or through a proxy. If the proxy is down, the profile won't open." },
+  { id: "accounts", label: "Accounts & pages", description: "Sites and pages that open when the profile starts." },
+  { id: "privacy", label: "Privacy", description: "Protect your IP address and choose the browser language." },
+];
+

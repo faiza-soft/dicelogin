@@ -1,0 +1,95 @@
+import { Request, Response, NextFunction } from "express";
+import { CreateProfileDto } from "./profile.types.js";
+import {
+  createProfile,
+  getProfiles,
+  getProfile,
+  updateProfile,
+  deleteProfiles,
+  openBrowserProfile,
+  closeBrowserProfile,
+} from "./profile.service.js";
+
+export const createProfileController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user!.id;
+    const dto: CreateProfileDto = req.body;
+    const profile = await createProfile(userId, dto);
+    res.status(201).json({ success: true, profile });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getProfilesController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user!.id;
+    const profiles = await getProfiles(userId);
+    res.json({ success: true, profiles });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const openProfileController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.id;
+    
+    if (typeof id !== 'string' || typeof userId !== 'string') {
+       res.status(400).json({ success: false, message: "Invalid ID format" });
+       return; 
+    }
+    const result = await openBrowserProfile(userId, id);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const closeProfileController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user!.id as string;
+    const profileId = req.params.id as string;
+    const result = await closeBrowserProfile(userId, profileId);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getProfileController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const profile = await getProfile(req.user!.id, String(req.params.id));
+    res.json({ success: true, profile });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateProfileController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const profile = await updateProfile(req.user!.id, String(req.params.id), req.body as CreateProfileDto);
+    res.json({ success: true, profile });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteProfileController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ success: true, ...(await deleteProfiles(req.user!.id, [String(req.params.id)])) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** POST /profiles/bulk-delete { ids: string[] } */
+export const bulkDeleteProfilesController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    res.json({ success: true, ...(await deleteProfiles(req.user!.id, ids)) });
+  } catch (err) {
+    next(err);
+  }
+};

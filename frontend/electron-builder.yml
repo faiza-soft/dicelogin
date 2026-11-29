@@ -1,0 +1,37 @@
+# DiceLogin Windows installer — `npm run dist`
+appId: com.dicelogin.desktop
+productName: DiceLogin
+copyright: Copyright © 2026 DiceLogin
+
+directories:
+  output: release
+  buildResources: electron/assets
+
+# App code: Electron main/preload bundle + icons. UI (Next static export) যায় resources/renderer-এ।
+files:
+  - dist/electron/**
+  - electron/assets/**
+  - package.json
+extraResources:
+  - from: out
+    to: renderer
+
+asar: true
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: electron/assets/icon.ico
+  # Code signing এখনো নেই — প্রথমবার চালালে Windows SmartScreen সতর্কতা দেখাবে
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: DiceLogin
+  installerIcon: electron/assets/icon.ico
+  uninstallerIcon: electron/assets/icon.ico
+  artifactName: DiceLogin-Setup-${version}.exe

@@ -1,0 +1,285 @@
+import { create } from "zustand";
+import api from "@/lib/api";
+import { ENGINES, type Engine } from "@/constants/engines";
+
+// ─── Types ───────────────────────────────────────────────────
+export type OS = "windows" | "mac" | "linux" | "android" | "ios";
+export type ProxyType = "http" | "https" | "socks5";
+export type WebRtcMode = "protect" | "public_only" | "default";
+
+export type Account = {
+  id: string;
+  site: string; // domain, e.g. "facebook.com"
+  username: string;
+  password: string;
+  totp: string; // 2FA secret (optional)
+};
+
+type FormState = {
+  name: string;
+  notes: string;
+  engine: Engine;
+  engineVersion: "auto" | string; // "146"
+  os: OS;
+  userAgent: string;
+  proxyMode: "none" | "custom";
+  proxyType: ProxyType;
+  proxyHost: string;
+  proxyPort: string;
+  proxyUser: string;
+  proxyPass: string;
+  accounts: Account[];
+  startUrls: string; // one per line
+  webrtc: WebRtcMode;
+  languageMode: "system" | "custom";
+  language: string; // BCP-47, e.g. "en-US"
+};
+
+/** GET /api/profiles/:id-এর যে অংশ form-এ লাগে */
+export type ApiProfile = {
+  id: string;
+  name: string;
+  remark: string | null;
+  browserType: string;
+  browserVersion: number;
+  versionMode: string;
+  os: string;
+  userAgent: string;
+  proxy: { type: string; host: string | null; port: number | null; username: string | null; password: string | null } | null;
+  platforms: { platformKey: string; username: string; password: string; twoFAKey: string; order: number }[];
+  tabs: { url: string; order: number }[];
+  fingerprint: { webrtc: string; language: string; customLanguage: string } | null;
+};
+
+type Store = FormState & {
+  /** edit mode — null হলে নতুন profile */
+  editingId: string | null;
+  loadProfile: (p: ApiProfile) => void;
+  set: (patch: Partial<FormState>) => void;
+  regenerateUserAgent: () => void;
+  addAccount: () => void;
+  updateAccount: (id: string, patch: Partial<Account>) => void;
+  removeAccount: (id: string) => void;
+  reset: () => void;
+  submitProfile: () => Promise<void>;
+};
+
+// ─── User-Agent ──────────────────────────────────────────────
+const OS_TOKENS: Record<OS, string> = {
+  windows: "Windows NT 10.0; Win64; x64",
+  mac: "Macintosh; Intel Mac OS X 10_15_7",
+  linux: "X11; Linux x86_64",
+  android: "Linux; Android 14; Pixel 8",
+  ios: "iPhone; CPU iPhone OS 17_4 like Mac OS X",
+};
+
+const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+
+export const buildUA = (engine: Engine, os: OS, version: "auto" | string): string => {
+  const major = version === "auto" ? pick(ENGINES[engine].versions) : Number(version);
+  const osStr = OS_TOKENS[os];
+
+  if (engine === "chromium") {
+    const full = `${major}.0.${Math.floor(Math.random() * 9000 + 1000)}.${Math.floor(Math.random() * 200)}`;
+    if (os === "android")
+      return `Mozilla/5.0 (${osStr}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${full} Mobile Safari/537.36`;
+    if (os === "ios")
+      return `Mozilla/5.0 (${osStr}) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/${full} Mobile/15E148 Safari/604.1`;
+    return `Mozilla/5.0 (${osStr}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${full} Safari/537.36`;
+  }
+  if (os === "android") return `Mozilla/5.0 (Android 14; Mobile; rv:${major}.0) Gecko/${major}.0 Firefox/${major}.0`;
+  if (os === "ios")
+    return `Mozilla/5.0 (${osStr}) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/${major}.0 Mobile/15E148 Safari/604.1`;
+  return `Mozilla/5.0 (${osStr}; rv:${major}.0) Gecko/20100101 Firefox/${major}.0`;
+};
+
+const versionFromUA = (ua: string): number | null => {
+  const m = ua.match(/(?:Chrome|CriOS|Firefox|FxiOS)\/(\d+)/);
+  return m ? Number(m[1]) : null;
+};
+
+const DEFAULT_OS_VERSION: Record<OS, string> = {
+  windows: "11",
+  mac: "15",
+  linux: "ubuntu-24.04",
+  android: "14",
+  ios: "17",
+};
+
+// ─── Proxy string parser ─────────────────────────────────────
+/**
+ * একটা লাইন থেকে proxy বের করে:
+ *  socks5://user:pass@host:port · http://host:port · host:port · host:port:user:pass · user:pass@host:port
+ */
+export const parseProxy = (
+  raw: string,
+): { type?: ProxyType; host: string; port: string; user: string; pass: string } | null => {
+  let s = raw.trim();
+  if (!s) return null;
+  let type: ProxyType | undefined;
+  const scheme = s.match(/^(https?|socks5h?):\/\//i);
+  if (scheme) {
+    const t = scheme[1].toLowerCase();
+    type = t.startsWith("socks") ? "socks5" : (t as ProxyType);
+    s = s.slice(scheme[0].length);
+  }
+  let user = "";
+  let pass = "";
+  const at = s.lastIndexOf("@");
+  if (at !== -1) {
+    [user, pass = ""] = s.slice(0, at).split(":");
+    s = s.slice(at + 1);
+  }
+  const parts = s.split(":");
+  if (parts.length < 2) return null;
+  const [host, port, u, p] = parts;
+  if (!host || !/^\d{1,5}$/.test(port) || Number(port) > 65535) return null;
+  if (!user && u) {
+    user = u;
+    pass = p ?? "";
+  }
+  return { type, host, port, user: decodeURIComponent(user), pass: decodeURIComponent(pass) };
+};
+
+/** "Facebook.com/login" → "facebook.com" */
+export const normalizeSite = (site: string) =>
+  site.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#]/)[0];
+
+// ─── Store ───────────────────────────────────────────────────
+// UA খালি থাকে — mount-এর পর client-এ তৈরি হয় (server/client random mismatch এড়াতে)
+const initialState: FormState = {
+  name: "",
+  notes: "",
+  engine: "chromium",
+  engineVersion: "auto",
+  os: "windows",
+  userAgent: "",
+  proxyMode: "none",
+  proxyType: "http",
+  proxyHost: "",
+  proxyPort: "",
+  proxyUser: "",
+  proxyPass: "",
+  accounts: [],
+  startUrls: "",
+  webrtc: "protect",
+  languageMode: "system",
+  language: "en-US",
+};
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+const OS_VALUES: OS[] = ["windows", "mac", "linux", "android", "ios"];
+const PROXY_TYPES: ProxyType[] = ["http", "https", "socks5"];
+const WEBRTC_VALUES: WebRtcMode[] = ["protect", "public_only", "default"];
+
+export const useProfileStore = create<Store>((set, get) => ({
+  ...initialState,
+  editingId: null,
+
+  loadProfile: (p) => {
+    const engine: Engine = p.browserType === "firefox" ? "firefox" : "chromium";
+    const fp = p.fingerprint;
+    set({
+      ...initialState,
+      editingId: p.id,
+      name: p.name ?? "",
+      notes: p.remark ?? "",
+      engine,
+      engineVersion: p.versionMode === "manual" ? String(p.browserVersion) : "auto",
+      os: OS_VALUES.includes(p.os as OS) ? (p.os as OS) : "windows",
+      userAgent: p.userAgent ?? "",
+      proxyMode: p.proxy?.host ? "custom" : "none",
+      proxyType: PROXY_TYPES.includes(p.proxy?.type as ProxyType) ? (p.proxy!.type as ProxyType) : "http",
+      proxyHost: p.proxy?.host ?? "",
+      proxyPort: p.proxy?.port ? String(p.proxy.port) : "",
+      proxyUser: p.proxy?.username ?? "",
+      proxyPass: p.proxy?.password ?? "",
+      accounts: [...p.platforms]
+        .sort((a, b) => a.order - b.order)
+        .map((a) => ({ id: uid(), site: a.platformKey, username: a.username, password: a.password, totp: a.twoFAKey })),
+      startUrls: [...p.tabs]
+        .sort((a, b) => a.order - b.order)
+        .map((t) => t.url)
+        .join("\n"),
+      webrtc: WEBRTC_VALUES.includes(fp?.webrtc as WebRtcMode) ? (fp!.webrtc as WebRtcMode) : "protect",
+      languageMode: fp?.language === "custom" ? "custom" : "system",
+      language: fp?.customLanguage || "en-US",
+    });
+  },
+
+  set: (patch) => {
+    const next = { ...get(), ...patch };
+    // engine / version / OS বদলালে UA নতুন করে তৈরি হয়
+    const uaChanged = "engine" in patch || "engineVersion" in patch || "os" in patch;
+    set(uaChanged ? { ...patch, userAgent: buildUA(next.engine, next.os, next.engineVersion) } : patch);
+  },
+
+  regenerateUserAgent: () => {
+    const s = get();
+    set({ userAgent: buildUA(s.engine, s.os, s.engineVersion) });
+  },
+
+  addAccount: () =>
+    set((s) => ({ accounts: [...s.accounts, { id: uid(), site: "", username: "", password: "", totp: "" }] })),
+  updateAccount: (id, patch) =>
+    set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)) })),
+  removeAccount: (id) => set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) })),
+
+  reset: () => set({ ...initialState, editingId: null }),
+
+  submitProfile: async () => {
+    const s = get();
+    const userAgent = s.userAgent || buildUA(s.engine, s.os, s.engineVersion);
+
+    const tabs = s.startUrls
+      .split("\n")
+      .map((u) => u.trim())
+      .filter(Boolean)
+      .map((u) => (/^https?:\/\//i.test(u) ? u : `https://${u}`))
+      .map((url, i) => ({ url, sortOrder: i + 1 }));
+
+    const payload = {
+      name: s.name.trim(),
+      remark: s.notes.trim(),
+      os: { type: s.os, version: DEFAULT_OS_VERSION[s.os] },
+      browser: {
+        type: s.engine,
+        version: versionFromUA(userAgent) ?? ENGINES[s.engine].versions[0],
+        versionMode: s.engineVersion === "auto" ? "auto" : "manual",
+      },
+      userAgent,
+      proxy:
+        s.proxyMode === "none" || !s.proxyHost
+          ? null
+          : {
+              setting: "custom",
+              type: s.proxyType,
+              host: s.proxyHost.trim(),
+              port: Number(s.proxyPort),
+              username: s.proxyUser || null,
+              password: s.proxyPass || null,
+              ipChecker: "ip-api",
+            },
+      platforms: s.accounts
+        .filter((a) => normalizeSite(a.site))
+        .map((a, i) => ({
+          platformKey: normalizeSite(a.site),
+          username: a.username,
+          password: a.password,
+          tfaKey: a.totp || null,
+          sortOrder: i + 1,
+        })),
+      tabs,
+      // Launch-এ যা সত্যিই প্রয়োগ হয় (backend browser.service): WebRTC policy, ভাষা
+      fingerprint: {
+        webrtc: s.webrtc,
+        language: s.languageMode,
+        customLanguage: s.languageMode === "custom" ? s.language : "",
+      },
+    };
+
+    if (s.editingId) await api.patch(`/profiles/${s.editingId}`, payload);
+    else await api.post("/profiles", payload);
+  },
+}));

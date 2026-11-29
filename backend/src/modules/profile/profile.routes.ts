@@ -1,0 +1,27 @@
+import { Router, type Router as ExpressRouter } from "express";
+import { isAuth } from "../../middlewares/isAuth.js";
+import {
+  createProfileController,
+  getProfilesController,
+  getProfileController,
+  updateProfileController,
+  deleteProfileController,
+  bulkDeleteProfilesController,
+  openProfileController,
+  closeProfileController,
+} from "./profile.controller.js";
+
+const router: ExpressRouter = Router();
+
+router.use(isAuth); // সব route protected
+
+router.post("/", createProfileController); // POST   /api/profiles
+router.get("/", getProfilesController); // GET    /api/profiles
+router.post("/bulk-delete", bulkDeleteProfilesController); // POST   /api/profiles/bulk-delete { ids }
+router.get("/:id", getProfileController); // GET    /api/profiles/:id
+router.patch("/:id", updateProfileController); // PATCH  /api/profiles/:id
+router.delete("/:id", deleteProfileController); // DELETE /api/profiles/:id (soft)
+router.post("/:id/open", openProfileController); // POST   /api/profiles/:id/open
+router.post("/:id/close", closeProfileController); // POST   /api/profiles/:id/close
+
+export default router;

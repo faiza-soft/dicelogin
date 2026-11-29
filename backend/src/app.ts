@@ -1,0 +1,43 @@
+import express, { type Express } from "express";
+import cookieParser from "cookie-parser";
+import cors from "cors";
+
+import authRoutes from "./modules/auth/auth.routes.js";
+import  profileRoutes from "./modules/profile/profile.routes.js";
+import { globalLimiter } from "./middlewares/rateLimiter.js";
+import { errorHandler } from "./shared/errors/errorHandler.js";
+import proxyRoutes from "./modules/proxy/proxy.routes.js";
+import morgan from "morgan";
+const app:Express= express();
+
+// CLIENT_URL — comma-separated (dev: localhost:8000, desktop app: localhost:17800)
+const allowedOrigins = (process.env.CLIENT_URL ?? "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, cb) => cb(null, !origin || allowedOrigins.includes(origin)),
+    credentials: true,
+  }),
+);
+
+app.use(express.json());
+app.use(cookieParser());
+app.use(express.urlencoded({extended : true}))
+app.use(morgan('dev'))
+// 🔥 global security
+app.use(globalLimiter);
+
+app.use("/api/auth", authRoutes);
+app.use("/api/proxy", proxyRoutes);
+app.use("/api/profiles", profileRoutes);
+
+app.use((req, res) => {
+  res.status(404).json({ success: false, message: "Not found" });
+});
+
+app.use(errorHandler);
+
+export default app;

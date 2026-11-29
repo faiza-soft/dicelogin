@@ -1,0 +1,180 @@
+"use client";
+
+import { useState } from "react";
+import { AxiosError } from "axios";
+import toast from "react-hot-toast";
+import { CircleCheck, CircleX, ClipboardPaste, Loader2, Wifi } from "lucide-react";
+import api from "@/lib/api";
+import { parseProxy, useProfileStore, type ProxyType } from "@/store/createNewProfileStore";
+import { FormRow, Segmented, TextInput } from "./fields";
+
+type TestResult = { ok: true; ip: string; place: string } | { ok: false; error: string };
+
+export default function NetworkSection() {
+  const s = useProfileStore();
+  const [paste, setPaste] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState<TestResult | null>(null);
+
+  const applyPaste = (value: string) => {
+    setPaste(value);
+    const parsed = parseProxy(value);
+    if (!parsed) return;
+    s.set({
+      proxyHost: parsed.host,
+      proxyPort: parsed.port,
+      proxyUser: parsed.user,
+      proxyPass: parsed.pass,
+      ...(parsed.type ? { proxyType: parsed.type } : {}),
+    });
+    setResult(null);
+    toast.success("Proxy details filled in");
+  };
+
+  const test = async () => {
+    setTesting(true);
+    setResult(null);
+    try {
+      const { data } = await api.post("/proxy/check-proxy", {
+        type: s.proxyType,
+        host: s.proxyHost.trim(),
+        port: Number(s.proxyPort),
+        username: s.proxyUser || null,
+        password: s.proxyPass || null,
+      });
+      if (data.success) {
+        const place = [data.city, data.region, data.country?.toUpperCase()].filter(Boolean).join(", ");
+        setResult({ ok: true, ip: data.ip, place });
+      } else {
+        setResult({ ok: false, error: data.error || "The proxy did not respond." });
+      }
+    } catch (err) {
+      setResult({
+        ok: false,
+        error: (err as AxiosError<{ message?: string; error?: string }>).response?.data?.message || "Could not test the proxy.",
+      });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const canTest = s.proxyHost.trim() && /^\d+$/.test(s.proxyPort);
+
+  return (
+    <div className="divide-y divide-border">
+      <FormRow label="Connection" hint="Profiles without a proxy use your own internet connection.">
+        <Segmented
+          ariaLabel="Connection"
+          value={s.proxyMode}
+          onChange={(v) => {
+            s.set({ proxyMode: v });
+            setResult(null);
+          }}
+          options={[
+            { value: "none", label: "Direct" },
+            { value: "custom", label: "Through a proxy" },
+          ]}
+        />
+      </FormRow>
+
+      {s.proxyMode === "custom" && (
+        <>
+          <FormRow label="Quick paste" hint="Paste a full proxy line and we'll split it for you." htmlFor="proxy-paste">
+            <div className="relative">
+              <ClipboardPaste size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle-foreground" />
+              <TextInput
+                id="proxy-paste"
+                value={paste}
+                onChange={(e) => applyPaste(e.target.value)}
+                placeholder="socks5://user:pass@203.0.113.10:1080  or  host:port:user:pass"
+                className="pl-9 font-mono text-xs"
+                spellCheck={false}
+              />
+            </div>
+          </FormRow>
+
+          <FormRow label="Protocol">
+            <Segmented<ProxyType>
+              ariaLabel="Proxy protocol"
+              value={s.proxyType}
+              onChange={(v) => s.set({ proxyType: v })}
+              options={[
+                { value: "http", label: "HTTP" },
+                { value: "https", label: "HTTPS" },
+                { value: "socks5", label: "SOCKS5" },
+              ]}
+            />
+          </FormRow>
+
+          <FormRow label="Server" htmlFor="proxy-host">
+            <div className="grid grid-cols-[1fr_110px] gap-2">
+              <TextInput
+                id="proxy-host"
+                value={s.proxyHost}
+                onChange={(e) => s.set({ proxyHost: e.target.value })}
+                placeholder="Host or IP"
+                spellCheck={false}
+              />
+              <TextInput
+                aria-label="Port"
+                value={s.proxyPort}
+                inputMode="numeric"
+                onChange={(e) => s.set({ proxyPort: e.target.value.replace(/\D/g, "").slice(0, 5) })}
+                placeholder="Port"
+              />
+            </div>
+          </FormRow>
+
+          <FormRow label="Sign-in" hint="Only if your proxy needs a username and password.">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <TextInput
+                aria-label="Proxy username"
+                value={s.proxyUser}
+                onChange={(e) => s.set({ proxyUser: e.target.value })}
+                placeholder="Username"
+                autoComplete="off"
+              />
+              <TextInput
+                aria-label="Proxy password"
+                type="password"
+                value={s.proxyPass}
+                onChange={(e) => s.set({ proxyPass: e.target.value })}
+                placeholder="Password"
+                autoComplete="new-password"
+              />
+            </div>
+          </FormRow>
+
+          <FormRow label="Test" hint="Checks the address the internet sees through this proxy.">
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={test}
+                disabled={!canTest || testing}
+                className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3.5 text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50"
+              >
+                {testing ? <Loader2 size={15} className="animate-spin" /> : <Wifi size={15} />}
+                {testing ? "Testing…" : "Test connection"}
+              </button>
+              {result &&
+                (result.ok ? (
+                  <div className="flex items-start gap-2.5 rounded-md border border-success/30 bg-success/10 p-3 text-sm">
+                    <CircleCheck size={16} className="mt-0.5 text-success" />
+                    <div>
+                      <p className="font-medium text-foreground">Connected · {result.ip}</p>
+                      {result.place && <p className="text-xs text-muted-foreground">{result.place}</p>}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
+                    <CircleX size={16} className="mt-0.5 text-destructive" />
+                    <p className="text-foreground">{result.error}</p>
+                  </div>
+                ))}
+            </div>
+          </FormRow>
+        </>
+      )}
+    </div>
+  );
+}

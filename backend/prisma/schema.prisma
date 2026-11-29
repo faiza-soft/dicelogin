@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  USER
+}
+
+model User {
+  id             String         @id @default(cuid())
+  email          String         @unique
+  password       String
+  role           Role           @default(USER)
+  isVerified     Boolean        @default(false)
+  otp            String?
+  otpPurpose     String?
+  otpExpiresAt   DateTime?
+  otpAttempts    Int            @default(0)
+  otpLockedUntil DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  devices        Device[]
+  refreshTokens  RefreshToken[]
+  profiles       Profile[]
+}
+
+model Device {
+  id            String         @id @default(cuid())
+  userId        String
+  name          String
+  lastSeenAt    DateTime       @default(now())
+  lastIp        String?
+  revokedAt     DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@index([userId])
+}
+
+model Profile {
+  id             String       @id @default(cuid())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name           String       @default("")
+  remark         String       @default("")
+  cookie         String?      @db.Text
+  browserType    String       @default("chromium") // chromium, firefox
+  browserVersion Int          @default(146)
+  versionMode    String       @default("auto")
+  os             String       @default("windows")  // windows, mac, linux, etc.
+  osVersion      String       @default("11")
+  userAgent      String       @default("") @db.Text
+  lastOpenedAt   DateTime?
+  deletedAt      DateTime?
+
+  proxy          Proxy?
+  platforms      Platform[]
+  tabs           ProfileTab[]
+  fingerprint    Fingerprint?
+
+  @@index([userId, deletedAt])
+}
+
+model Proxy {
+  id          String   @id @default(cuid())
+  profileId   String   @unique
+  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  setting     String   @default("custom")
+  type        String   @default("no_proxy") // http, socks5, no_proxy
+  host        String?
+  port        Int?
+  username    String?
+  password    String?
+  changeIpUrl String?
+  ipChecker   String   @default("IP2Location")
+}
+
+model Platform {
+  id            String   @id @default(cuid())
+  profileId     String
+  profile       Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  platformKey   String   @default("") // ফ্রন্টএন্ড ও প্লে-রাইটের সাথে ম্যাচ করে 'platformKey' করা হলো
+  username      String   @default("")
+  password      String   @default("")
+  twoFAKey      String   @default("")
+  checkUsername Boolean  @default(false)
+  checkCookie   Boolean  @default(false)
+  checkCUser    Boolean  @default(false)
+  order         Int      @default(0)
+}
+
+model ProfileTab {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  url       String
+  order     Int      @default(0)
+}
+
+model Fingerprint {
+  id                         String   @id @default(cuid())
+  profileId                  String   @unique
+  profile                    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  webrtc                     String   @default("Disabled")
+  timezone                   String   @default("BasedOnIP")
+  timezoneCustom             String?
+  location                   String   @default("BasedOnIP")
+  locationPermission         String   @default("Ask")
+  language                   String   @default("BasedOnIP")
+  displayLanguage            String   @default("BasedOnLanguage")
+  customLanguage             String   @default("English")
+  screenResolution           String   @default("Predefined")
+  predefinedScreenResolution String   @default("Based on User-Agent")
+  customResolutionValue      String   @default("1280x800") // আগের প্লেরাইটে ব্যবহৃত রেজোলিউশন স্ট্রিং
+  fonts                      String   @default("Default")
+  canvasEnabled              Boolean  @default(false)
+  canvasNoiseId              String   @default("")
+  webglImageEnabled          Boolean  @default(false)
+  webglImageNoiseId          String   @default("")
+  audioContextEnabled        Boolean  @default(true)
+  audioContextNoiseId        String   @default("")
+  mediaDeviceEnabled         Boolean  @default(true)
+  mediaDeviceAuto            Boolean  @default(true)
+  mediaDeviceMic             Int      @default(1)
+  mediaDeviceSpeaker         Int      @default(1)
+  mediaDeviceCamera          Int      @default(1)
+  clientRectsEnabled         Boolean  @default(true)
+  clientRectsNoiseId         String   @default("")
+  speechVoicesEnabled        Boolean  @default(true)
+  webglMetadata              String   @default("Custom")
+  webglVendor                String   @default("")
+  webglRenderer              String   @default("")
+  webglRendererFull          String   @default("")
+  webgpu                     String   @default("BasedOnWebGL")
+  cpuMode                    String   @default("Custom")
+  cpuCore                    String   @default("12 cores") // ডাটাবেজ কলাম ম্যাচড
+  ramMode                    String   @default("Custom")
+  ramSize                    String   @default("16 GB")    // ডাটাবেজ কলাম ম্যাচড
+  deviceNameMode             String   @default("Custom")
+  deviceNameValue            String   @default("")
+  macAddressMode             String   @default("Custom")
+  macAddressValue            String   @default("")
+  doNotTrack                 String   @default("Default")
+  portScanProtection         String   @default("Enable")
+  hardwareAcceleration       String   @default("Default")
+  disableTLS                 String   @default("Close")
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  familyId  String
+  userId    String
+  deviceId  String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device    Device?   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, deviceId])
+  @@index([familyId])
+}

@@ -1,0 +1,25 @@
+// electron/preload.ts
+// Renderer-এ শুধু নির্দিষ্ট, সংকীর্ণ API expose করা হয় — generic send/on নয়।
+import { contextBridge, ipcRenderer } from "electron";
+
+contextBridge.exposeInMainWorld("dicelogin", {
+  savedLogin: {
+    available: (): Promise<boolean> => ipcRenderer.invoke("saved-login:available"),
+    get: (): Promise<{ email: string; password: string } | null> => ipcRenderer.invoke("saved-login:get"),
+    save: (email: string, password: string): Promise<boolean> =>
+      ipcRenderer.invoke("saved-login:save", { email, password }),
+    clear: (): Promise<boolean> => ipcRenderer.invoke("saved-login:clear"),
+  },
+  // Profile browser এই PC-তে চালানো (main process launcher)
+  browser: {
+    open: (profile: unknown) => ipcRenderer.invoke("browser:open", profile),
+    close: (id: string) => ipcRenderer.invoke("browser:close", id),
+    running: () => ipcRenderer.invoke("browser:running"),
+    /** running/stopped event; unsubscribe function ফেরত দেয় */
+    onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => {
+      const listener = (_: unknown, e: { id: string; state: "running" | "stopped" }) => cb(e);
+      ipcRenderer.on("browser:status", listener);
+      return () => ipcRenderer.removeListener("browser:status", listener);
+    },
+  },
+});
