@@ -17,9 +17,24 @@ interface DiceLoginBrowserApi {
   onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => () => void;
 }
 
+interface DiceLoginAppInfo {
+  version: string;
+  chromePath: string | null;
+  chromeIsCustom: boolean;
+  profilesDir: string;
+}
+
+interface DiceLoginAppApi {
+  info: () => Promise<DiceLoginAppInfo | null>;
+  chooseChrome: () => Promise<DiceLoginAppInfo | null>;
+  resetChrome: () => Promise<DiceLoginAppInfo | null>;
+  openProfilesFolder: () => Promise<boolean | null>;
+}
+
 interface Window {
   dicelogin?: {
     savedLogin?: DiceLoginSavedLoginApi;
     browser?: DiceLoginBrowserApi;
+    app?: DiceLoginAppApi;
   };
 }

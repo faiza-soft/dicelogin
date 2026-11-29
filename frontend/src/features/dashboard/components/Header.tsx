@@ -99,7 +99,14 @@ export default function Header() {
               <ThemeToggle className="w-full justify-between" />
             </div>
             <div className="my-1 h-px bg-border" />
-            <MenuItem icon={<Settings size={16} />} label="Settings" disabled />
+            <MenuItem
+              icon={<Settings size={16} />}
+              label="Settings"
+              onClick={() => {
+                setIsOpen(false);
+                router.push("/dashboard/settings");
+              }}
+            />
             <MenuItem icon={<LogOut size={16} />} label="Log out" onClick={handleLogout} />
           </div>
         )}

@@ -2,6 +2,7 @@ import { app, BrowserWindow, Menu, dialog, nativeTheme } from "electron";
 import path from "path";
 import { registerSavedLoginIpc } from "./savedLogin";
 import { registerLauncherIpc } from "./launcher";
+import { registerSettingsIpc } from "./appSettings";
 import { DEV_ORIGIN } from "./origins";
 import { PROD_ORIGIN, startStaticServer } from "./staticServer";
 
@@ -49,6 +50,7 @@ function createWindow() {
 app.whenReady().then(async () => {
   registerSavedLoginIpc();
   registerLauncherIpc();
+  registerSettingsIpc();
   if (!useDevServer) {
     try {
       await startStaticServer(rendererRoot());

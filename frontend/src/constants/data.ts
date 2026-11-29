@@ -55,7 +55,7 @@ export const sidebarSections: SidebarSection[] = [
     label: "Account",
     items: [
       { id: "billing", label: "Billing", icon: CreditCard, path: "/dashboard/billing", soon: true },
-      { id: "settings", label: "Settings", icon: Settings, path: "/dashboard/settings", soon: true },
+      { id: "settings", label: "Settings", icon: Settings, path: "/dashboard/settings" },
       { id: "trash", label: "Trash", icon: Trash2, path: "/dashboard/trash" },
     ],
   },
@@ -68,6 +68,7 @@ export const pageTitles: Record<string, string[]> = {
   "/dashboard/new-profiles": ["Browser", "Profiles", "New profile"],
   "/dashboard/groups": ["Browser", "Groups"],
   "/dashboard/trash": ["Account", "Trash"],
+  "/dashboard/settings": ["Account", "Settings"],
 };
 
 export const newProfileMenuItems = [

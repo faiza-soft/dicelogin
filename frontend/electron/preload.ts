@@ -10,6 +10,13 @@ contextBridge.exposeInMainWorld("dicelogin", {
       ipcRenderer.invoke("saved-login:save", { email, password }),
     clear: (): Promise<boolean> => ipcRenderer.invoke("saved-login:clear"),
   },
+  // Settings page — app info, Chrome বাছাই, profile data folder
+  app: {
+    info: () => ipcRenderer.invoke("app:info"),
+    chooseChrome: () => ipcRenderer.invoke("app:choose-chrome"),
+    resetChrome: () => ipcRenderer.invoke("app:reset-chrome"),
+    openProfilesFolder: () => ipcRenderer.invoke("app:open-profiles-folder"),
+  },
   // Profile browser এই PC-তে চালানো (main process launcher)
   browser: {
     open: (profile: unknown) => ipcRenderer.invoke("browser:open", profile),

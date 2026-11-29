@@ -7,6 +7,7 @@ import fs from "fs";
 import path from "path";
 import * as ProxyChain from "proxy-chain";
 import { getStartPageHtml } from "./startPage";
+import { findChrome, profilesRoot } from "./appSettings";
 
 type LaunchProfile = {
   id: string;
@@ -39,19 +40,6 @@ const isWebUrl = (u: string) => {
   }
 };
 
-/** Chrome কোথায় আছে — env, তারপর Windows-এর সাধারণ জায়গা */
-const findChrome = (): string | null => {
-  const candidates = [
-    process.env.CHROMIUM_PATH,
-    path.join(process.env.PROGRAMFILES ?? "C:\\Program Files", "Google\\Chrome\\Application\\chrome.exe"),
-    path.join(process.env["PROGRAMFILES(X86)"] ?? "C:\\Program Files (x86)", "Google\\Chrome\\Application\\chrome.exe"),
-    path.join(process.env.LOCALAPPDATA ?? "", "Google\\Chrome\\Application\\chrome.exe"),
-    path.join(process.env.PROGRAMFILES ?? "C:\\Program Files", "Chromium\\Application\\chrome.exe"),
-  ].filter((p): p is string => !!p);
-  return candidates.find((p) => fs.existsSync(p)) ?? null;
-};
-
-const profilesRoot = () => path.join(app.getPath("userData"), "profiles");
 
 const broadcast = (id: string, state: "running" | "stopped") => {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send("browser:status", { id, state });
@@ -91,7 +79,7 @@ const launch = async (raw: unknown) => {
   if (profile.browserType === "firefox") throw new Error("DiceFox (Firefox) profiles can't be opened yet.");
 
   const chrome = findChrome();
-  if (!chrome) throw new Error("Google Chrome was not found on this computer. Install Chrome and try again.");
+  if (!chrome) throw new Error("Google Chrome was not found. Install Chrome, or choose chrome.exe in Settings.");
 
   const profileDir = path.join(profilesRoot(), profile.id);
   fs.mkdirSync(profileDir, { recursive: true });

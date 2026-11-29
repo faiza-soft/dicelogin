@@ -40,7 +40,7 @@
 
 ## 🟡 মাঝারি — Team ও Account
 
-- [ ] **Settings page** — ভাষা, theme, Chrome path, browser data folder
+- [x] **Settings page** — ভাষা, theme, Chrome path, browser data folder
 - [ ] **Team / Members** — invite, role (Owner / Admin / Manager / Member), group access
 - [ ] **Audit log** — কে কখন কোন profile খুলেছে / বদলেছে
 - [ ] **Billing / Plan / Quota** — plan অনুযায়ী profile ও member সীমা, payment
