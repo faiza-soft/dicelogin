@@ -102,7 +102,8 @@ export const getSavedProxy = async (userId: string, id: string) => {
 
 export const createSavedProxy = async (userId: string, input: SavedProxyInput) => {
   await assertRoom(userId, 1);
-  return prisma.savedProxy.create({ data: { userId, ...inputData(input) }, omit: { password: true } });
+  const { password, ...rest } = await prisma.savedProxy.create({ data: { userId, ...inputData(input) } });
+  return { ...rest, hasPassword: !!password };
 };
 
 export const importSavedProxies = async (userId: string, text: string, type: SavedProxyType, dryRun: boolean) => {

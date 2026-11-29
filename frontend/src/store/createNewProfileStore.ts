@@ -22,7 +22,9 @@ type FormState = {
   engineVersion: "auto" | string; // "146"
   os: OS;
   userAgent: string;
-  proxyMode: "none" | "custom";
+  proxyMode: "none" | "custom" | "saved";
+  /** Proxies page থেকে বাছা proxy (proxyMode === "saved") */
+  savedProxyId: string | null;
   proxyType: ProxyType;
   proxyHost: string;
   proxyPort: string;
@@ -45,7 +47,15 @@ export type ApiProfile = {
   versionMode: string;
   os: string;
   userAgent: string;
-  proxy: { type: string; host: string | null; port: number | null; username: string | null; password: string | null } | null;
+  proxy: {
+    setting: string;
+    type: string;
+    host: string | null;
+    port: number | null;
+    username: string | null;
+    password: string | null;
+    savedProxyId: string | null;
+  } | null;
   platforms: { platformKey: string; username: string; password: string; twoFAKey: string; order: number }[];
   tabs: { url: string; order: number }[];
   fingerprint: { webrtc: string; language: string; customLanguage: string } | null;
@@ -155,6 +165,7 @@ const initialState: FormState = {
   os: "windows",
   userAgent: "",
   proxyMode: "none",
+  savedProxyId: null,
   proxyType: "http",
   proxyHost: "",
   proxyPort: "",
@@ -189,7 +200,8 @@ export const useProfileStore = create<Store>((set, get) => ({
       engineVersion: p.versionMode === "manual" ? String(p.browserVersion) : "auto",
       os: OS_VALUES.includes(p.os as OS) ? (p.os as OS) : "windows",
       userAgent: p.userAgent ?? "",
-      proxyMode: p.proxy?.host ? "custom" : "none",
+      proxyMode: p.proxy?.savedProxyId ? "saved" : p.proxy?.host ? "custom" : "none",
+      savedProxyId: p.proxy?.savedProxyId ?? null,
       proxyType: PROXY_TYPES.includes(p.proxy?.type as ProxyType) ? (p.proxy!.type as ProxyType) : "http",
       proxyHost: p.proxy?.host ?? "",
       proxyPort: p.proxy?.port ? String(p.proxy.port) : "",
@@ -250,7 +262,9 @@ export const useProfileStore = create<Store>((set, get) => ({
       },
       userAgent,
       proxy:
-        s.proxyMode === "none" || !s.proxyHost
+        s.proxyMode === "saved" && s.savedProxyId
+          ? { setting: "saved", type: s.proxyType, savedProxyId: s.savedProxyId }
+          : s.proxyMode !== "custom" || !s.proxyHost
           ? null
           : {
               setting: "custom",

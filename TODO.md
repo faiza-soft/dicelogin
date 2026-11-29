@@ -31,7 +31,7 @@
 ## 🟠 উচ্চ — মূল feature
 
 - [x] **Trash page** — মুছে ফেলা profile দেখা, restore, স্থায়ীভাবে মোছা (backend-এ soft delete আছে)
-- [ ] **Proxies page** — saved proxy list, bulk import (TXT/CSV), check, profile-এ assign
+- [x] **Proxies page** — saved proxy list, bulk import (TXT/CSV), check, profile-এ assign
 - [ ] **Groups & Tags** — backend API + UI, profile-এ group/tag
 - [ ] **Cookie import** — profile-এ cookie রাখা ও browser খোলার সময় বসানো (CDP)
 - [ ] **DiceFox (Firefox) launch** — এখন "Soon"; Firefox binary দিয়ে খোলা

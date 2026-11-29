@@ -19,7 +19,11 @@ const OverviewContain = () => {
     ["System", OS_LABEL[s.os]],
     [
       "Network",
-      s.proxyMode === "none" || !s.proxyHost
+      s.proxyMode === "saved"
+        ? s.savedProxyId
+          ? `Saved · ${s.proxyHost}${s.proxyPort ? `:${s.proxyPort}` : ""}`
+          : "Saved proxy — not chosen"
+        : s.proxyMode === "none" || !s.proxyHost
         ? "Direct"
         : `${s.proxyType.toUpperCase()} · ${s.proxyHost}${s.proxyPort ? `:${s.proxyPort}` : ""}`,
     ],

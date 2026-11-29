@@ -21,6 +21,8 @@ const NewProfilePageFooter = () => {
     const problem =
       s.proxyMode === "custom" && (!s.proxyHost.trim() || !s.proxyPort)
         ? { id: "network", msg: "Add the proxy host and port, or switch to Direct." }
+        : s.proxyMode === "saved" && !s.savedProxyId
+        ? { id: "network", msg: "Choose one of your saved proxies, or switch to Direct." }
         : s.accounts.some((a) => !a.site.trim() && (a.username || a.password))
           ? { id: "accounts", msg: "Each account needs a website." }
           : null;

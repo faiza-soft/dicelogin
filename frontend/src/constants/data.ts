@@ -38,7 +38,7 @@ export const sidebarSections: SidebarSection[] = [
       { id: "overview", label: "Overview", icon: LayoutDashboard, path: "/dashboard", exact: true },
       { id: "profiles", label: "Profiles", icon: AppWindow, path: "/dashboard/profiles" },
       { id: "groups", label: "Groups", icon: Folder, path: "/dashboard/groups" },
-      { id: "proxies", label: "Proxies", icon: Globe, path: "/dashboard/proxies", soon: true },
+      { id: "proxies", label: "Proxies", icon: Globe, path: "/dashboard/proxies" },
       { id: "extensions", label: "Extensions", icon: Puzzle, path: "/dashboard/extensions", soon: true },
     ],
   },
@@ -67,6 +67,7 @@ export const pageTitles: Record<string, string[]> = {
   "/dashboard/profiles": ["Browser", "Profiles"],
   "/dashboard/new-profiles": ["Browser", "Profiles", "New profile"],
   "/dashboard/groups": ["Browser", "Groups"],
+  "/dashboard/proxies": ["Browser", "Proxies"],
   "/dashboard/trash": ["Account", "Trash"],
   "/dashboard/settings": ["Account", "Settings"],
 };

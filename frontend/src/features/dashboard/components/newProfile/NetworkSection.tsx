@@ -7,6 +7,7 @@ import { CircleCheck, CircleX, ClipboardPaste, Loader2, Wifi } from "lucide-reac
 import api from "@/lib/api";
 import { parseProxy, useProfileStore, type ProxyType } from "@/store/createNewProfileStore";
 import { FormRow, Segmented, TextInput } from "./fields";
+import SavedProxyPicker from "./SavedProxyPicker";
 
 type TestResult = { ok: true; ip: string; place: string } | { ok: false; error: string };
 
@@ -72,10 +73,17 @@ export default function NetworkSection() {
           }}
           options={[
             { value: "none", label: "Direct" },
-            { value: "custom", label: "Through a proxy" },
+            { value: "saved", label: "Saved proxy" },
+            { value: "custom", label: "New proxy" },
           ]}
         />
       </FormRow>
+
+      {s.proxyMode === "saved" && (
+        <FormRow label="Proxy" hint="From your Proxies page. Editing it there updates this profile too.">
+          <SavedProxyPicker />
+        </FormRow>
+      )}
 
       {s.proxyMode === "custom" && (
         <>
