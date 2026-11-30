@@ -3,6 +3,7 @@ import { CreateProfileDto } from "./profile.types.js";
 import { cookieSummary, parseCookies } from "./cookies.js";
 import { acquireLock, heartbeat, readDevice, releaseLock } from "./lock.service.js";
 import { assertGroupAllowed, assertProfilesVisible, canSeeGroup } from "../../middlewares/workspace.js";
+import { audit, auditProfiles, profileName } from "../audit/audit.service.js";
 import {
   createProfile,
   getProfiles,
@@ -25,6 +26,7 @@ export const createProfileController = async (req: Request, res: Response, next:
     const dto: CreateProfileDto = req.body;
     assertGroupAllowed(req.ws!, dto?.groupId);
     const profile = await createProfile(userId, dto);
+    audit(req, "profile.create", { type: "profile", id: profile.id, name: profile.name || "Untitled profile" });
     res.status(201).json({ success: true, profile });
   } catch (err) {
     next(err);
@@ -84,7 +86,14 @@ export const updateProfileController = async (req: Request, res: Response, next:
   try {
     await assertProfilesVisible(req.ws!, [String(req.params.id)]);
     assertGroupAllowed(req.ws!, (req.body as CreateProfileDto)?.groupId);
-    const profile = await updateProfile(req.ws!.ownerId, String(req.params.id), req.body as CreateProfileDto);
+    const dto = req.body as CreateProfileDto;
+    const profile = await updateProfile(req.ws!.ownerId, String(req.params.id), dto);
+    audit(
+      req,
+      "profile.update",
+      { type: "profile", id: String(req.params.id), name: profile?.name || "Untitled profile" },
+      dto?.cookie !== undefined ? { cookies: dto.cookie ? "imported" : "removed" } : undefined,
+    );
     res.json({ success: true, profile });
   } catch (err) {
     next(err);
@@ -94,7 +103,10 @@ export const updateProfileController = async (req: Request, res: Response, next:
 export const deleteProfileController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     await assertProfilesVisible(req.ws!, [String(req.params.id)]);
-    res.json({ success: true, ...(await deleteProfiles(req.ws!.ownerId, [String(req.params.id)])) });
+    const name = await profileName(req.ws!.ownerId, String(req.params.id));
+    const result = await deleteProfiles(req.ws!.ownerId, [String(req.params.id)]);
+    audit(req, "profile.delete", { type: "profile", id: String(req.params.id), name });
+    res.json({ success: true, ...result });
   } catch (err) {
     next(err);
   }
@@ -105,6 +117,7 @@ export const bulkDeleteProfilesController = async (req: Request, res: Response, 
   try {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
     await assertProfilesVisible(req.ws!, ids);
+    await auditProfiles(req, "profile.delete", ids);
     res.json({ success: true, ...(await deleteProfiles(req.ws!.ownerId, ids)) });
   } catch (err) {
     next(err);
@@ -125,7 +138,9 @@ export const getTrashController = async (req: Request, res: Response, next: Next
 /** POST /profiles/trash/restore { ids } */
 export const restoreProfilesController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    res.json({ success: true, ...(await restoreProfiles(req.ws!.ownerId, idsFromBody(req))) });
+    const result = await restoreProfiles(req.ws!.ownerId, idsFromBody(req));
+    await auditProfiles(req, "profile.restore", idsFromBody(req));
+    res.json({ success: true, ...result });
   } catch (err) {
     next(err);
   }
@@ -135,7 +150,10 @@ export const restoreProfilesController = async (req: Request, res: Response, nex
 export const purgeProfilesController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ids = req.body?.all === true ? undefined : idsFromBody(req);
-    res.json({ success: true, ...(await purgeProfiles(req.ws!.ownerId, ids)) });
+    if (ids) await auditProfiles(req, "profile.purge", ids);
+    const result = await purgeProfiles(req.ws!.ownerId, ids);
+    if (!ids) audit(req, "profile.purge", { type: "profile", name: "Emptied the trash" }, { count: result.purged });
+    res.json({ success: true, ...result });
   } catch (err) {
     next(err);
   }
@@ -144,7 +162,15 @@ export const purgeProfilesController = async (req: Request, res: Response, next:
 export const markOpenedController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     await assertProfilesVisible(req.ws!, [String(req.params.id)]);
-    res.json(await markProfileOpened(req.ws!.ownerId, String(req.params.id)));
+    const result = await markProfileOpened(req.ws!.ownerId, String(req.params.id));
+    const device = typeof req.body?.deviceName === "string" ? req.body.deviceName.slice(0, 80) : undefined;
+    audit(
+      req,
+      "profile.open",
+      { type: "profile", id: String(req.params.id), name: await profileName(req.ws!.ownerId, String(req.params.id)) },
+      device ? { device } : undefined,
+    );
+    res.json(result);
   } catch (err) {
     next(err);
   }
@@ -155,14 +181,18 @@ export const bulkUpdateProfilesController = async (req: Request, res: Response, 
     const { ids, groupId, addTags, removeTags } = req.body ?? {};
     await assertProfilesVisible(req.ws!, Array.isArray(ids) ? ids : []);
     if (groupId !== undefined) assertGroupAllowed(req.ws!, groupId);
-    res.json({
-      success: true,
-      ...(await bulkUpdateProfiles(req.ws!.ownerId, Array.isArray(ids) ? ids : [], {
-        groupId: groupId === undefined ? undefined : typeof groupId === "string" ? groupId : null,
-        addTags: Array.isArray(addTags) ? addTags : [],
-        removeTags: Array.isArray(removeTags) ? removeTags : [],
-      })),
+    const change = {
+      groupId: groupId === undefined ? undefined : typeof groupId === "string" ? groupId : null,
+      addTags: Array.isArray(addTags) ? addTags : [],
+      removeTags: Array.isArray(removeTags) ? removeTags : [],
+    };
+    const result = await bulkUpdateProfiles(req.ws!.ownerId, Array.isArray(ids) ? ids : [], change);
+    await auditProfiles(req, "profile.organize", Array.isArray(ids) ? ids : [], {
+      ...(change.groupId !== undefined ? { group: change.groupId ? "changed" : "removed" } : {}),
+      ...(change.addTags.length ? { addTags: change.addTags.slice(0, 20) } : {}),
+      ...(change.removeTags.length ? { removeTags: change.removeTags.slice(0, 20) } : {}),
     });
+    res.json({ success: true, ...result });
   } catch (err) {
     next(err);
   }
@@ -197,7 +227,21 @@ export const lockProfileController = async (req: Request, res: Response, next: N
   try {
     const device = readDevice(req.body);
     await assertProfilesVisible(req.ws!, [String(req.params.id)]);
-    const lock = await acquireLock(req.ws!.ownerId, String(req.params.id), device, req.body?.force === true, req.user!.email);
+    const { tookOverFrom, ...lock } = await acquireLock(
+      req.ws!.ownerId,
+      String(req.params.id),
+      device,
+      req.body?.force === true,
+      req.user!.email,
+    );
+    if (tookOverFrom) {
+      audit(
+        req,
+        "profile.takeover",
+        { type: "profile", id: String(req.params.id), name: await profileName(req.ws!.ownerId, String(req.params.id)) },
+        { device: device.deviceName, from: tookOverFrom.deviceName, fromUser: tookOverFrom.userEmail || undefined },
+      );
+    }
     res.json({ success: true, lock });
   } catch (err) {
     next(err);

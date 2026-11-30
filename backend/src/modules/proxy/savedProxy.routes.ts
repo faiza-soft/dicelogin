@@ -15,6 +15,7 @@ import {
   listSavedProxies,
   updateSavedProxy,
 } from "./savedProxy.service.js";
+import { audit } from "../audit/audit.service.js";
 
 // Proxies page — /api/proxies
 
@@ -65,7 +66,9 @@ router.post(
   "/",
   validateBody(proxySchema),
   asyncHandler(async (req, res) => {
-    res.status(201).json({ success: true, proxy: await createSavedProxy(uid(req), req.body) });
+    const proxy = await createSavedProxy(uid(req), req.body);
+    audit(req, "proxy.create", { type: "proxy", id: proxy.id, name: proxy.name || `${proxy.host}:${proxy.port}` });
+    res.status(201).json({ success: true, proxy });
   }),
 );
 
@@ -75,7 +78,11 @@ router.post(
   validateBody(importSchema),
   asyncHandler(async (req, res) => {
     const { text, type, dryRun } = req.body as z.infer<typeof importSchema>;
-    res.json({ success: true, ...(await importSavedProxies(uid(req), text, type, !!dryRun)) });
+    const result = await importSavedProxies(uid(req), text, type, !!dryRun);
+    if (!dryRun && result.imported) {
+      audit(req, "proxy.import", { type: "proxy", name: `${result.imported} proxies` }, { count: result.imported });
+    }
+    res.json({ success: true, ...result });
   }),
 );
 
@@ -83,7 +90,11 @@ router.post(
   "/bulk-delete",
   validateBody(idsSchema),
   asyncHandler(async (req, res) => {
-    res.json({ success: true, ...(await deleteSavedProxies(uid(req), req.body.ids)) });
+    const result = await deleteSavedProxies(uid(req), req.body.ids);
+    if (result.deleted) {
+      audit(req, "proxy.delete", { type: "proxy", name: result.deleted === 1 ? "1 proxy" : `${result.deleted} proxies` }, { count: result.deleted });
+    }
+    res.json({ success: true, ...result });
   }),
 );
 
@@ -106,7 +117,9 @@ router.patch(
   "/:id",
   validateBody(proxySchema),
   asyncHandler(async (req, res) => {
-    res.json({ success: true, proxy: await updateSavedProxy(uid(req), pid(req), req.body) });
+    const proxy = await updateSavedProxy(uid(req), pid(req), req.body);
+    audit(req, "proxy.update", { type: "proxy", id: proxy.id, name: proxy.name || `${proxy.host}:${proxy.port}` });
+    res.json({ success: true, proxy });
   }),
 );
 
@@ -115,7 +128,10 @@ router.post(
   validateBody(assignSchema),
   asyncHandler(async (req, res) => {
     await assertProfilesVisible(req.ws!, req.body.profileIds);
-    res.json({ success: true, ...(await assignSavedProxy(uid(req), pid(req), req.body.profileIds)) });
+    const result = await assignSavedProxy(uid(req), pid(req), req.body.profileIds);
+    const p = await getSavedProxy(uid(req), pid(req));
+    audit(req, "proxy.assign", { type: "proxy", id: p.id, name: p.name || `${p.host}:${p.port}` }, { profiles: result.assigned });
+    res.json({ success: true, ...result });
   }),
 );
 

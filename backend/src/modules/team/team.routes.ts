@@ -14,6 +14,7 @@ import {
   removeMember,
   updateMember,
 } from "./team.service.js";
+import { audit } from "../audit/audit.service.js";
 
 // Team — /api/team
 
@@ -47,7 +48,9 @@ router.get(
 router.post(
   "/invitations/:id/accept",
   asyncHandler(async (req, res) => {
-    res.json({ success: true, ...(await acceptInvitation(me(req), pid(req))) });
+    const result = await acceptInvitation(me(req), pid(req));
+    audit(req, "team.join", { type: "team", name: req.user!.email }, undefined, result.ownerId);
+    res.json({ success: true, ...result });
   }),
 );
 router.post(
@@ -59,7 +62,9 @@ router.post(
 router.post(
   "/leave/:id",
   asyncHandler(async (req, res) => {
-    res.json({ success: true, ...(await leaveTeam(me(req), pid(req))) });
+    const result = await leaveTeam(me(req), pid(req));
+    audit(req, "team.leave", { type: "team", name: req.user!.email }, undefined, pid(req));
+    res.json({ success: true, ...result });
   }),
 );
 
@@ -78,7 +83,9 @@ router.post(
   ...manage,
   validateBody(inviteSchema),
   asyncHandler(async (req, res) => {
-    res.status(201).json({ success: true, ...(await inviteMember(req.ws!, req.body)) });
+    const result = await inviteMember(req.ws!, req.body);
+    audit(req, "member.invite", { type: "member", id: result.member.id, name: result.member.email }, { role: req.body.role });
+    res.status(201).json({ success: true, ...result });
   }),
 );
 router.patch(
@@ -86,14 +93,21 @@ router.patch(
   ...manage,
   validateBody(updateSchema),
   asyncHandler(async (req, res) => {
-    res.json({ success: true, member: await updateMember(req.ws!, pid(req), req.body) });
+    const member = await updateMember(req.ws!, pid(req), req.body);
+    audit(req, "member.update", { type: "member", id: member.id, name: member.email }, {
+      role: member.role,
+      groups: member.groups.map((g) => g.name).slice(0, 20),
+    });
+    res.json({ success: true, member });
   }),
 );
 router.delete(
   "/members/:id",
   ...manage,
   asyncHandler(async (req, res) => {
-    res.json({ success: true, ...(await removeMember(req.ws!, pid(req))) });
+    const result = await removeMember(req.ws!, pid(req));
+    audit(req, "member.remove", { type: "member", id: pid(req), name: result.email });
+    res.json({ success: true, removed: result.removed });
   }),
 );
 

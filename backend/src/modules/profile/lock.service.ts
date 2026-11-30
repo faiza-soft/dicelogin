@@ -66,12 +66,18 @@ export const acquireLock = async (
   }
   const now = new Date();
   const sameDevice = lock?.deviceId === device.deviceId && isFresh(lock.heartbeatAt);
-  return prisma.profileLock.upsert({
+  const saved = await prisma.profileLock.upsert({
     where: { profileId },
     create: { profileId, ...device, userEmail, startedAt: now, heartbeatAt: now },
     update: { ...device, userEmail, heartbeatAt: now, ...(sameDevice ? {} : { startedAt: now }) },
     select: { deviceName: true, startedAt: true },
   });
+  // অন্য PC-র চালু lock কেড়ে নেওয়া হলো (audit log-এর জন্য)
+  const tookOverFrom =
+    lock && lock.deviceId !== device.deviceId && isFresh(lock.heartbeatAt)
+      ? { deviceName: lock.deviceName, userEmail: lock.userEmail }
+      : null;
+  return { ...saved, tookOverFrom };
 };
 
 /**

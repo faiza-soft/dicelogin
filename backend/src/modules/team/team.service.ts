@@ -21,7 +21,9 @@ const memberSelect = {
   groups: { select: { group: { select: { id: true, name: true, color: true } } } },
 } as const;
 
-const shape = <T extends { groups: { group: { id: string; name: string; color: string } }[] }>(m: T) => ({
+type GroupRef = { id: string; name: string; color: string };
+
+const shape = <T extends { groups: { group: GroupRef }[] }>(m: T): Omit<T, "groups"> & { groups: GroupRef[] } => ({
   ...m,
   groups: m.groups.map((g) => g.group),
 });
@@ -145,7 +147,7 @@ export const removeMember = async (ws: Workspace, id: string) => {
   if (!member) throw new AppError("Member not found", 404, "MEMBER_NOT_FOUND");
   assertCanTouch(ws, member.role);
   await prisma.teamMember.delete({ where: { id } });
-  return { removed: true };
+  return { removed: true, email: member.email };
 };
 
 // ─── নিজের invitation / team ─────────────────────────────────

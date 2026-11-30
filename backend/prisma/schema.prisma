@@ -39,6 +39,7 @@ model User {
   profileGroups  ProfileGroup[]
   teamMembers    TeamMember[]   @relation("TeamOwner")
   memberships    TeamMember[]   @relation("TeamMembership")
+  auditLogs      AuditLog[]     @relation("AuditWorkspace")
 }
 
 model Device {
@@ -278,4 +279,22 @@ model RefreshToken {
 
   @@index([userId, deviceId])
   @@index([familyId])
+}
+/// Audit log — workspace-এ কে কখন কী করেছে (secret কখনো লেখা হয় না)
+model AuditLog {
+  id         String   @id @default(cuid())
+  ownerId    String // workspace
+  owner      User     @relation("AuditWorkspace", fields: [ownerId], references: [id], onDelete: Cascade)
+  actorId    String?
+  actorEmail String
+  action     String // profile.open, profile.create, member.invite …
+  targetType String // profile, group, proxy, member
+  targetId   String?
+  targetName String   @default("")
+  details    Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([ownerId, action])
 }

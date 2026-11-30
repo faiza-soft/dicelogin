@@ -4,7 +4,8 @@ import { isAuth } from "../../middlewares/isAuth.js";
 import { CAN_MANAGE, requireRole, withWorkspace } from "../../middlewares/workspace.js";
 import { validateBody } from "../../middlewares/validate.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
-import { GROUP_COLORS, createGroup, deleteGroup, listGroups, updateGroup } from "./group.service.js";
+import { GROUP_COLORS, createGroup, deleteGroup, findOwnedGroup, listGroups, updateGroup } from "./group.service.js";
+import { audit } from "../audit/audit.service.js";
 
 // Groups page — /api/groups
 
@@ -40,7 +41,9 @@ router.post(
   manage,
   validateBody(groupSchema),
   asyncHandler(async (req, res) => {
-    res.status(201).json({ success: true, group: await createGroup(uid(req), req.body) });
+    const group = await createGroup(uid(req), req.body);
+    audit(req, "group.create", { type: "group", id: group.id, name: group.name });
+    res.status(201).json({ success: true, group });
   }),
 );
 
@@ -49,7 +52,15 @@ router.patch(
   manage,
   validateBody(groupSchema),
   asyncHandler(async (req, res) => {
-    res.json({ success: true, group: await updateGroup(uid(req), gid(req), req.body) });
+    const before = await findOwnedGroup(uid(req), gid(req));
+    const group = await updateGroup(uid(req), gid(req), req.body);
+    audit(
+      req,
+      "group.update",
+      { type: "group", id: group.id, name: group.name },
+      before.name !== group.name ? { renamedFrom: before.name } : undefined,
+    );
+    res.json({ success: true, group });
   }),
 );
 
@@ -57,7 +68,10 @@ router.delete(
   "/:id",
   manage,
   asyncHandler(async (req, res) => {
-    res.json({ success: true, ...(await deleteGroup(uid(req), gid(req))) });
+    const before = await findOwnedGroup(uid(req), gid(req));
+    const result = await deleteGroup(uid(req), gid(req));
+    audit(req, "group.delete", { type: "group", id: before.id, name: before.name });
+    res.json({ success: true, ...result });
   }),
 );
 
