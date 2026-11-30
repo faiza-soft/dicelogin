@@ -1,0 +1,118 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { app, as, createUser, hasTestDb, login, prisma, request, resetDb, type Session } from "./helpers.js";
+import { encryptSecret } from "../../src/shared/utils/secretBox.js";
+import { currentStep, generateTotpSecret, totpAt } from "../../src/shared/utils/totp.js";
+
+// Staff need 2FA: give the account a known secret, then sign in with password + code.
+const staffLogin = async (email: string, role: "SUPER_ADMIN" | "ADMIN" | "SUPPORT" | "FINANCE"): Promise<Session> => {
+  await createUser(email);
+  const secret = generateTotpSecret();
+  await prisma.user.update({
+    where: { email },
+    data: { role, twoFactorSecret: encryptSecret(secret), twoFactorEnabledAt: new Date() },
+  });
+  const first = await request(app).post("/api/auth/login").set("X-DiceLogin-Client", "desktop").send({ email, password: "Passw0rd!" });
+  const done = await request(app)
+    .post("/api/auth/login/2fa")
+    .set("X-DiceLogin-Client", "desktop")
+    .send({ ticket: first.body.ticket, code: totpAt(secret, currentStep()) });
+  if (done.status !== 200) throw new Error(`staff login failed: ${JSON.stringify(done.body)}`);
+  return { accessToken: done.body.accessToken, refreshToken: done.body.refreshToken, email };
+};
+
+describe.skipIf(!hasTestDb)("admin area", () => {
+  let root: Session;
+  let admin: Session;
+  let support: Session;
+  let finance: Session;
+  let customer: Session;
+  let customerId = "";
+
+  beforeAll(async () => {
+    await resetDb();
+    root = await staffLogin("root@test.dev", "SUPER_ADMIN");
+    admin = await staffLogin("admin@test.dev", "ADMIN");
+    support = await staffLogin("support@test.dev", "SUPPORT");
+    finance = await staffLogin("finance@test.dev", "FINANCE");
+    await createUser("customer@test.dev");
+    customer = await login("customer@test.dev");
+    customerId = (await prisma.user.findUniqueOrThrow({ where: { email: "customer@test.dev" } })).id;
+  });
+
+  it("is invisible to customers (404)", async () => {
+    expect((await as(customer).get("/api/admin/stats")).status).toBe(404);
+  });
+
+  it("requires staff to have two-step sign-in on", async () => {
+    await createUser("no2fa@test.dev");
+    await prisma.user.update({ where: { email: "no2fa@test.dev" }, data: { role: "SUPPORT" } });
+    const s = await login("no2fa@test.dev");
+    const res = await as(s).get("/api/admin/stats");
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("STAFF_2FA_REQUIRED");
+    // and staff can't turn it off
+    const off = await as(admin).post("/api/account/2fa/disable", { password: "Passw0rd!", code: "123456" });
+    expect(off.status).toBe(403);
+  });
+
+  it("dashboard and user list never include secrets", async () => {
+    const stats = await as(finance).get("/api/admin/stats");
+    expect(stats.status).toBe(200);
+    expect(stats.body.users.total).toBeGreaterThanOrEqual(5);
+    expect(stats.body.signups).toHaveLength(30);
+
+    const list = await as(support).get("/api/admin/users?q=customer");
+    expect(list.status).toBe(200);
+    expect(list.body.items).toHaveLength(1);
+    const detail = await as(support).get(`/api/admin/users/${customerId}`);
+    expect(detail.status).toBe(200);
+    const text = JSON.stringify(detail.body);
+    for (const secret of ["password", "twoFactorSecret", "otp", "tokenHash"]) expect(text).not.toContain(`"${secret}"`);
+  });
+
+  it("suspend: only admins; the user is signed out and can't sign in; it's in the admin log", async () => {
+    expect((await as(support).post(`/api/admin/users/${customerId}/suspend`, { reason: "abuse report" })).status).toBe(403);
+    const res = await as(admin).post(`/api/admin/users/${customerId}/suspend`, { reason: "abuse report" });
+    expect(res.status).toBe(200);
+    expect(res.body.signedOut).toBeGreaterThanOrEqual(1);
+
+    const blocked = await as(customer).get("/api/auth/devices");
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.code).toBe("ACCOUNT_SUSPENDED");
+    const again = await request(app).post("/api/auth/login").send({ email: "customer@test.dev", password: "Passw0rd!" });
+    expect(again.status).toBe(403);
+    expect(again.body.error.code).toBe("ACCOUNT_SUSPENDED");
+
+    const log = await as(root).get("/api/admin/log");
+    expect(log.body.items[0]).toMatchObject({ action: "user.suspend", actorEmail: "admin@test.dev", targetLabel: "customer@test.dev" });
+
+    expect((await as(admin).post(`/api/admin/users/${customerId}/unsuspend`)).status).toBe(200);
+    expect((await request(app).post("/api/auth/login").send({ email: "customer@test.dev", password: "Passw0rd!" })).status).toBe(200);
+  });
+
+  it("only a super admin can act on staff; nobody on themselves", async () => {
+    const adminId = (await prisma.user.findUniqueOrThrow({ where: { email: "admin@test.dev" } })).id;
+    const supportId = (await prisma.user.findUniqueOrThrow({ where: { email: "support@test.dev" } })).id;
+    expect((await as(support).post(`/api/admin/users/${adminId}/sign-out`)).status).toBe(403);
+    expect((await as(support).post(`/api/admin/users/${supportId}/sign-out`)).status).toBe(400);
+  });
+
+  it("staff management is super-admin only and keeps one super admin", async () => {
+    expect((await as(admin).get("/api/admin/staff")).status).toBe(403);
+    const add = await as(root).post("/api/admin/staff", { email: "customer@test.dev", role: "SUPPORT" });
+    expect(add.status).toBe(201);
+    expect((await as(root).get("/api/admin/staff")).body.staff.map((s: { email: string }) => s.email)).toContain("customer@test.dev");
+
+    const back = await as(root).patch(`/api/admin/staff/${customerId}`, { role: "USER" });
+    expect(back.status).toBe(200);
+    const rootId = (await prisma.user.findUniqueOrThrow({ where: { email: "root@test.dev" } })).id;
+    expect((await as(root).patch(`/api/admin/staff/${rootId}`, { role: "USER" })).status).toBe(400);
+  });
+
+  it("admins only see their own actions in the admin log", async () => {
+    const mine = await as(admin).get("/api/admin/log");
+    expect(mine.status).toBe(200);
+    expect(mine.body.items.every((i: { actorEmail: string }) => i.actorEmail === "admin@test.dev")).toBe(true);
+    expect((await as(support).get("/api/admin/log")).status).toBe(403);
+  });
+});

@@ -91,6 +91,13 @@ const issueTokens = async (
   return { accessToken, refreshToken };
 };
 
+/** Suspended by DiceLogin staff — no sign-in, no refresh */
+const assertNotSuspended = (user: { suspendedAt: Date | null }) => {
+  if (user.suspendedAt) {
+    throw new AppError("This account is suspended. Contact support@dicelogin.com.", 403, "ACCOUNT_SUSPENDED");
+  }
+};
+
 // 🟢 SEND OTP
 export const sendOtpService = async (email: string) => {
   if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -224,6 +231,7 @@ export const loginService = async (email: string, password: string, info: Client
   if (!user || !user.isVerified || !user.password || !(await bcrypt.compare(password, user.password))) {
     throw new AppError("Invalid email or password", 401, "INVALID_CREDENTIALS");
   }
+  assertNotSuspended(user);
 
   // Two-step sign-in on: no session yet — a short ticket for /auth/login/2fa
   if (user.twoFactorEnabledAt) {
@@ -247,6 +255,7 @@ export const loginTwoFactorService = async (ticket: unknown, code: unknown, ip?:
   if (!user || !user.twoFactorEnabledAt) {
     throw new AppError("This sign-in has expired. Please log in again.", 401, "2FA_TICKET_EXPIRED");
   }
+  assertNotSuspended(user);
   const result = await checkSecondFactor(user, code);
   const device = await createDevice(user.id, { name: t.dn, client: t.cl, ip });
   const tokens = await issueTokens(user, undefined, device.id);
@@ -278,8 +287,9 @@ export const refreshService = async (oldToken: string, ip?: string | null) => {
     throw new AppError("Session expired. Please log in again.", 401, "REFRESH_EXPIRED");
   }
 
-  const user = await prisma.user.findUnique({ where: { id: tokenDoc.userId }, select: { id: true, role: true } });
+  const user = await prisma.user.findUnique({ where: { id: tokenDoc.userId }, select: { id: true, role: true, suspendedAt: true } });
   if (!user) throw new AppError("User not found", 401, "INVALID_REFRESH");
+  assertNotSuspended(user);
 
   // অন্য device থেকে sign out করানো হয়েছে
   if (tokenDoc.deviceId) {

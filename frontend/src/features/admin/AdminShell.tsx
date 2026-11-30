@@ -1,15 +1,36 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboard, UserRound } from "lucide-react";
+import { Building2, History, LayoutDashboard, ShieldAlert, UserCog, UserRound, Users } from "lucide-react";
 import AppShell, { type NavGroup, type NavItem } from "@/components/layout/AppShell";
 import { useAuth } from "@/provider/authProvider";
 import { canOpen, PLATFORM_ROLE_LABEL, type AdminSection } from "@/lib/roles";
 
-// Pages are added here as they are built; each shows only to the staff roles that can open it
+// Each page shows only to the staff roles that can open it (the backend checks again)
 const items: (NavItem & { section: AdminSection; group?: string })[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true, section: "dashboard" },
+  { href: "/admin/users", label: "Users", icon: Users, section: "users", group: "Customers" },
+  { href: "/admin/workspaces", label: "Workspaces", icon: Building2, section: "workspaces", group: "Customers" },
+  { href: "/admin/staff", label: "Staff", icon: UserCog, section: "staff", group: "DiceLogin" },
+  { href: "/admin/log", label: "Admin log", icon: History, section: "log", group: "DiceLogin" },
 ];
+
+function TwoFactorGate() {
+  return (
+    <div className="mx-auto mt-16 max-w-md rounded-lg border border-border bg-card p-8 text-center">
+      <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-warning/10 text-warning">
+        <ShieldAlert size={20} />
+      </span>
+      <h1 className="mt-4 text-lg font-semibold text-foreground">Turn on two-step sign-in first</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Staff accounts must use two-step sign-in before they can open the admin area.
+      </p>
+      <Link href="/account/security" className="btn-primary mt-6">
+        Set it up
+      </Link>
+    </div>
+  );
+}
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -34,7 +55,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </>
       }
     >
-      {children}
+      {user?.twoFactorEnabled ? children : <TwoFactorGate />}
     </AppShell>
   );
 }

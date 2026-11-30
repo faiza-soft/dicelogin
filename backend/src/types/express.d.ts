@@ -8,6 +8,8 @@ declare global {
         id: string;
         email: string;
         role: string;
+        /** two-step sign-in on (staff must have it) */
+        twoFactor?: boolean;
       };
       /** withWorkspace — কোন team-এ, কোন role-এ */
       ws?: Workspace;

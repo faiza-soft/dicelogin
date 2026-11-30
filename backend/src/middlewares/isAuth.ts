@@ -36,6 +36,8 @@ export const isAuth = async (
         email: true,
         role: true,
         isVerified: true,
+        suspendedAt: true,
+        twoFactorEnabledAt: true,
       },
     });
 
@@ -43,6 +45,10 @@ export const isAuth = async (
       return next(
         new AppError("User not found", 404)
       );
+    }
+
+    if (user.suspendedAt) {
+      return next(new AppError("This account is suspended. Contact support@dicelogin.com.", 403, "ACCOUNT_SUSPENDED"));
     }
 
     // অন্য device থেকে sign out করানো হলে সাথে সাথে বন্ধ
@@ -56,7 +62,7 @@ export const isAuth = async (
       }
     }
 
-    req.user = user;
+    req.user = { id: user.id, email: user.email, role: user.role, twoFactor: !!user.twoFactorEnabledAt };
     req.sessionDeviceId = decoded.deviceId;
 
     next();
