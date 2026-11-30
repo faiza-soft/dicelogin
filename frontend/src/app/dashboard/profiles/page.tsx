@@ -36,6 +36,7 @@ import { engineName } from "@/constants/engines";
 import EngineIcon from "@/components/brand/EngineIcon";
 import OrganizeProfilesDialog from "@/features/groups/components/OrganizeProfilesDialog";
 import { groupDot, listGroups, type ProfileGroup } from "@/services/group.service";
+import { useCan } from "@/store/workspaceStore";
 
 // ─── Types (GET /api/profiles) ───────────────────────────────
 type Profile = {
@@ -54,7 +55,7 @@ type Profile = {
   group: { id: string; name: string; color: string } | null;
   tags: string[];
   /** অন্য (বা এই) PC-তে খোলা — backend-এর চালু lock */
-  lock: { deviceId: string; deviceName: string; startedAt: string } | null;
+  lock: { deviceId: string; deviceName: string; userEmail?: string; startedAt: string } | null;
 };
 
 
@@ -110,6 +111,7 @@ function ProfilesPage() {
   const [groups, setGroups] = useState<ProfileGroup[]>([]);
   const [organizeIds, setOrganizeIds] = useState<string[] | null>(null);
   const [myDeviceId, setMyDeviceId] = useState<string | null>(null);
+  const can = useCan();
 
   useEffect(() => {
     void window.dicelogin?.app?.device?.().then((d) => setMyDeviceId(d?.id ?? null));
@@ -249,9 +251,11 @@ function ProfilesPage() {
           loading ? "Loading…" : `${profiles.length} profile${profiles.length === 1 ? "" : "s"} · ${runningCount} running`
         }
         actions={
-          <Link href="/dashboard/new-profiles" className={btn.primary}>
-            <Plus size={16} /> New profile
-          </Link>
+          can.edit && (
+            <Link href="/dashboard/new-profiles" className={btn.primary}>
+              <Plus size={16} /> New profile
+            </Link>
+          )
         }
       />
 
@@ -357,18 +361,22 @@ function ProfilesPage() {
             <button onClick={openSelected} className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">
               <Play size={14} /> Open selected
             </button>
-            <button
-              onClick={() => setOrganizeIds([...selected])}
-              className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
-            >
-              <Tags size={14} /> Group & tags
-            </button>
-            <button
-              onClick={() => askDelete([...selected])}
-              className="inline-flex items-center gap-1.5 font-medium text-destructive hover:underline"
-            >
-              <Trash2 size={14} /> Delete selected
-            </button>
+            {can.edit && (
+              <>
+                <button
+                  onClick={() => setOrganizeIds([...selected])}
+                  className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
+                >
+                  <Tags size={14} /> Group & tags
+                </button>
+                <button
+                  onClick={() => askDelete([...selected])}
+                  className="inline-flex items-center gap-1.5 font-medium text-destructive hover:underline"
+                >
+                  <Trash2 size={14} /> Delete selected
+                </button>
+              </>
+            )}
             <button onClick={() => setSelected(new Set())} className="ml-auto text-muted-foreground hover:text-foreground">
               Clear
             </button>
@@ -395,9 +403,11 @@ function ProfilesPage() {
             title="No profiles yet"
             description="Each profile is a separate browser with its own cookies, storage and proxy."
             action={
-              <Link href="/dashboard/new-profiles" className={btn.primary}>
-                <Plus size={16} /> Create your first profile
-              </Link>
+              can.edit && (
+                <Link href="/dashboard/new-profiles" className={btn.primary}>
+                  <Plus size={16} /> Create your first profile
+                </Link>
+              )
             }
           />
         ) : filtered.length === 0 ? (
@@ -552,7 +562,7 @@ function ProfilesPage() {
                           {state === "idle" && p.lock && p.lock.deviceId !== myDeviceId && (
                             <span
                               className="inline-flex max-w-36 items-center gap-1.5 text-xs font-medium text-warning"
-                              title={`Opened on ${p.lock.deviceName} at ${new Date(p.lock.startedAt).toLocaleString()}`}
+                              title={`Opened${p.lock.userEmail ? ` by ${p.lock.userEmail}` : ""} on ${p.lock.deviceName} at ${new Date(p.lock.startedAt).toLocaleString()}`}
                             >
                               <span className="size-1.5 shrink-0 rounded-full bg-warning" />
                               <span className="truncate">Open on {p.lock.deviceName}</span>
@@ -563,11 +573,13 @@ function ProfilesPage() {
                             onOpen={() => openProfile(p.id)}
                             onStop={() => stopProfile(p.id)}
                           />
-                          <RowMenu
-                            disabled={state !== "idle"}
-                            onEdit={() => router.push(`/dashboard/new-profiles?edit=${p.id}`)}
-                            onDelete={() => askDelete([p.id])}
-                          />
+                          {can.edit && (
+                            <RowMenu
+                              disabled={state !== "idle"}
+                              onEdit={() => router.push(`/dashboard/new-profiles?edit=${p.id}`)}
+                              onDelete={() => askDelete([p.id])}
+                            />
+                          )}
                         </div>
                       </td>
                     </tr>

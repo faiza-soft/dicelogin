@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useProfileStore } from "@/store/createNewProfileStore";
 import { listGroups, listTags, type ProfileGroup } from "@/services/group.service";
 import TagInput from "@/features/groups/components/TagInput";
+import { useWorkspace } from "@/store/workspaceStore";
 import { FormRow, Select, TextInput, inputClass } from "./fields";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,8 @@ export default function IdentitySection() {
   const set = useProfileStore((s) => s.set);
   const [groups, setGroups] = useState<ProfileGroup[] | null>(null);
   const [knownTags, setKnownTags] = useState<string[]>([]);
+  // Manager: শুধু নিজের group — "No group" নেই
+  const limited = useWorkspace((s) => s.ctx?.workspace.groupIds != null);
 
   useEffect(() => {
     listGroups()
@@ -31,6 +34,11 @@ export default function IdentitySection() {
 
   // edit করা profile-এর group মুছে গেলে "No group" দেখানো
   const groupValue = groupId && groups?.some((g) => g.id === groupId) ? groupId : NONE;
+
+  // Manager-এর group না থাকলে প্রথমটা বেছে রাখা
+  useEffect(() => {
+    if (limited && groups?.length && groupValue === NONE) set({ groupId: groups[0].id });
+  }, [limited, groups, groupValue, set]);
 
   return (
     <div className="divide-y divide-border">
@@ -59,7 +67,7 @@ export default function IdentitySection() {
             id="profile-group"
             value={groupValue}
             onChange={(v) => set({ groupId: v === NONE ? null : v })}
-            options={[{ value: NONE, label: "No group" }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
+            options={[...(limited ? [] : [{ value: NONE, label: "No group" }]), ...groups.map((g) => ({ value: g.id, label: g.name }))]}
           />
         )}
       </FormRow>

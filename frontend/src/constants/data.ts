@@ -21,6 +21,8 @@ export type SidebarItem = {
   exact?: boolean;
   /** page এখনো তৈরি হয়নি — disabled + "Soon" badge (dead link নয়) */
   soon?: boolean;
+  /** Team role অনুযায়ী লুকানো: edit = Owner/Admin/Manager, manage = Owner/Admin */
+  need?: "edit" | "manage";
 };
 
 export type SidebarSection = {
@@ -38,7 +40,7 @@ export const sidebarSections: SidebarSection[] = [
       { id: "overview", label: "Overview", icon: LayoutDashboard, path: "/dashboard", exact: true },
       { id: "profiles", label: "Profiles", icon: AppWindow, path: "/dashboard/profiles" },
       { id: "groups", label: "Groups", icon: Folder, path: "/dashboard/groups" },
-      { id: "proxies", label: "Proxies", icon: Globe, path: "/dashboard/proxies" },
+      { id: "proxies", label: "Proxies", icon: Globe, path: "/dashboard/proxies", need: "edit" },
       { id: "extensions", label: "Extensions", icon: Puzzle, path: "/dashboard/extensions", soon: true },
     ],
   },
@@ -46,7 +48,7 @@ export const sidebarSections: SidebarSection[] = [
     id: "team",
     label: "Team",
     items: [
-      { id: "members", label: "Members", icon: Users, path: "/dashboard/team", soon: true },
+      { id: "members", label: "Members", icon: Users, path: "/dashboard/team" },
       { id: "audit", label: "Audit log", icon: ScrollText, path: "/dashboard/audit", soon: true },
     ],
   },
@@ -56,7 +58,7 @@ export const sidebarSections: SidebarSection[] = [
     items: [
       { id: "billing", label: "Billing", icon: CreditCard, path: "/dashboard/billing", soon: true },
       { id: "settings", label: "Settings", icon: Settings, path: "/dashboard/settings" },
-      { id: "trash", label: "Trash", icon: Trash2, path: "/dashboard/trash" },
+      { id: "trash", label: "Trash", icon: Trash2, path: "/dashboard/trash", need: "manage" },
     ],
   },
 ];
@@ -70,6 +72,7 @@ export const pageTitles: Record<string, string[]> = {
   "/dashboard/proxies": ["Browser", "Proxies"],
   "/dashboard/trash": ["Account", "Trash"],
   "/dashboard/settings": ["Account", "Settings"],
+  "/dashboard/team": ["Team", "Members"],
 };
 
 export const newProfileMenuItems = [

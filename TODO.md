@@ -41,7 +41,7 @@
 ## 🟡 মাঝারি — Team ও Account
 
 - [x] **Settings page** — ভাষা, theme, Chrome path, browser data folder
-- [ ] **Team / Members** — invite, role (Owner / Admin / Manager / Member), group access
+- [x] **Team / Members** — invite, role (Owner / Admin / Manager / Member), group access
 - [ ] **Audit log** — কে কখন কোন profile খুলেছে / বদলেছে
 - [ ] **Billing / Plan / Quota** — plan অনুযায়ী profile ও member সীমা, payment
 - [ ] **Cloud sync** — profile data encrypt করে cloud-এ, অন্য PC থেকে একই session

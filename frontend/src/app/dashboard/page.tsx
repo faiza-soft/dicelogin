@@ -17,6 +17,7 @@ import {
   Zap,
 } from "lucide-react";
 import api from "@/lib/api";
+import { useCan } from "@/store/workspaceStore";
 import { useAuth } from "@/provider/authProvider";
 import { useRunStore } from "@/store/runStore";
 import { engineName } from "@/constants/engines";
@@ -45,6 +46,7 @@ const OS_LABEL: Record<string, string> = {
 
 export default function OverviewPage() {
   const { user } = useAuth();
+  const can = useCan();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -98,9 +100,11 @@ export default function OverviewPage() {
             <button onClick={load} disabled={loading} className={btn.icon} title="Refresh">
               <RefreshCw size={16} className={cn(loading && "animate-spin")} />
             </button>
-            <Link href="/dashboard/new-profiles" className={btn.primary}>
-              <Plus size={16} /> New profile
-            </Link>
+            {can.edit && (
+              <Link href="/dashboard/new-profiles" className={btn.primary}>
+                <Plus size={16} /> New profile
+              </Link>
+            )}
           </>
         }
       />
@@ -147,9 +151,11 @@ export default function OverviewPage() {
                   title="No profiles yet"
                   description="Create a profile to get a separate browser with its own cookies and proxy."
                   action={
-                    <Link href="/dashboard/new-profiles" className={btn.primary}>
-                      <Plus size={16} /> New profile
-                    </Link>
+                    can.edit && (
+                      <Link href="/dashboard/new-profiles" className={btn.primary}>
+                        <Plus size={16} /> New profile
+                      </Link>
+                    )
                   }
                 />
               ) : (
@@ -239,9 +245,11 @@ export default function OverviewPage() {
               <section className="rounded-lg border border-border bg-card p-4">
                 <h3 className="text-sm font-semibold text-foreground">Shortcuts</h3>
                 <div className="mt-3 grid gap-2">
-                  <Link href="/dashboard/new-profiles" className={cn(btn.secondary, "justify-start")}>
-                    <Plus size={16} className="text-primary" /> Create a profile
-                  </Link>
+                  {can.edit && (
+                    <Link href="/dashboard/new-profiles" className={cn(btn.secondary, "justify-start")}>
+                      <Plus size={16} className="text-primary" /> Create a profile
+                    </Link>
+                  )}
                   <Link href="/dashboard/profiles" className={cn(btn.secondary, "justify-start")}>
                     <AppWindow size={16} className="text-primary" /> Manage profiles
                   </Link>

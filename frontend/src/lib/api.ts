@@ -27,6 +27,24 @@ export const clearTokens = async () => {
 
 export const getStoredRefreshToken = async () => (await session()?.get()) ?? null;
 
+// ─── Team (workspace) ────────────────────────────────────────
+// অন্য কারো team-এ কাজ করলে তার id — প্রতিটা request-এ পাঠানো হয়
+export const WORKSPACE_KEY = "dicelogin.workspace";
+
+export const readStoredWorkspace = () => {
+  try {
+    return typeof window !== "undefined" ? localStorage.getItem(WORKSPACE_KEY) : null;
+  } catch {
+    return null;
+  }
+};
+
+const workspaceHeader = (config: InternalAxiosRequestConfig) => {
+  const ws = readStoredWorkspace();
+  if (ws) config.headers.set("X-DiceLogin-Workspace", ws);
+  return config;
+};
+
 const desktopHeaders = (config: InternalAxiosRequestConfig) => {
   if (!isDesktopAuth()) return config;
   config.headers.set("X-DiceLogin-Client", "desktop");
@@ -41,6 +59,7 @@ const api: AxiosInstance = axios.create({ baseURL, withCredentials: true });
 const refreshApi: AxiosInstance = axios.create({ baseURL, withCredentials: true });
 
 api.interceptors.request.use(desktopHeaders);
+api.interceptors.request.use(workspaceHeader);
 refreshApi.interceptors.request.use(desktopHeaders);
 
 type QueueItem = {
@@ -75,6 +94,18 @@ api.interceptors.response.use(
     const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
 
     if (!originalRequest || !error.response) return Promise.reject(error);
+
+    // Team থেকে বাদ দেওয়া হয়েছে — নিজের workspace-এ ফিরে নতুন করে লোড
+    const code = (error.response.data as { error?: { code?: string } } | undefined)?.error?.code;
+    if (error.response.status === 403 && code === "NOT_A_MEMBER" && readStoredWorkspace()) {
+      try {
+        localStorage.removeItem(WORKSPACE_KEY);
+      } catch {
+        /* storage নেই */
+      }
+      window.location.assign("/dashboard/");
+      return Promise.reject(error);
+    }
     if (originalRequest.url?.includes("/auth/refresh")) return Promise.reject(error);
 
     // expired / missing access token → একবার refresh করে আবার চেষ্টা

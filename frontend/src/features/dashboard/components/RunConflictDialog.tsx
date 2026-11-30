@@ -29,7 +29,14 @@ export default function RunConflictDialog() {
           </span>
           <DialogTitle>Open on another computer</DialogTitle>
           <DialogDescription>
-            This profile was opened on <span className="font-medium text-foreground">{conflict?.deviceName}</span>
+            This profile was opened
+            {conflict?.userEmail ? (
+              <>
+                {" "}
+                by <span className="font-medium text-foreground">{conflict.userEmail}</span>
+              </>
+            ) : null}{" "}
+            on <span className="font-medium text-foreground">{conflict?.deviceName}</span>
             {since(conflict?.startedAt ?? "")}. Using it in two places at once can make sites see two locations for the
             same account.
           </DialogDescription>

@@ -3,6 +3,7 @@
 import Header from "@/features/dashboard/components/Header";
 import Sidebar from "@/features/dashboard/components/Sidebar";
 import RunConflictDialog from "@/features/dashboard/components/RunConflictDialog";
+import { useWorkspace } from "@/store/workspaceStore";
 import Logo from "@/components/brand/Logo";
 import { useAuth } from "@/provider/authProvider";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     // Server-এ পৌঁছানো না গেলে login-এ পাঠানো নয় — session হয়তো ঠিকই আছে
     if (!loading && !user && !unreachable) router.replace("/auth");
   }, [user, loading, unreachable, router]);
+
+  // কোন team-এ, কোন role — sidebar ও page-এর বোতাম এটা দেখে
+  const loadWorkspace = useWorkspace((s) => s.load);
+  useEffect(() => {
+    if (user) void loadWorkspace();
+  }, [user, loadWorkspace]);
 
   if (!loading && unreachable) {
     return (

@@ -38,6 +38,11 @@ export const logout = async () => {
     return data;
   } finally {
     await clearTokens();
+    try {
+      localStorage.removeItem("dicelogin.workspace");
+    } catch {
+      /* storage নেই */
+    }
   }
 };
 

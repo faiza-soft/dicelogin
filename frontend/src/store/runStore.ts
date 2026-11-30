@@ -6,7 +6,7 @@ import api from "@/lib/api";
 export type RunState = "idle" | "starting" | "running" | "stopping";
 
 /** অন্য PC-তে খোলা profile খুলতে গেলে — "Open anyway?" dialog */
-export type RunConflict = { id: string; deviceName: string; startedAt: string };
+export type RunConflict = { id: string; deviceName: string; userEmail?: string; startedAt: string };
 
 const desktop = () => (typeof window !== "undefined" ? window.dicelogin?.browser : undefined);
 
@@ -99,10 +99,14 @@ export const useRunStore = create<RunStore>((set, get) => {
             try {
               await api.post(`/profiles/${id}/lock`, { ...device, force: opts?.force === true });
             } catch (err) {
-              const e = err as AxiosError<{ error?: { code?: string; details?: { deviceName?: string; startedAt?: string } } }>;
+              const e = err as AxiosError<{
+                error?: { code?: string; details?: { deviceName?: string; userEmail?: string; startedAt?: string } };
+              }>;
               if (e.response?.status === 409 && e.response.data?.error?.code === "PROFILE_LOCKED") {
                 const d = e.response.data.error.details ?? {};
-                set({ conflict: { id, deviceName: d.deviceName ?? "another computer", startedAt: d.startedAt ?? "" } });
+                set({
+                  conflict: { id, deviceName: d.deviceName ?? "another computer", userEmail: d.userEmail, startedAt: d.startedAt ?? "" },
+                });
                 setState(id, "idle");
                 return;
               }

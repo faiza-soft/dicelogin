@@ -12,6 +12,7 @@ import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
 import GroupFormDialog from "@/features/groups/components/GroupFormDialog";
 import { deleteGroup, groupDot, listGroups, type ProfileGroup } from "@/services/group.service";
+import { useCan } from "@/store/workspaceStore";
 
 const errorMessage = (err: unknown, fallback: string) =>
   (err as AxiosError<{ message?: string }>).response?.data?.message || fallback;
@@ -26,6 +27,7 @@ export default function GroupsPage() {
   const [form, setForm] = useState<{ open: boolean; group: ProfileGroup | null }>({ open: false, group: null });
   const [pendingDelete, setPendingDelete] = useState<ProfileGroup | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const can = useCan();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -81,9 +83,11 @@ export default function GroupsPage() {
             <button onClick={load} disabled={loading} className={btn.icon} title="Refresh">
               <RefreshCw size={16} className={cn(loading && "animate-spin")} />
             </button>
-            <button onClick={() => setForm({ open: true, group: null })} className={btn.primary}>
-              <Plus size={16} /> New group
-            </button>
+            {can.manage && (
+              <button onClick={() => setForm({ open: true, group: null })} className={btn.primary}>
+                <Plus size={16} /> New group
+              </button>
+            )}
           </>
         }
       />
@@ -112,9 +116,11 @@ export default function GroupsPage() {
             title="No groups yet"
             description="Create a group for each client, shop or project, then move profiles into it."
             action={
-              <button onClick={() => setForm({ open: true, group: null })} className={btn.primary}>
-                <Plus size={16} /> Create a group
-              </button>
+              can.manage && (
+                <button onClick={() => setForm({ open: true, group: null })} className={btn.primary}>
+                  <Plus size={16} /> Create a group
+                </button>
+              )
             }
           />
         </div>
@@ -130,7 +136,7 @@ export default function GroupsPage() {
                   </p>
                   <p className="text-sm text-muted-foreground">{countLabel(g.profileCount)}</p>
                 </div>
-                <div className="flex gap-0.5 opacity-70 transition-opacity group-hover/card:opacity-100">
+                <div className={cn("flex gap-0.5 opacity-70 transition-opacity group-hover/card:opacity-100", !can.manage && "hidden")}>
                   <button
                     onClick={() => setForm({ open: true, group: g })}
                     className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"

@@ -5,10 +5,14 @@ import { usePathname } from "next/navigation";
 import { sidebarSections } from "@/constants/data";
 import Logo from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
+import { useCan, useWorkspace } from "@/store/workspaceStore";
+import WorkspaceSwitcher from "./WorkspaceSwitcher";
 
 export default function Sidebar() {
   // trailingSlash: true (static export) — "/dashboard/profiles/" → "/dashboard/profiles"
   const pathname = usePathname().replace(/\/+$/, "") || "/";
+  const can = useCan();
+  const invitations = useWorkspace((s) => s.ctx?.invitations.length ?? 0);
 
   return (
     <aside className="flex h-full w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
@@ -19,6 +23,8 @@ export default function Sidebar() {
         </Link>
       </div>
 
+      <WorkspaceSwitcher />
+
       {/* Navigation */}
       <nav className="custom-scrollbar flex-1 space-y-5 overflow-y-auto px-3 pb-3 pt-4">
         {sidebarSections.map((section) => (
@@ -27,7 +33,7 @@ export default function Sidebar() {
               {section.label}
             </p>
             <ul className="space-y-0.5">
-              {section.items.map((item) => {
+              {section.items.filter((item) => !item.need || can[item.need]).map((item) => {
                 const Icon = item.icon;
                 const active = item.exact ? pathname === item.path : pathname === item.path || pathname.startsWith(item.path + "/");
 
@@ -61,7 +67,15 @@ export default function Sidebar() {
                       )}
                     >
                       <Icon size={18} strokeWidth={1.75} />
-                      {item.label}
+                      <span className="flex-1">{item.label}</span>
+                      {item.id === "members" && invitations > 0 && (
+                        <span
+                          className="rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground"
+                          title={`${invitations} invitation${invitations === 1 ? "" : "s"}`}
+                        >
+                          {invitations}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );
