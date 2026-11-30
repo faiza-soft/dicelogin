@@ -76,7 +76,7 @@ Security: staff must use 2FA; every staff action goes to the admin log; staff ne
 
 Platform roles, `User.suspendedAt`, TOTP 2FA + backup codes, `Plan` / `Subscription` / `Invoice` / `Coupon` with limit checks, `Announcement`, `SupportTicket`, `AbuseReport`, `AdminAuditLog`, `AppRelease`; routes `/api/account/*`, `/api/admin/*`, public `/api/public/*` (plans, latest release, announcements). Desktop app: announcement banner, plan limits, minimum version.
 
-## Phases
+## Phases — all done (2026-11-30)
 
 1. Frontend project, design system, layouts, auth pages (cookie sign-in)
 2. Website — all public pages, docs and changelog
@@ -84,3 +84,5 @@ Platform roles, `User.suspendedAt`, TOTP 2FA + backup codes, `Plan` / `Subscript
 4. Super admin core — staff roles, required 2FA, dashboard, users, workspaces, staff, admin log
 5. Billing — plans, limits, subscriptions, invoices, coupons; portal billing; admin finance
 6. Support tickets, announcements, releases, abuse reports, system page
+
+Where to manage things now: plans and prices in **Admin → Plans**; payments in **Admin → Billing**; banners in **Admin → Announcements**; download link and minimum desktop version in **Admin → Releases**; maintenance mode in **Admin → System**.

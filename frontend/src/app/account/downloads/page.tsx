@@ -2,9 +2,10 @@ import Link from "next/link";
 import { Download, Monitor } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
-import { APP_VERSION, DOWNLOAD_URL } from "@/content/site";
+import { getLatestRelease } from "@/lib/release";
 
-export default function DownloadsPage() {
+export default async function DownloadsPage() {
+  const latest = await getLatestRelease();
   return (
     <div className="space-y-6">
       <PageHeader title="Downloads" description="Get the DiceLogin app for your computer." />
@@ -15,10 +16,10 @@ export default function DownloadsPage() {
           </span>
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-foreground">DiceLogin for Windows</p>
-            <p className="text-sm text-muted-foreground">Version {APP_VERSION} · Windows 10 / 11, 64-bit · updates itself</p>
+            <p className="text-sm text-muted-foreground">Version {latest.version} · Windows 10 / 11, 64-bit · updates itself</p>
           </div>
-          {DOWNLOAD_URL ? (
-            <a href={DOWNLOAD_URL} className="btn-primary">
+          {latest.downloadUrl ? (
+            <a href={latest.downloadUrl} className="btn-primary">
               <Download size={15} /> Download
             </a>
           ) : (

@@ -4,6 +4,7 @@ import Header from "@/features/dashboard/components/Header";
 import Sidebar from "@/features/dashboard/components/Sidebar";
 import RunConflictDialog from "@/features/dashboard/components/RunConflictDialog";
 import UpdateBanner from "@/features/update/UpdateBanner";
+import ServiceNotice from "@/features/update/ServiceNotice";
 import { useLocalApiBridge } from "@/features/localApi/useLocalApiBridge";
 import { useWorkspace } from "@/store/workspaceStore";
 import Logo from "@/components/brand/Logo";
@@ -61,6 +62,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Header />
         </Suspense>
         <UpdateBanner />
+        <ServiceNotice />
         <main className="custom-scrollbar min-h-0 flex-1 overflow-auto p-4">{children}</main>
       </div>
       <RunConflictDialog />

@@ -99,7 +99,7 @@ export default function LoginForm({ onForgot }: { onForgot?: () => void }) {
 
   if (ticket) {
     return (
-      <form onSubmit={submitCode} className="space-y-4" noValidate>
+      <form key="two-factor" onSubmit={submitCode} className="space-y-4" noValidate>
         <p className="text-sm text-muted-foreground">
           Enter the 6-digit code from your authenticator app, or one of your backup codes.
         </p>

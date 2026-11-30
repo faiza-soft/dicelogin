@@ -28,4 +28,4 @@ We may investigate reports of misuse. If we find a breach we may warn you, limit
 
 ## Report misuse
 
-Email support@dicelogin.com with the subject “Abuse report”.
+Use the [abuse report form](/report-abuse), or email support@dicelogin.com with the subject “Abuse report”.

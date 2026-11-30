@@ -56,6 +56,8 @@ model User {
   extensions     Extension[]
   subscription   Subscription?
   invoices       Invoice[]
+  tickets        SupportTicket[] @relation("TicketOwner")
+  assignedTickets SupportTicket[] @relation("TicketAssignee")
 }
 
 model Device {
@@ -452,4 +454,93 @@ model Coupon {
   active         Boolean   @default(true)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+}
+
+// ─── Support, announcements, releases, abuse, system ──────────
+
+model SupportTicket {
+  id            String          @id @default(cuid())
+  number        Int             @unique @default(autoincrement())
+  userId        String
+  user          User            @relation("TicketOwner", fields: [userId], references: [id], onDelete: Cascade)
+  subject       String
+  category      String          @default("other") // account | billing | technical | other
+  status        String          @default("open") // open (waiting for staff) | pending (waiting for customer) | closed
+  priority      String          @default("normal") // normal | high
+  assignedToId  String?
+  assignedTo    User?           @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  lastMessageAt DateTime        @default(now())
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  messages      TicketMessage[]
+
+  @@index([userId, lastMessageAt])
+  @@index([status, lastMessageAt])
+}
+
+model TicketMessage {
+  id          String        @id @default(cuid())
+  ticketId    String
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId    String?
+  authorEmail String
+  fromStaff   Boolean       @default(false)
+  /// staff-only note, never shown to the customer
+  internal    Boolean       @default(false)
+  body        String        @db.Text
+  createdAt   DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+model Announcement {
+  id          String    @id @default(cuid())
+  title       String
+  body        String    @db.Text
+  level       String    @default("info") // info | warning | critical
+  audience    String    @default("all") // all | desktop | web
+  startsAt    DateTime  @default(now())
+  endsAt      DateTime?
+  active      Boolean   @default(true)
+  createdBy   String    @default("")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([active, startsAt])
+}
+
+model AppRelease {
+  id          String   @id @default(cuid())
+  version     String   @unique // 0.2.0
+  notes       String   @default("") @db.Text
+  downloadUrl String   @default("")
+  publishedAt DateTime @default(now())
+  createdBy   String   @default("")
+  createdAt   DateTime @default(now())
+}
+
+model AbuseReport {
+  id            String    @id @default(cuid())
+  reporterEmail String
+  reporterId    String?
+  targetEmail   String?
+  targetUserId  String?
+  category      String    @default("other") // fraud | spam | account-takeover | other
+  details       String    @db.Text
+  status        String    @default("new") // new | investigating | resolved | dismissed
+  resolution    String    @default("")
+  handledBy     String    @default("")
+  ip            String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, createdAt])
+}
+
+/// Small key → JSON settings (maintenance mode, minimum desktop version)
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedBy String   @default("")
+  updatedAt DateTime @updatedAt
 }

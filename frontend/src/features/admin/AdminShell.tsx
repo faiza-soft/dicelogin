@@ -1,7 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, CreditCard, History, Layers, LayoutDashboard, ShieldAlert, UserCog, UserRound, Users } from "lucide-react";
+import {
+  Activity,
+  Building2,
+  CreditCard,
+  Flag,
+  History,
+  Layers,
+  LayoutDashboard,
+  LifeBuoy,
+  Megaphone,
+  Package,
+  ShieldAlert,
+  UserCog,
+  UserRound,
+  Users,
+} from "lucide-react";
 import AppShell, { type NavGroup, type NavItem } from "@/components/layout/AppShell";
 import { useAuth } from "@/provider/authProvider";
 import { canOpen, PLATFORM_ROLE_LABEL, type AdminSection } from "@/lib/roles";
@@ -11,8 +26,13 @@ const items: (NavItem & { section: AdminSection; group?: string })[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true, section: "dashboard" },
   { href: "/admin/users", label: "Users", icon: Users, section: "users", group: "Customers" },
   { href: "/admin/workspaces", label: "Workspaces", icon: Building2, section: "workspaces", group: "Customers" },
+  { href: "/admin/tickets", label: "Support tickets", icon: LifeBuoy, section: "tickets", group: "Customers" },
+  { href: "/admin/abuse", label: "Abuse reports", icon: Flag, section: "abuse", group: "Customers" },
   { href: "/admin/billing", label: "Billing", icon: CreditCard, section: "billing", group: "Money" },
   { href: "/admin/plans", label: "Plans", icon: Layers, section: "plans", group: "Money" },
+  { href: "/admin/announcements", label: "Announcements", icon: Megaphone, section: "announcements", group: "Product" },
+  { href: "/admin/releases", label: "Releases", icon: Package, section: "releases", group: "Product" },
+  { href: "/admin/system", label: "System", icon: Activity, section: "system", group: "DiceLogin" },
   { href: "/admin/staff", label: "Staff", icon: UserCog, section: "staff", group: "DiceLogin" },
   { href: "/admin/log", label: "Admin log", icon: History, section: "log", group: "DiceLogin" },
 ];

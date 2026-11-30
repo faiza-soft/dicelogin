@@ -8,6 +8,7 @@ import {
   KeyRound,
   LayoutDashboard,
   Layers,
+  LifeBuoy,
   MonitorSmartphone,
   Shield,
   Users,
@@ -17,6 +18,7 @@ import { useAuth } from "@/provider/authProvider";
 import { CAN_MANAGE_TEAM, isStaff } from "@/lib/roles";
 import { useWorkspace } from "./WorkspaceProvider";
 import WorkspaceSwitcher from "./WorkspaceSwitcher";
+import Announcements from "@/components/layout/Announcements";
 
 export default function AccountShell({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -44,6 +46,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
         { href: "/account/security", label: "Security", icon: KeyRound },
         { href: "/account/devices", label: "Devices", icon: MonitorSmartphone },
         { href: "/account/downloads", label: "Downloads", icon: Download },
+        { href: "/account/support", label: "Support", icon: LifeBuoy },
       ],
     },
   ];
@@ -61,7 +64,10 @@ export default function AccountShell({ children }: { children: React.ReactNode }
         )
       }
     >
-      {children}
+      <div className="space-y-4">
+        <Announcements />
+        {children}
+      </div>
     </AppShell>
   );
 }

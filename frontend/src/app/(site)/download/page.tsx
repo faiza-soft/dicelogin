@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, Monitor, RefreshCw, ShieldCheck } from "lucide-react";
 import { PageHero } from "@/components/site/Section";
-import { APP_VERSION, DOWNLOAD_URL } from "@/content/site";
+import { getLatestRelease } from "@/lib/release";
 
 export const metadata: Metadata = {
   title: "Download",
@@ -17,19 +17,22 @@ const requirements = [
   ["Internet", "Needed to sign in and sync profiles"],
 ];
 
-export default function DownloadPage() {
+export const revalidate = 300;
+
+export default async function DownloadPage() {
+  const latest = await getLatestRelease();
   return (
     <>
       <PageHero eyebrow="Download" title="DiceLogin for Windows" text="Install the app, sign in with your DiceLogin account and create your first profile.">
         <div className="flex flex-col items-center gap-3">
-          {DOWNLOAD_URL ? (
-            <a href={DOWNLOAD_URL} className="btn-primary btn-lg">
+          {latest.downloadUrl ? (
+            <a href={latest.downloadUrl} className="btn-primary btn-lg">
               <Download size={18} /> Download for Windows
             </a>
           ) : (
             <span className="btn-secondary btn-lg pointer-events-none opacity-70">Download available soon</span>
           )}
-          <span className="text-xs text-muted-foreground">Version {APP_VERSION} · Windows 10 / 11 (64-bit)</span>
+          <span className="text-xs text-muted-foreground">Version {latest.version} · Windows 10 / 11 (64-bit)</span>
         </div>
       </PageHero>
 

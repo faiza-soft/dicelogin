@@ -6,6 +6,9 @@ import authRoutes from "./modules/auth/auth.routes.js";
 import accountRoutes from "./modules/account/account.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
 import { adminBillingRouter, billingRouter, publicRouter } from "./modules/billing/billing.routes.js";
+import { adminTicketsRouter, supportRouter } from "./modules/support/support.routes.js";
+import { adminSystemRouter, announcementsRouter, systemPublicRouter } from "./modules/system/system.routes.js";
+import { maintenanceGate } from "./modules/system/settings.js";
 import  profileRoutes from "./modules/profile/profile.routes.js";
 import { globalLimiter } from "./middlewares/rateLimiter.js";
 import { errorHandler } from "./shared/errors/errorHandler.js";
@@ -43,10 +46,16 @@ app.use(globalLimiter);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/account", accountRoutes);
-app.use("/api/public", publicRouter);
+app.use("/api/public", publicRouter, systemPublicRouter);
+app.use("/api/announcements", announcementsRouter);
+app.use("/api/support", supportRouter);
 app.use("/api/billing", billingRouter);
 app.use("/api/admin/billing", adminBillingRouter);
+app.use("/api/admin/tickets", adminTicketsRouter);
+app.use("/api/admin/system", adminSystemRouter);
 app.use("/api/admin", adminRoutes);
+// Maintenance mode stops the customer features below (sign-in, account, support and admin keep working)
+app.use(["/api/proxy", "/api/proxies", "/api/groups", "/api/team", "/api/audit", "/api/extensions", "/api/profiles"], maintenanceGate);
 app.use("/api/proxy", proxyRoutes);
 app.use("/api/proxies", savedProxyRoutes);
 app.use("/api/groups", groupRoutes);

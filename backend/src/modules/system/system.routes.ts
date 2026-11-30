@@ -1,0 +1,323 @@
+import os from "os";
+import { Router, type Router as ExpressRouter, Request } from "express";
+import { z } from "zod";
+import rateLimit from "express-rate-limit";
+import prisma from "../../database/prisma.js";
+import { isAuth } from "../../middlewares/isAuth.js";
+import { allow, requireStaff } from "../../middlewares/staff.js";
+import { validateBody } from "../../middlewares/validate.js";
+import AppError from "../../shared/errors/AppError.js";
+import { asyncHandler } from "../../shared/utils/asyncHandler.js";
+import { readAccessToken } from "../../shared/utils/authTransport.js";
+import { verifyAccessToken } from "../../shared/utils/jwt.js";
+import { adminAudit } from "../admin/adminAudit.js";
+import { compareVersions, getSetting, setSetting } from "./settings.js";
+
+// Announcements, desktop releases, abuse reports and system health.
+
+const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+const pid = (req: Request) => String(req.params.id);
+const VERSION_RE = /^\d+\.\d+\.\d+$/;
+
+/** Live announcements for a surface (desktop app or website) */
+const liveAnnouncements = (audience: "desktop" | "web") => {
+  const now = new Date();
+  return prisma.announcement.findMany({
+    where: {
+      active: true,
+      startsAt: { lte: now },
+      OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+      audience: { in: ["all", audience] },
+    },
+    select: { id: true, title: true, body: true, level: true, startsAt: true },
+    orderBy: { startsAt: "desc" },
+    take: 5,
+  });
+};
+
+const latestRelease = () =>
+  prisma.appRelease.findFirst({
+    where: { publishedAt: { lte: new Date() } },
+    orderBy: { publishedAt: "desc" },
+    select: { version: true, notes: true, downloadUrl: true, publishedAt: true },
+  });
+
+// ─── Public — mounted on /api/public ─────────────────────────
+export const systemPublicRouter: ExpressRouter = Router();
+
+systemPublicRouter.get(
+  "/status",
+  asyncHandler(async (req, res) => {
+    const audience = req.query.audience === "desktop" ? "desktop" : "web";
+    const [maintenance, minimumDesktopVersion, latest, announcements] = await Promise.all([
+      getSetting("maintenance"),
+      getSetting("minimumDesktopVersion"),
+      latestRelease(),
+      liveAnnouncements(audience),
+    ]);
+    const version = str(req.query.version, 20);
+    res.set("Cache-Control", "public, max-age=60");
+    res.json({
+      success: true,
+      maintenance,
+      minimumDesktopVersion,
+      latest,
+      announcements,
+      // desktop sends its version: must it update before it can be used?
+      ...(version ? { updateRequired: compareVersions(version, minimumDesktopVersion) < 0 } : {}),
+    });
+  }),
+);
+
+const reportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === "test",
+  message: { success: false, message: "Too many reports. Please try again later." },
+});
+
+const reportSchema = z.object({
+  reporterEmail: z.string().trim().email("Enter your email").max(254),
+  targetEmail: z.string().trim().email().max(254).optional().or(z.literal("")),
+  category: z.enum(["fraud", "spam", "account-takeover", "other"]).default("other"),
+  details: z.string().trim().min(20, "Tell us a bit more (at least 20 characters)").max(5000),
+});
+
+systemPublicRouter.post(
+  "/abuse",
+  reportLimiter,
+  validateBody(reportSchema),
+  asyncHandler(async (req, res) => {
+    // signed in? remember who reported (optional)
+    let reporterId: string | null = null;
+    const token = readAccessToken(req);
+    if (token) {
+      try {
+        reporterId = verifyAccessToken(token).id;
+      } catch {
+        /* not signed in */
+      }
+    }
+    const target = req.body.targetEmail
+      ? await prisma.user.findFirst({ where: { email: { equals: req.body.targetEmail, mode: "insensitive" } }, select: { id: true } })
+      : null;
+    await prisma.abuseReport.create({
+      data: {
+        reporterEmail: req.body.reporterEmail,
+        reporterId,
+        targetEmail: req.body.targetEmail || null,
+        targetUserId: target?.id ?? null,
+        category: req.body.category,
+        details: req.body.details,
+        ip: (req.ip ?? "").slice(0, 64) || null,
+      },
+    });
+    res.status(201).json({ success: true, message: "Thank you. We review every report." });
+  }),
+);
+
+// ─── Signed-in banners — /api/announcements ──────────────────
+export const announcementsRouter: ExpressRouter = Router();
+announcementsRouter.get(
+  "/",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, announcements: await liveAnnouncements(req.query.audience === "desktop" ? "desktop" : "web") });
+  }),
+);
+
+// ─── Staff — /api/admin/system ───────────────────────────────
+export const adminSystemRouter: ExpressRouter = Router();
+adminSystemRouter.use(isAuth, requireStaff);
+
+const ADMINS = allow("SUPER_ADMIN", "ADMIN");
+
+// Announcements
+const announcementSchema = z.object({
+  title: z.string().trim().min(3).max(120),
+  body: z.string().trim().min(3).max(2000),
+  level: z.enum(["info", "warning", "critical"]).default("info"),
+  audience: z.enum(["all", "desktop", "web"]).default("all"),
+  startsAt: z.coerce.date().optional(),
+  endsAt: z.coerce.date().nullable().optional(),
+  active: z.boolean().default(true),
+});
+
+adminSystemRouter.get(
+  "/announcements",
+  ADMINS,
+  asyncHandler(async (_req, res) => {
+    res.json({ success: true, announcements: await prisma.announcement.findMany({ orderBy: { createdAt: "desc" }, take: 200 }) });
+  }),
+);
+adminSystemRouter.post(
+  "/announcements",
+  ADMINS,
+  validateBody(announcementSchema),
+  asyncHandler(async (req, res) => {
+    const a = await prisma.announcement.create({ data: { ...req.body, createdBy: req.user!.email } });
+    await adminAudit(req, "announcement.create", { type: "system", id: a.id, label: a.title }, { audience: a.audience, level: a.level });
+    res.status(201).json({ success: true, announcement: a });
+  }),
+);
+adminSystemRouter.patch(
+  "/announcements/:id",
+  ADMINS,
+  validateBody(announcementSchema.partial()),
+  asyncHandler(async (req, res) => {
+    const a = await prisma.announcement.update({ where: { id: pid(req) }, data: req.body });
+    await adminAudit(req, "announcement.update", { type: "system", id: a.id, label: a.title }, { active: a.active });
+    res.json({ success: true, announcement: a });
+  }),
+);
+adminSystemRouter.delete(
+  "/announcements/:id",
+  ADMINS,
+  asyncHandler(async (req, res) => {
+    const a = await prisma.announcement.delete({ where: { id: pid(req) } });
+    await adminAudit(req, "announcement.delete", { type: "system", id: a.id, label: a.title });
+    res.json({ success: true });
+  }),
+);
+
+// Releases and the minimum desktop version
+const releaseSchema = z.object({
+  version: z.string().trim().regex(VERSION_RE, "Use a version like 1.2.0"),
+  notes: z.string().trim().max(5000).default(""),
+  downloadUrl: z.string().trim().url("Enter the installer's https link").max(500).or(z.literal("")).default(""),
+});
+
+adminSystemRouter.get(
+  "/releases",
+  ADMINS,
+  asyncHandler(async (_req, res) => {
+    const [releases, minimumDesktopVersion] = await Promise.all([
+      prisma.appRelease.findMany({ orderBy: { publishedAt: "desc" }, take: 100 }),
+      getSetting("minimumDesktopVersion"),
+    ]);
+    res.json({ success: true, releases, minimumDesktopVersion });
+  }),
+);
+adminSystemRouter.post(
+  "/releases",
+  ADMINS,
+  validateBody(releaseSchema),
+  asyncHandler(async (req, res) => {
+    const exists = await prisma.appRelease.findUnique({ where: { version: req.body.version } });
+    if (exists) throw new AppError("That version is already listed.", 409, "RELEASE_EXISTS");
+    const r = await prisma.appRelease.create({ data: { ...req.body, createdBy: req.user!.email } });
+    await adminAudit(req, "release.create", { type: "system", id: r.id, label: r.version });
+    res.status(201).json({ success: true, release: r });
+  }),
+);
+adminSystemRouter.delete(
+  "/releases/:id",
+  ADMINS,
+  asyncHandler(async (req, res) => {
+    const r = await prisma.appRelease.delete({ where: { id: pid(req) } });
+    await adminAudit(req, "release.delete", { type: "system", id: r.id, label: r.version });
+    res.json({ success: true });
+  }),
+);
+adminSystemRouter.put(
+  "/minimum-version",
+  ADMINS,
+  validateBody(z.object({ version: z.string().trim().regex(VERSION_RE, "Use a version like 1.2.0") })),
+  asyncHandler(async (req, res) => {
+    const latest = await latestRelease();
+    if (latest && compareVersions(req.body.version, latest.version) > 0) {
+      throw new AppError("The minimum can't be newer than the latest release.", 400, "VERSION_TOO_NEW");
+    }
+    const from = await getSetting("minimumDesktopVersion");
+    await setSetting("minimumDesktopVersion", req.body.version, req.user!.email);
+    await adminAudit(req, "release.minimum", { type: "system", label: req.body.version }, { from, to: req.body.version });
+    res.json({ success: true });
+  }),
+);
+
+// Abuse reports
+adminSystemRouter.get(
+  "/abuse",
+  allow("SUPER_ADMIN", "ADMIN", "SUPPORT"),
+  asyncHandler(async (req, res) => {
+    const status = str(req.query.status, 20);
+    const rows = await prisma.abuseReport.findMany({
+      where: status ? { status } : {},
+      orderBy: { createdAt: "desc" },
+      take: 51,
+      ...(str(req.query.cursor, 40) ? { cursor: { id: str(req.query.cursor, 40)! }, skip: 1 } : {}),
+    });
+    const hasMore = rows.length > 50;
+    const items = hasMore ? rows.slice(0, 50) : rows;
+    res.json({ success: true, items, nextCursor: hasMore ? items[items.length - 1].id : null });
+  }),
+);
+adminSystemRouter.patch(
+  "/abuse/:id",
+  allow("SUPER_ADMIN", "ADMIN", "SUPPORT"),
+  validateBody(z.object({ status: z.enum(["new", "investigating", "resolved", "dismissed"]), resolution: z.string().trim().max(2000).default("") })),
+  asyncHandler(async (req, res) => {
+    const r = await prisma.abuseReport.update({
+      where: { id: pid(req) },
+      data: { status: req.body.status, resolution: req.body.resolution, handledBy: req.user!.email },
+    });
+    await adminAudit(req, "abuse.update", { type: "user", id: r.targetUserId, label: r.targetEmail ?? r.reporterEmail }, {
+      status: r.status,
+    });
+    res.json({ success: true, report: r });
+  }),
+);
+
+// Health and maintenance
+const startedAt = Date.now();
+
+adminSystemRouter.get(
+  "/health",
+  ADMINS,
+  asyncHandler(async (_req, res) => {
+    const t = Date.now();
+    let dbMs: number | null = null;
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      dbMs = Date.now() - t;
+    } catch {
+      dbMs = null;
+    }
+    const [maintenance, openTickets, newReports, openInvoices] = await Promise.all([
+      getSetting("maintenance"),
+      prisma.supportTicket.count({ where: { status: "open" } }),
+      prisma.abuseReport.count({ where: { status: "new" } }),
+      prisma.invoice.count({ where: { status: "open" } }),
+    ]);
+    res.json({
+      success: true,
+      database: { ok: dbMs !== null, ms: dbMs },
+      server: {
+        uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
+        node: process.version,
+        memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
+        load: os.loadavg()[0],
+        env: process.env.NODE_ENV ?? "development",
+      },
+      email: { configured: !!(process.env.EMAIL_USER && process.env.EMAIL_PASS) },
+      encryption: { configured: !!process.env.DATA_ENCRYPTION_KEY },
+      billingInstructions: !!process.env.BILLING_INSTRUCTIONS?.trim(),
+      maintenance,
+      queues: { openTickets, newReports, openInvoices },
+    });
+  }),
+);
+
+adminSystemRouter.put(
+  "/maintenance",
+  allow("SUPER_ADMIN"),
+  validateBody(z.object({ enabled: z.boolean(), message: z.string().trim().max(300).default("") })),
+  asyncHandler(async (req, res) => {
+    await setSetting("maintenance", { enabled: req.body.enabled, message: req.body.message }, req.user!.email);
+    await adminAudit(req, req.body.enabled ? "maintenance.on" : "maintenance.off", { type: "system", label: "Maintenance mode" }, {
+      message: req.body.message,
+    });
+    res.json({ success: true });
+  }),
+);

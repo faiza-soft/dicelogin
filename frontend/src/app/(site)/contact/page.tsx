@@ -30,8 +30,11 @@ export default function ContactPage() {
       </section>
       <section className="site-container pb-20">
         <p className="rounded-lg border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
-          To report misuse of DiceLogin, email {CONTACT_EMAIL} with the subject “Abuse report”. Include what happened and
-          any links or account details you have.
+          Seen DiceLogin used for fraud, spam or to harm someone?{" "}
+          <Link href="/report-abuse" className="font-medium text-primary hover:underline">
+            Report abuse
+          </Link>
+          .
         </p>
       </section>
     </>

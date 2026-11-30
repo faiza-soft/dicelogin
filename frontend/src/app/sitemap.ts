@@ -5,7 +5,7 @@ import { SITE_URL } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const url = (p: string) => `${SITE_URL}${p}`;
-  const pages = ["/", "/features", "/use-cases", "/pricing", "/download", "/docs", "/blog", "/changelog", "/about", "/contact", "/signup"];
+  const pages = ["/", "/features", "/use-cases", "/pricing", "/download", "/docs", "/blog", "/changelog", "/about", "/contact", "/report-abuse", "/signup"];
   return [
     ...pages.map((p) => ({ url: url(p) })),
     ...FEATURES.map((f) => ({ url: url(`/features/${f.slug}`) })),
