@@ -27,9 +27,31 @@ const safeEqual = (a: string, b: string) => {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
 
+// ─── Signed-in devices ───────────────────────────────────────
+// প্রতিটা login = একটা Device (PC-র নাম / browser, IP, শেষ কবে)। Token-এ deviceId থাকে —
+// Device বাতিল হলে সেই login সাথে সাথে বন্ধ (isAuth প্রতিটা request-এ দেখে)।
+
+export type ClientInfo = { name: string; client: "desktop" | "web"; ip?: string | null };
+
+const createDevice = (userId: string, info: ClientInfo) =>
+  prisma.device.create({
+    data: { userId, name: info.name.slice(0, 80) || "Unknown device", client: info.client, lastIp: info.ip?.slice(0, 64) ?? null },
+  });
+
+/** Token-এর device এখনো চালু? (পুরনো token-এ deviceId নেই — সেগুলো চলে) */
+export const assertDeviceActive = async (userId: string, deviceId: string | undefined) => {
+  if (!deviceId) return;
+  const device = await prisma.device.findFirst({ where: { id: deviceId, userId }, select: { revokedAt: true } });
+  if (!device || device.revokedAt) throw new AppError("You were signed out on this device.", 401, "DEVICE_SIGNED_OUT");
+};
+
 /** নতুন access + refresh token তৈরি; refresh-এর শুধু hash DB-তে যায় */
-const issueTokens = async (user: { id: string; role: string }, familyId: string = crypto.randomUUID()) => {
-  const payload = { id: user.id, role: user.role };
+const issueTokens = async (
+  user: { id: string; role: string },
+  familyId: string = crypto.randomUUID(),
+  deviceId?: string | null,
+) => {
+  const payload = { id: user.id, role: user.role, ...(deviceId ? { deviceId } : {}) };
   const accessToken = signAccessToken(payload);
   // jti — একই সেকেন্ডে দুটো token-এর hash যেন আলাদা হয়
   const refreshToken = signRefreshToken({ ...payload, jti: crypto.randomUUID() } as typeof payload);
@@ -39,6 +61,7 @@ const issueTokens = async (user: { id: string; role: string }, familyId: string 
       tokenHash: sha256(refreshToken),
       familyId,
       userId: user.id,
+      deviceId: deviceId ?? null,
       expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
     },
   });
@@ -119,14 +142,15 @@ const assertPassword = (password: unknown) => {
 const OTP_CLEARED = { otp: null, otpPurpose: null, otpExpiresAt: null, otpAttempts: 0, otpLockedUntil: null };
 
 // 🟢 VERIFY + SIGNUP
-export const verifySignupService = async (email: string, otp: string, password: string) => {
+export const verifySignupService = async (email: string, otp: string, password: string, info: ClientInfo) => {
   assertPassword(password);
   const user = await consumeOtp(email, otp, "signup");
   const updated = await prisma.user.update({
     where: { id: user.id },
     data: { password: await bcrypt.hash(password, 10), isVerified: true, ...OTP_CLEARED },
   });
-  return issueTokens(updated);
+  const device = await createDevice(updated.id, info);
+  return issueTokens(updated, undefined, device.id);
 };
 
 // 🔑 FORGOT PASSWORD — account না থাকলেও একই উত্তর (কোন email-এ account আছে ফাঁস হয় না)
@@ -162,11 +186,12 @@ export const resetPasswordService = async (email: string, otp: string, password:
       data: { password: await bcrypt.hash(password, 10), ...OTP_CLEARED },
     }),
     prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } }),
+    prisma.device.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } }),
   ]);
 };
 
 // 🔐 LOGIN
-export const loginService = async (email: string, password: string) => {
+export const loginService = async (email: string, password: string, info: ClientInfo) => {
   if (typeof email !== "string" || typeof password !== "string") {
     throw new AppError("Invalid email or password", 401, "INVALID_CREDENTIALS");
   }
@@ -178,11 +203,12 @@ export const loginService = async (email: string, password: string) => {
     throw new AppError("Invalid email or password", 401, "INVALID_CREDENTIALS");
   }
 
-  return issueTokens(user);
+  const device = await createDevice(user.id, info);
+  return issueTokens(user, undefined, device.id);
 };
 
 // 🔄 REFRESH (rotation + reuse detection)
-export const refreshService = async (oldToken: string) => {
+export const refreshService = async (oldToken: string, ip?: string | null) => {
   try {
     verifyRefreshToken(oldToken);
   } catch {
@@ -209,10 +235,20 @@ export const refreshService = async (oldToken: string) => {
   const user = await prisma.user.findUnique({ where: { id: tokenDoc.userId }, select: { id: true, role: true } });
   if (!user) throw new AppError("User not found", 401, "INVALID_REFRESH");
 
+  // অন্য device থেকে sign out করানো হয়েছে
+  if (tokenDoc.deviceId) {
+    const device = await prisma.device.findUnique({ where: { id: tokenDoc.deviceId }, select: { revokedAt: true } });
+    if (!device || device.revokedAt) throw new AppError("You were signed out on this device.", 401, "DEVICE_SIGNED_OUT");
+    await prisma.device.update({
+      where: { id: tokenDoc.deviceId },
+      data: { lastSeenAt: new Date(), ...(ip ? { lastIp: ip.slice(0, 64) } : {}) },
+    });
+  }
+
   await prisma.refreshToken.update({ where: { id: tokenDoc.id }, data: { revokedAt: new Date() } });
 
   // role DB থেকে নেওয়া — পুরনো token-এর role কপি হয় না
-  const { accessToken, refreshToken } = await issueTokens(user, tokenDoc.familyId);
+  const { accessToken, refreshToken } = await issueTokens(user, tokenDoc.familyId, tokenDoc.deviceId);
   return { access: accessToken, refresh: refreshToken };
 };
 
@@ -232,6 +268,7 @@ export const meService = async (accessToken: string) => {
   });
 
   if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
+  await assertDeviceActive(user.id, decoded.deviceId);
 
   return user;
 };
@@ -240,8 +277,59 @@ export const meService = async (accessToken: string) => {
 export const logoutService = async (token: string | undefined) => {
   // token না থাকলে কিছুই করবে না (undefined filter দিলে Prisma সব row ধরত)
   if (typeof token !== "string" || !token) return;
+  const doc = await prisma.refreshToken.findUnique({ where: { tokenHash: sha256(token) }, select: { deviceId: true } });
   await prisma.refreshToken.updateMany({
     where: { tokenHash: sha256(token), revokedAt: null },
     data: { revokedAt: new Date() },
   });
+  if (doc?.deviceId) await signOutDevices(undefined, [doc.deviceId]);
+};
+
+// ─── Device list (Settings) ──────────────────────────────────
+
+/** Device বাতিল + তার সব refresh token */
+const signOutDevices = async (userId: string | undefined, ids: string[]) => {
+  if (!ids.length) return 0;
+  const now = new Date();
+  const where = { id: { in: ids }, revokedAt: null, ...(userId ? { userId } : {}) };
+  const devices = await prisma.device.findMany({ where, select: { id: true } });
+  const deviceIds = devices.map((d) => d.id);
+  if (!deviceIds.length) return 0;
+  await prisma.$transaction([
+    prisma.device.updateMany({ where: { id: { in: deviceIds } }, data: { revokedAt: now } }),
+    prisma.refreshToken.updateMany({ where: { deviceId: { in: deviceIds }, revokedAt: null }, data: { revokedAt: now } }),
+  ]);
+  return deviceIds.length;
+};
+
+/** চালু login-গুলো (৩০ দিনের মধ্যে ব্যবহার হয়েছে, বাতিল নয়) */
+export const listDevicesService = async (userId: string, currentDeviceId?: string) => {
+  const since = new Date(Date.now() - REFRESH_TTL_MS);
+  const rows = await prisma.device.findMany({
+    where: { userId, revokedAt: null, lastSeenAt: { gte: since } },
+    select: { id: true, name: true, client: true, lastSeenAt: true, lastIp: true, createdAt: true },
+    orderBy: { lastSeenAt: "desc" },
+    take: 100,
+  });
+  return rows.map((d) => ({ ...d, current: d.id === currentDeviceId }));
+};
+
+export const signOutDeviceService = async (userId: string, id: string) => {
+  const count = await signOutDevices(userId, [id]);
+  if (!count) throw new AppError("Device not found", 404, "DEVICE_NOT_FOUND");
+  return { signedOut: count };
+};
+
+export const signOutOtherDevicesService = async (userId: string, currentDeviceId?: string) => {
+  const others = await prisma.device.findMany({
+    where: { userId, revokedAt: null, ...(currentDeviceId ? { id: { not: currentDeviceId } } : {}) },
+    select: { id: true },
+  });
+  const signedOut = await signOutDevices(userId, others.map((d) => d.id));
+  // Device list-এর আগের login (token-এ device নেই) — সেগুলোও বন্ধ
+  const legacy = await prisma.refreshToken.updateMany({
+    where: { userId, deviceId: null, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  return { signedOut: signedOut + (legacy.count ? 1 : 0) };
 };

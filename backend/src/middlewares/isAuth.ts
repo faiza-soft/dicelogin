@@ -6,6 +6,7 @@ import { readAccessToken } from "../shared/utils/authTransport.js";
 
 interface JwtPayloadWithId extends jwt.JwtPayload {
   id: string;
+  deviceId?: string;
 }
 
 export const isAuth = async (
@@ -44,7 +45,19 @@ export const isAuth = async (
       );
     }
 
+    // অন্য device থেকে sign out করানো হলে সাথে সাথে বন্ধ
+    if (decoded.deviceId) {
+      const device = await prisma.device.findFirst({
+        where: { id: decoded.deviceId, userId: user.id },
+        select: { revokedAt: true },
+      });
+      if (!device || device.revokedAt) {
+        return next(new AppError("You were signed out on this device.", 401, "DEVICE_SIGNED_OUT"));
+      }
+    }
+
     req.user = user;
+    req.sessionDeviceId = decoded.deviceId;
 
     next();
   } catch (error) {
