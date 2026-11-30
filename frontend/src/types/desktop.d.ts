@@ -33,6 +33,8 @@ interface DiceLoginAppInfo {
 
 interface DiceLoginAppApi {
   info: () => Promise<DiceLoginAppInfo | null>;
+  /** এই PC-র id ও নাম (profile lock) */
+  device: () => Promise<{ id: string; name: string } | null>;
   chooseChrome: () => Promise<DiceLoginAppInfo | null>;
   resetChrome: () => Promise<DiceLoginAppInfo | null>;
   chooseFirefox: () => Promise<DiceLoginAppInfo | null>;

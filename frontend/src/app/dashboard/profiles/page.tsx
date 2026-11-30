@@ -53,6 +53,8 @@ type Profile = {
   groupId: string | null;
   group: { id: string; name: string; color: string } | null;
   tags: string[];
+  /** অন্য (বা এই) PC-তে খোলা — backend-এর চালু lock */
+  lock: { deviceId: string; deviceName: string; startedAt: string } | null;
 };
 
 
@@ -107,6 +109,11 @@ function ProfilesPage() {
   const [tagFilter, setTagFilter] = useState("all");
   const [groups, setGroups] = useState<ProfileGroup[]>([]);
   const [organizeIds, setOrganizeIds] = useState<string[] | null>(null);
+  const [myDeviceId, setMyDeviceId] = useState<string | null>(null);
+
+  useEffect(() => {
+    void window.dicelogin?.app?.device?.().then((d) => setMyDeviceId(d?.id ?? null));
+  }, []);
   const [statusFilter, setStatusFilter] = useState<"all" | "running">("all");
   const [page, setPage] = useState(1);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -540,6 +547,15 @@ function ProfilesPage() {
                           {state === "running" && (
                             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
                               <span className="size-1.5 rounded-full bg-success" /> Running
+                            </span>
+                          )}
+                          {state === "idle" && p.lock && p.lock.deviceId !== myDeviceId && (
+                            <span
+                              className="inline-flex max-w-36 items-center gap-1.5 text-xs font-medium text-warning"
+                              title={`Opened on ${p.lock.deviceName} at ${new Date(p.lock.startedAt).toLocaleString()}`}
+                            >
+                              <span className="size-1.5 shrink-0 rounded-full bg-warning" />
+                              <span className="truncate">Open on {p.lock.deviceName}</span>
                             </span>
                           )}
                           <RunButton

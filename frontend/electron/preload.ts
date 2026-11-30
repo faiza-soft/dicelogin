@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld("dicelogin", {
   // Settings page — app info, Chrome বাছাই, profile data folder
   app: {
     info: () => ipcRenderer.invoke("app:info"),
+    device: () => ipcRenderer.invoke("app:device"),
     chooseChrome: () => ipcRenderer.invoke("app:choose-chrome"),
     resetChrome: () => ipcRenderer.invoke("app:reset-chrome"),
     chooseFirefox: () => ipcRenderer.invoke("app:choose-firefox"),

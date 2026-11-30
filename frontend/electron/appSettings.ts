@@ -1,11 +1,13 @@
 // Desktop-only settings (userData/settings.json): Chrome / Firefox path override।
 // Settings page এখান থেকে app info নেয়, Chrome বাছে, profile data folder খোলে।
 import { app, dialog, ipcMain, shell, BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import crypto from "crypto";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { isTrustedSender } from "./origins";
 
-type Settings = { chromePath?: string; firefoxPath?: string };
+type Settings = { chromePath?: string; firefoxPath?: string; deviceId?: string };
 
 const file = () => path.join(app.getPath("userData"), "settings.json");
 
@@ -20,6 +22,17 @@ export const readSettings = (): Settings => {
 const writeSettings = (s: Settings) => fs.writeFileSync(file(), JSON.stringify(s, null, 2), "utf-8");
 
 export const profilesRoot = () => path.join(app.getPath("userData"), "profiles");
+
+/** এই PC-র স্থায়ী id (প্রথমবার তৈরি) ও নাম — কোন profile কোন PC-তে খোলা তা জানাতে */
+export const device = () => {
+  const s = readSettings();
+  let id = s.deviceId;
+  if (!id || !/^[a-zA-Z0-9-]{8,64}$/.test(id)) {
+    id = crypto.randomUUID();
+    writeSettings({ ...s, deviceId: id });
+  }
+  return { id, name: os.hostname().slice(0, 80) || "This computer" };
+};
 
 /** Chrome খোঁজা: settings → CHROMIUM_PATH → Windows-এর সাধারণ জায়গা */
 export const findChrome = (): string | null => {
@@ -86,6 +99,7 @@ const guard =
 
 export function registerSettingsIpc() {
   ipcMain.handle("app:info", guard(() => info()));
+  ipcMain.handle("app:device", guard(() => device()));
 
   ipcMain.handle("app:choose-chrome", guard((event) => chooseExe(event, "chromePath", "chrome.exe", "Chrome")));
   ipcMain.handle("app:reset-chrome", guard(() => resetExe("chromePath")));

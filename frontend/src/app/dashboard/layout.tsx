@@ -2,6 +2,7 @@
 
 import Header from "@/features/dashboard/components/Header";
 import Sidebar from "@/features/dashboard/components/Sidebar";
+import RunConflictDialog from "@/features/dashboard/components/RunConflictDialog";
 import Logo from "@/components/brand/Logo";
 import { useAuth } from "@/provider/authProvider";
 import { useRouter } from "next/navigation";
@@ -50,6 +51,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </Suspense>
         <main className="custom-scrollbar min-h-0 flex-1 overflow-auto p-4">{children}</main>
       </div>
+      <RunConflictDialog />
     </div>
   );
 }

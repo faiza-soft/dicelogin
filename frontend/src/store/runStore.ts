@@ -5,46 +5,119 @@ import api from "@/lib/api";
 
 export type RunState = "idle" | "starting" | "running" | "stopping";
 
+/** অন্য PC-তে খোলা profile খুলতে গেলে — "Open anyway?" dialog */
+export type RunConflict = { id: string; deviceName: string; startedAt: string };
+
 const desktop = () => (typeof window !== "undefined" ? window.dicelogin?.browser : undefined);
 
 type RunStore = {
   run: Record<string, RunState>;
-  open: (id: string) => Promise<void>;
+  conflict: RunConflict | null;
+  open: (id: string, opts?: { force?: boolean }) => Promise<void>;
   stop: (id: string) => Promise<void>;
+  clearConflict: () => void;
 };
 
 const message = (err: unknown, fallback: string) =>
   (err as AxiosError<{ message?: string }>).response?.data?.message || fallback;
 
+const HEARTBEAT_MS = 30_000;
+
+// এই PC-র id ও নাম — Electron থেকে একবার
+let deviceInfo: Promise<{ deviceId: string; deviceName: string } | null> | null = null;
+const getDevice = () => {
+  deviceInfo ??= (async () => {
+    const d = await window.dicelogin?.app?.device?.();
+    return d ? { deviceId: d.id, deviceName: d.name } : null;
+  })();
+  return deviceInfo;
+};
+
+const unlock = async (id: string) => {
+  const device = await getDevice();
+  if (device) await api.post(`/profiles/${id}/unlock`, device).catch(() => undefined);
+};
+
 /**
  * কোন profile-এর browser চলছে — Profiles ও Overview দুটোই এটা ব্যবহার করে।
  * Desktop app: browser এই PC-তে চলে (Electron launcher); state Electron থেকে আসে, তাই
- * user নিজে Chrome বন্ধ করলেও এখানে আপডেট হয়। সাধারণ browser-এ: পুরনো server launcher।
+ * user নিজে browser বন্ধ করলেও এখানে আপডেট হয়। খোলার আগে backend-এ lock নেয় (অন্য PC-তে
+ * খোলা থাকলে জানায়), খোলা থাকলে heartbeat পাঠায়, বন্ধ হলে ছাড়ে।
+ * সাধারণ browser-এ: পুরনো server launcher।
  */
-export const useRunStore = create<RunStore>((set) => {
+export const useRunStore = create<RunStore>((set, get) => {
   const setState = (id: string, state: RunState) => set((s) => ({ run: { ...s.run, [id]: state } }));
 
-  // Desktop: শুরুতে চালু থাকা profile আর পরের পরিবর্তনগুলো শোনা
   const api_ = desktop();
   if (api_) {
+    // শুরুতে চালু থাকা profile আর পরের পরিবর্তনগুলো
     void api_.running().then((r) => {
       if (r.ok) set((s) => ({ run: { ...s.run, ...Object.fromEntries(r.data.map((id) => [id, "running" as RunState])) } }));
     });
-    api_.onStatus(({ id, state }) => setState(id, state === "running" ? "running" : "idle"));
+    api_.onStatus(({ id, state }) => {
+      setState(id, state === "running" ? "running" : "idle");
+      if (state === "stopped") void unlock(id);
+    });
+
+    // Heartbeat — খোলা profile-গুলো এই PC-তে আছে জানানো; অন্য PC কেড়ে নিলে জানানো
+    setInterval(async () => {
+      const ids = Object.entries(get().run)
+        .filter(([, s]) => s === "running")
+        .map(([id]) => id);
+      if (!ids.length) return;
+      const device = await getDevice();
+      if (!device) return;
+      try {
+        const { data } = await api.post("/profiles/locks/heartbeat", { ...device, profileIds: ids });
+        if (data.lost?.length) {
+          toast(
+            data.lost.length === 1
+              ? "A profile open here was opened on another computer."
+              : `${data.lost.length} profiles open here were opened on another computer.`,
+            { icon: "⚠️", duration: 8000 },
+          );
+        }
+      } catch {
+        /* network — পরের বার আবার */
+      }
+    }, HEARTBEAT_MS);
   }
 
   return {
     run: {},
+    conflict: null,
+    clearConflict: () => set({ conflict: null }),
 
-    open: async (id) => {
+    open: async (id, opts) => {
       setState(id, "starting");
       const local = desktop();
       try {
         if (local) {
-          // secret সহ profile backend থেকে, launch এই PC-তে
-          const { data } = await api.get(`/profiles/${id}`);
-          const result = await local.open(data.profile);
-          if (!result.ok) throw new Error(result.error);
+          // ১) lock — অন্য PC-তে খোলা থাকলে 409
+          const device = await getDevice();
+          if (device) {
+            try {
+              await api.post(`/profiles/${id}/lock`, { ...device, force: opts?.force === true });
+            } catch (err) {
+              const e = err as AxiosError<{ error?: { code?: string; details?: { deviceName?: string; startedAt?: string } } }>;
+              if (e.response?.status === 409 && e.response.data?.error?.code === "PROFILE_LOCKED") {
+                const d = e.response.data.error.details ?? {};
+                set({ conflict: { id, deviceName: d.deviceName ?? "another computer", startedAt: d.startedAt ?? "" } });
+                setState(id, "idle");
+                return;
+              }
+              throw err;
+            }
+          }
+          // ২) secret সহ profile backend থেকে, launch এই PC-তে
+          try {
+            const { data } = await api.get(`/profiles/${id}`);
+            const result = await local.open(data.profile);
+            if (!result.ok) throw new Error(result.error);
+          } catch (err) {
+            void unlock(id); // খোলা গেল না — lock ছেড়ে দেওয়া
+            throw err;
+          }
           setState(id, "running");
           void api.post(`/profiles/${id}/opened`).catch(() => {}); // "Last opened" — ব্যর্থ হলে launch-এ প্রভাব নেই
           return;
@@ -68,7 +141,7 @@ export const useRunStore = create<RunStore>((set) => {
         if (local) {
           const result = await local.close(id);
           if (!result.ok) throw new Error(result.error);
-          // "stopped" event এলে idle হয়; না এলেও নিচে idle
+          // "stopped" event এলে idle + unlock; না এলেও নিচে idle
         } else {
           await api.post(`/profiles/${id}/close`);
         }
