@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AxiosError } from "axios";
 import {
@@ -20,6 +20,7 @@ import {
   MoreHorizontal,
   Pencil,
   Trash2,
+  Tags,
 } from "lucide-react";
 import { FaAndroid, FaApple, FaLinux, FaWindows } from "react-icons/fa";
 import api from "@/lib/api";
@@ -29,10 +30,12 @@ import EmptyState from "@/components/common/EmptyState";
 import { btn } from "@/components/common/buttons";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import toast from "react-hot-toast";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useRunStore, type RunState } from "@/store/runStore";
 import { engineName } from "@/constants/engines";
 import EngineIcon from "@/components/brand/EngineIcon";
+import OrganizeProfilesDialog from "@/features/groups/components/OrganizeProfilesDialog";
+import { groupDot, listGroups, type ProfileGroup } from "@/services/group.service";
 
 // ─── Types (GET /api/profiles) ───────────────────────────────
 type Profile = {
@@ -47,6 +50,9 @@ type Profile = {
   lastOpenedAt: string | null;
   proxy: { type: string; host: string | null; port: number | null } | null;
   platforms: { id: string; platformKey: string }[];
+  groupId: string | null;
+  group: { id: string; name: string; color: string } | null;
+  tags: string[];
 };
 
 
@@ -76,7 +82,16 @@ const timeAgo = (iso: string) => {
 const errorMessage = (err: unknown, fallback: string) =>
   (err as AxiosError<{ message?: string }>).response?.data?.message || fallback;
 
-export default function ProfilesPage() {
+// useSearchParams (?group=) static export-এ Suspense-এর ভেতরে থাকতে হয়
+export default function ProfilesPageWrapper() {
+  return (
+    <Suspense>
+      <ProfilesPage />
+    </Suspense>
+  );
+}
+
+function ProfilesPage() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -86,6 +101,12 @@ export default function ProfilesPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [osFilter, setOsFilter] = useState("all");
+  const searchParams = useSearchParams();
+  // "all" | "none" (No group) | group id — Groups page-এর "View profiles" থেকে ?group=
+  const [groupFilter, setGroupFilter] = useState(() => searchParams.get("group") || "all");
+  const [tagFilter, setTagFilter] = useState("all");
+  const [groups, setGroups] = useState<ProfileGroup[]>([]);
+  const [organizeIds, setOrganizeIds] = useState<string[] | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | "running">("all");
   const [page, setPage] = useState(1);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -94,8 +115,9 @@ export default function ProfilesPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const { data } = await api.get("/profiles");
+      const [{ data }, g] = await Promise.all([api.get("/profiles"), listGroups().catch(() => null)]);
       setProfiles(data.profiles ?? []);
+      if (g) setGroups(g.groups);
     } catch (err) {
       setLoadError(errorMessage(err, "Could not load profiles."));
     } finally {
@@ -114,13 +136,33 @@ export default function ProfilesPage() {
     const q = query.trim().toLowerCase();
     return profiles.filter((p) => {
       if (osFilter !== "all" && p.os !== osFilter) return false;
+      if (groupFilter === "none" && p.groupId) return false;
+      if (groupFilter !== "all" && groupFilter !== "none" && p.groupId !== groupFilter) return false;
+      if (tagFilter !== "all" && !p.tags?.some((t) => t.toLowerCase() === tagFilter.toLowerCase())) return false;
       if (statusFilter === "running" && run[p.id] !== "running") return false;
       if (!q) return true;
-      return [p.name, p.id, p.remark, p.proxy?.host, ...p.platforms.map((x) => x.platformKey)]
+      return [p.name, p.id, p.remark, p.proxy?.host, p.group?.name, ...(p.tags ?? []), ...p.platforms.map((x) => x.platformKey)]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
-  }, [profiles, query, osFilter, statusFilter, run]);
+  }, [profiles, query, osFilter, groupFilter, tagFilter, statusFilter, run]);
+
+  // সব tag (filter ও suggestion) — প্রথম দেখা বানান রাখা
+  const allTags = useMemo(() => {
+    const map = new Map<string, string>();
+    profiles.forEach((p) => p.tags?.forEach((t) => !map.has(t.toLowerCase()) && map.set(t.toLowerCase(), t)));
+    return [...map.values()].sort((a, b) => a.localeCompare(b));
+  }, [profiles]);
+
+  const selectedTags = useMemo(() => {
+    const map = new Map<string, string>();
+    profiles
+      .filter((p) => selected.has(p.id))
+      .forEach((p) => p.tags?.forEach((t) => !map.has(t.toLowerCase()) && map.set(t.toLowerCase(), t)));
+    return [...map.values()];
+  }, [profiles, selected]);
+
+  const groupMissing = groupFilter !== "all" && groupFilter !== "none" && !loading && !groups.some((g) => g.id === groupFilter);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -259,6 +301,43 @@ export default function ProfilesPage() {
             ))}
           </select>
 
+          <select
+            value={groupMissing ? "all" : groupFilter}
+            onChange={(e) => {
+              setGroupFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter by group"
+            className="h-9 max-w-48 rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus:border-foreground/40"
+          >
+            <option value="all">All groups</option>
+            <option value="none">No group</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+
+          {allTags.length > 0 && (
+            <select
+              value={tagFilter}
+              onChange={(e) => {
+                setTagFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter by tag"
+              className="h-9 max-w-44 rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus:border-foreground/40"
+            >
+              <option value="all">All tags</option>
+              {allTags.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          )}
+
           <button onClick={load} disabled={loading} className={cn(btn.icon, "ml-auto")} title="Refresh">
             <RefreshCw size={16} className={cn(loading && "animate-spin")} />
           </button>
@@ -270,6 +349,12 @@ export default function ProfilesPage() {
             <span className="font-medium text-foreground">{selected.size} selected</span>
             <button onClick={openSelected} className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">
               <Play size={14} /> Open selected
+            </button>
+            <button
+              onClick={() => setOrganizeIds([...selected])}
+              className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
+            >
+              <Tags size={14} /> Group & tags
             </button>
             <button
               onClick={() => askDelete([...selected])}
@@ -312,7 +397,7 @@ export default function ProfilesPage() {
           <EmptyState icon={Search} title="No matching profiles" description="Try a different search or filter." />
         ) : (
           <div className="custom-scrollbar overflow-x-auto">
-            <table className="w-full min-w-[920px] text-sm">
+            <table className="w-full min-w-[1040px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/60 text-left text-xs font-medium text-muted-foreground">
                   <th className="w-10 px-4 py-2.5">
@@ -326,6 +411,7 @@ export default function ProfilesPage() {
                   </th>
                   <th className="w-12 py-2.5 pr-3">#</th>
                   <th className="py-2.5 pr-3">Profile</th>
+                  <th className="py-2.5 pr-3">Group</th>
                   <th className="py-2.5 pr-3">Environment</th>
                   <th className="py-2.5 pr-3">Proxy</th>
                   <th className="py-2.5 pr-3">Platforms</th>
@@ -369,6 +455,40 @@ export default function ProfilesPage() {
                           {p.id.slice(0, 10)}
                           {copiedId === p.id ? <Check size={12} className="text-success" /> : <Copy size={12} />}
                         </button>
+                        {p.tags?.length > 0 && (
+                          <div className="mt-1 flex max-w-56 flex-wrap gap-1">
+                            {p.tags.slice(0, 3).map((t) => (
+                              <button
+                                key={t}
+                                onClick={() => {
+                                  setTagFilter(t);
+                                  setPage(1);
+                                }}
+                                title={`Show profiles tagged "${t}"`}
+                                className="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                              >
+                                {t}
+                              </button>
+                            ))}
+                            {p.tags.length > 3 && (
+                              <span className="text-[11px] text-subtle-foreground" title={p.tags.slice(3).join(", ")}>
+                                +{p.tags.length - 3}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 pr-3">
+                        {p.group ? (
+                          <span className="inline-flex max-w-40 items-center gap-1.5 text-foreground">
+                            <span className={cn("size-2 shrink-0 rounded-full", groupDot(p.group.color))} />
+                            <span className="truncate" title={p.group.name}>
+                              {p.group.name}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-subtle-foreground">—</span>
+                        )}
                       </td>
                       <td className="py-3 pr-3">
                         <div className="flex items-center gap-2 whitespace-nowrap text-foreground">
@@ -481,6 +601,17 @@ export default function ProfilesPage() {
         confirmLabel="Delete"
         busy={deleting}
         onConfirm={confirmDelete}
+      />
+      <OrganizeProfilesDialog
+        ids={organizeIds}
+        groups={groups}
+        tagSuggestions={allTags}
+        selectedTags={selectedTags}
+        onOpenChange={(o) => !o && setOrganizeIds(null)}
+        onDone={() => {
+          setSelected(new Set());
+          void load();
+        }}
       />
     </div>
   );

@@ -18,6 +18,9 @@ export type Account = {
 type FormState = {
   name: string;
   notes: string;
+  /** null = No group */
+  groupId: string | null;
+  tags: string[];
   engine: Engine;
   engineVersion: "auto" | string; // "146"
   os: OS;
@@ -42,6 +45,8 @@ export type ApiProfile = {
   id: string;
   name: string;
   remark: string | null;
+  groupId: string | null;
+  tags: string[];
   browserType: string;
   browserVersion: number;
   versionMode: string;
@@ -166,6 +171,8 @@ const initialState: FormState = {
   userAgent: "",
   proxyMode: "none",
   savedProxyId: null,
+  groupId: null,
+  tags: [],
   proxyType: "http",
   proxyHost: "",
   proxyPort: "",
@@ -196,6 +203,8 @@ export const useProfileStore = create<Store>((set, get) => ({
       editingId: p.id,
       name: p.name ?? "",
       notes: p.remark ?? "",
+      groupId: p.groupId ?? null,
+      tags: p.tags ?? [],
       engine,
       engineVersion: p.versionMode === "manual" ? String(p.browserVersion) : "auto",
       os: OS_VALUES.includes(p.os as OS) ? (p.os as OS) : "windows",
@@ -254,6 +263,8 @@ export const useProfileStore = create<Store>((set, get) => ({
     const payload = {
       name: s.name.trim(),
       remark: s.notes.trim(),
+      groupId: s.groupId,
+      tags: s.tags,
       os: { type: s.os, version: DEFAULT_OS_VERSION[s.os] },
       browser: {
         type: s.engine,

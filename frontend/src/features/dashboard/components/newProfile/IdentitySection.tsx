@@ -1,15 +1,36 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useProfileStore } from "@/store/createNewProfileStore";
-import { FormRow, TextInput, inputClass } from "./fields";
+import { listGroups, listTags, type ProfileGroup } from "@/services/group.service";
+import TagInput from "@/features/groups/components/TagInput";
+import { FormRow, Select, TextInput, inputClass } from "./fields";
 import { cn } from "@/lib/utils";
 
 const NOTES_MAX = 500;
+const NONE = "__none";
 
 export default function IdentitySection() {
   const name = useProfileStore((s) => s.name);
   const notes = useProfileStore((s) => s.notes);
+  const groupId = useProfileStore((s) => s.groupId);
+  const tags = useProfileStore((s) => s.tags);
   const set = useProfileStore((s) => s.set);
+  const [groups, setGroups] = useState<ProfileGroup[] | null>(null);
+  const [knownTags, setKnownTags] = useState<string[]>([]);
+
+  useEffect(() => {
+    listGroups()
+      .then((r) => setGroups(r.groups))
+      .catch(() => setGroups([]));
+    listTags()
+      .then((t) => setKnownTags(t.map((x) => x.tag)))
+      .catch(() => undefined);
+  }, []);
+
+  // edit করা profile-এর group মুছে গেলে "No group" দেখানো
+  const groupValue = groupId && groups?.some((g) => g.id === groupId) ? groupId : NONE;
 
   return (
     <div className="divide-y divide-border">
@@ -21,6 +42,29 @@ export default function IdentitySection() {
           onChange={(e) => set({ name: e.target.value })}
           placeholder="e.g. Shop — EU account"
         />
+      </FormRow>
+      <FormRow label="Group" hint="Keep related profiles together." htmlFor="profile-group">
+        {groups === null ? (
+          <TextInput id="profile-group" disabled value="Loading groups…" readOnly />
+        ) : groups.length === 0 ? (
+          <p className="pt-2 text-sm text-muted-foreground">
+            No groups yet.{" "}
+            <Link href="/dashboard/groups" className="font-medium text-primary hover:underline">
+              Create one on the Groups page
+            </Link>
+            .
+          </p>
+        ) : (
+          <Select
+            id="profile-group"
+            value={groupValue}
+            onChange={(v) => set({ groupId: v === NONE ? null : v })}
+            options={[{ value: NONE, label: "No group" }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
+          />
+        )}
+      </FormRow>
+      <FormRow label="Tags" hint="Short labels to filter by, like “ads” or “warm-up”.">
+        <TagInput value={tags} onChange={(t) => set({ tags: t })} suggestions={knownTags} ariaLabel="Profile tags" />
       </FormRow>
       <FormRow label="Notes" hint="Optional. Only visible to you." htmlFor="profile-notes">
         <textarea

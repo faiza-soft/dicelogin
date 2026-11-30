@@ -15,6 +15,7 @@ const OverviewContain = () => {
 
   const rows: [string, React.ReactNode][] = [
     ["Name", s.name || <span className="text-subtle-foreground">Untitled</span>],
+    ["Tags", s.tags.length ? s.tags.join(", ") : "—"],
     ["Browser", `${e.name} · ${s.engineVersion === "auto" ? "Auto" : s.engineVersion}`],
     ["System", OS_LABEL[s.os]],
     [

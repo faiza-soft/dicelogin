@@ -32,7 +32,7 @@
 
 - [x] **Trash page** — মুছে ফেলা profile দেখা, restore, স্থায়ীভাবে মোছা (backend-এ soft delete আছে)
 - [x] **Proxies page** — saved proxy list, bulk import (TXT/CSV), check, profile-এ assign
-- [ ] **Groups & Tags** — backend API + UI, profile-এ group/tag
+- [x] **Groups & Tags** — backend API + UI, profile-এ group/tag
 - [ ] **Cookie import** — profile-এ cookie রাখা ও browser খোলার সময় বসানো (CDP)
 - [ ] **DiceFox (Firefox) launch** — এখন "Soon"; Firefox binary দিয়ে খোলা
 - [ ] **পুরনো profile-এর browser data** — backend-এর `BROWSER_PROFILES_DIR` থেকে নতুন `userData/profiles`-এ সরানোর script

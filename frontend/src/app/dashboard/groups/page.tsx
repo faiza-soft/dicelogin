@@ -1,26 +1,197 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Folder } from "lucide-react";
+import { AxiosError } from "axios";
+import toast from "react-hot-toast";
+import { ArrowRight, Folder, FolderOpen, Loader2, Pencil, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { btn } from "@/components/common/buttons";
+import { cn } from "@/lib/utils";
+import GroupFormDialog from "@/features/groups/components/GroupFormDialog";
+import { deleteGroup, groupDot, listGroups, type ProfileGroup } from "@/services/group.service";
 
-// Group API এখনো backend-এ নেই (PROJECT_PLAN.md §7 — R2) — তাই সৎ empty state
+const errorMessage = (err: unknown, fallback: string) =>
+  (err as AxiosError<{ message?: string }>).response?.data?.message || fallback;
+
+const countLabel = (n: number) => `${n} profile${n === 1 ? "" : "s"}`;
+
 export default function GroupsPage() {
+  const [groups, setGroups] = useState<ProfileGroup[]>([]);
+  const [ungrouped, setUngrouped] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [form, setForm] = useState<{ open: boolean; group: ProfileGroup | null }>({ open: false, group: null });
+  const [pendingDelete, setPendingDelete] = useState<ProfileGroup | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const r = await listGroups();
+      setGroups(r.groups);
+      setUngrouped(r.ungrouped);
+    } catch (err) {
+      setLoadError(errorMessage(err, "Could not load your groups."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+
+  const closeForm = useCallback((o: boolean) => setForm((f) => ({ ...f, open: o })), []);
+
+  const onSaved = (saved: ProfileGroup) =>
+    setGroups((list) =>
+      (list.some((g) => g.id === saved.id) ? list.map((g) => (g.id === saved.id ? saved : g)) : [...list, saved]).sort(
+        (a, b) => a.name.localeCompare(b.name),
+      ),
+    );
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await deleteGroup(pendingDelete.id);
+      toast.success("Group deleted");
+      setGroups((list) => list.filter((g) => g.id !== pendingDelete.id));
+      setUngrouped((n) => n + pendingDelete.profileCount);
+      setPendingDelete(null);
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not delete the group."));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <PageHeader title="Groups" description="Organize profiles and control who on your team can open them." />
-      <div className="rounded-lg border border-border bg-card">
-        <EmptyState
-          icon={Folder}
-          title="Groups are coming soon"
-          description="You'll be able to sort profiles into groups and give team members access per group. For now, all profiles are ungrouped."
-          action={
-            <Link href="/dashboard/profiles" className={btn.secondary}>
-              Back to profiles
-            </Link>
-          }
-        />
-      </div>
+      <PageHeader
+        title="Groups"
+        description="Keep related profiles together. Pick a group when you create a profile, or move many at once from Profiles."
+        actions={
+          <>
+            <button onClick={load} disabled={loading} className={btn.icon} title="Refresh">
+              <RefreshCw size={16} className={cn(loading && "animate-spin")} />
+            </button>
+            <button onClick={() => setForm({ open: true, group: null })} className={btn.primary}>
+              <Plus size={16} /> New group
+            </button>
+          </>
+        }
+      />
+
+      {loading ? (
+        <div className="flex items-center justify-center rounded-lg border border-border bg-card py-16 text-muted-foreground">
+          <Loader2 size={18} className="animate-spin" />
+        </div>
+      ) : loadError ? (
+        <div className="rounded-lg border border-border bg-card">
+          <EmptyState
+            icon={TriangleAlert}
+            title="Groups could not be loaded"
+            description={loadError}
+            action={
+              <button onClick={load} className={btn.secondary}>
+                <RefreshCw size={16} /> Try again
+              </button>
+            }
+          />
+        </div>
+      ) : groups.length === 0 ? (
+        <div className="rounded-lg border border-border bg-card">
+          <EmptyState
+            icon={Folder}
+            title="No groups yet"
+            description="Create a group for each client, shop or project, then move profiles into it."
+            action={
+              <button onClick={() => setForm({ open: true, group: null })} className={btn.primary}>
+                <Plus size={16} /> Create a group
+              </button>
+            }
+          />
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {groups.map((g) => (
+            <div key={g.id} className="group/card flex flex-col rounded-lg border border-border bg-card p-4">
+              <div className="flex items-start gap-3">
+                <span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", groupDot(g.color))} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-foreground" title={g.name}>
+                    {g.name}
+                  </p>
+                  <p className="text-sm text-muted-foreground">{countLabel(g.profileCount)}</p>
+                </div>
+                <div className="flex gap-0.5 opacity-70 transition-opacity group-hover/card:opacity-100">
+                  <button
+                    onClick={() => setForm({ open: true, group: g })}
+                    className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                    title="Edit"
+                    aria-label={`Edit ${g.name}`}
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    onClick={() => setPendingDelete(g)}
+                    className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    title="Delete"
+                    aria-label={`Delete ${g.name}`}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+              <Link
+                href={`/dashboard/profiles?group=${g.id}`}
+                className="mt-4 inline-flex items-center gap-1.5 self-start text-sm font-medium text-primary hover:underline"
+              >
+                <FolderOpen size={14} /> View profiles <ArrowRight size={13} />
+              </Link>
+            </div>
+          ))}
+
+          <div className="flex flex-col rounded-lg border border-dashed border-border bg-card/50 p-4">
+            <div className="flex items-start gap-3">
+              <span className="mt-1.5 size-2.5 shrink-0 rounded-full border border-subtle-foreground" />
+              <div>
+                <p className="font-medium text-foreground">No group</p>
+                <p className="text-sm text-muted-foreground">{countLabel(ungrouped)}</p>
+              </div>
+            </div>
+            {ungrouped > 0 && (
+              <Link
+                href="/dashboard/profiles?group=none"
+                className="mt-4 inline-flex items-center gap-1.5 self-start text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
+              >
+                View profiles <ArrowRight size={13} />
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
+      <GroupFormDialog open={form.open} group={form.group} onOpenChange={closeForm} onSaved={onSaved} />
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(o) => !o && setPendingDelete(null)}
+        title={`Delete "${pendingDelete?.name ?? ""}"?`}
+        description={
+          pendingDelete?.profileCount
+            ? `Its ${countLabel(pendingDelete.profileCount)} won't be deleted — they move to "No group".`
+            : "This group has no profiles."
+        }
+        confirmLabel="Delete group"
+        busy={deleting}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }
