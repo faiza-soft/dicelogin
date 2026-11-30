@@ -49,7 +49,7 @@ export const sidebarSections: SidebarSection[] = [
     label: "Team",
     items: [
       { id: "members", label: "Members", icon: Users, path: "/dashboard/team" },
-      { id: "audit", label: "Audit log", icon: ScrollText, path: "/dashboard/audit", soon: true },
+      { id: "audit", label: "Audit log", icon: ScrollText, path: "/dashboard/audit", need: "manage" },
     ],
   },
   {
@@ -73,6 +73,7 @@ export const pageTitles: Record<string, string[]> = {
   "/dashboard/trash": ["Account", "Trash"],
   "/dashboard/settings": ["Account", "Settings"],
   "/dashboard/team": ["Team", "Members"],
+  "/dashboard/audit": ["Team", "Audit log"],
 };
 
 export const newProfileMenuItems = [

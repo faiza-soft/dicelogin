@@ -123,7 +123,7 @@ export const useRunStore = create<RunStore>((set, get) => {
             throw err;
           }
           setState(id, "running");
-          void api.post(`/profiles/${id}/opened`).catch(() => {}); // "Last opened" — ব্যর্থ হলে launch-এ প্রভাব নেই
+          void api.post(`/profiles/${id}/opened`, device ?? undefined).catch(() => {}); // "Last opened" — ব্যর্থ হলে launch-এ প্রভাব নেই
           return;
         }
         await api.post(`/profiles/${id}/open`);
