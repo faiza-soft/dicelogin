@@ -14,13 +14,13 @@
 - Proxy (HTTP / HTTPS / SOCKS5, quick paste, test connection), WebRTC ও ভাষা setting
 - Auth security: hashed OTP ও refresh token, OTP lock, rate limit
 - Proxy / account password ও 2FA secret DB-তে encrypted
-- Windows installer (`pnpm dist` → `apps/desktop/release/DiceLogin-Setup-0.1.0.exe`)
+- Windows installer (`pnpm dist` → `desktop/release/DiceLogin-Setup-0.1.0.exe`)
 
 ---
 
 ## 🔴 জরুরি
 
-- [ ] **`DATA_ENCRYPTION_KEY`-এর backup** — `apps/api/.env`-এর key password manager-এ রাখা। হারালে সব saved password পড়া যাবে না।
+- [ ] **`DATA_ENCRYPTION_KEY`-এর backup** — `backend/.env`-এর key password manager-এ রাখা। হারালে সব saved password পড়া যাবে না।
 - [ ] **Backend server-এ deploy** — এখন শুধু `localhost:5000`-এ চলে; installer-ও সেখানেই connect করে।
   - [ ] Server / hosting ঠিক করা (VPS + managed PostgreSQL)
   - [ ] Production `.env` (নতুন JWT secret, একই `DATA_ENCRYPTION_KEY`)
@@ -74,9 +74,9 @@
 ## চালানোর নিয়ম (dev)
 
 ```bash
-pnpm dev:api                 # API — http://localhost:5000 (apps/api)
-pnpm dev:desktop             # UI + Electron — http://localhost:8000 (apps/desktop)
-pnpm dist                    # Windows installer
+cd backend && pnpm dev       # API — http://localhost:5000
+cd desktop && pnpm dev       # UI + Electron — http://localhost:8000
+cd desktop && pnpm dist      # Windows installer
 ```
 
 Test account: `test@dicelogin.dev` (dev database)

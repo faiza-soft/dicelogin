@@ -1,4 +1,0 @@
-# DiceLogin monorepo — docs/MONOREPO_PLAN.md
-packages:
-  - "apps/*"
-  - "packages/*"

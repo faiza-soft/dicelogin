@@ -1,48 +1,32 @@
 # Development setup
 
-Monorepo layout and the reasons behind it: [`MONOREPO_PLAN.md`](MONOREPO_PLAN.md).
+Layout: [`PROJECT_STRUCTURE.md`](PROJECT_STRUCTURE.md) — `backend/`, `desktop/` (and later `frontend/`) are independent projects. Install and run each one from its own folder. Needs Node 24 and pnpm 9.
 
-```
-apps/api       backend — Express + Prisma (http://localhost:5000)
-apps/desktop   desktop app — Electron + Next.js (UI on http://localhost:8000)
-```
-
-## Install
-
-Needs Node 24 and pnpm 9. Each app has its own lockfile, so install them one by one:
+## backend
 
 ```powershell
-cd apps/api
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm exec prisma generate
-
-cd ../desktop
-pnpm install --frozen-lockfile --ignore-scripts
-node node_modules/electron/install.js
+cd backend
+pnpm install
+pnpm dev            # http://localhost:5000
 ```
 
-`--ignore-scripts` is on purpose: on Windows, pnpm 9 in this workspace layout runs some dependency install scripts without `node` on the PATH, so they fail. None of them are needed except the two steps above (Prisma client, Electron binary). CI installs the same way.
+`backend/.env` — copy from `.env.example`. Keep a safe copy of `DATA_ENCRYPTION_KEY`: without it, stored passwords, cookies and proxy passwords can't be read.
 
-## Environment files (never committed)
-
-- `apps/api/.env` — copy from `apps/api/.env.example`. Keep a safe copy of `DATA_ENCRYPTION_KEY`: without it, stored passwords, cookies and proxy passwords can't be read.
-- `apps/desktop/.env.local` — `NEXT_PUBLIC_API_URL` if the API isn't on `http://localhost:5000/api`.
-
-## Run
-
-From the repository root:
+## desktop
 
 ```powershell
-pnpm dev:api       # API
-pnpm dev:desktop   # Next.js UI + Electron window
+cd desktop
+pnpm install
+pnpm dev            # Next.js UI on http://localhost:8000 + the Electron window
 ```
+
+`desktop/.env.local` — `NEXT_PUBLIC_API_URL` if the API isn't on `http://localhost:5000/api`.
 
 ## Check before committing
 
 ```powershell
-pnpm typecheck
-pnpm lint
-pnpm test          # unit tests; API integration tests need TEST_DATABASE_URL (see TESTING.md)
-pnpm test:e2e      # real Chrome / Firefox launch checks
-pnpm dist          # Windows installer → apps/desktop/release/
+cd backend;  pnpm typecheck; pnpm test          # integration tests need TEST_DATABASE_URL (TESTING.md)
+cd desktop;  pnpm exec eslint src electron e2e; pnpm typecheck; pnpm test
+cd desktop;  pnpm test:e2e                      # real Chrome / Firefox launch checks
+cd desktop;  pnpm dist                          # Windows installer → desktop/release/
 ```

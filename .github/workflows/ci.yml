@@ -1,6 +1,5 @@
 # CI — every push and pull request: type-check, lint, unit + integration tests, real-browser E2E, builds.
-# Monorepo: apps/api (backend), apps/desktop (Electron app). Each app has its own pnpm lockfile.
-# Install runs with --ignore-scripts; the steps that matter (Prisma client, Electron binary) run explicitly.
+# Independent projects: backend/ (API) and desktop/ (Electron app), each with its own pnpm lockfile.
 # Integration tests use a throwaway Postgres service, never a real database.
 name: CI
 
@@ -13,12 +12,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  api:
-    name: API
+  backend:
+    name: Backend
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/api
+        working-directory: backend
     services:
       postgres:
         image: postgres:16
@@ -45,9 +44,9 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: apps/api/pnpm-lock.yaml
+          cache-dependency-path: backend/pnpm-lock.yaml
 
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile
       - run: pnpm exec prisma generate
       - name: Type-check
         run: pnpm typecheck
@@ -71,7 +70,10 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/desktop
+        working-directory: desktop
+    env:
+      # Electron binary isn't needed to lint, test and build the code
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
     steps:
       - uses: actions/checkout@v4
 
@@ -83,9 +85,9 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+          cache-dependency-path: desktop/pnpm-lock.yaml
 
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile
       - name: Lint
         run: pnpm exec eslint src electron e2e
       - name: Type-check (app, Electron, E2E)
@@ -101,7 +103,7 @@ jobs:
     needs: desktop
     defaults:
       run:
-        working-directory: apps/desktop
+        working-directory: desktop
     steps:
       - uses: actions/checkout@v4
 
@@ -113,11 +115,9 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+          cache-dependency-path: desktop/pnpm-lock.yaml
 
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Electron binary
-        run: node node_modules/electron/install.js
+      - run: pnpm install --frozen-lockfile
 
       # GitHub's Windows image ships Google Chrome and Firefox
       - name: Launcher E2E (real Chrome and Firefox — proxy, user-agent, language, cookies, automation, stop)
@@ -130,5 +130,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DiceLogin-installer
-          path: apps/desktop/release/*.exe
+          path: desktop/release/*.exe
           retention-days: 14

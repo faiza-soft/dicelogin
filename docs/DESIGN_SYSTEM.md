@@ -1,7 +1,7 @@
 # DiceLogin Design System
 
 > **Version:** 1.0 · **তারিখ:** 2026-11-29 · **Audience:** Frontend developer ও designer
-> **Source of truth:** [`apps/desktop/src/app/globals.css`](../apps/desktop/src/app/globals.css) — সব token সেখানে। এই ফাইল তার ব্যাখ্যা ও নিয়ম।
+> **Source of truth:** [`desktop/src/app/globals.css`](../desktop/src/app/globals.css) — সব token সেখানে। এই ফাইল তার ব্যাখ্যা ও নিয়ম।
 
 ---
 
