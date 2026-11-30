@@ -2,6 +2,7 @@
 
 import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
+import { Select as UiSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // New profile form primitives — DESIGN_SYSTEM.md §8 (label-left grid, neutral focus)
 
@@ -39,25 +40,50 @@ export const TextInput = forwardRef<HTMLInputElement, React.InputHTMLAttributes<
   },
 );
 
+/**
+ * Dropdown — shadcn Select (radix): keyboard, typeahead, edge-এ কাটে না, theme মেনে চলে।
+ * পুরনো native <select>-এর মতো API: value / onChange / options। Value খালি ("") হতে পারে না।
+ */
 export function Select({
   value,
   onChange,
   options,
   className,
-  ...rest
-}: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "onChange"> & {
+  id,
+  disabled,
+  placeholder,
+  "aria-label": ariaLabel,
+}: {
   value: string;
   onChange: (v: string) => void;
   options: { value: string; label: string }[];
+  className?: string;
+  id?: string;
+  disabled?: boolean;
+  placeholder?: string;
+  "aria-label"?: string;
 }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, "pr-8", className)} {...rest}>
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+    <UiSelect value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger
+        id={id}
+        aria-label={ariaLabel}
+        className={cn(
+          "h-9 w-full rounded-md bg-card px-3 data-[size=default]:h-9 dark:bg-card",
+          "focus-visible:border-foreground/40 focus-visible:ring-3 focus-visible:ring-foreground/[0.06] data-[state=open]:border-foreground/40",
+          className,
+        )}
+      >
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent position="popper" className="max-h-72 min-w-(--radix-select-trigger-width)">
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </UiSelect>
   );
 }
 

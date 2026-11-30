@@ -50,7 +50,7 @@
 
 ## 🟡 মাঝারি — কোড ও UI
 
-- [ ] নিজে বানানো dropdown → shadcn `Select` / `DropdownMenu`
+- [x] নিজে বানানো dropdown → shadcn `Select` / `DropdownMenu`
 - [x] DB-র পুরনো default মান (`BasedOnIP`, `Close` …) নিজস্ব মানে migration
 - [x] Backend-এর অব্যবহৃত package সরানো (`playwright*`, `puppeteer*`, `bcryptjs`, `http-errors`, `node-fetch`)
 - [ ] Backend-এর পুরনো server-side open/close API সরানো (Electron launcher চালু হলে)

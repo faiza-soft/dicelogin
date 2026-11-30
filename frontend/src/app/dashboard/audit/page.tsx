@@ -18,7 +18,7 @@ import api from "@/lib/api";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import { btn } from "@/components/common/buttons";
-import { inputClass } from "@/features/dashboard/components/newProfile/fields";
+import { Select, inputClass } from "@/features/dashboard/components/newProfile/fields";
 import { cn } from "@/lib/utils";
 import { useCan } from "@/store/workspaceStore";
 
@@ -34,7 +34,7 @@ type AuditItem = {
 };
 
 const CATEGORIES = [
-  { value: "", label: "All activity" },
+  { value: "all", label: "All activity" },
   { value: "profile", label: "Profiles" },
   { value: "group", label: "Groups" },
   { value: "proxy", label: "Proxies" },
@@ -110,8 +110,8 @@ export default function AuditPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [category, setCategory] = useState("");
-  const [actor, setActor] = useState("");
+  const [category, setCategory] = useState("all");
+  const [actor, setActor] = useState("all");
   const [actors, setActors] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [q, setQ] = useState("");
@@ -125,8 +125,8 @@ export default function AuditPage() {
   const fetchPage = useCallback(
     async (after?: string) => {
       const params = new URLSearchParams();
-      if (category) params.set("category", category);
-      if (actor) params.set("actor", actor);
+      if (category !== "all") params.set("category", category);
+      if (actor !== "all") params.set("actor", actor);
       if (q) params.set("q", q);
       if (after) params.set("cursor", after);
       const { data } = await api.get(`/audit?${params}`);
@@ -185,7 +185,7 @@ export default function AuditPage() {
     );
   }
 
-  const filtered = !!(category || actor || q);
+  const filtered = category !== "all" || actor !== "all" || !!q;
   // দিন অনুযায়ী ভাগ
   const days: { label: string; rows: AuditItem[] }[] = [];
   for (const it of items) {
@@ -219,32 +219,15 @@ export default function AuditPage() {
               className={cn(inputClass, "pl-9")}
             />
           </div>
-          <select
-            aria-label="Type of activity"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="h-9 rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus:border-foreground/40"
-          >
-            {CATEGORIES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+          <Select aria-label="Type of activity" value={category} onChange={setCategory} className="w-auto min-w-36" options={CATEGORIES} />
           {actors.length > 1 && (
-            <select
+            <Select
               aria-label="Person"
               value={actor}
-              onChange={(e) => setActor(e.target.value)}
-              className="h-9 max-w-56 rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus:border-foreground/40"
-            >
-              <option value="">Everyone</option>
-              {actors.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
+              onChange={setActor}
+              className="w-auto min-w-36 max-w-64"
+              options={[{ value: "all", label: "Everyone" }, ...actors.map((a) => ({ value: a, label: a }))]}
+            />
           )}
         </div>
 

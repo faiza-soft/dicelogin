@@ -37,6 +37,8 @@ import EngineIcon from "@/components/brand/EngineIcon";
 import OrganizeProfilesDialog from "@/features/groups/components/OrganizeProfilesDialog";
 import { groupDot, listGroups, type ProfileGroup } from "@/services/group.service";
 import { useCan } from "@/store/workspaceStore";
+import { Select } from "@/features/dashboard/components/newProfile/fields";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 // ─── Types (GET /api/profiles) ───────────────────────────────
 type Profile = {
@@ -295,58 +297,43 @@ function ProfilesPage() {
             ))}
           </div>
 
-          <select
-            value={osFilter}
-            onChange={(e) => {
-              setOsFilter(e.target.value);
-              setPage(1);
-            }}
+          <Select
             aria-label="Filter by operating system"
-            className="h-9 rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus:border-primary"
-          >
-            <option value="all">All systems</option>
-            {Object.entries(OS_META).map(([v, m]) => (
-              <option key={v} value={v}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={groupMissing ? "all" : groupFilter}
-            onChange={(e) => {
-              setGroupFilter(e.target.value);
+            value={osFilter}
+            onChange={(v) => {
+              setOsFilter(v);
               setPage(1);
             }}
+            className="w-auto min-w-36"
+            options={[{ value: "all", label: "All systems" }, ...Object.entries(OS_META).map(([v, m]) => ({ value: v, label: m.label }))]}
+          />
+
+          <Select
             aria-label="Filter by group"
-            className="h-9 max-w-48 rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus:border-foreground/40"
-          >
-            <option value="all">All groups</option>
-            <option value="none">No group</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
+            value={groupMissing ? "all" : groupFilter}
+            onChange={(v) => {
+              setGroupFilter(v);
+              setPage(1);
+            }}
+            className="w-auto min-w-36 max-w-56"
+            options={[
+              { value: "all", label: "All groups" },
+              { value: "none", label: "No group" },
+              ...groups.map((g) => ({ value: g.id, label: g.name })),
+            ]}
+          />
 
           {allTags.length > 0 && (
-            <select
+            <Select
+              aria-label="Filter by tag"
               value={tagFilter}
-              onChange={(e) => {
-                setTagFilter(e.target.value);
+              onChange={(v) => {
+                setTagFilter(v);
                 setPage(1);
               }}
-              aria-label="Filter by tag"
-              className="h-9 max-w-44 rounded-md border border-input bg-card px-2.5 text-sm text-foreground outline-none focus:border-foreground/40"
-            >
-              <option value="all">All tags</option>
-              {allTags.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
+              className="w-auto min-w-32 max-w-52"
+              options={[{ value: "all", label: "All tags" }, ...allTags.map((t) => ({ value: t, label: t }))]}
+            />
           )}
 
           <button onClick={load} disabled={loading} className={cn(btn.icon, "ml-auto")} title="Refresh">
@@ -647,48 +634,27 @@ function ProfilesPage() {
 
 /** Row-এর ⋯ menu: Edit / Delete (চলমান profile-এ বন্ধ) */
 function RowMenu({ disabled, onEdit, onDelete }: { disabled: boolean; onEdit: () => void; onDelete: () => void }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div className="relative" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOpen(false)}>
-      <button
-        type="button"
-        aria-label="More actions"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        disabled={disabled}
-        title={disabled ? "Stop the browser to edit or delete" : "More actions"}
-        onClick={() => setOpen((o) => !o)}
-        className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
-      >
-        <MoreHorizontal size={16} />
-      </button>
-      {open && (
-        <div role="menu" className="absolute right-0 z-20 mt-1 w-36 rounded-lg border border-border bg-popover p-1 shadow-lg">
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onEdit();
-            }}
-            className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-sm text-foreground hover:bg-accent"
-          >
-            <Pencil size={14} className="text-muted-foreground" /> Edit
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onDelete();
-            }}
-            className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-sm text-destructive hover:bg-destructive/10"
-          >
-            <Trash2 size={14} /> Delete
-          </button>
-        </div>
-      )}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild disabled={disabled}>
+        <button
+          type="button"
+          aria-label="More actions"
+          title={disabled ? "Stop the browser to edit or delete" : "More actions"}
+          className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 data-[state=open]:bg-accent"
+        >
+          <MoreHorizontal size={16} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-40">
+        <DropdownMenuItem onSelect={onEdit}>
+          <Pencil size={14} /> Edit
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+          <Trash2 size={14} /> Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
