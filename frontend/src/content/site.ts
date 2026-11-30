@@ -64,6 +64,10 @@ export const FEATURES: Feature[] = [
       { title: "Saved proxy list", text: "Keep your proxies in one place, check them, and assign them to many profiles at once." },
       { title: "Bulk import", text: "Paste a list in the common host:port:user:pass formats." },
       { title: "Check before you use", text: "See whether a proxy answers, and its exit IP, before opening a profile." },
+      {
+        title: "Time zone and location follow the proxy",
+        text: "Each time a profile opens, DiceLogin finds where its proxy is and sets the time zone, location and (if you like) language to match.",
+      },
       { title: "WebRTC protection", text: "Stop WebRTC from showing your real IP address next to the proxy." },
       { title: "Encrypted at rest", text: "Proxy passwords are stored encrypted on our servers." },
     ],

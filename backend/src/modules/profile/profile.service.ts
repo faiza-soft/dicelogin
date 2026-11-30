@@ -101,15 +101,38 @@ const tabsData = (dto: CreateProfileDto) =>
     typeof tab === "string" ? { url: tab, order: idx } : { url: tab.url, order: tab.sortOrder ?? idx },
   );
 
-// New profile form যা পাঠায় (Privacy section) — বাকি fingerprint column DB default
-const fingerprintData = (dto: CreateProfileDto) =>
-  dto.fingerprint
-    ? {
-        webrtc: dto.fingerprint.webrtc ?? "protect",
-        language: dto.fingerprint.language ?? "system",
-        customLanguage: dto.fingerprint.customLanguage ?? "",
-      }
-    : null;
+// New profile form যা পাঠায় (Privacy section) — বাকি fingerprint column DB default.
+// timezone / location / language: "proxy" = proxy-র দেশ অনুযায়ী (launch-এর সময় desktop app মাপে)
+const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+  allowed.includes(value as T) ? (value as T) : fallback;
+
+/** IANA timezone ("Europe/Berlin") কি না */
+export const isTimeZone = (tz: unknown): tz is string => {
+  if (typeof tz !== "string" || !tz || tz.length > 64) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const fingerprintData = (dto: CreateProfileDto) => {
+  const fp = dto.fingerprint;
+  if (!fp) return null;
+  const timezone = pick(fp.timezone, ["proxy", "system", "custom"] as const, "proxy");
+  if (timezone === "custom" && !isTimeZone(fp.timezoneCustom)) {
+    throw new AppError("Choose a valid time zone.", 400, "INVALID_TIMEZONE");
+  }
+  return {
+    webrtc: fp.webrtc ?? "protect",
+    language: pick(fp.language, ["system", "custom", "proxy"] as const, "system"),
+    customLanguage: fp.customLanguage ?? "",
+    timezone,
+    timezoneCustom: timezone === "custom" ? (fp.timezoneCustom as string) : null,
+    location: pick(fp.location, ["proxy", "block", "system"] as const, "proxy"),
+  };
+};
 
 type WithSecrets = {
   cookie: string | null;

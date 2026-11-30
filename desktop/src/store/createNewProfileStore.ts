@@ -38,9 +38,17 @@ type FormState = {
   accounts: Account[];
   startUrls: string; // one per line
   webrtc: WebRtcMode;
-  languageMode: "system" | "custom";
+  languageMode: LanguageMode;
   language: string; // BCP-47, e.g. "en-US"
+  /** proxy = the proxy country’s time zone (looked up when the profile opens) */
+  timezoneMode: TimezoneMode;
+  timezone: string; // IANA, e.g. "Europe/Berlin"
+  locationMode: LocationMode;
 };
+
+export type LanguageMode = "proxy" | "system" | "custom";
+export type TimezoneMode = "proxy" | "system" | "custom";
+export type LocationMode = "proxy" | "block" | "system";
 
 /** GET /api/profiles/:id-এর যে অংশ form-এ লাগে */
 export type ApiProfile = {
@@ -66,7 +74,14 @@ export type ApiProfile = {
   } | null;
   platforms: { platformKey: string; username: string; password: string; twoFAKey: string; order: number }[];
   tabs: { url: string; order: number }[];
-  fingerprint: { webrtc: string; language: string; customLanguage: string } | null;
+  fingerprint: {
+    webrtc: string;
+    language: string;
+    customLanguage: string;
+    timezone?: string;
+    timezoneCustom?: string | null;
+    location?: string;
+  } | null;
 };
 
 type Store = FormState & {
@@ -194,8 +209,11 @@ const initialState: FormState = {
   accounts: [],
   startUrls: "",
   webrtc: "protect",
-  languageMode: "system",
+  languageMode: "proxy",
   language: "en-US",
+  timezoneMode: "proxy",
+  timezone: "UTC",
+  locationMode: "proxy",
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -238,8 +256,12 @@ export const useProfileStore = create<Store>((set, get) => ({
         .map((t) => t.url)
         .join("\n"),
       webrtc: WEBRTC_VALUES.includes(fp?.webrtc as WebRtcMode) ? (fp!.webrtc as WebRtcMode) : "protect",
-      languageMode: fp?.language === "custom" ? "custom" : "system",
+      languageMode: fp?.language === "custom" || fp?.language === "proxy" ? fp.language : "system",
       language: fp?.customLanguage || "en-US",
+      // old profiles store "BasedOnIP" (= match the proxy)
+      timezoneMode: fp?.timezone === "system" || fp?.timezone === "custom" ? fp.timezone : "proxy",
+      timezone: fp?.timezoneCustom || "UTC",
+      locationMode: fp?.location === "block" || fp?.location === "system" ? fp.location : "proxy",
     });
   },
 
@@ -311,11 +333,14 @@ export const useProfileStore = create<Store>((set, get) => ({
           sortOrder: i + 1,
         })),
       tabs,
-      // Launch-এ যা সত্যিই প্রয়োগ হয় (desktop launcher): WebRTC policy, ভাষা
+      // Launch-এ যা সত্যিই প্রয়োগ হয় (desktop launcher): WebRTC, ভাষা, time zone, location
       fingerprint: {
         webrtc: s.webrtc,
         language: s.languageMode,
         customLanguage: s.languageMode === "custom" ? s.language : "",
+        timezone: s.timezoneMode,
+        timezoneCustom: s.timezoneMode === "custom" ? s.timezone : null,
+        location: s.locationMode,
       },
     };
 

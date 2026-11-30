@@ -179,9 +179,9 @@ export const useRunStore = create<RunStore>((set, get) => {
             const { data } = await api.get(`/profiles/${id}`);
             const result = await local.open(data.profile);
             if (!result.ok) throw new Error(result.error);
-            // কিছু extension বসানো না গেলেও profile খোলে — জানানো
+            // কিছু extension বসানো না গেলে বা proxy-র location না পেলেও profile খোলে — জানানো
             if (result.data.warnings.length) {
-              toast(`Some extensions weren't added: ${result.data.warnings.join("; ")}`, { icon: "🧩", duration: 8000 });
+              toast(result.data.warnings.join(" · "), { icon: "⚠️", duration: 9000 });
             }
           } catch (err) {
             void unlock(id); // খোলা গেল না — lock ছেড়ে দেওয়া

@@ -219,6 +219,7 @@ export const launchFirefox = async (
   profile: FxProfile,
   proxy: FxProxy,
   urls: string[],
+  extraPrefs: [string, string | number | boolean][] = [],
 ): Promise<ChildProcess> => {
   fs.mkdirSync(dir, { recursive: true });
 
@@ -230,7 +231,9 @@ export const launchFirefox = async (
     }
   }
 
-  fs.writeFileSync(path.join(dir, "user.js"), buildUserJs(profile, proxy), "utf-8");
+  // extraPrefs (location, language matched to the proxy) come last, so they win
+  const extra = extraPrefs.map(([k, v]) => pref(k, v)).join("\n");
+  fs.writeFileSync(path.join(dir, "user.js"), buildUserJs(profile, proxy) + (extra ? `${extra}\n` : ""), "utf-8");
 
   // -wait-for-browser: Windows launcher process আসল browser বন্ধ হওয়া পর্যন্ত থাকে,
   // তাই 'exit' মানেই user Firefox বন্ধ করেছে

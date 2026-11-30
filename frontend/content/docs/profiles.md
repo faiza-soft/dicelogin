@@ -19,7 +19,9 @@ The engine is chosen when you create the profile. DiceCore uses the Google Chrom
 ## Settings
 
 - **User agent** — what the browser reports about itself. DiceLogin fills in a sensible one for the engine and version.
-- **Language** — use the computer's language, or set one like `en-US` or `de-DE`.
+- **Time zone** — *Match the proxy* (the default) looks up where the proxy is every time the profile opens and uses that time zone. Or use this computer's, or choose one. DiceFox (Firefox) always uses the computer's time zone.
+- **Location** — what sites get when they ask for your location: *Match the proxy*, *Block*, or this computer's. Sites still have to ask you first.
+- **Language** — the main language of the proxy's country, the computer's language, or one you choose like `en-US` or `de-DE`.
 - **WebRTC** — choose whether WebRTC can reveal your real IP address. *Protect* is the default and recommended with a proxy.
 - **Proxy** — see [Proxies](/docs/proxies).
 - **Start pages and accounts** — sites that open when the profile starts.

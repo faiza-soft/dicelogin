@@ -32,7 +32,9 @@ const OverviewContain = () => {
     ["Start pages", startCount ? String(startCount) : "—"],
     ["Cookies", s.cookie ? "Imported" : "—"],
     ["WebRTC", WEBRTC_LABEL[s.webrtc]],
-    ["Language", s.languageMode === "system" ? "This computer" : s.language],
+    ["Time zone", s.timezoneMode === "proxy" ? "Match the proxy" : s.timezoneMode === "system" ? "This computer" : s.timezone],
+    ["Location", s.locationMode === "proxy" ? "Match the proxy" : s.locationMode === "block" ? "Blocked" : "This computer"],
+    ["Language", s.languageMode === "proxy" ? "Match the proxy" : s.languageMode === "system" ? "This computer" : s.language],
   ];
 
   return (

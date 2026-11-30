@@ -1,6 +1,6 @@
 "use client";
 
-import { useProfileStore, type WebRtcMode } from "@/store/createNewProfileStore";
+import { useProfileStore, type LocationMode, type TimezoneMode, type WebRtcMode } from "@/store/createNewProfileStore";
 import { ChoiceCards, FormRow, Segmented, Select } from "./fields";
 
 // এখানে শুধু সেই setting যা browser launch-এ সত্যিই প্রয়োগ হয় (desktop app-এর launcher)
@@ -24,14 +24,73 @@ const LANGUAGES = [
   ["zh-CN", "中文 (简体)"],
 ].map(([value, label]) => ({ value, label }));
 
+// Every IANA time zone the browser knows, "Europe/Berlin" → "Europe / Berlin"
+const TIME_ZONES = (() => {
+  try {
+    return (Intl as unknown as { supportedValuesOf: (k: string) => string[] }).supportedValuesOf("timeZone");
+  } catch {
+    return ["UTC", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "Asia/Dhaka", "Asia/Tokyo"];
+  }
+})().map((tz) => ({ value: tz, label: tz.replace(/_/g, " ").replace(/\//g, " / ") }));
+
 export default function PrivacySection() {
   const webrtc = useProfileStore((s) => s.webrtc);
   const languageMode = useProfileStore((s) => s.languageMode);
   const language = useProfileStore((s) => s.language);
+  const timezoneMode = useProfileStore((s) => s.timezoneMode);
+  const timezone = useProfileStore((s) => s.timezone);
+  const locationMode = useProfileStore((s) => s.locationMode);
+  const engine = useProfileStore((s) => s.engine);
+  const hasProxy = useProfileStore((s) => s.proxyMode !== "none");
   const set = useProfileStore((s) => s.set);
+  const firefox = engine === "firefox";
+
+  const proxyNote = !hasProxy && (timezoneMode === "proxy" || locationMode === "proxy" || languageMode === "proxy") && (
+    <p className="text-xs text-muted-foreground">No proxy on this profile — “Match the proxy” uses this computer’s own values.</p>
+  );
 
   return (
     <div className="divide-y divide-border">
+      <FormRow
+        label="Time zone"
+        hint="Sites compare it with your IP address. Matching the proxy looks up where the proxy is each time the profile opens."
+      >
+        <div className="space-y-2">
+          <Segmented<TimezoneMode>
+            ariaLabel="Time zone"
+            value={timezoneMode}
+            onChange={(v) => set({ timezoneMode: v })}
+            options={[
+              { value: "proxy", label: "Match the proxy" },
+              { value: "system", label: "This computer" },
+              { value: "custom", label: "Choose" },
+            ]}
+          />
+          {timezoneMode === "custom" && (
+            <Select aria-label="Time zone" value={timezone} onChange={(v) => set({ timezone: v })} options={TIME_ZONES} />
+          )}
+          {firefox && timezoneMode !== "system" && (
+            <p className="text-xs text-warning">DiceFox (Firefox) can’t change its time zone — it always uses this computer’s. Use DiceCore for this.</p>
+          )}
+        </div>
+      </FormRow>
+
+      <FormRow label="Location" hint="What sites get when they ask for your location (they still have to ask you first).">
+        <div className="space-y-2">
+          <Segmented<LocationMode>
+            ariaLabel="Location"
+            value={locationMode}
+            onChange={(v) => set({ locationMode: v })}
+            options={[
+              { value: "proxy", label: "Match the proxy" },
+              { value: "block", label: "Block" },
+              { value: "system", label: "This computer" },
+            ]}
+          />
+          {proxyNote}
+        </div>
+      </FormRow>
+
       <FormRow label="WebRTC" hint="Video-call technology that can reveal your real IP address.">
         <ChoiceCards<WebRtcMode>
           name="webrtc"
@@ -65,7 +124,8 @@ export default function PrivacySection() {
             value={languageMode}
             onChange={(v) => set({ languageMode: v })}
             options={[
-              { value: "system", label: "Same as this computer" },
+              { value: "proxy", label: "Match the proxy" },
+              { value: "system", label: "This computer" },
               { value: "custom", label: "Choose" },
             ]}
           />

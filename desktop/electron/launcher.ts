@@ -12,6 +12,7 @@ import { CdpPipe } from "./cdpPipe";
 import { applyCookies, cookiesPending } from "./cookies";
 import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
+import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, resolveEnvironment } from "./geo";
 
 type LaunchProfile = {
   id: string;
@@ -25,7 +26,14 @@ type LaunchProfile = {
   proxy: { type: string; host: string; port: number; username: string | null; password: string | null } | null;
   platforms: { platformKey: string }[];
   tabs: { url: string; order: number }[];
-  fingerprint: { webrtc?: string; language?: string; customLanguage?: string } | null;
+  fingerprint: {
+    webrtc?: string;
+    language?: string;
+    customLanguage?: string;
+    timezone?: string;
+    timezoneCustom?: string | null;
+    location?: string;
+  } | null;
   /** Imported cookie (normalize করা JSON) */
   cookie?: string | null;
   /** Extension center — এই profile-এ যা বসবে (backend ঠিক করে দেয়) */
@@ -165,9 +173,13 @@ const launchDiceFox = async (profile: LaunchProfile) => {
   const ext = await prepareExtensions("firefox", profile.extensions ?? []);
   syncFirefoxExtensions(dir, ext.ready);
 
+  // Location and language matched to the proxy (stock Firefox can't change its time zone)
+  const env = await resolveEnvironment(profile.fingerprint, profile.proxy);
+  env.timezone = undefined;
+
   let proc: ChildProcess;
   try {
-    proc = await launchFirefox(firefox, dir, profile, fxProxy, urls);
+    proc = await launchFirefox(firefox, dir, profile, fxProxy, urls, firefoxEnvironmentPrefs(env));
   } catch (err) {
     await closeProxy(proxyUrl);
     throw err;
@@ -182,7 +194,7 @@ const launchDiceFox = async (profile: LaunchProfile) => {
       broadcast(profile.id, "stopped");
     }
   });
-  return { automation: null, warnings: ext.warnings } satisfies LaunchResult;
+  return { automation: null, warnings: [...ext.warnings, ...env.warnings] } satisfies LaunchResult;
 };
 
 // ─── launch / stop ───────────────────────────────────────────
@@ -235,10 +247,9 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     public_only: "default_public_interface_only",
   };
   if (fp?.webrtc && webrtcPolicy[fp.webrtc]) args.push(`--force-webrtc-ip-handling-policy=${webrtcPolicy[fp.webrtc]}`);
-  const lang = String(fp?.customLanguage ?? "");
-  if (fp?.language === "custom" && /^[a-z]{2,3}(-[A-Za-z0-9]{2,4})?$/.test(lang)) {
-    args.push(`--lang=${lang}`, `--accept-lang=${lang},${lang.split("-")[0]}`);
-  }
+  // Time zone, location and language — chosen, or matched to the proxy (looked up through it)
+  const env = await resolveEnvironment(fp, profile.proxy);
+  if (env.language) args.push(`--lang=${env.language}`, `--accept-lang=${acceptLanguages(env.language).join(",")}`);
 
   // Start page দিয়ে খোলে; account site ও start pages (শুধু http/https) cookie বসানোর পরে
   const startPage = path.join(profileDir, "start_page.html");
@@ -289,14 +300,27 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     cdp = undefined; // pipe না পেলে cookie ছাড়া সাধারণভাবে চলবে
   }
 
+  const warnings = [...ext.warnings, ...env.warnings];
+
+  // Time zone / location / language in every tab — before any site opens
+  try {
+    if (!cdp) throw new Error("DevTools pipe unavailable.");
+    await applyEnvironmentToChrome(cdp, env);
+  } catch (err) {
+    if (env.timezone || env.geolocation) {
+      // fail closed: a profile with a proxy must not show the real time zone
+      proc.kill();
+      throw new Error(`The profile's time zone and location could not be set: ${(err as Error).message}`);
+    }
+  }
+
   // Extension — site খোলার আগে (প্রতিবার; restart-এ নিজে থাকে না, তাই বাদ দিলে আপনিই চলে যায়)
-  const warnings = [...ext.warnings];
   for (const e of ext.ready) {
     try {
       if (!cdp) throw new Error("DevTools pipe unavailable.");
       await cdp.send("Extensions.loadUnpacked", { path: e.path }, 30000);
     } catch (err) {
-      warnings.push(`${e.name}: ${(err as Error).message}`);
+      warnings.push(`Extension ${e.name} wasn't added: ${(err as Error).message}`);
     }
   }
 

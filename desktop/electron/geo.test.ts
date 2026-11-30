@@ -1,0 +1,144 @@
+import net from "net";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { acceptLanguages, firefoxEnvironmentPrefs, languageForCountry, parseGeo, resolveEnvironment } from "./geo";
+import { tunnelTo } from "./proxyTunnel";
+
+const proxy = { type: "http", host: "127.0.0.1", port: 1, username: null, password: null };
+const TOKYO = { ip: "1.2.3.4", countryCode: "JP", timezone: "Asia/Tokyo", latitude: 35.68, longitude: 139.69 };
+
+describe("parsing location answers", () => {
+  it("reads ipwho.is", () => {
+    expect(
+      parseGeo(0, { success: true, ip: "1.2.3.4", country_code: "DE", latitude: 52.5, longitude: 13.4, timezone: { id: "Europe/Berlin" } }),
+    ).toEqual({ ip: "1.2.3.4", countryCode: "DE", timezone: "Europe/Berlin", latitude: 52.5, longitude: 13.4 });
+    expect(parseGeo(0, { success: false })).toBeNull();
+  });
+  it("reads ipapi.co and refuses nonsense", () => {
+    expect(parseGeo(1, { ip: "5.6.7.8", country_code: "US", latitude: 40.7, longitude: -74, timezone: "America/New_York" })?.timezone).toBe(
+      "America/New_York",
+    );
+    expect(parseGeo(1, { ip: "x", timezone: "Not/AZone", latitude: 1, longitude: 1 })).toBeNull();
+    expect(parseGeo(1, { ip: "x", timezone: "UTC", latitude: 999, longitude: 1 })).toBeNull();
+  });
+});
+
+describe("languages", () => {
+  it("picks the country's language", () => {
+    expect(languageForCountry("de")).toBe("de-DE");
+    expect(languageForCountry("BD")).toBe("bn-BD");
+    expect(languageForCountry("ZZ")).toBe("en-US");
+  });
+  it("builds an accept-language list", () => {
+    expect(acceptLanguages("de-DE")).toEqual(["de-DE", "de", "en-US", "en"]);
+    expect(acceptLanguages("en-GB")).toEqual(["en-GB", "en"]);
+  });
+});
+
+describe("resolveEnvironment", () => {
+  beforeAll(() => {
+    process.env.DICELOGIN_TEST_GEO = JSON.stringify(TOKYO);
+  });
+  afterAll(() => {
+    delete process.env.DICELOGIN_TEST_GEO;
+  });
+
+  it("matches everything to the proxy by default (old profiles say BasedOnIP)", async () => {
+    const env = await resolveEnvironment({ timezone: "BasedOnIP", location: "BasedOnIP", language: "proxy" }, proxy);
+    expect(env).toMatchObject({ timezone: "Asia/Tokyo", language: "ja-JP", blockLocation: false });
+    expect(env.geolocation).toMatchObject({ latitude: 35.68, longitude: 139.69 });
+  });
+
+  it("without a proxy nothing is looked up", async () => {
+    const env = await resolveEnvironment({ timezone: "proxy", location: "proxy", language: "proxy" }, null);
+    expect(env.timezone).toBeUndefined();
+    expect(env.geolocation).toBeUndefined();
+    expect(env.language).toBeUndefined();
+  });
+
+  it("custom and blocked values win", async () => {
+    const env = await resolveEnvironment(
+      { timezone: "custom", timezoneCustom: "Europe/Paris", location: "block", language: "custom", customLanguage: "fr-FR" },
+      proxy,
+    );
+    expect(env).toMatchObject({ timezone: "Europe/Paris", blockLocation: true, language: "fr-FR" });
+    expect(env.geolocation).toBeUndefined();
+  });
+
+  it("an invalid custom time zone is ignored", async () => {
+    const env = await resolveEnvironment({ timezone: "custom", timezoneCustom: "Mars/Base" }, null);
+    expect(env.timezone).toBeUndefined();
+  });
+});
+
+describe("Firefox prefs", () => {
+  it("fixes the location and language", () => {
+    const prefs = Object.fromEntries(
+      firefoxEnvironmentPrefs({ geolocation: { latitude: 1, longitude: 2, accuracy: 100 }, language: "de-DE", blockLocation: false, warnings: [] }),
+    );
+    expect(prefs["geo.provider.network.url"]).toBe('data:application/json,{"location":{"lat":1,"lng":2},"accuracy":100}');
+    expect(prefs["geo.provider.ms-windows-location"]).toBe(false);
+    expect(prefs["intl.accept_languages"]).toBe("de-DE, de, en-US, en");
+  });
+  it("blocks location", () => {
+    expect(firefoxEnvironmentPrefs({ blockLocation: true, warnings: [] })).toEqual([["geo.enabled", false]]);
+  });
+});
+
+describe("SOCKS5 tunnel", () => {
+  const servers: net.Server[] = [];
+  afterEach(() => servers.splice(0).forEach((s) => s.close()));
+
+  const listen = (handler: (s: net.Socket) => void) =>
+    new Promise<number>((resolve) => {
+      const srv = net.createServer(handler);
+      servers.push(srv);
+      srv.listen(0, "127.0.0.1", () => resolve((srv.address() as net.AddressInfo).port));
+    });
+
+  it("signs in with a password and reaches the target", async () => {
+    const target = await listen((s) => s.on("data", (d) => s.write(`echo:${d}`)));
+    const seen = { user: "", host: "" };
+    const socks = await listen((c) => {
+      let step = 0;
+      c.on("data", (d) => {
+        if (step === 0) {
+          step = 1;
+          c.write(Buffer.from([5, 2])); // ask for user/password
+        } else if (step === 1) {
+          step = 2;
+          const ulen = d[1];
+          seen.user = d.subarray(2, 2 + ulen).toString();
+          c.write(Buffer.from([1, 0]));
+        } else if (step === 2) {
+          step = 3;
+          const len = d[4];
+          seen.host = d.subarray(5, 5 + len).toString();
+          const up = net.connect(target, "127.0.0.1", () => {
+            c.write(Buffer.from([5, 0, 0, 1, 127, 0, 0, 1, 0, 0]));
+            c.pipe(up).pipe(c);
+          });
+        }
+      });
+    });
+    const s = await tunnelTo({ type: "socks5", host: "127.0.0.1", port: socks, username: "alice", password: "pw" }, "example.test", 443);
+    const answer = await new Promise<string>((resolve) => {
+      s.once("data", (d) => resolve(d.toString()));
+      s.write("hi");
+    });
+    s.destroy();
+    expect(answer).toBe("echo:hi");
+    expect(seen).toEqual({ user: "alice", host: "example.test" });
+  });
+
+  it("reports a refused password", async () => {
+    const socks = await listen((c) => {
+      let step = 0;
+      c.on("data", () => {
+        c.write(Buffer.from(step++ === 0 ? [5, 2] : [1, 1]));
+      });
+    });
+    await expect(tunnelTo({ type: "socks5", host: "127.0.0.1", port: socks, username: "a", password: "b" }, "x.test", 443)).rejects.toThrow(
+      /password was refused/,
+    );
+  });
+});

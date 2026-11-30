@@ -41,6 +41,25 @@ describe.skipIf(!hasTestDb)("profiles: secrets, locks, saved proxies, audit", ()
     expect((await as(s).get(`/api/profiles/${P}`)).body.profile.cookie).toBeNull();
   });
 
+  it("saves time zone, location and language modes; refuses an unknown time zone", async () => {
+    const ok = await as(s).post("/api/profiles", {
+      ...baseProfile,
+      name: "Geo",
+      fingerprint: { webrtc: "protect", language: "proxy", timezone: "custom", timezoneCustom: "Europe/Berlin", location: "block" },
+    });
+    expect(ok.status).toBe(201);
+    const fp = await prisma.fingerprint.findUniqueOrThrow({ where: { profileId: ok.body.profile?.id ?? ok.body.id } });
+    expect(fp).toMatchObject({ language: "proxy", timezone: "custom", timezoneCustom: "Europe/Berlin", location: "block" });
+
+    const bad = await as(s).post("/api/profiles", {
+      ...baseProfile,
+      name: "Bad",
+      fingerprint: { timezone: "custom", timezoneCustom: "Mars/Olympus" },
+    });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.code).toBe("INVALID_TIMEZONE");
+  });
+
   it("refuses junk cookies instead of silently dropping them", async () => {
     const res = await as(s).patch(`/api/profiles/${P}`, { ...baseProfile, name: "shop", cookie: "not cookies" });
     expect(res.status).toBe(400);

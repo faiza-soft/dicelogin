@@ -227,7 +227,7 @@ export const prepareExtensions = async (engine: ExtEngine, refs: ExtRef[]) => {
       const p = engine === "chromium" ? path.join(dirFor(engine, ref.storeId), "unpacked") : path.join(dirFor(engine, ref.storeId), "addon.xpi");
       ready.push({ storeId: ref.storeId, name: meta!.name, path: p, geckoId: meta!.geckoId });
     } catch (err) {
-      warnings.push(`${ref.name ?? ref.storeId}: ${(err as Error).message}`);
+      warnings.push(`Extension ${ref.name ?? ref.storeId} wasn't added: ${(err as Error).message}`);
     }
   }
   return { ready, warnings };

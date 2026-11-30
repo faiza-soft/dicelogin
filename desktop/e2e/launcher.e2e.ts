@@ -14,6 +14,9 @@ const userData = fs.mkdtempSync(path.join(os.tmpdir(), "dicelogin-e2e-"));
 app.setPath("userData", userData);
 app.on("window-all-closed", () => undefined); // window নেই — app যেন নিজে বন্ধ না হয়
 
+// Proxy location without the internet: the launcher uses this instead of asking an IP-location service
+process.env.DICELOGIN_TEST_GEO = JSON.stringify({ ip: "203.0.113.7", countryCode: "JP", timezone: "Asia/Tokyo", latitude: 35.68, longitude: 139.69 });
+
 // ─── ছোট assertion helper ────────────────────────────────────
 let failed = 0;
 const check = (label: string, ok: boolean, detail?: unknown) => {
@@ -79,7 +82,7 @@ const profile = (id: string, engine: "chromium" | "firefox", ua: string, proxyPo
   proxy: { type: "http", host: "127.0.0.1", port: proxyPort, username: PROXY_USER, password: PROXY_PASS },
   platforms: [],
   tabs: [{ url: `http://${SITE}/check`, order: 1 }],
-  fingerprint: { webrtc: "protect", language: "custom", customLanguage: "de-DE" },
+  fingerprint: { webrtc: "protect", language: "custom", customLanguage: "de-DE", timezone: "proxy", location: "proxy" },
   cookie: JSON.stringify([
     { name: "imported", value: "from-dicelogin", domain: SITE, hostOnly: true, path: "/", secure: false, httpOnly: false, expires: 1893456000 },
   ]),
@@ -101,6 +104,52 @@ const cdp = (ws: string, method: string) =>
     };
     sock.onerror = () => reject(new Error("CDP connection failed"));
   });
+
+/** Evaluate JS in the first page whose URL contains `urlPart`, or in a new tab opened at `openUrl` */
+const cdpEval = (ws: string, expression: string, opts: { urlPart?: string; openUrl?: string }) =>
+  new Promise<unknown>((resolve, reject) => {
+    const sock = new WebSocket(ws);
+    let id = 0;
+    const pending = new Map<number, (r: Record<string, unknown>) => void>();
+    const call = (method: string, params: Record<string, unknown> = {}, sessionId?: string) =>
+      new Promise<Record<string, unknown>>((res) => {
+        const i = ++id;
+        pending.set(i, res);
+        sock.send(JSON.stringify(sessionId ? { id: i, method, params, sessionId } : { id: i, method, params }));
+      });
+    const timer = setTimeout(() => reject(new Error("CDP timeout")), 15000);
+    sock.onmessage = (m) => {
+      const msg = JSON.parse(String(m.data));
+      if (msg.id && pending.has(msg.id)) {
+        pending.get(msg.id)!(msg.result ?? msg);
+        pending.delete(msg.id);
+      }
+    };
+    sock.onerror = () => reject(new Error("CDP connection failed"));
+    sock.onopen = async () => {
+      try {
+        let targetId: string | undefined;
+        if (opts.openUrl) {
+          targetId = (await call("Target.createTarget", { url: opts.openUrl })).targetId as string;
+          await wait(1500);
+        } else {
+          const { targetInfos } = (await call("Target.getTargets")) as { targetInfos: { targetId: string; type: string; url: string }[] };
+          targetId = targetInfos.find((t) => t.type === "page" && t.url.includes(opts.urlPart ?? ""))?.targetId;
+        }
+        if (!targetId) throw new Error("page not found");
+        const { sessionId } = (await call("Target.attachToTarget", { targetId, flatten: true })) as { sessionId: string };
+        const r = (await call("Runtime.evaluate", { expression, returnByValue: true }, sessionId)) as { result?: { value?: unknown } };
+        resolve(r.result?.value);
+      } catch (err) {
+        reject(err);
+      } finally {
+        clearTimeout(timer);
+        sock.close();
+      }
+    };
+  });
+
+const TZ_EXPR = "Intl.DateTimeFormat().resolvedOptions().timeZone + ' ' + new Date('2026-01-15T00:00:00Z').getTimezoneOffset()";
 
 app.whenReady().then(async () => {
   const launcher = await import("../electron/launcher");
@@ -131,6 +180,12 @@ app.whenReady().then(async () => {
       if (a) {
         const v = await cdp(a.wsEndpoint, "Browser.getVersion");
         check("DevTools answers like it does for Puppeteer", /Chrome\//.test(String(v.product ?? "")), v);
+        const tz = await cdpEval(a.wsEndpoint, TZ_EXPR, { urlPart: SITE });
+        check("time zone matches the proxy (Asia/Tokyo)", tz === "Asia/Tokyo -540", tz);
+        const tz2 = await cdpEval(a.wsEndpoint, TZ_EXPR, { openUrl: `http://${SITE}/new-tab` });
+        check("a tab opened later gets it too", tz2 === "Asia/Tokyo -540", tz2);
+        const loc = await cdpEval(a.wsEndpoint, "Intl.DateTimeFormat().resolvedOptions().locale", { urlPart: SITE });
+        check("Intl locale follows the profile language (de-DE)", loc === "de-DE", loc);
       }
     }
 
