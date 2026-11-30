@@ -6,17 +6,17 @@ The GitHub repository is private, so updates are served from your own HTTPS addr
 
 ## Every release
 
-1. Raise `"version"` in `frontend/package.json` (e.g. `0.1.0` → `0.2.0`). The app only updates to a **higher** version.
+1. Raise `"version"` in `apps/desktop/package.json` (e.g. `0.1.0` → `0.2.0`). The app only updates to a **higher** version.
 2. Build with the update address:
 
    ```powershell
-   cd frontend
+   cd apps/desktop
    $env:DICELOGIN_UPDATE_URL = "https://downloads.example.com/dicelogin/"
    $env:NEXT_PUBLIC_API_URL  = "https://api.example.com/api"
-   npm run dist
+   pnpm dist
    ```
 
-3. Upload these three files from `frontend/release/` to that address (same folder, replace `latest.yml`):
+3. Upload these three files from `apps/desktop/release/` to that address (same folder, replace `latest.yml`):
    - `latest.yml`
    - `DiceLogin-Setup-<version>.exe`
    - `DiceLogin-Setup-<version>.exe.blockmap`
