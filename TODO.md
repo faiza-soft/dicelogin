@@ -34,7 +34,7 @@
 - [x] **Proxies page** — saved proxy list, bulk import (TXT/CSV), check, profile-এ assign
 - [x] **Groups & Tags** — backend API + UI, profile-এ group/tag
 - [x] **Cookie import** — profile-এ cookie রাখা ও browser খোলার সময় বসানো (CDP)
-- [ ] **DiceFox (Firefox) launch** — এখন "Soon"; Firefox binary দিয়ে খোলা
+- [x] **DiceFox (Firefox) launch** — এখন "Soon"; Firefox binary দিয়ে খোলা
 - [ ] **পুরনো profile-এর browser data** — backend-এর `BROWSER_PROFILES_DIR` থেকে নতুন `userData/profiles`-এ সরানোর script
 - [ ] **Running state backend-এ** — কোন profile কোন device-এ খোলা (lock + heartbeat), যাতে team-এ দুজন একসাথে না খোলে
 

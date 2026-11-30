@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld("dicelogin", {
     info: () => ipcRenderer.invoke("app:info"),
     chooseChrome: () => ipcRenderer.invoke("app:choose-chrome"),
     resetChrome: () => ipcRenderer.invoke("app:reset-chrome"),
+    chooseFirefox: () => ipcRenderer.invoke("app:choose-firefox"),
+    resetFirefox: () => ipcRenderer.invoke("app:reset-firefox"),
     openProfilesFolder: () => ipcRenderer.invoke("app:open-profiles-folder"),
   },
   // Profile browser এই PC-তে চালানো (main process launcher)

@@ -20,6 +20,8 @@ interface DiceLoginBrowserApi {
 interface DiceLoginAppInfo {
   version: string;
   chromePath: string | null;
+  firefoxPath: string | null;
+  firefoxIsCustom: boolean;
   chromeIsCustom: boolean;
   profilesDir: string;
 }
@@ -28,6 +30,8 @@ interface DiceLoginAppApi {
   info: () => Promise<DiceLoginAppInfo | null>;
   chooseChrome: () => Promise<DiceLoginAppInfo | null>;
   resetChrome: () => Promise<DiceLoginAppInfo | null>;
+  chooseFirefox: () => Promise<DiceLoginAppInfo | null>;
+  resetFirefox: () => Promise<DiceLoginAppInfo | null>;
   openProfilesFolder: () => Promise<boolean | null>;
 }
 

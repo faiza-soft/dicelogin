@@ -2,14 +2,15 @@
 // Renderer profile-এর তথ্য (GET /api/profiles/:id) পাঠায়; এখানে সব মান যাচাই করে spawn করা হয়।
 import { app, ipcMain, BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { isTrustedSender } from "./origins";
-import { spawn, type ChildProcess } from "child_process";
+import { execFileSync, spawn, type ChildProcess } from "child_process";
 import fs from "fs";
 import path from "path";
 import * as ProxyChain from "proxy-chain";
 import { getStartPageHtml } from "./startPage";
-import { findChrome, profilesRoot } from "./appSettings";
+import { findChrome, findFirefox, profilesRoot } from "./appSettings";
 import { CdpPipe } from "./cdpPipe";
 import { applyCookies, cookiesPending } from "./cookies";
+import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
 
 type LaunchProfile = {
   id: string;
@@ -28,7 +29,7 @@ type LaunchProfile = {
   cookie?: string | null;
 };
 
-type Running = { proc: ChildProcess; proxyUrl?: string; cdp?: CdpPipe };
+type Running = { proc: ChildProcess; proxyUrl?: string; cdp?: CdpPipe; engine: "chromium" | "firefox" };
 const running = new Map<string, Running>();
 
 const PChain = ((ProxyChain as unknown as { default?: typeof ProxyChain }).default ?? ProxyChain) as typeof ProxyChain;
@@ -75,12 +76,74 @@ const validate = (raw: unknown): LaunchProfile => {
   return p as LaunchProfile;
 };
 
+/** Proxy-তে username/password থাকলে proxy-chain দিয়ে local proxy (browser-কে password দিতে হয় না) */
+const openProxyTunnel = async (proxy: NonNullable<LaunchProfile["proxy"]>) => {
+  const { type, host, port, username, password } = proxy;
+  const scheme = type === "socks5" ? "socks5" : "http";
+  if (!(username && password)) return { scheme, host, port, tunnelUrl: undefined as string | undefined };
+  try {
+    const tunnelUrl = await PChain.anonymizeProxy(
+      `${scheme}://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host}:${port}`,
+    );
+    const u = new URL(tunnelUrl);
+    return { scheme: "http" as const, host: u.hostname, port: Number(u.port), tunnelUrl };
+  } catch (err) {
+    throw new Error(`The proxy could not be started: ${(err as Error).message}`);
+  }
+};
+
+const tabsOf = (profile: LaunchProfile) =>
+  [
+    ...(profile.platforms ?? []).map((p) => `https://${p.platformKey}`),
+    ...[...(profile.tabs ?? [])].sort((a, b) => a.order - b.order).map((t) => t.url),
+  ].filter(isWebUrl);
+
+/** DiceFox — Firefox; Chrome-এর data-র সাথে না মেশাতে আলাদা folder */
+const launchDiceFox = async (profile: LaunchProfile) => {
+  const firefox = findFirefox();
+  if (!firefox) throw new Error("Firefox was not found. Install Firefox, or choose firefox.exe in Settings.");
+
+  const dir = path.join(profilesRoot(), `${profile.id}-firefox`);
+  fs.mkdirSync(dir, { recursive: true });
+
+  // Proxy — fail-closed: tunnel না হলে browser খোলে না
+  let fxProxy: FxProxy = null;
+  let proxyUrl: string | undefined;
+  if (profile.proxy) {
+    const t = await openProxyTunnel(profile.proxy);
+    proxyUrl = t.tunnelUrl;
+    fxProxy = { scheme: t.scheme === "socks5" ? "socks5" : "http", host: t.host, port: t.port };
+  }
+
+  const startPage = path.join(dir, "start_page.html");
+  fs.writeFileSync(startPage, getStartPageHtml(profile), "utf-8");
+  const urls = [`file:///${startPage.replace(/\\/g, "/")}`, ...tabsOf(profile)];
+
+  let proc: ChildProcess;
+  try {
+    proc = await launchFirefox(firefox, dir, profile, fxProxy, urls);
+  } catch (err) {
+    await closeProxy(proxyUrl);
+    throw err;
+  }
+  running.set(profile.id, { proc, proxyUrl, engine: "firefox" });
+  broadcast(profile.id, "running");
+  proc.once("exit", () => {
+    const entry = running.get(profile.id);
+    if (entry?.proc === proc) {
+      running.delete(profile.id);
+      void closeProxy(entry.proxyUrl);
+      broadcast(profile.id, "stopped");
+    }
+  });
+};
+
 // ─── launch / stop ───────────────────────────────────────────
 
 const launch = async (raw: unknown) => {
   const profile = validate(raw);
   if (running.has(profile.id)) throw new Error("This profile is already open.");
-  if (profile.browserType === "firefox") throw new Error("DiceFox (Firefox) profiles can't be opened yet.");
+  if (profile.browserType === "firefox") return launchDiceFox(profile);
 
   const chrome = findChrome();
   if (!chrome) throw new Error("Google Chrome was not found. Install Chrome, or choose chrome.exe in Settings.");
@@ -100,20 +163,9 @@ const launch = async (raw: unknown) => {
   // Proxy — fail-closed: tunnel না হলে browser খোলে না
   let proxyUrl: string | undefined;
   if (profile.proxy) {
-    const { type, host, port, username, password } = profile.proxy;
-    const scheme = type === "socks5" ? "socks5" : "http";
-    if (username && password) {
-      try {
-        proxyUrl = await PChain.anonymizeProxy(
-          `${scheme}://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host}:${port}`,
-        );
-      } catch (err) {
-        throw new Error(`The proxy could not be started: ${(err as Error).message}`);
-      }
-      args.push(`--proxy-server=${proxyUrl}`);
-    } else {
-      args.push(`--proxy-server=${scheme}://${host}:${port}`);
-    }
+    const t = await openProxyTunnel(profile.proxy);
+    proxyUrl = t.tunnelUrl;
+    args.push(`--proxy-server=${t.tunnelUrl ?? `${t.scheme}://${t.host}:${t.port}`}`);
   }
 
   // Privacy (New profile → Privacy)
@@ -132,10 +184,7 @@ const launch = async (raw: unknown) => {
   const startPage = path.join(profileDir, "start_page.html");
   fs.writeFileSync(startPage, getStartPageHtml(profile), "utf-8");
   args.push(`file:///${startPage.replace(/\\/g, "/")}`);
-  const tabs = [
-    ...(profile.platforms ?? []).map((p) => `https://${p.platformKey}`),
-    ...[...(profile.tabs ?? [])].sort((a, b) => a.order - b.order).map((t) => t.url),
-  ].filter(isWebUrl);
+  const tabs = tabsOf(profile);
 
   const proc = await new Promise<ChildProcess>((resolve, reject) => {
     // fd 3/4 = DevTools pipe
@@ -145,7 +194,7 @@ const launch = async (raw: unknown) => {
       reject(new Error(`Chrome could not start: ${err.message}`));
     });
     proc.once("spawn", () => {
-      running.set(profile.id, { proc, proxyUrl });
+      running.set(profile.id, { proc, proxyUrl, engine: "chromium" });
       broadcast(profile.id, "running");
       resolve(proc);
     });
@@ -198,6 +247,10 @@ const stop = async (id: unknown) => {
   if (typeof id !== "string") throw new Error("Invalid profile.");
   const entry = running.get(id);
   if (!entry) return;
+  if (entry.engine === "firefox") {
+    await stopFirefox(entry.proc);
+    return;
+  }
   // আগে ঠিকমতো বন্ধ (session/cookie disk-এ লেখা হয়), ৫ সেকেন্ডে না হলে kill
   const { proc } = entry;
   const force = setTimeout(() => proc.kill(), 5000);
@@ -232,7 +285,16 @@ export function registerLauncherIpc() {
   // App বন্ধ হলে চালু browser-গুলোও বন্ধ — নইলে হিসাবের বাইরে চলতে থাকে
   app.on("before-quit", () => {
     for (const [, entry] of running) {
-      entry.proc.kill();
+      if (entry.engine === "firefox" && entry.proc.pid) {
+        // launcher process মারলে Firefox থেকে যায় — পুরো tree
+        try {
+          execFileSync("taskkill", ["/F", "/T", "/PID", String(entry.proc.pid)], { stdio: "ignore" });
+        } catch {
+          /* already closed */
+        }
+      } else {
+        entry.proc.kill();
+      }
       void closeProxy(entry.proxyUrl);
     }
   });

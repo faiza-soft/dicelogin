@@ -102,6 +102,39 @@ export default function SettingsPage() {
                 </div>
               </div>
             </Row>
+            <Row label="Firefox" hint="DiceFox profiles open with this Firefox installation.">
+              <div className="space-y-3">
+                {info?.firefoxPath ? (
+                  <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/40 p-3">
+                    <EngineIcon engine="firefox" size={18} className="mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                        <CircleCheck size={14} className="text-success" />
+                        {info.firefoxIsCustom ? "Chosen by you" : "Found automatically"}
+                      </p>
+                      <p className="break-all font-mono text-xs text-muted-foreground">{info.firefoxPath}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/40 p-3 text-sm">
+                    <TriangleAlert size={16} className="mt-0.5 text-warning" />
+                    <p className="text-foreground">
+                      Firefox was not found. Install Mozilla Firefox to open DiceFox profiles, or choose firefox.exe.
+                    </p>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <button onClick={async () => setInfo(await desktop.chooseFirefox())} className={btn.secondary}>
+                    Choose firefox.exe…
+                  </button>
+                  {info?.firefoxIsCustom && (
+                    <button onClick={async () => setInfo(await desktop.resetFirefox())} className={btn.ghost}>
+                      <RotateCcw size={14} /> Use automatic
+                    </button>
+                  )}
+                </div>
+              </div>
+            </Row>
             <Row label="Profile data" hint="Cookies, history and storage of every profile are kept here.">
               <p className="mb-2 break-all font-mono text-xs text-muted-foreground">{info?.profilesDir ?? "…"}</p>
               <button onClick={() => desktop.openProfilesFolder()} className={btn.secondary}>
