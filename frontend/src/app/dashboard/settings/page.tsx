@@ -12,6 +12,7 @@ import ThemeToggle from "@/components/theme/ThemeToggle";
 import EngineIcon from "@/components/brand/EngineIcon";
 import DevicesSection from "@/features/settings/DevicesSection";
 import UpdatesRow from "@/features/update/UpdatesRow";
+import LocalApiSection from "@/features/localApi/LocalApiSection";
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
 
@@ -223,6 +224,12 @@ export default function SettingsPage() {
           >
             <LogOut size={15} /> Log out
           </button>
+        </Row>
+      </Section>
+
+      <Section title="Automation" description="Control profiles from your own scripts (Puppeteer, Playwright, Selenium).">
+        <Row label="Local API" hint="A small API on this computer. Off until you turn it on.">
+          <LocalApiSection />
         </Row>
       </Section>
 

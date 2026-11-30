@@ -4,6 +4,7 @@ import Header from "@/features/dashboard/components/Header";
 import Sidebar from "@/features/dashboard/components/Sidebar";
 import RunConflictDialog from "@/features/dashboard/components/RunConflictDialog";
 import UpdateBanner from "@/features/update/UpdateBanner";
+import { useLocalApiBridge } from "@/features/localApi/useLocalApiBridge";
 import { useWorkspace } from "@/store/workspaceStore";
 import Logo from "@/components/brand/Logo";
 import { useAuth } from "@/provider/authProvider";
@@ -23,6 +24,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // কোন team-এ, কোন role — sidebar ও page-এর বোতাম এটা দেখে
   const loadWorkspace = useWorkspace((s) => s.load);
+  // Local API-র অনুরোধ — login থাকলে এই window করে
+  useLocalApiBridge(!!user);
   useEffect(() => {
     if (user) void loadWorkspace();
   }, [user, loadWorkspace]);

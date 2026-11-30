@@ -29,11 +29,45 @@ type LaunchProfile = {
   cookie?: string | null;
 };
 
-type Running = { proc: ChildProcess; proxyUrl?: string; cdp?: CdpPipe; engine: "chromium" | "firefox" };
+export type Automation = { wsEndpoint: string; debugPort: number };
+
+type Running = {
+  proc: ChildProcess;
+  proxyUrl?: string;
+  cdp?: CdpPipe;
+  engine: "chromium" | "firefox";
+  /** Local API দিয়ে খোলা — Puppeteer / Playwright-এর DevTools ঠিকানা */
+  automation?: Automation;
+};
 const running = new Map<string, Running>();
 
 /** অন্য module (যেমন data import) চালু profile জানতে */
 export const isProfileRunning = (id: string) => running.has(id);
+
+/** Local API: চালু profile-এর automation ঠিকানা (না থাকলে null) */
+export const automationOf = (id: string) => running.get(id)?.automation ?? null;
+export const runningIds = () => [...running.keys()];
+
+/**
+ * Chrome "--remote-debugging-port=0" দিলে নিজে একটা খালি port নেয় ও user-data-dir-এ
+ * DevToolsActivePort লেখে (১ম লাইন port, ২য় লাইন browser-এর ws path)।
+ */
+const readDevToolsPort = async (profileDir: string, proc: ChildProcess): Promise<Automation> => {
+  const file = path.join(profileDir, "DevToolsActivePort");
+  for (let i = 0; i < 100; i++) {
+    if (proc.exitCode !== null) throw new Error("Chrome closed before it was ready.");
+    try {
+      const [port, wsPath] = fs.readFileSync(file, "utf8").split(/\r?\n/);
+      if (/^\d+$/.test(port) && wsPath?.startsWith("/devtools/browser/")) {
+        return { debugPort: Number(port), wsEndpoint: `ws://127.0.0.1:${port}${wsPath}` };
+      }
+    } catch {
+      /* এখনো লেখা হয়নি */
+    }
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error("Chrome did not open its automation port.");
+};
 
 const PChain = ((ProxyChain as unknown as { default?: typeof ProxyChain }).default ?? ProxyChain) as typeof ProxyChain;
 
@@ -143,10 +177,14 @@ const launchDiceFox = async (profile: LaunchProfile) => {
 
 // ─── launch / stop ───────────────────────────────────────────
 
-const launch = async (raw: unknown) => {
+const launch = async (raw: unknown, rawOpts?: unknown) => {
   const profile = validate(raw);
+  const automate = (rawOpts as { automation?: unknown } | undefined)?.automation === true;
   if (running.has(profile.id)) throw new Error("This profile is already open.");
-  if (profile.browserType === "firefox") return launchDiceFox(profile);
+  if (profile.browserType === "firefox") {
+    if (automate) throw new Error("Automation works with DiceCore (Chrome) profiles for now.");
+    return launchDiceFox(profile);
+  }
 
   const chrome = findChrome();
   if (!chrome) throw new Error("Google Chrome was not found. Install Chrome, or choose chrome.exe in Settings.");
@@ -162,6 +200,11 @@ const launch = async (raw: unknown) => {
     "--remote-debugging-pipe",
     `--user-agent=${profile.userAgent}`,
   ];
+  // Local API: Puppeteer / Playwright-এর জন্য DevTools port (শুধু 127.0.0.1-এ; Chrome নিজে খালি port নেয়)
+  if (automate) {
+    args.push("--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1");
+    fs.rmSync(path.join(profileDir, "DevToolsActivePort"), { force: true }); // আগের run-এর পুরনো file
+  }
 
   // Proxy — fail-closed: tunnel না হলে browser খোলে না
   let proxyUrl: string | undefined;
@@ -212,6 +255,17 @@ const launch = async (raw: unknown) => {
     });
   });
 
+  if (automate) {
+    try {
+      const automation = await readDevToolsPort(profileDir, proc);
+      const entry = running.get(profile.id);
+      if (entry?.proc === proc) entry.automation = automation;
+    } catch (err) {
+      proc.kill();
+      throw err;
+    }
+  }
+
   let cdp: CdpPipe | undefined;
   try {
     cdp = new CdpPipe(proc);
@@ -244,7 +298,12 @@ const launch = async (raw: unknown) => {
     // একই user-data-dir-এ চালু Chrome-কে নতুন tab খুলতে বলা
     spawn(chrome, [`--user-data-dir=${profileDir}`, url], { stdio: "ignore", detached: true }).unref();
   }
+  return automationOf(profile.id);
 };
+
+/** Local API থেকে — একই launch, error-এ throw */
+export const launchProfile = launch;
+export const stopProfile = (id: string) => stop(id);
 
 const stop = async (id: unknown) => {
   if (typeof id !== "string") throw new Error("Invalid profile.");
@@ -281,7 +340,7 @@ const guarded =
   };
 
 export function registerLauncherIpc() {
-  ipcMain.handle("browser:open", guarded((profile) => launch(profile)));
+  ipcMain.handle("browser:open", guarded((profile, opts) => launch(profile, opts)));
   ipcMain.handle("browser:close", guarded((id) => stop(id)));
   ipcMain.handle("browser:running", guarded(() => [...running.keys()]));
 

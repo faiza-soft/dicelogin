@@ -4,6 +4,7 @@ import { registerSavedLoginIpc } from "./savedLogin";
 import { isProfileRunning, registerLauncherIpc } from "./launcher";
 import { registerImportIpc } from "./importData";
 import { registerUpdater } from "./updater";
+import { registerLocalApi } from "./localApi";
 import { registerSettingsIpc } from "./appSettings";
 import { registerSessionIpc } from "./session";
 import { DEV_ORIGIN } from "./origins";
@@ -57,6 +58,7 @@ app.whenReady().then(async () => {
   registerSessionIpc();
   registerImportIpc(isProfileRunning);
   registerUpdater();
+  registerLocalApi();
   if (!useDevServer) {
     try {
       await startStaticServer(rendererRoot());

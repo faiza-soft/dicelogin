@@ -10,10 +10,23 @@ export type RunConflict = { id: string; deviceName: string; userEmail?: string; 
 
 const desktop = () => (typeof window !== "undefined" ? window.dicelogin?.browser : undefined);
 
+/** Local API-র জন্য — HTTP status / code সহ error */
+export class LaunchError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 type RunStore = {
   run: Record<string, RunState>;
   conflict: RunConflict | null;
   open: (id: string, opts?: { force?: boolean }) => Promise<void>;
+  /** Local API: toast / dialog ছাড়া; automation ঠিকানা ফেরত দেয়, ব্যর্থ হলে LaunchError */
+  openForAutomation: (id: string, force: boolean) => Promise<{ wsEndpoint: string; debugPort: number }>;
   stop: (id: string) => Promise<void>;
   clearConflict: () => void;
 };
@@ -87,6 +100,54 @@ export const useRunStore = create<RunStore>((set, get) => {
     run: {},
     conflict: null,
     clearConflict: () => set({ conflict: null }),
+
+    openForAutomation: async (id, force) => {
+      const local = desktop();
+      if (!local) throw new LaunchError(400, "DESKTOP_ONLY", "Profiles open only in the desktop app.");
+      const device = await getDevice();
+      setState(id, "starting");
+      try {
+        if (device) {
+          try {
+            await api.post(`/profiles/${id}/lock`, { ...device, force });
+          } catch (err) {
+            const e = err as AxiosError<{
+              message?: string;
+              error?: { code?: string; details?: { deviceName?: string; userEmail?: string } };
+            }>;
+            if (e.response?.status === 409 && e.response.data?.error?.code === "PROFILE_LOCKED") {
+              const d = e.response.data.error.details ?? {};
+              throw new LaunchError(
+                409,
+                "OPEN_ON_ANOTHER_COMPUTER",
+                `This profile is open on ${d.deviceName ?? "another computer"}${d.userEmail ? ` (${d.userEmail})` : ""}. Send "force": true to open it here anyway.`,
+              );
+            }
+            if (e.response) throw new LaunchError(e.response.status, "API_ERROR", e.response.data?.message ?? "Request failed.");
+            throw err;
+          }
+        }
+        let automation: { wsEndpoint: string; debugPort: number } | null = null;
+        try {
+          const { data } = await api.get(`/profiles/${id}`);
+          const result = await local.open(data.profile, { automation: true });
+          if (!result.ok) throw new LaunchError(422, "LAUNCH_FAILED", result.error);
+          automation = result.data;
+        } catch (err) {
+          void unlock(id);
+          const e = err as AxiosError<{ message?: string }>;
+          if (e.response) throw new LaunchError(e.response.status, "API_ERROR", e.response.data?.message ?? "Request failed.");
+          throw err;
+        }
+        if (!automation) throw new LaunchError(500, "NO_AUTOMATION", "Chrome did not open its automation port.");
+        setState(id, "running");
+        void api.post(`/profiles/${id}/opened`, device ? { ...device, deviceName: `${device.deviceName} (Local API)` } : undefined).catch(() => {});
+        return automation;
+      } catch (err) {
+        setState(id, "idle");
+        throw err;
+      }
+    },
 
     open: async (id, opts) => {
       setState(id, "starting");

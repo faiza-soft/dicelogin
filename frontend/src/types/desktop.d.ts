@@ -11,7 +11,7 @@ interface DiceLoginSavedLoginApi {
 }
 
 interface DiceLoginBrowserApi {
-  open: (profile: unknown) => Promise<IpcResult<void>>;
+  open: (profile: unknown, opts?: { automation?: boolean }) => Promise<IpcResult<{ wsEndpoint: string; debugPort: number } | null>>;
   close: (id: string) => Promise<IpcResult<void>>;
   running: () => Promise<IpcResult<string[]>>;
   onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => () => void;
@@ -35,6 +35,16 @@ interface DiceLoginUpdateApi {
   check: () => Promise<DiceLoginUpdateStatus | null>;
   install: () => Promise<boolean>;
   onStatus: (cb: (status: DiceLoginUpdateStatus) => void) => () => void;
+}
+
+type DiceLoginLocalApiInfo = { enabled: boolean; port: number; key: string; running: boolean; error: string | null };
+
+interface DiceLoginLocalApi {
+  get: () => Promise<DiceLoginLocalApiInfo | null>;
+  set: (patch: { enabled?: boolean; port?: number }) => Promise<DiceLoginLocalApiInfo | null>;
+  regenerateKey: () => Promise<DiceLoginLocalApiInfo | null>;
+  setReady: (ready: boolean) => void;
+  serve: (handler: (op: string, args: Record<string, unknown>) => Promise<unknown>) => () => void;
 }
 
 interface DiceLoginAppInfo {
@@ -72,5 +82,6 @@ interface Window {
     app?: DiceLoginAppApi;
     session?: DiceLoginSessionApi;
     update?: DiceLoginUpdateApi;
+    localApi?: DiceLoginLocalApi;
   };
 }

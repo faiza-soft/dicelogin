@@ -16,6 +16,34 @@ contextBridge.exposeInMainWorld("dicelogin", {
     set: (token: string): Promise<boolean> => ipcRenderer.invoke("session:set", token),
     clear: (): Promise<boolean> => ipcRenderer.invoke("session:clear"),
   },
+  // Local API — Settings, আর app window যে কাজগুলো করে (profile list, profile খোলা)
+  localApi: {
+    get: () => ipcRenderer.invoke("local-api:get"),
+    set: (patch: { enabled?: boolean; port?: number }) => ipcRenderer.invoke("local-api:set", patch),
+    regenerateKey: () => ipcRenderer.invoke("local-api:regenerate"),
+    /** এই window কাজ নিতে প্রস্তুত (login করা) কি না */
+    setReady: (ready: boolean) => ipcRenderer.send("local-api:ready", ready),
+    /** Main-এর অনুরোধ → handler → উত্তর */
+    serve: (handler: (op: string, args: Record<string, unknown>) => Promise<unknown>) => {
+      const listener = async (_e: unknown, req: { id: string; op: string; args: Record<string, unknown> }) => {
+        try {
+          const data = (await handler(req.op, req.args)) as { __error?: { status: number; code: string; message: string } } | undefined;
+          if (data && typeof data === "object" && data.__error) {
+            const e = data.__error;
+            ipcRenderer.send("local-api:reply", req.id, { ok: false, status: e.status, code: e.code, error: e.message });
+          } else {
+            ipcRenderer.send("local-api:reply", req.id, { ok: true, data });
+          }
+        } catch (err) {
+          const e = err as { status?: number; code?: string; message?: string };
+          ipcRenderer.send("local-api:reply", req.id, { ok: false, status: e.status, code: e.code, error: e.message });
+        }
+      };
+      ipcRenderer.on("local-api:request", listener);
+      return () => ipcRenderer.removeListener("local-api:request", listener);
+    },
+  },
+
   // Auto-update — অবস্থা, এখনই খোঁজা, restart করে install
   update: {
     status: () => ipcRenderer.invoke("update:status"),
@@ -41,7 +69,7 @@ contextBridge.exposeInMainWorld("dicelogin", {
   },
   // Profile browser এই PC-তে চালানো (main process launcher)
   browser: {
-    open: (profile: unknown) => ipcRenderer.invoke("browser:open", profile),
+    open: (profile: unknown, opts?: { automation?: boolean }) => ipcRenderer.invoke("browser:open", profile, opts),
     close: (id: string) => ipcRenderer.invoke("browser:close", id),
     running: () => ipcRenderer.invoke("browser:running"),
     /** running/stopped event; unsubscribe function ফেরত দেয় */
