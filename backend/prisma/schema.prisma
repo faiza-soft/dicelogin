@@ -12,6 +12,13 @@ enum Role {
   USER
 }
 
+/// Team-এ role (Owner = workspace-এর মালিক নিজে, তাই এখানে নেই)
+enum TeamRole {
+  ADMIN
+  MANAGER
+  MEMBER
+}
+
 model User {
   id             String         @id @default(cuid())
   email          String         @unique
@@ -30,6 +37,8 @@ model User {
   profiles       Profile[]
   savedProxies   SavedProxy[]
   profileGroups  ProfileGroup[]
+  teamMembers    TeamMember[]   @relation("TeamOwner")
+  memberships    TeamMember[]   @relation("TeamMembership")
 }
 
 model Device {
@@ -90,8 +99,39 @@ model ProfileGroup {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   profiles  Profile[]
+  memberAccess TeamMemberGroup[]
 
   @@unique([userId, name])
+}
+
+/// Team — owner-এর workspace-এ অন্য user। email দিয়ে invite; সেই email-এ login করে accept করলে active
+model TeamMember {
+  id        String            @id @default(cuid())
+  ownerId   String
+  owner     User              @relation("TeamOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?             @relation("TeamMembership", fields: [userId], references: [id], onDelete: Cascade)
+  email     String // lowercase
+  role      TeamRole          @default(MEMBER)
+  status    String            @default("pending") // pending, active
+  invitedAt DateTime          @default(now())
+  joinedAt  DateTime?
+  groups    TeamMemberGroup[]
+
+  @@unique([ownerId, email])
+  @@index([userId])
+  @@index([email])
+}
+
+/// Manager / Member কোন group-এর profile দেখতে পান
+model TeamMemberGroup {
+  memberId String
+  member   TeamMember   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  groupId  String
+  group    ProfileGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([memberId, groupId])
+  @@index([groupId])
 }
 
 /// কোন profile কোন PC-তে খোলা — heartbeat ৯০ সেকেন্ড পুরনো হলে lock ছাড়া ধরা হয়
@@ -100,6 +140,7 @@ model ProfileLock {
   profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
   deviceId    String
   deviceName  String
+  userEmail   String   @default("") // team-এ কে খুলেছে
   startedAt   DateTime @default(now())
   heartbeatAt DateTime @default(now())
 

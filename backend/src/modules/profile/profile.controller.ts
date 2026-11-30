@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { CreateProfileDto } from "./profile.types.js";
 import { cookieSummary, parseCookies } from "./cookies.js";
 import { acquireLock, heartbeat, readDevice, releaseLock } from "./lock.service.js";
+import { assertGroupAllowed, assertProfilesVisible, canSeeGroup } from "../../middlewares/workspace.js";
 import {
   createProfile,
   getProfiles,
@@ -20,8 +21,9 @@ import {
 
 export const createProfileController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user!.id;
+    const userId = req.ws!.ownerId;
     const dto: CreateProfileDto = req.body;
+    assertGroupAllowed(req.ws!, dto?.groupId);
     const profile = await createProfile(userId, dto);
     res.status(201).json({ success: true, profile });
   } catch (err) {
@@ -31,8 +33,9 @@ export const createProfileController = async (req: Request, res: Response, next:
 
 export const getProfilesController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user!.id;
-    const profiles = await getProfiles(userId);
+    const userId = req.ws!.ownerId;
+    const ws = req.ws!;
+    const profiles = (await getProfiles(userId)).filter((p) => canSeeGroup(ws, p.groupId));
     res.json({ success: true, profiles });
   } catch (err) {
     next(err);
@@ -42,12 +45,13 @@ export const getProfilesController = async (req: Request, res: Response, next: N
 export const openProfileController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { id } = req.params;
-    const userId = req.user!.id;
+    const userId = req.ws!.ownerId;
     
     if (typeof id !== 'string' || typeof userId !== 'string') {
        res.status(400).json({ success: false, message: "Invalid ID format" });
        return; 
     }
+    await assertProfilesVisible(req.ws!, [id]);
     const result = await openBrowserProfile(userId, id);
     res.json(result);
   } catch (err) {
@@ -57,7 +61,7 @@ export const openProfileController = async (req: Request, res: Response, next: N
 
 export const closeProfileController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user!.id as string;
+    const userId = req.ws!.ownerId;
     const profileId = req.params.id as string;
     const result = await closeBrowserProfile(userId, profileId);
     res.json(result);
@@ -68,7 +72,8 @@ export const closeProfileController = async (req: Request, res: Response, next: 
 
 export const getProfileController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const profile = await getProfile(req.user!.id, String(req.params.id));
+    await assertProfilesVisible(req.ws!, [String(req.params.id)]);
+    const profile = await getProfile(req.ws!.ownerId, String(req.params.id));
     res.json({ success: true, profile });
   } catch (err) {
     next(err);
@@ -77,7 +82,9 @@ export const getProfileController = async (req: Request, res: Response, next: Ne
 
 export const updateProfileController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const profile = await updateProfile(req.user!.id, String(req.params.id), req.body as CreateProfileDto);
+    await assertProfilesVisible(req.ws!, [String(req.params.id)]);
+    assertGroupAllowed(req.ws!, (req.body as CreateProfileDto)?.groupId);
+    const profile = await updateProfile(req.ws!.ownerId, String(req.params.id), req.body as CreateProfileDto);
     res.json({ success: true, profile });
   } catch (err) {
     next(err);
@@ -86,7 +93,8 @@ export const updateProfileController = async (req: Request, res: Response, next:
 
 export const deleteProfileController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    res.json({ success: true, ...(await deleteProfiles(req.user!.id, [String(req.params.id)])) });
+    await assertProfilesVisible(req.ws!, [String(req.params.id)]);
+    res.json({ success: true, ...(await deleteProfiles(req.ws!.ownerId, [String(req.params.id)])) });
   } catch (err) {
     next(err);
   }
@@ -96,7 +104,8 @@ export const deleteProfileController = async (req: Request, res: Response, next:
 export const bulkDeleteProfilesController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
-    res.json({ success: true, ...(await deleteProfiles(req.user!.id, ids)) });
+    await assertProfilesVisible(req.ws!, ids);
+    res.json({ success: true, ...(await deleteProfiles(req.ws!.ownerId, ids)) });
   } catch (err) {
     next(err);
   }
@@ -107,7 +116,7 @@ const idsFromBody = (req: Request): string[] => (Array.isArray(req.body?.ids) ? 
 
 export const getTrashController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    res.json({ success: true, profiles: await getTrash(req.user!.id) });
+    res.json({ success: true, profiles: await getTrash(req.ws!.ownerId) });
   } catch (err) {
     next(err);
   }
@@ -116,7 +125,7 @@ export const getTrashController = async (req: Request, res: Response, next: Next
 /** POST /profiles/trash/restore { ids } */
 export const restoreProfilesController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    res.json({ success: true, ...(await restoreProfiles(req.user!.id, idsFromBody(req))) });
+    res.json({ success: true, ...(await restoreProfiles(req.ws!.ownerId, idsFromBody(req))) });
   } catch (err) {
     next(err);
   }
@@ -126,7 +135,7 @@ export const restoreProfilesController = async (req: Request, res: Response, nex
 export const purgeProfilesController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ids = req.body?.all === true ? undefined : idsFromBody(req);
-    res.json({ success: true, ...(await purgeProfiles(req.user!.id, ids)) });
+    res.json({ success: true, ...(await purgeProfiles(req.ws!.ownerId, ids)) });
   } catch (err) {
     next(err);
   }
@@ -134,7 +143,8 @@ export const purgeProfilesController = async (req: Request, res: Response, next:
 
 export const markOpenedController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    res.json(await markProfileOpened(req.user!.id, String(req.params.id)));
+    await assertProfilesVisible(req.ws!, [String(req.params.id)]);
+    res.json(await markProfileOpened(req.ws!.ownerId, String(req.params.id)));
   } catch (err) {
     next(err);
   }
@@ -143,9 +153,11 @@ export const markOpenedController = async (req: Request, res: Response, next: Ne
 export const bulkUpdateProfilesController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { ids, groupId, addTags, removeTags } = req.body ?? {};
+    await assertProfilesVisible(req.ws!, Array.isArray(ids) ? ids : []);
+    if (groupId !== undefined) assertGroupAllowed(req.ws!, groupId);
     res.json({
       success: true,
-      ...(await bulkUpdateProfiles(req.user!.id, Array.isArray(ids) ? ids : [], {
+      ...(await bulkUpdateProfiles(req.ws!.ownerId, Array.isArray(ids) ? ids : [], {
         groupId: groupId === undefined ? undefined : typeof groupId === "string" ? groupId : null,
         addTags: Array.isArray(addTags) ? addTags : [],
         removeTags: Array.isArray(removeTags) ? removeTags : [],
@@ -158,7 +170,7 @@ export const bulkUpdateProfilesController = async (req: Request, res: Response, 
 
 export const listTagsController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    res.json({ success: true, tags: await listTags(req.user!.id) });
+    res.json({ success: true, tags: await listTags(req.ws!.ownerId, req.ws!.groupIds) });
   } catch (err) {
     next(err);
   }
@@ -184,7 +196,8 @@ export const previewCookiesController = async (req: Request, res: Response, next
 export const lockProfileController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const device = readDevice(req.body);
-    const lock = await acquireLock(req.user!.id, String(req.params.id), device, req.body?.force === true);
+    await assertProfilesVisible(req.ws!, [String(req.params.id)]);
+    const lock = await acquireLock(req.ws!.ownerId, String(req.params.id), device, req.body?.force === true, req.user!.email);
     res.json({ success: true, lock });
   } catch (err) {
     next(err);
@@ -193,7 +206,7 @@ export const lockProfileController = async (req: Request, res: Response, next: N
 
 export const unlockProfileController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    res.json({ success: true, ...(await releaseLock(req.user!.id, String(req.params.id), readDevice(req.body))) });
+    res.json({ success: true, ...(await releaseLock(String(req.params.id), readDevice(req.body))) });
   } catch (err) {
     next(err);
   }
@@ -202,7 +215,7 @@ export const unlockProfileController = async (req: Request, res: Response, next:
 export const heartbeatController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ids = Array.isArray(req.body?.profileIds) ? req.body.profileIds : [];
-    res.json({ success: true, ...(await heartbeat(req.user!.id, readDevice(req.body), ids)) });
+    res.json({ success: true, ...(await heartbeat(readDevice(req.body), ids)) });
   } catch (err) {
     next(err);
   }

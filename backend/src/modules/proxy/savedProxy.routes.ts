@@ -1,6 +1,7 @@
 import { Router, type Router as ExpressRouter, Request } from "express";
 import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
+import { CAN_EDIT, assertProfilesVisible, requireRole, withWorkspace } from "../../middlewares/workspace.js";
 import { validateBody } from "../../middlewares/validate.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { PROXY_TYPES } from "./savedProxy.parse.js";
@@ -46,11 +47,12 @@ const importSchema = z.object({
 });
 const assignSchema = z.object({ profileIds: z.array(z.string()).min(1).max(500) });
 
-const uid = (req: Request) => req.user!.id;
+const uid = (req: Request) => req.ws!.ownerId;
 const pid = (req: Request) => String(req.params.id);
 
 const router: ExpressRouter = Router();
-router.use(isAuth);
+// Proxies — Owner, Admin, Manager (Member শুধু profile খোলেন; proxy profile-এর সাথেই আসে)
+router.use(isAuth, withWorkspace, requireRole(...CAN_EDIT));
 
 router.get(
   "/",
@@ -112,6 +114,7 @@ router.post(
   "/:id/assign",
   validateBody(assignSchema),
   asyncHandler(async (req, res) => {
+    await assertProfilesVisible(req.ws!, req.body.profileIds);
     res.json({ success: true, ...(await assignSavedProxy(uid(req), pid(req), req.body.profileIds)) });
   }),
 );

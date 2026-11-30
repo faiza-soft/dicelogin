@@ -23,9 +23,17 @@ export const readDevice = (body: unknown): DeviceInfo => {
 const isFresh = (heartbeatAt: Date) => Date.now() - heartbeatAt.getTime() < LOCK_TTL_MS;
 
 /** List / UI-র জন্য: চালু lock (পুরনো হলে null) */
-export const activeLock = (lock: { deviceId: string; deviceName: string; startedAt: Date; heartbeatAt: Date } | null) =>
+export const activeLock = (
+  lock: { deviceId: string; deviceName: string; userEmail: string; startedAt: Date; heartbeatAt: Date } | null,
+) =>
   lock && isFresh(lock.heartbeatAt)
-    ? { deviceId: lock.deviceId, deviceName: lock.deviceName, startedAt: lock.startedAt, heartbeatAt: lock.heartbeatAt }
+    ? {
+        deviceId: lock.deviceId,
+        deviceName: lock.deviceName,
+        userEmail: lock.userEmail,
+        startedAt: lock.startedAt,
+        heartbeatAt: lock.heartbeatAt,
+      }
     : null;
 
 const ownedProfile = async (userId: string, profileId: string) => {
@@ -41,11 +49,18 @@ const ownedProfile = async (userId: string, profileId: string) => {
  * Lock নেওয়া। অন্য PC-তে চালু থাকলে 409 (কোন PC, কখন থেকে) — force দিলে কেড়ে নেওয়া।
  * একই PC আবার চাইলে শুধু heartbeat নতুন হয়।
  */
-export const acquireLock = async (userId: string, profileId: string, device: DeviceInfo, force: boolean) => {
+export const acquireLock = async (
+  userId: string,
+  profileId: string,
+  device: DeviceInfo,
+  force: boolean,
+  userEmail = "",
+) => {
   const { lock } = await ownedProfile(userId, profileId);
   if (lock && lock.deviceId !== device.deviceId && isFresh(lock.heartbeatAt) && !force) {
     throw new AppError(`This profile is open on ${lock.deviceName}.`, 409, "PROFILE_LOCKED", {
       deviceName: lock.deviceName,
+      userEmail: lock.userEmail,
       startedAt: lock.startedAt,
     });
   }
@@ -53,18 +68,21 @@ export const acquireLock = async (userId: string, profileId: string, device: Dev
   const sameDevice = lock?.deviceId === device.deviceId && isFresh(lock.heartbeatAt);
   return prisma.profileLock.upsert({
     where: { profileId },
-    create: { profileId, ...device, startedAt: now, heartbeatAt: now },
-    update: { ...device, heartbeatAt: now, ...(sameDevice ? {} : { startedAt: now }) },
+    create: { profileId, ...device, userEmail, startedAt: now, heartbeatAt: now },
+    update: { ...device, userEmail, heartbeatAt: now, ...(sameDevice ? {} : { startedAt: now }) },
     select: { deviceName: true, startedAt: true },
   });
 };
 
-/** এই PC-র চালু profile-গুলোর heartbeat; অন্য PC কেড়ে নিলে সেগুলো "lost" */
-export const heartbeat = async (userId: string, device: DeviceInfo, profileIds: string[]) => {
+/**
+ * এই PC-র চালু profile-গুলোর heartbeat; অন্য PC কেড়ে নিলে সেগুলো "lost"।
+ * Device id প্রতিটা install-এর গোপন random id — অন্য team-এর profile খোলা থাকলেও চলে।
+ */
+export const heartbeat = async (device: DeviceInfo, profileIds: string[]) => {
   const ids = [...new Set(profileIds)].filter((id) => typeof id === "string" && id).slice(0, 500);
   if (!ids.length) return { lost: [] as string[] };
   const { count } = await prisma.profileLock.updateMany({
-    where: { profileId: { in: ids }, deviceId: device.deviceId, profile: { userId } },
+    where: { profileId: { in: ids }, deviceId: device.deviceId },
     data: { heartbeatAt: new Date(), deviceName: device.deviceName },
   });
   if (count === ids.length) return { lost: [] as string[] };
@@ -76,10 +94,10 @@ export const heartbeat = async (userId: string, device: DeviceInfo, profileIds: 
   return { lost: ids.filter((id) => !heldIds.has(id)) };
 };
 
-/** বন্ধ হলে ছাড়া — শুধু নিজের PC-র lock */
-export const releaseLock = async (userId: string, profileId: string, device: DeviceInfo) => {
+/** বন্ধ হলে ছাড়া — শুধু নিজের PC-র lock (team বদলালেও) */
+export const releaseLock = async (profileId: string, device: DeviceInfo) => {
   await prisma.profileLock.deleteMany({
-    where: { profileId, deviceId: device.deviceId, profile: { userId } },
+    where: { profileId, deviceId: device.deviceId },
   });
   return { released: true };
 };

@@ -7,7 +7,7 @@ const COPY: Record<OtpEmailPurpose, { title: string; body: string; ignore: strin
   signup: {
     title: "Your verification code",
     body: "Enter this code in DiceLogin to finish creating your account.",
-    ignore: "${COPY[purpose].ignore}",
+    ignore: "If you didn't try to create a DiceLogin account, you can ignore this email.",
     subject: "is your DiceLogin verification code",
   },
   reset: {
@@ -58,5 +58,54 @@ export const sendEmail = async (to: string, otp: string, purpose: OtpEmailPurpos
     subject: `${otp} ${COPY[purpose].subject}`,
     text: `${COPY[purpose].body} Code: ${otp} (expires in 5 minutes).`,
     html: otpEmailHtml(otp, purpose),
+  });
+};
+
+// ─── Team invite ─────────────────────────────────────────────
+
+const ROLE_TEXT: Record<string, string> = {
+  ADMIN: "an admin — you can manage profiles, groups, proxies and members",
+  MANAGER: "a manager — you can create and edit profiles in the groups you're given",
+  MEMBER: "a member — you can open the profiles in the groups you're given",
+};
+
+const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** "X invited you" — accept করতে DiceLogin-এ এই email দিয়ে login করে Team page */
+export const sendInviteEmail = async (to: string, ownerEmail: string, role: string) => {
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
+  });
+  const owner = escapeHtml(ownerEmail);
+  const roleText = ROLE_TEXT[role] ?? "a member";
+  await transporter.sendMail({
+    from: process.env.EMAIL_FROM,
+    to,
+    subject: `${ownerEmail} invited you to their DiceLogin team`,
+    text: `${ownerEmail} invited you to join their DiceLogin team as ${roleText}. Sign in to DiceLogin with ${to} (or create an account with this email) and open Team to accept.`,
+    html: `<!DOCTYPE html>
+<html>
+  <body style="margin:0;padding:0;background:#f6f6f7;font-family:'Segoe UI',Arial,sans-serif;color:#18181b;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f6f7;padding:32px 12px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;">
+          <tr><td style="padding:28px 32px 0;font-size:18px;font-weight:600;">Dice<span style="color:#e5000f;">Login</span></td></tr>
+          <tr><td style="padding:20px 32px 0;">
+            <h1 style="margin:0;font-size:20px;font-weight:600;">You're invited to a team</h1>
+            <p style="margin:8px 0 0;color:#52525b;font-size:14px;line-height:1.6;"><strong>${owner}</strong> invited you to join their DiceLogin team as ${escapeHtml(roleText)}.</p>
+          </td></tr>
+          <tr><td style="padding:20px 32px 28px;">
+            <p style="margin:0;color:#52525b;font-size:14px;line-height:1.6;">Sign in to DiceLogin with <strong>${escapeHtml(to)}</strong> — or create an account with this email — then open <strong>Team</strong> and choose <strong>Accept</strong>.</p>
+          </td></tr>
+          <tr><td style="padding:16px 32px 28px;color:#a1a1aa;font-size:12px;line-height:1.5;border-top:1px solid #e4e4e7;">
+            If you don't know ${owner}, you can ignore this email.
+          </td></tr>
+        </table>
+        <p style="color:#a1a1aa;font-size:12px;margin:16px 0 0;">© ${new Date().getFullYear()} DiceLogin</p>
+      </td></tr>
+    </table>
+  </body>
+</html>`,
   });
 };

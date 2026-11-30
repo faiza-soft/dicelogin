@@ -1,4 +1,5 @@
 import { Request } from "express";
+import type { Workspace } from "../middlewares/workspace.js";
 
 declare global {
   namespace Express {
@@ -8,6 +9,8 @@ declare global {
         email: string;
         role: string;
       };
+      /** withWorkspace — কোন team-এ, কোন role-এ */
+      ws?: Workspace;
     }
   }
 }

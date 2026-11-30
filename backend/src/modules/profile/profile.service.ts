@@ -289,8 +289,11 @@ export const bulkUpdateProfiles = async (
 };
 
 /** User-এর সব tag ও কতগুলো profile-এ আছে (filter ও suggestion-এর জন্য) */
-export const listTags = async (userId: string) => {
-  const rows = await prisma.profile.findMany({ where: { userId, deletedAt: null }, select: { tags: true } });
+export const listTags = async (userId: string, groupIds: string[] | null = null) => {
+  const rows = await prisma.profile.findMany({
+    where: { userId, deletedAt: null, ...(groupIds ? { groupId: { in: groupIds } } : {}) },
+    select: { tags: true },
+  });
   const counts = new Map<string, { tag: string; count: number }>();
   for (const { tags } of rows) {
     for (const tag of tags) {
