@@ -4,6 +4,7 @@ import {
   sendOtpService,
   verifySignupService,
   loginService,
+  loginTwoFactorService,
   refreshService,
   logoutService,
   meService,
@@ -34,8 +35,19 @@ export const verifySignup: RequestHandler = asyncHandler(
 
 export const login: RequestHandler = asyncHandler(
   async (req: Request, res: Response) => {
-    const tokens = await loginService(req.body.email, req.body.password, clientInfo(req));
-    sendTokens(req, res, tokens, { message: "Login success" });
+    const result = await loginService(req.body.email, req.body.password, clientInfo(req));
+    if ("twoFactorTicket" in result) {
+      res.json({ twoFactorRequired: true, ticket: result.twoFactorTicket });
+      return;
+    }
+    sendTokens(req, res, result, { message: "Login success" });
+  },
+);
+
+export const loginTwoFactor: RequestHandler = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { tokens, backupCodesLeft } = await loginTwoFactorService(req.body?.ticket, req.body?.code, req.ip ?? null);
+    sendTokens(req, res, tokens, { message: "Login success", ...(backupCodesLeft !== undefined ? { backupCodesLeft } : {}) });
   },
 );
 

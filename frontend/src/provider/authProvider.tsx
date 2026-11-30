@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { api, setWorkspace } from "@/lib/api";
 import type { PlatformRole } from "@/lib/roles";
 
-export type SessionUser = { id: string; email: string; role: PlatformRole };
+export type SessionUser = { id: string; email: string; role: PlatformRole; twoFactorEnabled?: boolean; createdAt?: string };
 
 type AuthState = {
   user: SessionUser | null;

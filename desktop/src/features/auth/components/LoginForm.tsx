@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Lock, Mail } from "lucide-react";
+import { KeyRound, Loader2, Lock, Mail } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
-import { getMe, login } from "@/services/auth.service";
+import { getMe, login, loginTwoFactor } from "@/services/auth.service";
 import { useAuth } from "@/provider/authProvider";
 import { canSavePassword, clearSavedLogin, loadSavedLogin, saveLogin } from "@/lib/savedLogin";
 import AuthField from "./AuthField";
@@ -46,21 +46,95 @@ export default function LoginForm({ onForgot }: { onForgot?: () => void }) {
     };
   }, [reset, setFocus]);
 
-  const onSubmit = async (data: FormData) => {
+  // Two-step sign-in: password ঠিক হলে ticket আসে, তারপর code
+  const [ticket, setTicket] = useState<{ value: string; data: FormData } | null>(null);
+  const [code, setCode] = useState("");
+  const [verifying, setVerifying] = useState(false);
+
+  const finish = async (data: FormData) => {
     const email = data.email.trim();
+    // সফল login-এর পরেই শুধু save — ভুল password কখনো মনে রাখা হয় না
+    if (data.remember) await saveLogin(email, data.password);
+    else await clearSavedLogin();
+    const user = await getMe();
+    setUser(user);
+    router.push("/dashboard");
+  };
+
+  const onSubmit = async (data: FormData) => {
     try {
-      await login(email, data.password);
-      // সফল login-এর পরেই শুধু save — ভুল password কখনো মনে রাখা হয় না
-      if (data.remember) await saveLogin(email, data.password);
-      else await clearSavedLogin();
-      const user = await getMe();
-      setUser(user);
-      router.push("/dashboard");
+      const result = await login(data.email.trim(), data.password);
+      if (result.twoFactorRequired && result.ticket) {
+        setTicket({ value: result.ticket, data });
+        return;
+      }
+      await finish(data);
     } catch (err) {
       const error = err as AxiosError<{ message: string }>;
       toast.error(error.response?.data?.message || "Could not log in. Please try again.");
     }
   };
+
+  const submitCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ticket || !code.trim()) return;
+    try {
+      setVerifying(true);
+      const result = await loginTwoFactor(ticket.value, code.trim());
+      if (typeof result.backupCodesLeft === "number") {
+        toast(`Backup code used. ${result.backupCodesLeft} left.`);
+      }
+      await finish(ticket.data);
+    } catch (err) {
+      const error = err as AxiosError<{ message: string; error?: { code?: string } }>;
+      if (error.response?.data?.error?.code === "2FA_TICKET_EXPIRED") {
+        setTicket(null);
+        setCode("");
+      }
+      toast.error(error.response?.data?.message || "Could not verify the code.");
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  if (ticket) {
+    return (
+      <form onSubmit={submitCode} className="space-y-4" noValidate>
+        <p className="text-sm text-muted-foreground">
+          Enter the 6-digit code from your authenticator app, or one of your backup codes.
+        </p>
+        <AuthField
+          label="Verification code"
+          icon={KeyRound}
+          inputMode="text"
+          autoComplete="one-time-code"
+          autoFocus
+          maxLength={12}
+          placeholder="123456"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+        />
+        <button
+          type="submit"
+          disabled={verifying || !code.trim()}
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
+        >
+          {verifying && <Loader2 size={16} className="animate-spin" />}
+          {verifying ? "Checking…" : "Verify and log in"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setTicket(null);
+            setCode("");
+          }}
+          className="w-full text-center text-sm font-medium text-muted-foreground hover:text-foreground"
+        >
+          Back
+        </button>
+      </form>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>

@@ -3,6 +3,7 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 
 import authRoutes from "./modules/auth/auth.routes.js";
+import accountRoutes from "./modules/account/account.routes.js";
 import  profileRoutes from "./modules/profile/profile.routes.js";
 import { globalLimiter } from "./middlewares/rateLimiter.js";
 import { errorHandler } from "./shared/errors/errorHandler.js";
@@ -39,6 +40,7 @@ app.use(morgan('dev'))
 app.use(globalLimiter);
 
 app.use("/api/auth", authRoutes);
+app.use("/api/account", accountRoutes);
 app.use("/api/proxy", proxyRoutes);
 app.use("/api/proxies", savedProxyRoutes);
 app.use("/api/groups", groupRoutes);

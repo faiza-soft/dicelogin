@@ -29,9 +29,21 @@ export const verifySignup = async (payload: {
   return data;
 };
 
-export const login = async (email: string, password: string) => {
+/** twoFactorRequired হলে ticket সহ ফেরত — তখন loginTwoFactor() দিয়ে code পাঠাতে হবে */
+export const login = async (
+  email: string,
+  password: string,
+): Promise<{ twoFactorRequired?: boolean; ticket?: string }> => {
   const { data } = await api.post("/auth/login", { email, password, deviceName: await deviceName() });
+  if (data?.twoFactorRequired) return { twoFactorRequired: true, ticket: data.ticket };
   await storeTokens(data); // desktop: token রাখা (browser-এ cookie)
+  return data;
+};
+
+/** Two-step sign-in: authenticator app-এর code বা backup code */
+export const loginTwoFactor = async (ticket: string, code: string): Promise<{ backupCodesLeft?: number }> => {
+  const { data } = await api.post("/auth/login/2fa", { ticket, code });
+  await storeTokens(data);
   return data;
 };
 

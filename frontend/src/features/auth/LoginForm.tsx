@@ -1,19 +1,24 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
-import { Lock, Mail } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { KeyRound, Lock, Mail } from "lucide-react";
+import { api, ApiError, errorMessage } from "@/lib/api";
 import AuthField from "./AuthField";
 import SubmitButton from "./SubmitButton";
 import { EMAIL_RE } from "./useCooldown";
 import { useAfterSignIn } from "./useAfterSignIn";
 
 type FormData = { email: string; password: string };
+type LoginResult = { twoFactorRequired?: boolean; ticket?: string };
 
 export default function LoginForm() {
   const done = useAfterSignIn();
+  const [ticket, setTicket] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [verifying, setVerifying] = useState(false);
   const {
     register,
     handleSubmit,
@@ -22,16 +27,76 @@ export default function LoginForm() {
 
   const onSubmit = async (data: FormData) => {
     try {
-      await api("/auth/login", {
+      const result = await api<LoginResult>("/auth/login", {
         method: "POST",
         body: { email: data.email.trim(), password: data.password },
         noWorkspace: true,
       });
+      if (result.twoFactorRequired && result.ticket) {
+        setTicket(result.ticket);
+        return;
+      }
       await done();
     } catch (err) {
       toast.error(errorMessage(err, "Could not log in. Please try again."));
     }
   };
+
+  const submitCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ticket || !code.trim()) return;
+    try {
+      setVerifying(true);
+      const result = await api<{ backupCodesLeft?: number }>("/auth/login/2fa", {
+        method: "POST",
+        body: { ticket, code: code.trim() },
+        noWorkspace: true,
+      });
+      if (typeof result.backupCodesLeft === "number") toast(`Backup code used. ${result.backupCodesLeft} left.`);
+      await done();
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "2FA_TICKET_EXPIRED") {
+        setTicket(null);
+        setCode("");
+      }
+      toast.error(errorMessage(err, "Could not verify the code."));
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  if (ticket) {
+    return (
+      <form onSubmit={submitCode} className="space-y-4" noValidate>
+        <p className="text-sm text-muted-foreground">
+          Enter the 6-digit code from your authenticator app, or one of your backup codes.
+        </p>
+        <AuthField
+          label="Verification code"
+          icon={KeyRound}
+          autoComplete="one-time-code"
+          autoFocus
+          maxLength={12}
+          placeholder="123456"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+        />
+        <SubmitButton busy={verifying} busyText="Checking…">
+          Verify and log in
+        </SubmitButton>
+        <button
+          type="button"
+          onClick={() => {
+            setTicket(null);
+            setCode("");
+          }}
+          className="w-full text-center text-sm font-medium text-muted-foreground hover:text-foreground"
+        >
+          Back
+        </button>
+      </form>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>

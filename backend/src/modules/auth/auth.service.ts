@@ -8,8 +8,11 @@ import {
   signRefreshToken,
   verifyAccessToken,
   verifyRefreshToken,
+  signTwoFactorTicket,
+  verifyTwoFactorTicket,
 } from "../../shared/utils/jwt.js";
 import prisma from "../../database/prisma.js";
+import { checkSecondFactor } from "../account/twoFactor.service.js";
 
 // Phase 0 schema (migration 20261129000000): OTP ও refresh token hash করে রাখা হয়,
 // refresh token family + মেয়াদ + reuse detection, ভুল OTP-তে attempt গোনা ও lock।
@@ -222,8 +225,32 @@ export const loginService = async (email: string, password: string, info: Client
     throw new AppError("Invalid email or password", 401, "INVALID_CREDENTIALS");
   }
 
+  // Two-step sign-in on: no session yet — a short ticket for /auth/login/2fa
+  if (user.twoFactorEnabledAt) {
+    return { twoFactorTicket: signTwoFactorTicket({ id: user.id, dn: info.name.slice(0, 80), cl: info.client }) };
+  }
+
   const device = await createDevice(user.id, info);
   return issueTokens(user, undefined, device.id);
+};
+
+// 🔐 LOGIN — step 2: authenticator or backup code
+export const loginTwoFactorService = async (ticket: unknown, code: unknown, ip?: string | null) => {
+  let t;
+  try {
+    if (typeof ticket !== "string") throw new Error();
+    t = verifyTwoFactorTicket(ticket);
+  } catch {
+    throw new AppError("This sign-in has expired. Please log in again.", 401, "2FA_TICKET_EXPIRED");
+  }
+  const user = await prisma.user.findUnique({ where: { id: t.id } });
+  if (!user || !user.twoFactorEnabledAt) {
+    throw new AppError("This sign-in has expired. Please log in again.", 401, "2FA_TICKET_EXPIRED");
+  }
+  const result = await checkSecondFactor(user, code);
+  const device = await createDevice(user.id, { name: t.dn, client: t.cl, ip });
+  const tokens = await issueTokens(user, undefined, device.id);
+  return { tokens, backupCodesLeft: result.method === "backup" ? result.remaining : undefined };
 };
 
 // 🔄 REFRESH (rotation + reuse detection)
@@ -283,13 +310,14 @@ export const meService = async (accessToken: string) => {
 
   const user = await prisma.user.findUnique({
     where: { id: decoded.id },
-    select: { id: true, email: true, role: true },
+    select: { id: true, email: true, role: true, createdAt: true, twoFactorEnabledAt: true },
   });
 
   if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
   await assertDeviceActive(user.id, decoded.deviceId);
 
-  return user;
+  const { twoFactorEnabledAt, ...rest } = user;
+  return { ...rest, twoFactorEnabled: !!twoFactorEnabledAt };
 };
 
 // 🚪 LOGOUT
