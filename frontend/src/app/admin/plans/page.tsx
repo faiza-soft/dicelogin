@@ -1,0 +1,181 @@
+"use client";
+
+import { useState } from "react";
+import toast from "react-hot-toast";
+import { Loader2 } from "lucide-react";
+import PageHeader from "@/components/common/PageHeader";
+import NoAccess from "@/components/common/RoleGate";
+import Pill from "@/components/common/Badge";
+import { ErrorNote, Loading } from "@/components/common/Panel";
+import { useAuth } from "@/provider/authProvider";
+import { api, errorMessage } from "@/lib/api";
+import { canOpen } from "@/lib/roles";
+import { formatMoney } from "@/lib/money";
+import { useApiData } from "@/lib/useApiData";
+
+type Plan = {
+  id: string;
+  name: string;
+  description: string;
+  priceMonthly: number;
+  priceYearly: number;
+  currency: string;
+  profileLimit: number;
+  memberLimit: number;
+  features: string[];
+  highlight: boolean;
+  isPublic: boolean;
+  active: boolean;
+};
+
+const field = "h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-foreground/40";
+
+function PlanEditor({ plan, editable, onSaved }: { plan: Plan; editable: boolean; onSaved: () => void }) {
+  const [form, setForm] = useState({
+    name: plan.name,
+    description: plan.description,
+    monthly: String(plan.priceMonthly / 100),
+    yearly: String(plan.priceYearly / 100),
+    profileLimit: String(plan.profileLimit),
+    memberLimit: String(plan.memberLimit),
+    features: plan.features.join("\n"),
+    highlight: plan.highlight,
+    isPublic: plan.isPublic,
+    active: plan.active,
+  });
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof form, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
+  const free = plan.id === "free";
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api(`/admin/billing/plans/${plan.id}`, {
+        method: "PATCH",
+        noWorkspace: true,
+        body: {
+          name: form.name.trim(),
+          description: form.description.trim(),
+          ...(free ? {} : { priceMonthly: Math.round(Number(form.monthly) * 100), priceYearly: Math.round(Number(form.yearly) * 100) }),
+          profileLimit: Number(form.profileLimit),
+          memberLimit: Number(form.memberLimit),
+          features: form.features.split("\n").map((f) => f.trim()).filter(Boolean),
+          highlight: form.highlight,
+          isPublic: form.isPublic,
+          ...(free ? {} : { active: form.active }),
+        },
+      });
+      toast.success(`${form.name} saved. The website updates within 5 minutes.`);
+      onSaved();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save} className="rounded-lg border border-border bg-card p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-[15px] font-semibold text-foreground">{plan.name}</h3>
+        <span className="font-mono text-xs text-muted-foreground">{plan.id}</span>
+        {!plan.active && <Pill>Off</Pill>}
+        {!plan.isPublic && <Pill tone="info">Hidden</Pill>}
+        {plan.highlight && <Pill tone="primary">Highlighted</Pill>}
+        <span className="ml-auto text-sm text-muted-foreground">
+          {formatMoney(plan.priceMonthly)} / month · {formatMoney(plan.priceYearly)} / year
+        </span>
+      </div>
+      <fieldset disabled={!editable} className="mt-4 grid gap-3 md:grid-cols-4">
+        <label className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Name</span>
+          <input value={form.name} onChange={(e) => set("name", e.target.value)} className={field} />
+        </label>
+        <label className="space-y-1 md:col-span-3">
+          <span className="text-xs font-medium text-muted-foreground">Description</span>
+          <input value={form.description} onChange={(e) => set("description", e.target.value)} className={field} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Monthly price ($)</span>
+          <input type="number" min={0} step="0.01" disabled={free} value={form.monthly} onChange={(e) => set("monthly", e.target.value)} className={field} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Yearly price ($)</span>
+          <input type="number" min={0} step="0.01" disabled={free} value={form.yearly} onChange={(e) => set("yearly", e.target.value)} className={field} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Profiles</span>
+          <input type="number" min={1} value={form.profileLimit} onChange={(e) => set("profileLimit", e.target.value)} className={field} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Team members (besides owner)</span>
+          <input type="number" min={0} value={form.memberLimit} onChange={(e) => set("memberLimit", e.target.value)} className={field} />
+        </label>
+        <label className="space-y-1 md:col-span-2">
+          <span className="text-xs font-medium text-muted-foreground">Feature lines (one per line, shown on the pricing page)</span>
+          <textarea
+            rows={4}
+            value={form.features}
+            onChange={(e) => set("features", e.target.value)}
+            className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:border-foreground/40"
+          />
+        </label>
+        <div className="space-y-2 md:col-span-2">
+          {(
+            [
+              ["highlight", "Highlight on the pricing page"],
+              ["isPublic", "Show on the pricing page"],
+              ["active", "Can be bought"],
+            ] as const
+          ).map(([k, label]) => (
+            <label key={k} className="flex items-center gap-2 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={form[k]}
+                disabled={free && k === "active"}
+                onChange={(e) => set(k, e.target.checked)}
+                className="accent-primary"
+              />
+              {label}
+            </label>
+          ))}
+          {editable && (
+            <button type="submit" disabled={busy} className="btn-primary mt-2">
+              {busy && <Loader2 size={14} className="animate-spin" />} Save {plan.name}
+            </button>
+          )}
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+
+export default function AdminPlansPage() {
+  const { user } = useAuth();
+  const allowed = canOpen(user?.role, "plans");
+  const editable = user?.role === "SUPER_ADMIN";
+  const { data, error, loading, reload } = useApiData<{ plans: Plan[] }>(allowed ? "/admin/billing/plans" : null);
+
+  if (!allowed) return <NoAccess />;
+  if (loading && !data) return <Loading />;
+  if (error) return <ErrorNote message={error} onRetry={reload} />;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Plans and limits"
+        description={
+          editable
+            ? "Prices apply to new invoices. Limits apply right away to everyone on the plan."
+            : "Only a super admin can change plans."
+        }
+      />
+      <div className="space-y-4">
+        {(data?.plans ?? []).map((p) => (
+          <PlanEditor key={`${p.id}-${p.priceMonthly}-${p.profileLimit}`} plan={p} editable={editable} onSaved={() => void reload()} />
+        ))}
+      </div>
+    </div>
+  );
+}

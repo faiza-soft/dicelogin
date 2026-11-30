@@ -5,6 +5,7 @@ import cors from "cors";
 import authRoutes from "./modules/auth/auth.routes.js";
 import accountRoutes from "./modules/account/account.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
+import { adminBillingRouter, billingRouter, publicRouter } from "./modules/billing/billing.routes.js";
 import  profileRoutes from "./modules/profile/profile.routes.js";
 import { globalLimiter } from "./middlewares/rateLimiter.js";
 import { errorHandler } from "./shared/errors/errorHandler.js";
@@ -42,6 +43,9 @@ app.use(globalLimiter);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/account", accountRoutes);
+app.use("/api/public", publicRouter);
+app.use("/api/billing", billingRouter);
+app.use("/api/admin/billing", adminBillingRouter);
 app.use("/api/admin", adminRoutes);
 app.use("/api/proxy", proxyRoutes);
 app.use("/api/proxies", savedProxyRoutes);

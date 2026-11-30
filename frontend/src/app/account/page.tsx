@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Download, KeyRound, Mail, ShieldAlert } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
+import Meter from "@/components/common/Meter";
 import { ErrorNote, Loading, Panel, Stat, formatDay } from "@/components/common/Panel";
 import { useWorkspace } from "@/features/account/WorkspaceProvider";
 import { WORKSPACE_ROLE_LABEL, type WorkspaceRole } from "@/lib/roles";
@@ -14,6 +15,8 @@ type Overview = {
     ownerId: string;
     ownerEmail: string;
     role: WorkspaceRole;
+    plan: { id: string; name: string; profileLimit: number; memberLimit: number; renewsAt: string | null };
+    totalProfiles?: number;
     profiles: number;
     groups?: number;
     members?: number;
@@ -62,6 +65,25 @@ export default function AccountOverviewPage() {
           <span className="flex-1">Turn on two-step sign-in to keep your account safe even if your password leaks.</span>
           <ArrowRight size={14} />
         </Link>
+      )}
+
+      {workspace.totalProfiles !== undefined && workspace.members !== undefined && (
+        <Panel
+          title={`${workspace.plan.name} plan`}
+          description={workspace.plan.renewsAt ? `Paid until ${formatDay(workspace.plan.renewsAt)}` : own ? "Free forever" : undefined}
+          actions={
+            own && (
+              <Link href="/account/billing" className="btn-secondary">
+                {workspace.plan.id === "free" ? "Upgrade" : "Manage plan"}
+              </Link>
+            )
+          }
+        >
+          <div className="grid gap-5 md:grid-cols-2">
+            <Meter label="Profiles" used={workspace.totalProfiles} limit={workspace.plan.profileLimit} />
+            <Meter label="Team members" used={workspace.members - 1} limit={workspace.plan.memberLimit} />
+          </div>
+        </Panel>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -59,7 +59,7 @@ export default function PricingTable({ plans }: { plans: Plan[] }) {
                 {p.monthly > 0 && yearly ? `$${p.yearly} billed yearly` : p.monthly > 0 ? "billed monthly" : "free forever"}
               </p>
               <Link
-                href={`/signup?plan=${p.id}`}
+                href={p.monthly === 0 ? "/signup" : `/account/billing?plan=${p.id}&interval=${yearly ? "year" : "month"}`}
                 className={cn("mt-6 w-full", p.highlight ? "btn-primary" : "btn-secondary")}
               >
                 {p.monthly === 0 ? "Start free" : `Choose ${p.name}`}

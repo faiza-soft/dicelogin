@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { as, baseProfile, createUser, hasTestDb, login, prisma, resetDb, type Session } from "./helpers.js";
+import { as, baseProfile, createUser, givePlan, hasTestDb, login, prisma, resetDb, type Session } from "./helpers.js";
 
 describe.skipIf(!hasTestDb)("team roles and group access", () => {
   let owner: Session;
@@ -15,6 +15,7 @@ describe.skipIf(!hasTestDb)("team roles and group access", () => {
   beforeAll(async () => {
     await resetDb();
     await createUser("owner@test.dev");
+    await givePlan("owner@test.dev");
     await createUser("member@test.dev");
     owner = await login("owner@test.dev");
     member = await login("member@test.dev");

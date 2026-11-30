@@ -14,6 +14,7 @@ import { useAuth } from "@/provider/authProvider";
 import { api, errorMessage } from "@/lib/api";
 import { PLATFORM_ROLE_LABEL, WORKSPACE_ROLE_LABEL, type PlatformRole, type WorkspaceRole } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
+import SetPlanDialog from "@/features/admin/SetPlanDialog";
 
 type Detail = {
   id: string;
@@ -25,6 +26,15 @@ type Detail = {
   suspendReason: string | null;
   twoFactor: boolean;
   twoFactorEnabledAt: string | null;
+  subscription: {
+    planId: string;
+    interval: string;
+    status: string;
+    currentPeriodEnd: string;
+    cancelAtPeriodEnd: boolean;
+    note: string;
+    plan: { name: string };
+  } | null;
   devices: { id: string; name: string; client: "desktop" | "web"; lastSeenAt: string; lastIp: string | null }[];
   usage: { profiles: number; groups: number; proxies: number; extensions: number };
   team: { id: string; email: string; role: WorkspaceRole; status: string; joinedAt: string | null }[];
@@ -53,6 +63,8 @@ export default function AdminUserPage() {
   const [suspending, setSuspending] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [settingPlan, setSettingPlan] = useState(false);
+  const [now] = useState(() => Date.now());
 
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorNote message={error ?? "User not found."} onRetry={reload} />;
@@ -65,7 +77,10 @@ export default function AdminUserPage() {
   const can = {
     suspend: canTouch && (role === "SUPER_ADMIN" || role === "ADMIN"),
     support: canTouch && (role === "SUPER_ADMIN" || role === "ADMIN" || role === "SUPPORT"),
+    billing: role === "SUPER_ADMIN" || role === "FINANCE",
   };
+  const sub = u.subscription;
+  const planLive = !!sub && sub.status === "active" && new Date(sub.currentPeriodEnd).getTime() > now;
 
   const run = async (path: string, body: object | undefined, done: string) => {
     setBusy(true);
@@ -128,6 +143,14 @@ export default function AdminUserPage() {
         {u.role !== "USER" && <Pill tone="primary">{PLATFORM_ROLE_LABEL[u.role]}</Pill>}
         {u.suspendedAt ? <Pill tone="danger">Suspended</Pill> : u.isVerified ? <Pill tone="success">Active</Pill> : <Pill>Not verified</Pill>}
         <Pill tone={u.twoFactor ? "success" : "neutral"}>2FA {u.twoFactor ? "on" : "off"}</Pill>
+        <Pill tone={planLive ? "primary" : "neutral"}>
+          {planLive && sub ? `${sub.plan.name} until ${formatDay(sub.currentPeriodEnd)}` : "Free plan"}
+        </Pill>
+        {can.billing && (
+          <button onClick={() => setSettingPlan(true)} className="text-xs font-medium text-primary hover:underline">
+            Set plan
+          </button>
+        )}
       </div>
 
       {u.suspendedAt && (
@@ -195,6 +218,8 @@ export default function AdminUserPage() {
           </Panel>
         )}
       </div>
+
+      {settingPlan && <SetPlanDialog userId={u.id} email={u.email} onClose={() => setSettingPlan(false)} onSaved={() => void reload()} />}
 
       {action && (
         <ConfirmDialog

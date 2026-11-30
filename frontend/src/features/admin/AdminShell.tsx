@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, History, LayoutDashboard, ShieldAlert, UserCog, UserRound, Users } from "lucide-react";
+import { Building2, CreditCard, History, Layers, LayoutDashboard, ShieldAlert, UserCog, UserRound, Users } from "lucide-react";
 import AppShell, { type NavGroup, type NavItem } from "@/components/layout/AppShell";
 import { useAuth } from "@/provider/authProvider";
 import { canOpen, PLATFORM_ROLE_LABEL, type AdminSection } from "@/lib/roles";
@@ -11,6 +11,8 @@ const items: (NavItem & { section: AdminSection; group?: string })[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true, section: "dashboard" },
   { href: "/admin/users", label: "Users", icon: Users, section: "users", group: "Customers" },
   { href: "/admin/workspaces", label: "Workspaces", icon: Building2, section: "workspaces", group: "Customers" },
+  { href: "/admin/billing", label: "Billing", icon: CreditCard, section: "billing", group: "Money" },
+  { href: "/admin/plans", label: "Plans", icon: Layers, section: "plans", group: "Money" },
   { href: "/admin/staff", label: "Staff", icon: UserCog, section: "staff", group: "DiceLogin" },
   { href: "/admin/log", label: "Admin log", icon: History, section: "log", group: "DiceLogin" },
 ];

@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 import type { Workspace } from "../../middlewares/workspace.js";
+import { effectivePlan } from "../billing/billing.service.js";
 
 // Account — /api/account: overview numbers and password change (2FA is in twoFactor.service).
 
@@ -20,6 +21,7 @@ export const accountOverview = async (userId: string, ws: Workspace) => {
     prisma.device.count({ where: { userId, revokedAt: null, lastSeenAt: { gte: since } } }),
   ]);
   if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
+  const { plan, subscription } = await effectivePlan(ws.ownerId);
 
   // Managers / Members only see numbers for their own groups' profiles
   const visibleProfiles =
@@ -33,6 +35,14 @@ export const accountOverview = async (userId: string, ws: Workspace) => {
       ownerId: ws.ownerId,
       ownerEmail: ws.ownerEmail,
       role: ws.role,
+      plan: {
+        id: plan.id,
+        name: plan.name,
+        profileLimit: plan.profileLimit,
+        memberLimit: plan.memberLimit,
+        renewsAt: subscription && subscription.planId === plan.id ? subscription.currentPeriodEnd : null,
+      },
+      totalProfiles: ws.groupIds === null ? profiles : undefined,
       profiles: visibleProfiles,
       ...(ws.groupIds === null ? { groups, members: members + 1, proxies, extensions } : {}),
     },

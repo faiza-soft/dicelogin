@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { as, baseProfile, createUser, hasTestDb, login, prisma, resetDb, type Session } from "./helpers.js";
+import { as, baseProfile, createUser, givePlan, hasTestDb, login, prisma, resetDb, type Session } from "./helpers.js";
 
 const UBLOCK_LITE = "ddkjiahejlhfcafbddmgiahcphecmpfh";
 const DARK_READER = "eimadpbcbfnmbkopoojfekhnkhdbieeh";
@@ -17,6 +17,7 @@ describe.skipIf(!hasTestDb)("extension center", () => {
   beforeAll(async () => {
     await resetDb();
     await createUser("owner@test.dev");
+    await givePlan("owner@test.dev");
     await createUser("member@test.dev");
     owner = await login("owner@test.dev");
     member = await login("member@test.dev");

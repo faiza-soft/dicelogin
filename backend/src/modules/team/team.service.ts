@@ -1,6 +1,7 @@
 import { TeamRole } from "@prisma/client";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
+import { assertMemberRoom } from "../billing/billing.service.js";
 import { sendInviteEmail } from "../../shared/utils/sendEmail.js";
 import { resolveWorkspace, type Workspace } from "../../middlewares/workspace.js";
 
@@ -102,6 +103,7 @@ export const inviteMember = async (ws: Workspace, input: { email: string; role: 
   if (count >= MAX_MEMBERS) throw new AppError(`A team can have up to ${MAX_MEMBERS} members.`, 400, "MEMBER_LIMIT");
   const exists = await prisma.teamMember.findUnique({ where: { ownerId_email: { ownerId: ws.ownerId, email } } });
   if (exists) throw new AppError("This person is already in the team or invited.", 409, "ALREADY_INVITED");
+  await assertMemberRoom(ws.ownerId);
 
   const groupIds = input.role === "ADMIN" ? [] : await ownedGroupIds(ws.ownerId, input.groupIds);
   const member = await prisma.teamMember.create({

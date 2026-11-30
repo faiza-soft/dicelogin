@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../database/prisma.js";
+import { assertProfileRoom } from "../billing/billing.service.js";
 import AppError from "../../shared/errors/AppError.js";
 import { CreateProfileDto } from "./profile.types.js";
 import { decryptSecret, encryptSecret } from "../../shared/utils/secretBox.js";
@@ -159,6 +160,7 @@ const assertNoneOpen = async (ids: string[]) => {
 // ─── CRUD ────────────────────────────────────────────────────
 
 export const createProfile = async (userId: string, dto: CreateProfileDto) => {
+  await assertProfileRoom(userId);
   const proxy = await proxyData(userId, dto);
   const groupId = await resolveGroupId(userId, dto.groupId);
   const tags = normalizeTags(dto.tags);
@@ -337,6 +339,8 @@ export const restoreProfiles = async (userId: string, ids: string[]) => {
   if (!unique.length || unique.length > 500) {
     throw new AppError("Choose between 1 and 500 profiles.", 400, "INVALID_SELECTION");
   }
+  const inTrash = await prisma.profile.count({ where: { id: { in: unique }, userId, deletedAt: { not: null } } });
+  await assertProfileRoom(userId, inTrash);
   const { count } = await prisma.profile.updateMany({
     where: { id: { in: unique }, userId, deletedAt: { not: null } },
     data: { deletedAt: null },

@@ -17,6 +17,17 @@ export const createUser = async (email: string, password = "Passw0rd!") => {
   return { email, password };
 };
 
+/** Put an account on a paid plan for a year (plans come from the billing migration) */
+export const givePlan = async (email: string, planId = "business") => {
+  const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+  const end = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  await prisma.subscription.upsert({
+    where: { userId: user.id },
+    create: { userId: user.id, planId, interval: "year", currentPeriodStart: new Date(), currentPeriodEnd: end },
+    update: { planId, status: "active", currentPeriodEnd: end },
+  });
+};
+
 export type Session = { accessToken: string; refreshToken: string; email: string };
 
 /** Desktop app-এর মতো login (token body-তে) */
@@ -42,6 +53,7 @@ export const as = (s: Session | string, ws?: string) => {
     get: (url: string) => withHeaders(agent.get(url)),
     post: (url: string, body?: object) => withHeaders(agent.post(url)).send(body ?? {}),
     patch: (url: string, body?: object) => withHeaders(agent.patch(url)).send(body ?? {}),
+    put: (url: string, body?: object) => withHeaders(agent.put(url)).send(body ?? {}),
     delete: (url: string) => withHeaders(agent.delete(url)),
   };
 };

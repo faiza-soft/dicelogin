@@ -1,5 +1,5 @@
 // Website copy — only what the product really does today.
-// Pricing here is shown until plans come from the backend (phase 5): edit freely.
+// PLANS is only a fallback: the pricing page reads the live plans from the backend (/api/public/plans).
 
 export const CONTACT_EMAIL = "support@dicelogin.com";
 export const DOWNLOAD_URL = process.env.NEXT_PUBLIC_DOWNLOAD_URL || "";
@@ -198,53 +198,17 @@ export type Plan = {
   yearly: number;
   description: string;
   profiles: number;
+  /** invited people, not counting the owner */
   members: number;
   highlight?: boolean;
   features: string[];
 };
 
 export const PLANS: Plan[] = [
-  {
-    id: "free",
-    name: "Free",
-    monthly: 0,
-    yearly: 0,
-    description: "Try DiceLogin on your own.",
-    profiles: 5,
-    members: 1,
-    features: ["5 profiles", "Chrome and Firefox profiles", "Proxy per profile", "Cookie import"],
-  },
-  {
-    id: "solo",
-    name: "Solo",
-    monthly: 9,
-    yearly: 90,
-    description: "For one person with many accounts.",
-    profiles: 50,
-    members: 1,
-    features: ["50 profiles", "Everything in Free", "Saved proxy list", "Extension center", "Local API automation"],
-  },
-  {
-    id: "team",
-    name: "Team",
-    monthly: 29,
-    yearly: 290,
-    description: "For small teams that share work.",
-    profiles: 300,
-    members: 5,
-    highlight: true,
-    features: ["300 profiles", "5 team members", "Everything in Solo", "Roles and group access", "Audit log"],
-  },
-  {
-    id: "business",
-    name: "Business",
-    monthly: 79,
-    yearly: 790,
-    description: "For agencies and larger teams.",
-    profiles: 1500,
-    members: 25,
-    features: ["1,500 profiles", "25 team members", "Everything in Team", "Priority support"],
-  },
+  { id: "free", name: "Free", monthly: 0, yearly: 0, description: "Try DiceLogin on your own.", profiles: 5, members: 0, features: ["5 profiles", "Every feature included", "Community help"] },
+  { id: "solo", name: "Solo", monthly: 9, yearly: 90, description: "For one person with many accounts.", profiles: 50, members: 0, features: ["50 profiles", "Every feature included", "Email support"] },
+  { id: "team", name: "Team", monthly: 29, yearly: 290, description: "For small teams that share work.", profiles: 300, members: 5, highlight: true, features: ["300 profiles", "5 team members", "Every feature included", "Email support"] },
+  { id: "business", name: "Business", monthly: 79, yearly: 790, description: "For agencies and larger teams.", profiles: 1500, members: 25, features: ["1,500 profiles", "25 team members", "Every feature included", "Priority support"] },
 ];
 
 export const FAQ: { q: string; a: string }[] = [

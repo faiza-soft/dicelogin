@@ -54,6 +54,8 @@ model User {
   memberships    TeamMember[]   @relation("TeamMembership")
   auditLogs      AuditLog[]     @relation("AuditWorkspace")
   extensions     Extension[]
+  subscription   Subscription?
+  invoices       Invoice[]
 }
 
 model Device {
@@ -361,4 +363,93 @@ model AdminAuditLog {
   @@index([createdAt])
   @@index([actorId, createdAt])
   @@index([targetId])
+}
+
+// ─── Billing (provider-neutral) ────────────────────────────────
+// Plans and limits live here. A paid plan starts when an invoice is paid — by staff today
+// (bank / mobile payment), by a payment provider's webhook later.
+
+model Plan {
+  id            String   @id // "free", "solo", "team", "business"
+  name          String
+  description   String   @default("")
+  priceMonthly  Int      @default(0) // cents
+  priceYearly   Int      @default(0) // cents
+  currency      String   @default("USD")
+  /// profiles in the workspace (not counting the trash)
+  profileLimit  Int
+  /// invited people, not counting the owner
+  memberLimit   Int      @default(0)
+  features      String[] @default([])
+  highlight     Boolean  @default(false)
+  isPublic      Boolean  @default(true)
+  active        Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  subscriptions Subscription[]
+  invoices      Invoice[]
+}
+
+model Subscription {
+  id                 String    @id @default(cuid())
+  userId             String    @unique // the workspace owner
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId             String
+  plan               Plan      @relation(fields: [planId], references: [id])
+  interval           String    @default("month") // month | year
+  status             String    @default("active") // active | canceled
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean   @default(false)
+  provider           String    @default("manual")
+  providerRef        String?
+  note               String    @default("")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([currentPeriodEnd])
+}
+
+model Invoice {
+  id          String    @id @default(cuid())
+  number      String    @unique
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId      String
+  plan        Plan      @relation(fields: [planId], references: [id])
+  interval    String // month | year
+  description String
+  subtotal    Int // cents
+  discount    Int       @default(0)
+  total       Int
+  currency    String    @default("USD")
+  couponCode  String?
+  status      String    @default("open") // open | paid | void | refunded
+  provider    String    @default("manual")
+  providerRef String? // payment reference (bank / mobile transaction id)
+  paidAt      DateTime?
+  refundedAt  DateTime?
+  voidedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model Coupon {
+  id             String    @id @default(cuid())
+  code           String    @unique // stored upper-case
+  description    String    @default("")
+  percentOff     Int? // 1-100
+  amountOff      Int? // cents
+  maxRedemptions Int?
+  redemptions    Int       @default(0)
+  expiresAt      DateTime?
+  planIds        String[]  @default([]) // empty = every paid plan
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 }

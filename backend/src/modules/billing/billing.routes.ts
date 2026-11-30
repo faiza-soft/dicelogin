@@ -1,0 +1,290 @@
+import { Router, type Router as ExpressRouter, Request } from "express";
+import { z } from "zod";
+import { isAuth } from "../../middlewares/isAuth.js";
+import { allow, requireStaff } from "../../middlewares/staff.js";
+import { validateBody } from "../../middlewares/validate.js";
+import { asyncHandler } from "../../shared/utils/asyncHandler.js";
+import { adminAudit } from "../admin/adminAudit.js";
+import {
+  allPlans,
+  billingOverview,
+  billingSummary,
+  checkout,
+  couponDiscount,
+  createCoupon,
+  getInvoice,
+  listCoupons,
+  listInvoices,
+  listSubscriptions,
+  markInvoicePaid,
+  priceOf,
+  publicPlans,
+  refundInvoice,
+  setCancelAtPeriodEnd,
+  setCouponActive,
+  setSubscription,
+  updatePlan,
+  voidInvoice,
+  voidOwnInvoice,
+} from "./billing.service.js";
+import prisma from "../../database/prisma.js";
+
+const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+const pid = (req: Request) => String(req.params.id);
+const interval = z.enum(["month", "year"]);
+
+// ─── Public — /api/public ────────────────────────────────────
+export const publicRouter: ExpressRouter = Router();
+publicRouter.get(
+  "/plans",
+  asyncHandler(async (_req, res) => {
+    res.set("Cache-Control", "public, max-age=300");
+    res.json({ success: true, plans: await publicPlans() });
+  }),
+);
+
+// ─── Customer — /api/billing (always the signed-in person's own account) ───
+const checkoutSchema = z.object({
+  planId: z.string().min(1).max(40),
+  interval,
+  coupon: z.string().trim().max(40).optional(),
+});
+
+export const billingRouter: ExpressRouter = Router();
+billingRouter.use(isAuth);
+
+billingRouter.get(
+  "/",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, ...(await billingOverview(req.user!.id)) });
+  }),
+);
+
+billingRouter.post(
+  "/coupon",
+  validateBody(checkoutSchema),
+  asyncHandler(async (req, res) => {
+    const plan = await prisma.plan.findFirst({ where: { id: req.body.planId, active: true, isPublic: true } });
+    if (!plan || !req.body.coupon) {
+      res.status(400).json({ success: false, message: "Enter a coupon code.", error: { code: "INVALID_COUPON" } });
+      return;
+    }
+    const subtotal = priceOf(plan, req.body.interval);
+    const { code, discount } = await couponDiscount(req.body.coupon, plan.id, subtotal);
+    res.json({ success: true, code, subtotal, discount, total: subtotal - discount });
+  }),
+);
+
+billingRouter.post(
+  "/checkout",
+  validateBody(checkoutSchema),
+  asyncHandler(async (req, res) => {
+    const invoice = await checkout(req.user!.id, req.body.planId, req.body.interval, req.body.coupon || undefined);
+    res.status(201).json({ success: true, invoice });
+  }),
+);
+
+billingRouter.get(
+  "/invoices/:id",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, invoice: await getInvoice(req.user!.id, pid(req)) });
+  }),
+);
+
+billingRouter.post(
+  "/invoices/:id/cancel",
+  asyncHandler(async (req, res) => {
+    await voidOwnInvoice(req.user!.id, pid(req));
+    res.json({ success: true });
+  }),
+);
+
+billingRouter.post(
+  "/cancel",
+  asyncHandler(async (req, res) => {
+    await setCancelAtPeriodEnd(req.user!.id, true);
+    res.json({ success: true });
+  }),
+);
+
+billingRouter.post(
+  "/resume",
+  asyncHandler(async (req, res) => {
+    await setCancelAtPeriodEnd(req.user!.id, false);
+    res.json({ success: true });
+  }),
+);
+
+// ─── Staff — /api/admin/billing ──────────────────────────────
+const write = allow("SUPER_ADMIN", "FINANCE");
+const read = allow("SUPER_ADMIN", "ADMIN", "FINANCE");
+
+const paidSchema = z.object({ reference: z.string().trim().min(2, "Enter the payment reference").max(200) });
+const refundSchema = z.object({ endSubscription: z.boolean().default(false) });
+const subscriptionSchema = z.object({
+  planId: z.string().min(1).max(40),
+  interval,
+  periodEnd: z.coerce.date(),
+  note: z.string().trim().max(300).default(""),
+});
+const couponSchema = z
+  .object({
+    code: z.string().trim().min(3).max(40).regex(/^[A-Za-z0-9_-]+$/, "Letters, numbers, - and _ only"),
+    description: z.string().trim().max(200).default(""),
+    percentOff: z.number().int().min(1).max(100).nullable().optional(),
+    amountOff: z.number().int().min(1).max(10_000_00).nullable().optional(),
+    maxRedemptions: z.number().int().min(1).max(1_000_000).nullable().optional(),
+    expiresAt: z.coerce.date().nullable().optional(),
+    planIds: z.array(z.string().max(40)).max(20).default([]),
+  })
+  .strict();
+const planSchema = z
+  .object({
+    name: z.string().trim().min(1).max(40),
+    description: z.string().trim().max(200),
+    priceMonthly: z.number().int().min(0).max(1_000_000),
+    priceYearly: z.number().int().min(0).max(10_000_000),
+    profileLimit: z.number().int().min(1).max(1_000_000),
+    memberLimit: z.number().int().min(0).max(10_000),
+    features: z.array(z.string().trim().min(1).max(80)).max(12),
+    highlight: z.boolean(),
+    isPublic: z.boolean(),
+    active: z.boolean(),
+  })
+  .partial()
+  .strict();
+
+export const adminBillingRouter: ExpressRouter = Router();
+adminBillingRouter.use(isAuth, requireStaff);
+
+adminBillingRouter.get(
+  "/summary",
+  read,
+  asyncHandler(async (_req, res) => {
+    res.json({ success: true, ...(await billingSummary()) });
+  }),
+);
+
+adminBillingRouter.get(
+  "/invoices",
+  read,
+  asyncHandler(async (req, res) => {
+    res.json({
+      success: true,
+      ...(await listInvoices({ status: str(req.query.status, 20), q: str(req.query.q, 254), cursor: str(req.query.cursor, 40) })),
+    });
+  }),
+);
+
+adminBillingRouter.post(
+  "/invoices/:id/paid",
+  write,
+  validateBody(paidSchema),
+  asyncHandler(async (req, res) => {
+    const result = await markInvoicePaid(pid(req), req.body.reference);
+    await adminAudit(req, "invoice.paid", { type: "user", id: result.invoice.userId, label: result.invoice.number }, {
+      total: result.invoice.total,
+      reference: req.body.reference,
+    });
+    res.json({ success: true, ...result });
+  }),
+);
+
+adminBillingRouter.post(
+  "/invoices/:id/refund",
+  write,
+  validateBody(refundSchema),
+  asyncHandler(async (req, res) => {
+    const invoice = await refundInvoice(pid(req), req.body.endSubscription);
+    await adminAudit(req, "invoice.refund", { type: "user", id: invoice.userId, label: invoice.number }, {
+      total: invoice.total,
+      endSubscription: req.body.endSubscription,
+    });
+    res.json({ success: true, invoice });
+  }),
+);
+
+adminBillingRouter.post(
+  "/invoices/:id/void",
+  write,
+  asyncHandler(async (req, res) => {
+    await voidInvoice(pid(req));
+    await adminAudit(req, "invoice.void", { type: "system", id: pid(req), label: pid(req) });
+    res.json({ success: true });
+  }),
+);
+
+adminBillingRouter.get(
+  "/subscriptions",
+  read,
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, ...(await listSubscriptions({ q: str(req.query.q, 254), cursor: str(req.query.cursor, 40) })) });
+  }),
+);
+
+adminBillingRouter.put(
+  "/subscriptions/:id",
+  write,
+  validateBody(subscriptionSchema),
+  asyncHandler(async (req, res) => {
+    const result = await setSubscription(pid(req), req.body);
+    await adminAudit(req, "subscription.set", { type: "user", id: result.user.id, label: result.user.email }, {
+      plan: req.body.planId,
+      until: req.body.periodEnd,
+      note: req.body.note,
+    });
+    res.json({ success: true, subscription: result.subscription });
+  }),
+);
+
+adminBillingRouter.get(
+  "/plans",
+  read,
+  asyncHandler(async (_req, res) => {
+    res.json({ success: true, plans: await allPlans() });
+  }),
+);
+
+adminBillingRouter.patch(
+  "/plans/:id",
+  allow("SUPER_ADMIN"),
+  validateBody(planSchema),
+  asyncHandler(async (req, res) => {
+    const plan = await updatePlan(pid(req), req.body);
+    await adminAudit(req, "plan.update", { type: "system", id: plan.id, label: plan.name }, req.body);
+    res.json({ success: true, plan });
+  }),
+);
+
+adminBillingRouter.get(
+  "/coupons",
+  read,
+  asyncHandler(async (_req, res) => {
+    res.json({ success: true, coupons: await listCoupons() });
+  }),
+);
+
+adminBillingRouter.post(
+  "/coupons",
+  write,
+  validateBody(couponSchema),
+  asyncHandler(async (req, res) => {
+    const coupon = await createCoupon(req.body);
+    await adminAudit(req, "coupon.create", { type: "system", id: coupon.id, label: coupon.code }, {
+      percentOff: coupon.percentOff,
+      amountOff: coupon.amountOff,
+    });
+    res.status(201).json({ success: true, coupon });
+  }),
+);
+
+adminBillingRouter.patch(
+  "/coupons/:id",
+  write,
+  validateBody(z.object({ active: z.boolean() })),
+  asyncHandler(async (req, res) => {
+    const coupon = await setCouponActive(pid(req), req.body.active);
+    await adminAudit(req, req.body.active ? "coupon.enable" : "coupon.disable", { type: "system", id: coupon.id, label: coupon.code });
+    res.json({ success: true, coupon });
+  }),
+);

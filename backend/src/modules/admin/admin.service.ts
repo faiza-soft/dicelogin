@@ -99,6 +99,17 @@ export const getUser = async (id: string) => {
       suspendedAt: true,
       suspendReason: true,
       twoFactorEnabledAt: true,
+      subscription: {
+        select: {
+          planId: true,
+          interval: true,
+          status: true,
+          currentPeriodEnd: true,
+          cancelAtPeriodEnd: true,
+          note: true,
+          plan: { select: { name: true } },
+        },
+      },
       devices: {
         where: { revokedAt: null, lastSeenAt: { gte: since } },
         select: { id: true, name: true, client: true, lastSeenAt: true, lastIp: true, createdAt: true },

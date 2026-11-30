@@ -4,7 +4,8 @@ import AppPreview from "@/components/site/AppPreview";
 import Faq from "@/components/site/Faq";
 import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, SectionTitle } from "@/components/site/Section";
-import { FAQ, FEATURES, PLANS, USE_CASES } from "@/content/site";
+import { FAQ, FEATURES, USE_CASES } from "@/content/site";
+import { getPlans } from "@/lib/plans";
 
 const steps = [
   { n: "1", title: "Create profiles", text: "Name a profile, pick DiceCore or DiceFox, and set its user agent and language." },
@@ -27,7 +28,10 @@ const snippet = `const res = await fetch("http://127.0.0.1:17900/api/v1/browser/
 const { data } = await res.json();
 const browser = await puppeteer.connect({ browserWSEndpoint: data.ws_endpoint });`;
 
-export default function HomePage() {
+export const revalidate = 300;
+
+export default async function HomePage() {
+  const plans = await getPlans();
   return (
     <>
       {/* Hero */}
@@ -187,7 +191,7 @@ export default function HomePage() {
       <section className="site-container py-20">
         <SectionTitle eyebrow="Pricing" title="Start free, grow when you need to" />
         <div className="mx-auto mt-12 grid max-w-4xl gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {PLANS.map((p) => (
+          {plans.map((p) => (
             <div
               key={p.id}
               className={
