@@ -11,6 +11,7 @@ import PageHeader from "@/components/common/PageHeader";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import EngineIcon from "@/components/brand/EngineIcon";
 import DevicesSection from "@/features/settings/DevicesSection";
+import UpdatesRow from "@/features/update/UpdatesRow";
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
 
@@ -225,7 +226,11 @@ export default function SettingsPage() {
         </Row>
       </Section>
 
-      <p className="text-xs text-subtle-foreground">DiceLogin {info?.version ? `v${info.version}` : ""}</p>
+      <Section title="About" description="Version and updates.">
+        <Row label="Updates" hint="New versions download in the background and install when you restart.">
+          <UpdatesRow />
+        </Row>
+      </Section>
     </div>
   );
 }

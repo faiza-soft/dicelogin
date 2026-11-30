@@ -79,6 +79,14 @@ describe.skipIf(!hasTestDb)("auth, refresh tokens and signed-in devices", () => 
     expect(left.body.devices.map((d: { name: string }) => d.name)).toEqual(["A"]);
   });
 
+  it("signing in again on the same computer replaces its old session instead of piling up", async () => {
+    const first = await login("bob@test.dev", undefined, "SAME-PC");
+    const second = await login("bob@test.dev", undefined, "SAME-PC");
+    expect((await as(first).get("/api/profiles")).status).toBe(401);
+    const names = (await as(second).get("/api/auth/devices")).body.devices.map((d: { name: string }) => d.name);
+    expect(names.filter((n: string) => n === "SAME-PC")).toHaveLength(1);
+  });
+
   it("logout ends this device", async () => {
     const s = await login("bob@test.dev", undefined, "C");
     await request(app).post("/api/auth/logout").set("X-DiceLogin-Client", "desktop").send({ refreshToken: s.refreshToken });

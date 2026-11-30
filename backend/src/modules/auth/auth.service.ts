@@ -34,10 +34,28 @@ const safeEqual = (a: string, b: string) => {
 import type { ClientInfo } from "../../shared/utils/clientInfo.js";
 export type { ClientInfo };
 
-const createDevice = (userId: string, info: ClientInfo) =>
-  prisma.device.create({
-    data: { userId, name: info.name.slice(0, 80) || "Unknown device", client: info.client, lastIp: info.ip?.slice(0, 64) ?? null },
+const createDevice = async (userId: string, info: ClientInfo) => {
+  const name = info.name.slice(0, 80) || "Unknown device";
+  // Desktop app একটা PC-তে একটাই login রাখে — একই PC আবার login করলে আগেরটা বন্ধ,
+  // নইলে list-এ একই PC বারবার জমে। (Browser-এ নয়: "Chrome on Windows" অনেকগুলো আলাদা হতে পারে)
+  if (info.client === "desktop") {
+    const old = await prisma.device.findMany({
+      where: { userId, client: "desktop", name, revokedAt: null },
+      select: { id: true },
+    });
+    if (old.length) {
+      const now = new Date();
+      const ids = old.map((d) => d.id);
+      await prisma.$transaction([
+        prisma.device.updateMany({ where: { id: { in: ids } }, data: { revokedAt: now } }),
+        prisma.refreshToken.updateMany({ where: { deviceId: { in: ids }, revokedAt: null }, data: { revokedAt: now } }),
+      ]);
+    }
+  }
+  return prisma.device.create({
+    data: { userId, name, client: info.client, lastIp: info.ip?.slice(0, 64) ?? null },
   });
+};
 
 /** Token-এর device এখনো চালু? (পুরনো token-এ deviceId নেই — সেগুলো চলে) */
 export const assertDeviceActive = async (userId: string, deviceId: string | undefined) => {

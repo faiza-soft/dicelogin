@@ -16,6 +16,18 @@ contextBridge.exposeInMainWorld("dicelogin", {
     set: (token: string): Promise<boolean> => ipcRenderer.invoke("session:set", token),
     clear: (): Promise<boolean> => ipcRenderer.invoke("session:clear"),
   },
+  // Auto-update — অবস্থা, এখনই খোঁজা, restart করে install
+  update: {
+    status: () => ipcRenderer.invoke("update:status"),
+    check: () => ipcRenderer.invoke("update:check"),
+    install: () => ipcRenderer.invoke("update:install"),
+    onStatus: (cb: (status: unknown) => void) => {
+      const listener = (_e: unknown, status: unknown) => cb(status);
+      ipcRenderer.on("update:status", listener);
+      return () => ipcRenderer.removeListener("update:status", listener);
+    },
+  },
+
   // Settings page — app info, Chrome বাছাই, profile data folder
   app: {
     info: () => ipcRenderer.invoke("app:info"),

@@ -3,6 +3,7 @@
 import Header from "@/features/dashboard/components/Header";
 import Sidebar from "@/features/dashboard/components/Sidebar";
 import RunConflictDialog from "@/features/dashboard/components/RunConflictDialog";
+import UpdateBanner from "@/features/update/UpdateBanner";
 import { useWorkspace } from "@/store/workspaceStore";
 import Logo from "@/components/brand/Logo";
 import { useAuth } from "@/provider/authProvider";
@@ -56,6 +57,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <Suspense fallback={<div className="h-14 shrink-0 border-b border-border bg-card" />}>
           <Header />
         </Suspense>
+        <UpdateBanner />
         <main className="custom-scrollbar min-h-0 flex-1 overflow-auto p-4">{children}</main>
       </div>
       <RunConflictDialog />

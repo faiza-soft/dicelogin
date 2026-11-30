@@ -12,12 +12,13 @@
     "build": "next build && tsup",
     "start": "electron dist/electron/main.js",
     "start:prod": "cross-env DICELOGIN_PROD=1 electron dist/electron/main.js",
-    "dist": "npm run build && electron-builder --win nsis",
+    "dist": "npm run build && node scripts/dist.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "proxy-chain": "^3.0.3"
   },
   "devDependencies": {
