@@ -7,7 +7,8 @@
 | Backend unit tests (`backend/src/**/*.test.ts`) | `pnpm test` in `backend/` | nothing |
 | Backend integration tests (`backend/tests/integration`) — auth, refresh tokens, devices, team roles and group access, locks, encrypted secrets, saved proxies, audit log | `pnpm test` in `backend/` | `TEST_DATABASE_URL` (skipped without it) |
 | Desktop app unit tests (`frontend/src/**/*.test.ts`, `frontend/electron/**/*.test.ts`) — proxy paste parser, user-agent, cookie checks, Firefox `user.js` | `npm test` in `frontend/` | nothing |
-| CI (`.github/workflows/ci.yml`) | every push and pull request | GitHub runs its own Postgres |
+| Launcher E2E (`frontend/e2e/launcher.e2e.ts`) — opens real Chrome and Firefox through a password-protected test proxy and checks the proxy, user-agent, language, imported cookies, the automation endpoint and a clean stop | `npm run test:e2e` in `frontend/` | Chrome and/or Firefox installed (each is skipped if missing); no backend |
+| CI (`.github/workflows/ci.yml`) | every push and pull request | GitHub runs its own Postgres; a Windows job runs the launcher E2E and builds the installer (downloadable from the run for 14 days) |
 
 CI also type-checks both projects, lints the desktop app, checks that the Prisma schema matches the migrations, and builds both.
 
@@ -29,4 +30,4 @@ npx prisma dev stop dicelogin-test && npx prisma dev rm dicelogin-test
 
 ## Not automated yet
 
-Launching real Chrome / Firefox profiles (proxy, cookies, WebRTC, language, stop) is checked by hand with Electron scripts; a Playwright `_electron` suite is still to do.
+Extensions from the real Chrome Web Store / Firefox Add-ons and the full UI flows are still checked by hand.

@@ -1,0 +1,172 @@
+// E2E — আসল Chrome (DiceCore) ও Firefox (DiceFox) launcher দিয়ে খোলা; backend / database লাগে না।
+// একটা password-দেওয়া test proxy নিজেই উত্তর দেয় আর browser যা পাঠায় তা রেখে দেয়:
+// proxy দিয়ে গেল কি না, User-Agent, ভাষা, imported cookie। তারপর automation (DevTools) ও বন্ধ করা।
+//   npm run test:e2e        (Chrome / Firefox install না থাকলে সেই অংশ skip)
+import { app } from "electron";
+import fs from "fs";
+import os from "os";
+import path from "path";
+import * as ProxyChainNs from "proxy-chain";
+
+const ProxyChain = ((ProxyChainNs as unknown as { default?: typeof ProxyChainNs }).default ?? ProxyChainNs) as typeof ProxyChainNs;
+
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), "dicelogin-e2e-"));
+app.setPath("userData", userData);
+app.on("window-all-closed", () => undefined); // window নেই — app যেন নিজে বন্ধ না হয়
+
+// ─── ছোট assertion helper ────────────────────────────────────
+let failed = 0;
+const check = (label: string, ok: boolean, detail?: unknown) => {
+  if (!ok) failed++;
+  console.log(`${ok ? "  ✓" : "  ✗"} ${label}${!ok && detail !== undefined ? ` — got ${JSON.stringify(detail)}` : ""}`);
+};
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const until = async (cond: () => boolean, ms: number) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (cond()) return true;
+    await wait(250);
+  }
+  return cond();
+};
+
+// ─── test proxy ──────────────────────────────────────────────
+type Seen = { host: string; auth: string; ua?: string; lang?: string; cookie?: string };
+const seen: Seen[] = [];
+const PROXY_USER = "e2e-user";
+const PROXY_PASS = "e2e:p@ss"; // ":" ও "@" — encode ঠিক হয় কি না
+const SITE = "dicelogin.test";
+
+const startProxy = async () => {
+  const server = new ProxyChain.Server({
+    port: 0,
+    host: "127.0.0.1",
+    prepareRequestFunction: ({ request, username, password, hostname }) => {
+      const auth = `${username}:${password}`;
+      if (hostname === SITE) {
+        seen.push({
+          host: hostname,
+          auth,
+          ua: request.headers["user-agent"],
+          lang: request.headers["accept-language"] as string | undefined,
+          cookie: request.headers.cookie,
+        });
+      }
+      if (username !== PROXY_USER || password !== PROXY_PASS) return { requestAuthentication: true };
+      // এই site-এর উত্তর proxy নিজেই দেয়; বাকি সব আটকানো (browser-এর background request বাইরে যায় না)
+      return {
+        customResponseFunction: () => ({
+          statusCode: hostname === SITE ? 200 : 403,
+          headers: { "content-type": "text/html" },
+          body: "<!doctype html><title>e2e</title><p>ok</p>",
+        }),
+      };
+    },
+  });
+  await server.listen();
+  return server;
+};
+
+const profile = (id: string, engine: "chromium" | "firefox", ua: string, proxyPort: number) => ({
+  id,
+  name: id,
+  remark: "",
+  browserType: engine,
+  browserVersion: engine === "firefox" ? 160 : 146,
+  os: "windows",
+  osVersion: "11",
+  userAgent: ua,
+  proxy: { type: "http", host: "127.0.0.1", port: proxyPort, username: PROXY_USER, password: PROXY_PASS },
+  platforms: [],
+  tabs: [{ url: `http://${SITE}/check`, order: 1 }],
+  fingerprint: { webrtc: "protect", language: "custom", customLanguage: "de-DE" },
+  cookie: JSON.stringify([
+    { name: "imported", value: "from-dicelogin", domain: SITE, hostOnly: true, path: "/", secure: false, httpOnly: false, expires: 1893456000 },
+  ]),
+  extensions: [],
+});
+
+const cdp = (ws: string, method: string) =>
+  new Promise<Record<string, unknown>>((resolve, reject) => {
+    const sock = new WebSocket(ws);
+    const timer = setTimeout(() => reject(new Error("CDP timeout")), 10000);
+    sock.onopen = () => sock.send(JSON.stringify({ id: 1, method }));
+    sock.onmessage = (m) => {
+      const msg = JSON.parse(String(m.data));
+      if (msg.id === 1) {
+        clearTimeout(timer);
+        sock.close();
+        resolve(msg.result ?? {});
+      }
+    };
+    sock.onerror = () => reject(new Error("CDP connection failed"));
+  });
+
+app.whenReady().then(async () => {
+  const launcher = await import("../electron/launcher");
+  const { findChrome, findFirefox } = await import("../electron/appSettings");
+  const proxy = await startProxy();
+  const proxyPort = (proxy.server.address() as { port: number }).port;
+
+  const runOne = async (engine: "chromium" | "firefox", id: string, ua: string, automation: boolean) => {
+    seen.length = 0;
+    const p = profile(id, engine, ua, proxyPort);
+    const t0 = Date.now();
+    const result = await launcher.launchProfile(p, { automation });
+    check("opens", launcher.isProfileRunning(id));
+    check("no extension warnings", result.warnings.length === 0, result.warnings);
+
+    const reached = await until(() => seen.some((s) => s.ua), 30000);
+    const hit = seen.find((s) => s.ua);
+    check("the page went through the proxy", reached, seen);
+    check("proxy username / password (with ':' and '@') passed correctly", hit?.auth === `${PROXY_USER}:${PROXY_PASS}`, hit?.auth);
+    check("user-agent is the profile's", hit?.ua === ua, hit?.ua);
+    check("language is de-DE", !!hit?.lang?.startsWith("de-DE"), hit?.lang);
+    check("imported cookie is sent", !!hit?.cookie?.includes("imported=from-dicelogin"), hit?.cookie);
+    console.log(`    (first request after ${Math.round((Date.now() - t0) / 100) / 10}s)`);
+
+    if (automation) {
+      const a = result.automation;
+      check("automation endpoint on 127.0.0.1", !!a && /^ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\//.test(a.wsEndpoint), a);
+      if (a) {
+        const v = await cdp(a.wsEndpoint, "Browser.getVersion");
+        check("DevTools answers like it does for Puppeteer", /Chrome\//.test(String(v.product ?? "")), v);
+      }
+    }
+
+    const s0 = Date.now();
+    await launcher.stopProfile(id);
+    const closed = await until(() => !launcher.isProfileRunning(id), 15000);
+    const secs = (Date.now() - s0) / 1000;
+    check(`closes cleanly (${secs.toFixed(1)}s)`, closed && secs < 7, secs);
+  };
+
+  try {
+    if (findChrome()) {
+      console.log("DiceCore (Chrome)");
+      await runOne("chromium", "e2echrome0000001", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", true);
+    } else {
+      console.log("DiceCore (Chrome) — skipped, Chrome not installed");
+    }
+    if (findFirefox()) {
+      console.log("DiceFox (Firefox)");
+      await runOne("firefox", "e2efirefox000001", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0 DiceLoginE2E", false);
+    } else {
+      console.log("DiceFox (Firefox) — skipped, Firefox not installed");
+    }
+  } catch (err) {
+    failed++;
+    console.log(`  ✗ ${(err as Error).message}`);
+  } finally {
+    for (const id of launcher.runningIds()) await launcher.stopProfile(id).catch(() => undefined);
+    await until(() => launcher.runningIds().length === 0, 15000);
+    await proxy.close(true);
+    try {
+      fs.rmSync(userData, { recursive: true, force: true });
+    } catch {
+      /* Windows may still hold a file for a moment */
+    }
+    console.log(failed ? `\n${failed} check(s) failed` : "\nAll launcher checks passed");
+    app.exit(failed ? 1 : 0);
+  }
+});
