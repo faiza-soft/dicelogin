@@ -8,6 +8,7 @@ import { globalLimiter } from "./middlewares/rateLimiter.js";
 import { errorHandler } from "./shared/errors/errorHandler.js";
 import proxyRoutes from "./modules/proxy/proxy.routes.js";
 import savedProxyRoutes from "./modules/proxy/savedProxy.routes.js";
+import groupRoutes from "./modules/group/group.routes.js";
 import morgan from "morgan";
 import helmet from "helmet";
 const app:Express= express();
@@ -37,6 +38,7 @@ app.use(globalLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/proxy", proxyRoutes);
 app.use("/api/proxies", savedProxyRoutes);
+app.use("/api/groups", groupRoutes);
 app.use("/api/profiles", profileRoutes);
 
 app.use((req, res) => {

@@ -2,6 +2,8 @@ export type CreateProfileDto = {
   name?: string;
   remark?: string;
   cookie?: string;
+  groupId?: string | null;
+  tags?: string[];
 
   os: { type: string; version: string | number };
   browser: { type: string; version: number; versionMode: string };

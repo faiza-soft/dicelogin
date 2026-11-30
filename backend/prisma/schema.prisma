@@ -29,6 +29,7 @@ model User {
   refreshTokens  RefreshToken[]
   profiles       Profile[]
   savedProxies   SavedProxy[]
+  profileGroups  ProfileGroup[]
 }
 
 model Device {
@@ -64,6 +65,9 @@ model Profile {
   userAgent      String       @default("") @db.Text
   lastOpenedAt   DateTime?
   deletedAt      DateTime?
+  groupId        String?
+  group          ProfileGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  tags           String[]     @default([])
 
   proxy          Proxy?
   platforms      Platform[]
@@ -71,6 +75,22 @@ model Profile {
   fingerprint    Fingerprint?
 
   @@index([userId, deletedAt])
+  @@index([groupId])
+}
+
+/// Groups page — profile সাজানো (পরে team-এ group অনুযায়ী access)
+model ProfileGroup {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  color     String    @default("slate")
+  remark    String    @default("")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  profiles  Profile[]
+
+  @@unique([userId, name])
 }
 
 model Proxy {

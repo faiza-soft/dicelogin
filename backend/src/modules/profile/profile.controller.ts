@@ -10,6 +10,8 @@ import {
   restoreProfiles,
   purgeProfiles,
   markProfileOpened,
+  bulkUpdateProfiles,
+  listTags,
   openBrowserProfile,
   closeBrowserProfile,
 } from "./profile.service.js";
@@ -131,6 +133,30 @@ export const purgeProfilesController = async (req: Request, res: Response, next:
 export const markOpenedController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     res.json(await markProfileOpened(req.user!.id, String(req.params.id)));
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const bulkUpdateProfilesController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { ids, groupId, addTags, removeTags } = req.body ?? {};
+    res.json({
+      success: true,
+      ...(await bulkUpdateProfiles(req.user!.id, Array.isArray(ids) ? ids : [], {
+        groupId: groupId === undefined ? undefined : typeof groupId === "string" ? groupId : null,
+        addTags: Array.isArray(addTags) ? addTags : [],
+        removeTags: Array.isArray(removeTags) ? removeTags : [],
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const listTagsController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ success: true, tags: await listTags(req.user!.id) });
   } catch (err) {
     next(err);
   }

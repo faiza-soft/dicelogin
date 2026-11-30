@@ -5,6 +5,36 @@ import { CreateProfileDto } from "./profile.types.js";
 import { launchBrowser, closeBrowser, isBrowserOpen } from "./browser.service.js";
 import { decryptSecret, encryptSecret } from "../../shared/utils/secretBox.js";
 import { savedProxyForProfile } from "../proxy/savedProxy.service.js";
+import { findOwnedGroup } from "../group/group.service.js";
+
+// ─── Groups & Tags ───────────────────────────────────────────
+
+const MAX_TAGS = 20;
+const TAG_MAX_LENGTH = 30;
+
+/** trim, ফাঁকা বাদ, বড়-ছোট হাতের অক্ষর আলাদা ধরে না (প্রথমটা থাকে) */
+export const normalizeTags = (tags: unknown): string[] => {
+  if (!Array.isArray(tags)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of tags) {
+    if (typeof raw !== "string") continue;
+    const tag = raw.trim().replace(/\s+/g, " ").slice(0, TAG_MAX_LENGTH);
+    const key = tag.toLowerCase();
+    if (!tag || seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+  }
+  if (out.length > MAX_TAGS) throw new AppError(`A profile can have up to ${MAX_TAGS} tags.`, 400, "TOO_MANY_TAGS");
+  return out;
+};
+
+/** নিজের group হলে id, না দিলে null */
+const resolveGroupId = async (userId: string, groupId: unknown) => {
+  if (typeof groupId !== "string" || !groupId) return null;
+  await findOwnedGroup(userId, groupId);
+  return groupId;
+};
 
 // ─── DTO → Prisma data (create ও update দুটোতেই ব্যবহার) ──────────────
 
@@ -100,6 +130,8 @@ const assertNotRunning = (profileId: string) => {
 
 export const createProfile = async (userId: string, dto: CreateProfileDto) => {
   const proxy = await proxyData(userId, dto);
+  const groupId = await resolveGroupId(userId, dto.groupId);
+  const tags = normalizeTags(dto.tags);
   const platforms = platformsData(dto);
   const tabs = tabsData(dto);
   const fingerprint = fingerprintData(dto);
@@ -108,6 +140,8 @@ export const createProfile = async (userId: string, dto: CreateProfileDto) => {
     data: {
       userId,
       ...scalarData(dto),
+      groupId,
+      tags,
       proxy: proxy ? { create: proxy } : undefined,
       platforms: platforms.length ? { create: platforms } : undefined,
       tabs: tabs.length ? { create: tabs } : undefined,
@@ -122,6 +156,7 @@ export const getProfiles = async (userId: string) => {
   return prisma.profile.findMany({
     where: { userId, deletedAt: null },
     include: {
+      group: { select: { id: true, name: true, color: true } },
       proxy: { omit: { password: true } },
       platforms: { omit: { password: true, twoFAKey: true } },
       tabs: true,
@@ -144,12 +179,14 @@ export const updateProfile = async (userId: string, profileId: string, dto: Crea
   assertNotRunning(profileId);
 
   const proxy = await proxyData(userId, dto);
+  const groupId = await resolveGroupId(userId, dto.groupId);
+  const tags = normalizeTags(dto.tags);
   const platforms = platformsData(dto);
   const tabs = tabsData(dto);
   const fingerprint = fingerprintData(dto);
 
   const ops: Prisma.PrismaPromise<unknown>[] = [
-    prisma.profile.update({ where: { id: profileId }, data: scalarData(dto) }),
+    prisma.profile.update({ where: { id: profileId }, data: { ...scalarData(dto), groupId, tags } }),
     prisma.proxy.deleteMany({ where: { profileId } }),
     prisma.platform.deleteMany({ where: { profileId } }),
     prisma.profileTab.deleteMany({ where: { profileId } }),
@@ -186,6 +223,55 @@ export const deleteProfiles = async (userId: string, ids: string[]) => {
     data: { deletedAt: new Date() },
   });
   return { deleted: count };
+};
+
+/**
+ * অনেকগুলো profile একসাথে: group বদলানো (groupId: null = No group) ও tag যোগ / বাদ।
+ * যে field পাঠানো হয়নি সেটা বদলায় না।
+ */
+export const bulkUpdateProfiles = async (
+  userId: string,
+  ids: string[],
+  change: { groupId?: string | null; addTags?: string[]; removeTags?: string[] },
+) => {
+  const unique = [...new Set(ids)].filter((id) => typeof id === "string" && id);
+  if (!unique.length || unique.length > 500) {
+    throw new AppError("Choose between 1 and 500 profiles.", 400, "INVALID_SELECTION");
+  }
+  const groupId = change.groupId === undefined ? undefined : await resolveGroupId(userId, change.groupId);
+  const add = normalizeTags(change.addTags ?? []);
+  const remove = new Set(normalizeTags(change.removeTags ?? []).map((t) => t.toLowerCase()));
+
+  const profiles = await prisma.profile.findMany({
+    where: { id: { in: unique }, userId, deletedAt: null },
+    select: { id: true, tags: true },
+  });
+
+  const ops = profiles.map((p) => {
+    const data: Prisma.ProfileUncheckedUpdateInput = {};
+    if (groupId !== undefined) data.groupId = groupId;
+    if (add.length || remove.size) {
+      data.tags = normalizeTags([...p.tags.filter((t) => !remove.has(t.toLowerCase())), ...add]);
+    }
+    return prisma.profile.update({ where: { id: p.id }, data });
+  });
+  await prisma.$transaction(ops);
+  return { updated: profiles.length };
+};
+
+/** User-এর সব tag ও কতগুলো profile-এ আছে (filter ও suggestion-এর জন্য) */
+export const listTags = async (userId: string) => {
+  const rows = await prisma.profile.findMany({ where: { userId, deletedAt: null }, select: { tags: true } });
+  const counts = new Map<string, { tag: string; count: number }>();
+  for (const { tags } of rows) {
+    for (const tag of tags) {
+      const key = tag.toLowerCase();
+      const entry = counts.get(key) ?? { tag, count: 0 };
+      entry.count += 1;
+      counts.set(key, entry);
+    }
+  }
+  return [...counts.values()].sort((a, b) => a.tag.localeCompare(b.tag));
 };
 
 // ─── Trash ───────────────────────────────────────────────────
