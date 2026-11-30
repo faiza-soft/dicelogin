@@ -3,7 +3,7 @@
 import { useProfileStore, type WebRtcMode } from "@/store/createNewProfileStore";
 import { ChoiceCards, FormRow, Segmented, Select } from "./fields";
 
-// এখানে শুধু সেই setting যা browser launch-এ সত্যিই প্রয়োগ হয় (backend browser.service)
+// এখানে শুধু সেই setting যা browser launch-এ সত্যিই প্রয়োগ হয় (desktop app-এর launcher)
 const LANGUAGES = [
   ["en-US", "English (United States)"],
   ["en-GB", "English (United Kingdom)"],

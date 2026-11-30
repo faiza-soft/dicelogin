@@ -18,8 +18,6 @@ import {
   lockProfileController,
   unlockProfileController,
   heartbeatController,
-  openProfileController,
-  closeProfileController,
 } from "./profile.controller.js";
 
 const router: ExpressRouter = Router();
@@ -45,7 +43,5 @@ router.delete("/:id", edit, deleteProfileController); // DELETE /api/profiles/:i
 router.post("/:id/lock", lockProfileController); // POST   /api/profiles/:id/lock { deviceId, deviceName, force? } — 409 অন্য PC-তে খোলা
 router.post("/:id/unlock", unlockProfileController); // POST   /api/profiles/:id/unlock { deviceId }
 router.post("/:id/opened", markOpenedController); // POST   /api/profiles/:id/opened (desktop launch হলে সময় লেখা)
-router.post("/:id/open", openProfileController); // POST   /api/profiles/:id/open
-router.post("/:id/close", closeProfileController); // POST   /api/profiles/:id/close
 
 export default router;

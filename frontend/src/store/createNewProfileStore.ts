@@ -302,7 +302,7 @@ export const useProfileStore = create<Store>((set, get) => ({
           sortOrder: i + 1,
         })),
       tabs,
-      // Launch-এ যা সত্যিই প্রয়োগ হয় (backend browser.service): WebRTC policy, ভাষা
+      // Launch-এ যা সত্যিই প্রয়োগ হয় (desktop launcher): WebRTC policy, ভাষা
       fingerprint: {
         webrtc: s.webrtc,
         language: s.languageMode,

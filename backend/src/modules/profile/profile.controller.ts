@@ -16,8 +16,6 @@ import {
   markProfileOpened,
   bulkUpdateProfiles,
   listTags,
-  openBrowserProfile,
-  closeBrowserProfile,
 } from "./profile.service.js";
 
 export const createProfileController = async (req: Request, res: Response, next: NextFunction) => {
@@ -39,34 +37,6 @@ export const getProfilesController = async (req: Request, res: Response, next: N
     const ws = req.ws!;
     const profiles = (await getProfiles(userId)).filter((p) => canSeeGroup(ws, p.groupId));
     res.json({ success: true, profiles });
-  } catch (err) {
-    next(err);
-  }
-};
-
-export const openProfileController = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const { id } = req.params;
-    const userId = req.ws!.ownerId;
-    
-    if (typeof id !== 'string' || typeof userId !== 'string') {
-       res.status(400).json({ success: false, message: "Invalid ID format" });
-       return; 
-    }
-    await assertProfilesVisible(req.ws!, [id]);
-    const result = await openBrowserProfile(userId, id);
-    res.json(result);
-  } catch (err) {
-    next(err);
-  }
-};
-
-export const closeProfileController = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const userId = req.ws!.ownerId;
-    const profileId = req.params.id as string;
-    const result = await closeBrowserProfile(userId, profileId);
-    res.json(result);
   } catch (err) {
     next(err);
   }

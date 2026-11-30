@@ -126,8 +126,10 @@ export const useRunStore = create<RunStore>((set, get) => {
           void api.post(`/profiles/${id}/opened`, device ?? undefined).catch(() => {}); // "Last opened" — ব্যর্থ হলে launch-এ প্রভাব নেই
           return;
         }
-        await api.post(`/profiles/${id}/open`);
-        setState(id, "running");
+        // Browser এখন শুধু desktop app চালায় (এই PC-তে); web থেকে খোলা যায় না
+        setState(id, "idle");
+        toast("Open profiles in the DiceLogin desktop app.", { icon: "🖥️" });
+        return;
       } catch (err) {
         if ((err as AxiosError).response?.status === 409) {
           setState(id, "running"); // already open
@@ -146,8 +148,6 @@ export const useRunStore = create<RunStore>((set, get) => {
           const result = await local.close(id);
           if (!result.ok) throw new Error(result.error);
           // "stopped" event এলে idle + unlock; না এলেও নিচে idle
-        } else {
-          await api.post(`/profiles/${id}/close`);
         }
       } catch (err) {
         if ((err as AxiosError).response?.status !== 409) {

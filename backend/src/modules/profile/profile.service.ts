@@ -2,12 +2,11 @@ import { Prisma } from "@prisma/client";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 import { CreateProfileDto } from "./profile.types.js";
-import { launchBrowser, closeBrowser, isBrowserOpen } from "./browser.service.js";
 import { decryptSecret, encryptSecret } from "../../shared/utils/secretBox.js";
 import { savedProxyForProfile } from "../proxy/savedProxy.service.js";
 import { findOwnedGroup } from "../group/group.service.js";
 import { parseCookies } from "./cookies.js";
-import { activeLock } from "./lock.service.js";
+import { LOCK_TTL_MS, activeLock } from "./lock.service.js";
 
 // ─── Groups & Tags ───────────────────────────────────────────
 
@@ -138,9 +137,22 @@ const findOwned = async (userId: string, profileId: string) => {
   return profile;
 };
 
-const assertNotRunning = (profileId: string) => {
-  if (isBrowserOpen(profileId)) {
-    throw new AppError("Close the browser before changing this profile.", 409, "PROFILE_RUNNING");
+/**
+ * কোনো PC-তে খোলা (চালু lock) profile — মোছা যায় না। Browser এখন desktop app চালায়,
+ * তাই "চালু কি না" জানা যায় lock থেকে (team-এ অন্য কারো PC-তেও)।
+ */
+const assertNoneOpen = async (ids: string[]) => {
+  const open = await prisma.profileLock.findMany({
+    where: { profileId: { in: ids }, heartbeatAt: { gte: new Date(Date.now() - LOCK_TTL_MS) } },
+    select: { profileId: true, deviceName: true },
+  });
+  if (open.length) {
+    throw new AppError(
+      open.length === 1 ? `Close the browser first — it's open on ${open[0].deviceName}.` : "Close the open browsers before deleting.",
+      409,
+      "PROFILE_RUNNING",
+      { running: open.map((o) => o.profileId) },
+    );
   }
 };
 
@@ -201,7 +213,6 @@ export const getProfile = async (userId: string, profileId: string) => {
 /** পুরো profile replace — form যা পাঠায় সেটাই নতুন অবস্থা */
 export const updateProfile = async (userId: string, profileId: string, dto: CreateProfileDto) => {
   await findOwned(userId, profileId);
-  assertNotRunning(profileId);
 
   const proxy = await proxyData(userId, dto);
   const groupId = await resolveGroupId(userId, dto.groupId);
@@ -243,10 +254,7 @@ export const deleteProfiles = async (userId: string, ids: string[]) => {
   if (!unique.length || unique.length > 500) {
     throw new AppError("Choose between 1 and 500 profiles.", 400, "INVALID_SELECTION");
   }
-  const running = unique.filter(isBrowserOpen);
-  if (running.length) {
-    throw new AppError("Close running browsers before deleting.", 409, "PROFILE_RUNNING", { running });
-  }
+  await assertNoneOpen(unique);
   const { count } = await prisma.profile.updateMany({
     where: { id: { in: unique }, userId, deletedAt: null },
     data: { deletedAt: new Date() },
@@ -356,27 +364,5 @@ export const purgeProfiles = async (userId: string, ids?: string[]) => {
 export const markProfileOpened = async (userId: string, profileId: string) => {
   await findOwned(userId, profileId);
   await prisma.profile.update({ where: { id: profileId }, data: { lastOpenedAt: new Date() } });
-  return { success: true };
-};
-
-export const openBrowserProfile = async (userId: string, profileId: string) => {
-  const profile = await prisma.profile.findFirst({
-    where: { id: profileId, userId, deletedAt: null },
-    include: FULL_INCLUDE,
-  });
-
-  if (!profile) throw new AppError("Profile not found", 404, "PROFILE_NOT_FOUND");
-  if (isBrowserOpen(profileId)) throw new AppError("Browser already open for this profile", 409, "PROFILE_RUNNING");
-
-  await launchBrowser(withDecryptedSecrets(profile));
-  await prisma.profile.update({ where: { id: profileId }, data: { lastOpenedAt: new Date() } });
-  return { success: true };
-};
-
-export const closeBrowserProfile = async (userId: string, profileId: string) => {
-  await findOwned(userId, profileId);
-  if (!isBrowserOpen(profileId)) throw new AppError("Browser is not open", 409, "PROFILE_NOT_RUNNING");
-
-  await closeBrowser(profileId);
   return { success: true };
 };
