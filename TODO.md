@@ -58,10 +58,12 @@
 
 ## 🟢 পরে — Release ও মান
 
-- [ ] **Automated test** — unit (Vitest), API, E2E (Playwright `_electron`)
+- [x] **Automated test** — unit (Vitest) ও API integration test (`docs/TESTING.md`)
+  - [ ] E2E: আসল Chrome / Firefox launch (Playwright `_electron`)
 - [ ] **Code signing** — Windows SmartScreen সতর্কতা বন্ধ করতে
 - [ ] **Auto-update** (`electron-updater`)
-- [ ] **CI** — GitHub Actions: lint, type-check, test, installer build
+- [x] **CI** — GitHub Actions: lint, type-check, unit + integration test (নিজস্ব Postgres), build
+  - [ ] Windows installer build CI-তে
 - [ ] **Local API** — নিজের script দিয়ে profile start/stop (Puppeteer/Playwright)
 - [ ] **Extension center** — team-এ extension, group অনুযায়ী install
 - [ ] **Trademark যাচাই** — "DiceLogin", "DiceCore", "DiceFox" নাম; Chromium/Firefox logo ব্যবহারের নিয়ম

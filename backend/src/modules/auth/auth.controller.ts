@@ -12,49 +12,11 @@ import {
   listDevicesService,
   signOutDeviceService,
   signOutOtherDevicesService,
-  type ClientInfo,
 } from "./auth.service.js";
+import { clientInfo } from "../../shared/utils/clientInfo.js";
 import { clearCookies } from "../../shared/utils/cookies.js";
-import { isDesktopClient, readAccessToken, readRefreshToken, sendTokens } from "../../shared/utils/authTransport.js";
+import { readAccessToken, readRefreshToken, sendTokens } from "../../shared/utils/authTransport.js";
 import AppError from "../../shared/errors/AppError.js";
-
-/** "Chrome on Windows" — browser login-এ নাম */
-const browserName = (ua: string) => {
-  const browser = /Edg\//.test(ua)
-    ? "Edge"
-    : /OPR\//.test(ua)
-      ? "Opera"
-      : /Firefox\//.test(ua)
-        ? "Firefox"
-        : /Chrome\//.test(ua)
-          ? "Chrome"
-          : /Safari\//.test(ua)
-            ? "Safari"
-            : "Browser";
-  const os = /Windows/.test(ua)
-    ? "Windows"
-    : /Android/.test(ua)
-      ? "Android"
-      : /iPhone|iPad/.test(ua)
-        ? "iOS"
-        : /Mac OS X/.test(ua)
-          ? "macOS"
-          : /Linux/.test(ua)
-            ? "Linux"
-            : "";
-  return os ? `${browser} on ${os}` : browser;
-};
-
-/** Login কোন device থেকে — desktop app নিজের PC-র নাম পাঠায় */
-const clientInfo = (req: Request): ClientInfo => {
-  const desktop = isDesktopClient(req);
-  const sent = typeof req.body?.deviceName === "string" ? req.body.deviceName.trim().slice(0, 80) : "";
-  return {
-    client: desktop ? "desktop" : "web",
-    name: sent || (desktop ? "DiceLogin app" : browserName(req.get("user-agent") ?? "")),
-    ip: req.ip ?? null,
-  };
-};
 
 export const sendOtp: RequestHandler = asyncHandler(
   async (req: Request, res: Response) => {

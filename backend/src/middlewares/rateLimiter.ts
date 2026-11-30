@@ -7,6 +7,7 @@ export const globalLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   max: 600, // প্রতি IP-তে মিনিটে ৬০০ request
   standardHeaders: true,
+  skip: () => process.env.NODE_ENV === "test", // automated test অনেকবার login করে
   legacyHeaders: false,
   message: {
     success: false,
@@ -18,6 +19,7 @@ export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 10, // login + OTP request মিলিয়ে প্রতি IP-তে ১০টা
   standardHeaders: true,
+  skip: () => process.env.NODE_ENV === "test", // automated test অনেকবার login করে
   legacyHeaders: false,
   message: {
     success: false,

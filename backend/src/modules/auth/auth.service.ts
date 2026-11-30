@@ -31,7 +31,8 @@ const safeEqual = (a: string, b: string) => {
 // প্রতিটা login = একটা Device (PC-র নাম / browser, IP, শেষ কবে)। Token-এ deviceId থাকে —
 // Device বাতিল হলে সেই login সাথে সাথে বন্ধ (isAuth প্রতিটা request-এ দেখে)।
 
-export type ClientInfo = { name: string; client: "desktop" | "web"; ip?: string | null };
+import type { ClientInfo } from "../../shared/utils/clientInfo.js";
+export type { ClientInfo };
 
 const createDevice = (userId: string, info: ClientInfo) =>
   prisma.device.create({

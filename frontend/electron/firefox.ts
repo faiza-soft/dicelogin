@@ -21,7 +21,7 @@ export type FxProxy = { scheme: "http" | "socks5"; host: string; port: number } 
 const pref = (name: string, value: string | number | boolean) =>
   `user_pref(${JSON.stringify(name)}, ${typeof value === "string" ? JSON.stringify(value) : String(value)});`;
 
-const buildUserJs = (profile: FxProfile, proxy: FxProxy) => {
+export const buildUserJs = (profile: FxProfile, proxy: FxProxy) => {
   const lines: string[] = [
     "// DiceLogin এই file প্রতিবার profile খোলার আগে নতুন করে লেখে — হাতে বদলালে মুছে যাবে।",
     // প্রথমবারের welcome / default-browser / telemetry বন্ধ

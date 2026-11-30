@@ -1,0 +1,32 @@
+# Testing
+
+## What runs where
+
+| Suite | Where | Needs |
+|---|---|---|
+| Backend unit tests (`backend/src/**/*.test.ts`) | `pnpm test` in `backend/` | nothing |
+| Backend integration tests (`backend/tests/integration`) — auth, refresh tokens, devices, team roles and group access, locks, encrypted secrets, saved proxies, audit log | `pnpm test` in `backend/` | `TEST_DATABASE_URL` (skipped without it) |
+| Desktop app unit tests (`frontend/src/**/*.test.ts`, `frontend/electron/**/*.test.ts`) — proxy paste parser, user-agent, cookie checks, Firefox `user.js` | `npm test` in `frontend/` | nothing |
+| CI (`.github/workflows/ci.yml`) | every push and pull request | GitHub runs its own Postgres |
+
+CI also type-checks both projects, lints the desktop app, checks that the Prisma schema matches the migrations, and builds both.
+
+## Integration tests run on a separate database only
+
+`backend/tests/setup.ts` always points Prisma at `TEST_DATABASE_URL` and refuses the production host. The tests **empty the database** before each file, so never give them a database with real data.
+
+A throwaway local Postgres without installing anything:
+
+```bash
+cd backend
+npx prisma dev -n dicelogin-test -d          # prints postgres://postgres:postgres@localhost:<port>/template1?sslmode=disable
+DATABASE_URL="<that url>" npx prisma migrate deploy
+TEST_DATABASE_URL="<that url>&pgbouncer=true&connection_limit=1" pnpm test
+npx prisma dev stop dicelogin-test && npx prisma dev rm dicelogin-test
+```
+
+(`prisma dev` accepts one connection at a time, hence `pgbouncer=true&connection_limit=1`. A normal Postgres does not need them.)
+
+## Not automated yet
+
+Launching real Chrome / Firefox profiles (proxy, cookies, WebRTC, language, stop) is checked by hand with Electron scripts; a Playwright `_electron` suite is still to do.

@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { buildUA, normalizeSite, parseProxy, versionFromUA } from "./createNewProfileStore";
+
+describe("parseProxy (New profile → Quick paste)", () => {
+  it.each([
+    ["socks5://user:pass@203.0.113.10:1080", { type: "socks5", host: "203.0.113.10", port: "1080", user: "user", pass: "pass" }],
+    ["http://host.example.com:8080", { type: "http", host: "host.example.com", port: "8080", user: "", pass: "" }],
+    ["1.2.3.4:3128", { type: undefined, host: "1.2.3.4", port: "3128", user: "", pass: "" }],
+    ["1.2.3.4:3128:alice:secret", { type: undefined, host: "1.2.3.4", port: "3128", user: "alice", pass: "secret" }],
+    ["bob:pw@1.2.3.4:3128", { type: undefined, host: "1.2.3.4", port: "3128", user: "bob", pass: "pw" }],
+  ])("%s", (line, want) => {
+    expect(parseProxy(line)).toEqual(want);
+  });
+
+  it("keeps a password that contains ':' in host:port:user:pass", () => {
+    expect(parseProxy("1.2.3.4:3128:alice:p:a:ss")?.pass).toBe("p:a:ss");
+  });
+
+  it("does not throw on a broken %-escape while the user is still typing", () => {
+    expect(() => parseProxy("us%er:p%ZZ@1.2.3.4:80")).not.toThrow();
+    expect(parseProxy("us%er:p%ZZ@1.2.3.4:80")).toMatchObject({ user: "us%er", pass: "p%ZZ" });
+  });
+
+  it.each(["", "   ", "just-text", "1.2.3.4", "1.2.3.4:99999", "1.2.3.4:abc"])("returns null for %j", (line) => {
+    expect(parseProxy(line)).toBeNull();
+  });
+});
+
+describe("buildUA", () => {
+  it("builds a desktop Chrome UA with the chosen version", () => {
+    const ua = buildUA("chromium", "windows", "145");
+    expect(ua).toMatch(/^Mozilla\/5\.0 \(Windows NT 10\.0; Win64; x64\) AppleWebKit\/537\.36 .*Chrome\/145\.0\.\d+\.\d+ Safari\/537\.36$/);
+    expect(versionFromUA(ua)).toBe(145);
+  });
+
+  it("builds a Firefox UA whose rv matches the version", () => {
+    const ua = buildUA("firefox", "mac", "160");
+    expect(ua).toBe("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7; rv:160.0) Gecko/20100101 Firefox/160.0");
+  });
+
+  it("uses the mobile forms on Android and iOS", () => {
+    expect(buildUA("chromium", "android", "146")).toContain("Mobile Safari");
+    expect(buildUA("chromium", "ios", "146")).toContain("CriOS/146");
+    expect(versionFromUA(buildUA("firefox", "ios", "160"))).toBe(160);
+  });
+
+  it("auto picks one of the listed versions", () => {
+    for (let i = 0; i < 20; i++) expect([146, 145, 144]).toContain(versionFromUA(buildUA("chromium", "windows", "auto")));
+  });
+});
+
+describe("normalizeSite", () => {
+  it.each([
+    ["Facebook.com/login", "facebook.com"],
+    ["https://www.Example.com/a?b#c", "example.com"],
+    ["  mail.google.com  ", "mail.google.com"],
+  ])("%s → %s", (input, want) => {
+    expect(normalizeSite(input)).toBe(want);
+  });
+});

@@ -1,0 +1,99 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { as, baseProfile, createUser, hasTestDb, login, prisma, resetDb, type Session } from "./helpers.js";
+
+const PROXY = { setting: "custom", type: "http", host: "proxy.test.dev", port: 8080, username: "u", password: "PROXY-SECRET" };
+const COOKIES = JSON.stringify([{ domain: ".example.com", name: "sid", value: "COOKIE-SECRET", path: "/" }]);
+const pc1 = { deviceId: "pc1-aaaaaaaaaaaa", deviceName: "OFFICE-PC" };
+const pc2 = { deviceId: "pc2-bbbbbbbbbbbb", deviceName: "HOME-LAPTOP" };
+
+describe.skipIf(!hasTestDb)("profiles: secrets, locks, saved proxies, audit", () => {
+  let s: Session;
+  let P: string;
+
+  beforeAll(async () => {
+    await resetDb();
+    await createUser("carol@test.dev");
+    s = await login("carol@test.dev");
+    P = (await as(s).post("/api/profiles", { ...baseProfile, name: "shop", proxy: PROXY, cookie: COOKIES })).body.profile.id;
+  });
+
+  it("stores the proxy password and cookies encrypted, not in plain text", async () => {
+    const row = await prisma.profile.findUniqueOrThrow({ where: { id: P }, include: { proxy: true } });
+    expect(row.cookie).toMatch(/^enc:v1:/);
+    expect(row.cookie).not.toContain("COOKIE-SECRET");
+    expect(row.proxy?.password).toMatch(/^enc:v1:/);
+  });
+
+  it("keeps secrets out of the profile list but returns them for the owner's edit form", async () => {
+    const list = await as(s).get("/api/profiles");
+    const raw = JSON.stringify(list.body);
+    expect(raw).not.toContain("PROXY-SECRET");
+    expect(raw).not.toContain("COOKIE-SECRET");
+    const one = await as(s).get(`/api/profiles/${P}`);
+    expect(one.body.profile.proxy.password).toBe("PROXY-SECRET");
+    expect(JSON.parse(one.body.profile.cookie)[0].value).toBe("COOKIE-SECRET");
+  });
+
+  it("an edit without the cookie field keeps cookies; null removes them", async () => {
+    await as(s).patch(`/api/profiles/${P}`, { ...baseProfile, name: "shop", proxy: PROXY });
+    expect((await as(s).get(`/api/profiles/${P}`)).body.profile.cookie).not.toBeNull();
+    await as(s).patch(`/api/profiles/${P}`, { ...baseProfile, name: "shop", proxy: PROXY, cookie: null });
+    expect((await as(s).get(`/api/profiles/${P}`)).body.profile.cookie).toBeNull();
+  });
+
+  it("refuses junk cookies instead of silently dropping them", async () => {
+    const res = await as(s).patch(`/api/profiles/${P}`, { ...baseProfile, name: "shop", cookie: "not cookies" });
+    expect(res.status).toBe(400);
+  });
+
+  it("locks: another computer gets 409 with its name, force takes over, heartbeat reports the loss", async () => {
+    expect((await as(s).post(`/api/profiles/${P}/lock`, pc1)).status).toBe(200);
+    const blocked = await as(s).post(`/api/profiles/${P}/lock`, pc2);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.details.deviceName).toBe("OFFICE-PC");
+
+    expect((await as(s).post(`/api/profiles/${P}/lock`, { ...pc2, force: true })).status).toBe(200);
+    const hb = await as(s).post("/api/profiles/locks/heartbeat", { ...pc1, profileIds: [P] });
+    expect(hb.body.lost).toEqual([P]);
+  });
+
+  it("can't delete a profile that is open on a computer, but can edit it", async () => {
+    const del = await as(s).delete(`/api/profiles/${P}`);
+    expect(del.status).toBe(409);
+    expect(del.body.message).toContain("HOME-LAPTOP");
+    expect((await as(s).patch(`/api/profiles/${P}`, { ...baseProfile, name: "shop" })).status).toBe(200);
+    // pc1 no longer holds it — its unlock does nothing
+    await as(s).post(`/api/profiles/${P}/unlock`, pc1);
+    expect((await as(s).delete(`/api/profiles/${P}`)).status).toBe(409);
+    await as(s).post(`/api/profiles/${P}/unlock`, pc2);
+    expect((await as(s).delete(`/api/profiles/${P}`)).status).toBe(200);
+    expect((await as(s).post("/api/profiles/trash/restore", { ids: [P] })).status).toBe(200);
+  });
+
+  it("saved proxy edits reach every profile using it; deleting leaves them a copy", async () => {
+    const proxy = (await as(s).post("/api/proxies", { type: "http", host: "one.test.dev", port: 1000, username: "u", password: "p1" })).body.proxy;
+    expect((await as(s).post(`/api/proxies/${proxy.id}/assign`, { profileIds: [P] })).body.assigned).toBe(1);
+    await as(s).patch(`/api/proxies/${proxy.id}`, { type: "http", host: "two.test.dev", port: 2000, username: "u", password: "p2" });
+    let p = (await as(s).get(`/api/profiles/${P}`)).body.profile.proxy;
+    expect([p.host, p.port, p.password, p.setting]).toEqual(["two.test.dev", 2000, "p2", "saved"]);
+    await as(s).post("/api/proxies/bulk-delete", { ids: [proxy.id] });
+    p = (await as(s).get(`/api/profiles/${P}`)).body.profile.proxy;
+    expect([p.host, p.setting, p.savedProxyId]).toEqual(["two.test.dev", "custom", null]);
+  });
+
+  it("imports a proxy list and reports bad lines", async () => {
+    const res = await as(s).post("/api/proxies/import", { text: "1.2.3.4:80\nbad line\n5.6.7.8:81:u:p", type: "http" });
+    expect(res.body.imported).toBe(2);
+    expect(res.body.errors).toHaveLength(1);
+  });
+
+  it("writes an audit trail without any secret values", async () => {
+    // audit writes are fire-and-forget — give them a moment
+    await new Promise((r) => setTimeout(r, 300));
+    const res = await as(s).get("/api/audit");
+    const actions = res.body.items.map((i: { action: string }) => i.action);
+    expect(actions).toEqual(expect.arrayContaining(["profile.create", "profile.update", "profile.takeover", "profile.delete", "proxy.assign"]));
+    const raw = JSON.stringify(res.body);
+    for (const secret of ["PROXY-SECRET", "COOKIE-SECRET", "p1", "p2"]) expect(raw).not.toContain(`"${secret}"`);
+  });
+});

@@ -111,7 +111,7 @@ export const buildUA = (engine: Engine, os: OS, version: "auto" | string): strin
   return `Mozilla/5.0 (${osStr}; rv:${major}.0) Gecko/20100101 Firefox/${major}.0`;
 };
 
-const versionFromUA = (ua: string): number | null => {
+export const versionFromUA = (ua: string): number | null => {
   const m = ua.match(/(?:Chrome|CriOS|Firefox|FxiOS)\/(\d+)/);
   return m ? Number(m[1]) : null;
 };
@@ -150,13 +150,22 @@ export const parseProxy = (
   }
   const parts = s.split(":");
   if (parts.length < 2) return null;
-  const [host, port, u, p] = parts;
+  const [host, port, u, ...rest] = parts;
   if (!host || !/^\d{1,5}$/.test(port) || Number(port) > 65535) return null;
   if (!user && u) {
     user = u;
-    pass = p ?? "";
+    pass = rest.join(":"); // password-এ ":" থাকতে পারে
   }
-  return { type, host, port, user: decodeURIComponent(user), pass: decodeURIComponent(pass) };
+  return { type, host, port, user: safeDecode(user), pass: safeDecode(pass) };
+};
+
+/** লেখার মাঝপথে ভাঙা "%" থাকলেও throw না করে যেমন আছে তেমন */
+const safeDecode = (v: string) => {
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return v;
+  }
 };
 
 /** "Facebook.com/login" → "facebook.com" */
