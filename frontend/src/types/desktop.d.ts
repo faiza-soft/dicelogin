@@ -11,7 +11,12 @@ interface DiceLoginSavedLoginApi {
 }
 
 interface DiceLoginBrowserApi {
-  open: (profile: unknown, opts?: { automation?: boolean }) => Promise<IpcResult<{ wsEndpoint: string; debugPort: number } | null>>;
+  open: (
+    profile: unknown,
+    opts?: { automation?: boolean },
+  ) => Promise<IpcResult<{ automation: { wsEndpoint: string; debugPort: number } | null; warnings: string[] }>>;
+  /** Extension center: store থেকে নামিয়ে নাম / version */
+  inspectExtension: (engine: "chromium" | "firefox", storeId: string) => Promise<IpcResult<{ name: string; version: string }>>;
   close: (id: string) => Promise<IpcResult<void>>;
   running: () => Promise<IpcResult<string[]>>;
   onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => () => void;

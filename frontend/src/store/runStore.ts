@@ -132,7 +132,7 @@ export const useRunStore = create<RunStore>((set, get) => {
           const { data } = await api.get(`/profiles/${id}`);
           const result = await local.open(data.profile, { automation: true });
           if (!result.ok) throw new LaunchError(422, "LAUNCH_FAILED", result.error);
-          automation = result.data;
+          automation = result.data.automation;
         } catch (err) {
           void unlock(id);
           const e = err as AxiosError<{ message?: string }>;
@@ -179,6 +179,10 @@ export const useRunStore = create<RunStore>((set, get) => {
             const { data } = await api.get(`/profiles/${id}`);
             const result = await local.open(data.profile);
             if (!result.ok) throw new Error(result.error);
+            // কিছু extension বসানো না গেলেও profile খোলে — জানানো
+            if (result.data.warnings.length) {
+              toast(`Some extensions weren't added: ${result.data.warnings.join("; ")}`, { icon: "🧩", duration: 8000 });
+            }
           } catch (err) {
             void unlock(id); // খোলা গেল না — lock ছেড়ে দেওয়া
             throw err;

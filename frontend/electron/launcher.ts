@@ -11,6 +11,7 @@ import { findChrome, findFirefox, profilesRoot } from "./appSettings";
 import { CdpPipe } from "./cdpPipe";
 import { applyCookies, cookiesPending } from "./cookies";
 import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
+import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
 
 type LaunchProfile = {
   id: string;
@@ -27,7 +28,11 @@ type LaunchProfile = {
   fingerprint: { webrtc?: string; language?: string; customLanguage?: string } | null;
   /** Imported cookie (normalize করা JSON) */
   cookie?: string | null;
+  /** Extension center — এই profile-এ যা বসবে (backend ঠিক করে দেয়) */
+  extensions?: { storeId: string; name?: string }[];
 };
+
+export type LaunchResult = { automation: Automation | null; warnings: string[] };
 
 export type Automation = { wsEndpoint: string; debugPort: number };
 
@@ -156,6 +161,10 @@ const launchDiceFox = async (profile: LaunchProfile) => {
   fs.writeFileSync(startPage, getStartPageHtml(profile), "utf-8");
   const urls = [`file:///${startPage.replace(/\\/g, "/")}`, ...tabsOf(profile)];
 
+  // Extension center — signed .xpi profile-এর extensions/ folder-এ; বাদ গেলে মুছে
+  const ext = await prepareExtensions("firefox", profile.extensions ?? []);
+  syncFirefoxExtensions(dir, ext.ready);
+
   let proc: ChildProcess;
   try {
     proc = await launchFirefox(firefox, dir, profile, fxProxy, urls);
@@ -173,11 +182,12 @@ const launchDiceFox = async (profile: LaunchProfile) => {
       broadcast(profile.id, "stopped");
     }
   });
+  return { automation: null, warnings: ext.warnings } satisfies LaunchResult;
 };
 
 // ─── launch / stop ───────────────────────────────────────────
 
-const launch = async (raw: unknown, rawOpts?: unknown) => {
+const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> => {
   const profile = validate(raw);
   const automate = (rawOpts as { automation?: unknown } | undefined)?.automation === true;
   if (running.has(profile.id)) throw new Error("This profile is already open.");
@@ -200,6 +210,10 @@ const launch = async (raw: unknown, rawOpts?: unknown) => {
     "--remote-debugging-pipe",
     `--user-agent=${profile.userAgent}`,
   ];
+  // Extension center — store থেকে (cache) তৈরি; বসানো হয় pipe দিয়ে (Chrome 137+ --load-extension মানে না)
+  const ext = await prepareExtensions("chromium", profile.extensions ?? []);
+  if (ext.ready.length) args.push("--enable-unsafe-extension-debugging");
+
   // Local API: Puppeteer / Playwright-এর জন্য DevTools port (শুধু 127.0.0.1-এ; Chrome নিজে খালি port নেয়)
   if (automate) {
     args.push("--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1");
@@ -275,6 +289,17 @@ const launch = async (raw: unknown, rawOpts?: unknown) => {
     cdp = undefined; // pipe না পেলে cookie ছাড়া সাধারণভাবে চলবে
   }
 
+  // Extension — site খোলার আগে (প্রতিবার; restart-এ নিজে থাকে না, তাই বাদ দিলে আপনিই চলে যায়)
+  const warnings = [...ext.warnings];
+  for (const e of ext.ready) {
+    try {
+      if (!cdp) throw new Error("DevTools pipe unavailable.");
+      await cdp.send("Extensions.loadUnpacked", { path: e.path }, 30000);
+    } catch (err) {
+      warnings.push(`${e.name}: ${(err as Error).message}`);
+    }
+  }
+
   // Imported cookie — নতুন import হলে একবার, site খোলার আগে
   if (cookiesPending(profileDir, profile.cookie)) {
     try {
@@ -298,7 +323,7 @@ const launch = async (raw: unknown, rawOpts?: unknown) => {
     // একই user-data-dir-এ চালু Chrome-কে নতুন tab খুলতে বলা
     spawn(chrome, [`--user-data-dir=${profileDir}`, url], { stdio: "ignore", detached: true }).unref();
   }
-  return automationOf(profile.id);
+  return { automation: automationOf(profile.id), warnings };
 };
 
 /** Local API থেকে — একই launch, error-এ throw */
@@ -343,6 +368,14 @@ export function registerLauncherIpc() {
   ipcMain.handle("browser:open", guarded((profile, opts) => launch(profile, opts)));
   ipcMain.handle("browser:close", guarded((id) => stop(id)));
   ipcMain.handle("browser:running", guarded(() => [...running.keys()]));
+  // Extension center → "Add": store থেকে নামিয়ে নাম / version দেখা
+  ipcMain.handle(
+    "extensions:inspect",
+    guarded((engine, storeId) => {
+      if (engine !== "chromium" && engine !== "firefox") throw new Error("Unknown browser.");
+      return inspectExtension(engine as ExtEngine, String(storeId));
+    }),
+  );
 
   // App বন্ধ হলে চালু browser-গুলোও বন্ধ — নইলে হিসাবের বাইরে চলতে থাকে
   app.on("before-quit", () => {

@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld("dicelogin", {
     open: (profile: unknown, opts?: { automation?: boolean }) => ipcRenderer.invoke("browser:open", profile, opts),
     close: (id: string) => ipcRenderer.invoke("browser:close", id),
     running: () => ipcRenderer.invoke("browser:running"),
+    inspectExtension: (engine: "chromium" | "firefox", storeId: string) => ipcRenderer.invoke("extensions:inspect", engine, storeId),
     /** running/stopped event; unsubscribe function ফেরত দেয় */
     onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => {
       const listener = (_: unknown, e: { id: string; state: "running" | "stopped" }) => cb(e);

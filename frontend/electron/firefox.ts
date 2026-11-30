@@ -39,6 +39,9 @@ export const buildUserJs = (profile: FxProfile, proxy: FxProxy) => {
     pref("browser.warnOnQuit", false),
     // DiceLogin নিজে বন্ধ করলে "Restore session?" জিজ্ঞাসা না করা
     pref("browser.sessionstore.resume_from_crash", false),
+    // Extension center: profile-এর extensions/ folder-এ রাখা signed add-on চালু অবস্থায়
+    pref("extensions.autoDisableScopes", 0),
+    pref("extensions.enabledScopes", 15),
   ];
 
   if (profile.userAgent) lines.push(pref("general.useragent.override", profile.userAgent));

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
+    "extract-zip": "^2.0.1",
     "proxy-chain": "^3.0.3"
   },
   "devDependencies": {

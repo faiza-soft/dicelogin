@@ -8,6 +8,7 @@ import {
   Globe,
   Loader2,
   RefreshCw,
+  Puzzle,
   ScrollText,
   Search,
   TriangleAlert,
@@ -40,9 +41,10 @@ const CATEGORIES = [
   { value: "proxy", label: "Proxies" },
   { value: "member", label: "Members" },
   { value: "team", label: "Joined / left" },
+  { value: "extension", label: "Extensions" },
 ];
 
-const ICON: Record<string, LucideIcon> = { profile: AppWindow, group: Folder, proxy: Globe, member: Users, team: Users };
+const ICON: Record<string, LucideIcon> = { profile: AppWindow, group: Folder, proxy: Globe, member: Users, team: Users, extension: Puzzle };
 
 const VERB: Record<string, string> = {
   "profile.create": "created profile",
@@ -66,6 +68,9 @@ const VERB: Record<string, string> = {
   "member.remove": "removed",
   "team.join": "joined the team",
   "team.leave": "left the team",
+  "extension.add": "added extension",
+  "extension.update": "changed extension",
+  "extension.remove": "removed extension",
 };
 
 const ROLE: Record<string, string> = { ADMIN: "Admin", MANAGER: "Manager", MEMBER: "Member" };
@@ -86,6 +91,8 @@ const describe = (it: AuditItem) => {
   if (typeof d.profiles === "number") parts.push(`in ${d.profiles} profile${d.profiles === 1 ? "" : "s"}`);
   if (typeof d.role === "string" && ROLE[d.role]) parts.push(`as ${ROLE[d.role]}`);
   if (Array.isArray(d.groups)) parts.push(d.groups.length ? `groups: ${d.groups.join(", ")}` : "no groups");
+  if (typeof d.in === "string") parts.push(`in ${d.in}`);
+  if (d.enabled === false) parts.push("turned off");
   if (Array.isArray(d.names) && d.names.length) parts.push(d.names.join(", "));
   return parts.join(" · ");
 };

@@ -65,7 +65,7 @@
 - [x] **CI** — GitHub Actions: lint, type-check, unit + integration test (নিজস্ব Postgres), build
   - [ ] Windows installer build CI-তে
 - [x] **Local API** — নিজের script দিয়ে profile start/stop (Puppeteer/Playwright)
-- [ ] **Extension center** — team-এ extension, group অনুযায়ী install
+- [x] **Extension center** — team-এ extension, group অনুযায়ী install
 - [ ] **Trademark যাচাই** — "DiceLogin", "DiceCore", "DiceFox" নাম; Chromium/Firefox logo ব্যবহারের নিয়ম
 - [ ] macOS build (চাহিদা থাকলে)
 
