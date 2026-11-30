@@ -17,6 +17,11 @@ interface DiceLoginBrowserApi {
   onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => () => void;
 }
 
+type DiceLoginImportResult =
+  | { canceled: true }
+  | { error: string; folder?: string }
+  | { folder: string; copied: { id: string; mb: number }[]; skipped: { id: string; reason: string }[] };
+
 interface DiceLoginAppInfo {
   version: string;
   chromePath: string | null;
@@ -33,6 +38,8 @@ interface DiceLoginAppApi {
   chooseFirefox: () => Promise<DiceLoginAppInfo | null>;
   resetFirefox: () => Promise<DiceLoginAppInfo | null>;
   openProfilesFolder: () => Promise<boolean | null>;
+  /** পুরনো (server-এ চলা) browser data এই PC-তে copy — folder dialog খোলে */
+  importBrowserData: (ids: string[]) => Promise<DiceLoginImportResult | null>;
 }
 
 interface DiceLoginSessionApi {

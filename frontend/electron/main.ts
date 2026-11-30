@@ -1,7 +1,8 @@
 import { app, BrowserWindow, Menu, dialog, nativeTheme } from "electron";
 import path from "path";
 import { registerSavedLoginIpc } from "./savedLogin";
-import { registerLauncherIpc } from "./launcher";
+import { isProfileRunning, registerLauncherIpc } from "./launcher";
+import { registerImportIpc } from "./importData";
 import { registerSettingsIpc } from "./appSettings";
 import { registerSessionIpc } from "./session";
 import { DEV_ORIGIN } from "./origins";
@@ -53,6 +54,7 @@ app.whenReady().then(async () => {
   registerLauncherIpc();
   registerSettingsIpc();
   registerSessionIpc();
+  registerImportIpc(isProfileRunning);
   if (!useDevServer) {
     try {
       await startStaticServer(rendererRoot());

@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleCheck, FolderOpen, LogOut, RotateCcw, TriangleAlert } from "lucide-react";
+import { CircleCheck, FolderInput, FolderOpen, Loader2, LogOut, RotateCcw, TriangleAlert } from "lucide-react";
+import toast from "react-hot-toast";
+import api from "@/lib/api";
 import { logout } from "@/services/auth.service";
 import { useAuth } from "@/provider/authProvider";
 import PageHeader from "@/components/common/PageHeader";
@@ -44,6 +46,30 @@ export default function SettingsPage() {
   useEffect(() => {
     void window.dicelogin?.app?.info().then(setInfo);
   }, []);
+
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<DiceLoginImportResult | null>(null);
+  const [profileNames, setProfileNames] = useState<Record<string, string>>({});
+
+  const importBrowserData = async () => {
+    if (!desktop) return;
+    setImporting(true);
+    setImportResult(null);
+    try {
+      const { data } = await api.get("/profiles");
+      const list: { id: string; name: string }[] = data.profiles ?? [];
+      setProfileNames(Object.fromEntries(list.map((p) => [p.id, p.name || "Untitled profile"])));
+      const result = await desktop.importBrowserData(list.map((p) => p.id));
+      if (result && !("canceled" in result)) setImportResult(result);
+      if (result && "copied" in result && result.copied.length) {
+        toast.success(`Browser data imported for ${result.copied.length} profile${result.copied.length === 1 ? "" : "s"}`);
+      }
+    } catch {
+      toast.error("Could not import browser data.");
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const handleLogout = async () => {
     try {
@@ -140,6 +166,39 @@ export default function SettingsPage() {
               <button onClick={() => desktop.openProfilesFolder()} className={btn.secondary}>
                 <FolderOpen size={15} /> Open folder
               </button>
+            </Row>
+            <Row
+              label="Import browser data"
+              hint="Profiles opened before the desktop app kept their logins in a server folder (browser_profiles). Copy them here — the originals stay untouched."
+            >
+              <button onClick={importBrowserData} disabled={importing} className={btn.secondary}>
+                {importing ? <Loader2 size={15} className="animate-spin" /> : <FolderInput size={15} />}
+                {importing ? "Copying…" : "Choose folder…"}
+              </button>
+              {importResult && "error" in importResult && (
+                <p className="mt-3 flex items-start gap-2 text-sm text-foreground">
+                  <TriangleAlert size={15} className="mt-0.5 shrink-0 text-warning" />
+                  {importResult.error}
+                </p>
+              )}
+              {importResult && "copied" in importResult && (
+                <ul className="mt-3 space-y-1.5 text-sm">
+                  {importResult.copied.map((c) => (
+                    <li key={c.id} className="flex items-center gap-2 text-foreground">
+                      <CircleCheck size={14} className="shrink-0 text-success" />
+                      {profileNames[c.id] ?? c.id} <span className="text-xs text-muted-foreground">· {c.mb} MB</span>
+                    </li>
+                  ))}
+                  {importResult.skipped.map((s) => (
+                    <li key={s.id} className="flex items-start gap-2 text-muted-foreground">
+                      <TriangleAlert size={14} className="mt-0.5 shrink-0 text-warning" />
+                      <span>
+                        <span className="text-foreground">{profileNames[s.id] ?? s.id}</span> — {s.reason}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </Row>
           </>
         )}

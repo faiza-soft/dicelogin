@@ -32,6 +32,9 @@ type LaunchProfile = {
 type Running = { proc: ChildProcess; proxyUrl?: string; cdp?: CdpPipe; engine: "chromium" | "firefox" };
 const running = new Map<string, Running>();
 
+/** অন্য module (যেমন data import) চালু profile জানতে */
+export const isProfileRunning = (id: string) => running.has(id);
+
 const PChain = ((ProxyChain as unknown as { default?: typeof ProxyChain }).default ?? ProxyChain) as typeof ProxyChain;
 
 // ─── helpers ─────────────────────────────────────────────────
