@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Prose } from "@/components/site/Prose";
+import { formatDate, getEntry, listEntries } from "@/lib/content";
+
+// /terms, /privacy, /acceptable-use, /refund-policy, /cookies — from content/legal/*.md
+
+type Props = { params: Promise<{ legal: string }> };
+
+export const dynamicParams = false;
+export const generateStaticParams = () => listEntries("legal").map((e) => ({ legal: e.slug }));
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const page = getEntry("legal", (await params).legal);
+  return page ? { title: page.title, description: page.description } : {};
+}
+
+export default async function LegalPage({ params }: Props) {
+  const page = getEntry("legal", (await params).legal);
+  if (!page) notFound();
+  return (
+    <article className="site-container max-w-3xl py-14">
+      <h1 className="text-4xl font-semibold text-foreground">{page.title}</h1>
+      {page.date && <p className="mt-3 text-sm text-subtle-foreground">Last updated {formatDate(page.date)}</p>}
+      <div className="mt-10">
+        <Prose html={page.html} />
+      </div>
+    </article>
+  );
+}

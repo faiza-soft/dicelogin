@@ -4,7 +4,7 @@
 dicelogin/
 ├── backend/     API — Express + Prisma + PostgreSQL           (api.dicelogin.com)
 ├── desktop/     DiceLogin desktop app — Electron + Next.js     (installer)
-├── frontend/    website + user portal + super admin (/admin)  (dicelogin.com)   — to be built
+├── frontend/    website + user portal + super admin (/admin)  (dicelogin.com)   — see FRONTEND_PLAN.md
 └── docs/
 ```
 
@@ -14,7 +14,7 @@ Each folder is an **independent project**: its own `package.json`, lockfile, scr
 |---|---|---|
 | `backend` | pnpm | http://localhost:5000 |
 | `desktop` | pnpm (`node-linker=hoisted` for electron-builder) | UI http://localhost:8000 + Electron window |
-| `frontend` | pnpm | (planned) |
+| `frontend` | pnpm | http://localhost:3000 |
 
 ## frontend (planned)
 

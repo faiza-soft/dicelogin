@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { OnThisPage, Prose } from "@/components/site/Prose";
+import { getEntry, listEntries } from "@/lib/content";
+
+type Props = { params: Promise<{ slug: string }> };
+
+export const dynamicParams = false;
+export const generateStaticParams = () => listEntries("docs").map((d) => ({ slug: d.slug }));
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const doc = getEntry("docs", (await params).slug);
+  return doc ? { title: doc.title, description: doc.description } : {};
+}
+
+export default async function DocPage({ params }: Props) {
+  const { slug } = await params;
+  const doc = getEntry("docs", slug);
+  if (!doc) notFound();
+  const all = listEntries("docs");
+  const i = all.findIndex((d) => d.slug === slug);
+  const prev = all[i - 1];
+  const next = all[i + 1];
+
+  return (
+    <div className="grid gap-10 xl:grid-cols-[1fr_200px]">
+      <article className="min-w-0">
+        <p className="text-sm font-medium text-primary">{doc.section ?? "Guides"}</p>
+        <h1 className="mt-1 text-3xl font-semibold text-foreground">{doc.title}</h1>
+        {doc.description && <p className="mt-3 text-lg text-muted-foreground">{doc.description}</p>}
+        <div className="mt-8">
+          <Prose html={doc.html} />
+        </div>
+        <div className="mt-12 flex justify-between gap-4 border-t border-border pt-6">
+          {prev ? (
+            <Link href={`/docs/${prev.slug}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+              <ArrowLeft size={14} /> {prev.title}
+            </Link>
+          ) : (
+            <span />
+          )}
+          {next && (
+            <Link href={`/docs/${next.slug}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+              {next.title} <ArrowRight size={14} />
+            </Link>
+          )}
+        </div>
+      </article>
+      <OnThisPage headings={doc.headings} />
+    </div>
+  );
+}

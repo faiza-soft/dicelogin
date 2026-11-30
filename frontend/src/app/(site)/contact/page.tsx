@@ -1,0 +1,39 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { BookOpen, LifeBuoy, Mail } from "lucide-react";
+import { PageHero } from "@/components/site/Section";
+import { CONTACT_EMAIL } from "@/content/site";
+
+export const metadata: Metadata = { title: "Contact", description: "Get help or talk to the DiceLogin team." };
+
+export default function ContactPage() {
+  return (
+    <>
+      <PageHero eyebrow="Contact" title="We're here to help" text="Questions about DiceLogin, your plan or your team — get in touch." />
+      <section className="site-container grid gap-5 py-16 md:grid-cols-3">
+        <a href={`mailto:${CONTACT_EMAIL}`} className="rounded-xl border border-border bg-card p-6 hover:border-primary/40">
+          <Mail size={20} className="text-primary" />
+          <h2 className="mt-4 font-semibold text-foreground">Email us</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{CONTACT_EMAIL}</p>
+          <p className="mt-1 text-xs text-subtle-foreground">We usually answer within one business day.</p>
+        </a>
+        <Link href="/account/support" className="rounded-xl border border-border bg-card p-6 hover:border-primary/40">
+          <LifeBuoy size={20} className="text-primary" />
+          <h2 className="mt-4 font-semibold text-foreground">Support ticket</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Signed in? Open a ticket from your account and follow the answer there.</p>
+        </Link>
+        <Link href="/docs" className="rounded-xl border border-border bg-card p-6 hover:border-primary/40">
+          <BookOpen size={20} className="text-primary" />
+          <h2 className="mt-4 font-semibold text-foreground">Documentation</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Guides for profiles, proxies, teams and the Local API.</p>
+        </Link>
+      </section>
+      <section className="site-container pb-20">
+        <p className="rounded-lg border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
+          To report misuse of DiceLogin, email {CONTACT_EMAIL} with the subject “Abuse report”. Include what happened and
+          any links or account details you have.
+        </p>
+      </section>
+    </>
+  );
+}

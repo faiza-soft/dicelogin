@@ -22,6 +22,18 @@ pnpm dev            # Next.js UI on http://localhost:8000 + the Electron window
 
 `desktop/.env.local` — `NEXT_PUBLIC_API_URL` if the API isn't on `http://localhost:5000/api`.
 
+## frontend
+
+```powershell
+cd frontend
+pnpm install
+pnpm dev            # website + /account + /admin on http://localhost:3000
+```
+
+`frontend/.env.local` — copy from `.env.example`. The backend's `CLIENT_URL` must include `http://localhost:3000` so the browser can sign in with cookies.
+
+Website text lives in `frontend/src/content/site.ts` (features, use cases, plans, FAQ) and `frontend/content/` (Markdown: docs, blog, changelog, legal).
+
 ## Check before committing
 
 ```powershell
@@ -29,4 +41,5 @@ cd backend;  pnpm typecheck; pnpm test          # integration tests need TEST_DA
 cd desktop;  pnpm exec eslint src electron e2e; pnpm typecheck; pnpm test
 cd desktop;  pnpm test:e2e                      # real Chrome / Firefox launch checks
 cd desktop;  pnpm dist                          # Windows installer → desktop/release/
+cd frontend; pnpm lint; pnpm typecheck; pnpm test; pnpm build
 ```
