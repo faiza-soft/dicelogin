@@ -6,7 +6,7 @@ import { auditActors, listAudit } from "./audit.service.js";
 
 // Audit log — /api/audit (Owner / Admin)
 
-const CATEGORIES = new Set(["profile", "group", "proxy", "member", "team"]);
+const CATEGORIES = new Set(["profile", "group", "proxy", "member", "team", "extension"]);
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
 
 const router: ExpressRouter = Router();

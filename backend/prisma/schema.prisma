@@ -40,6 +40,7 @@ model User {
   teamMembers    TeamMember[]   @relation("TeamOwner")
   memberships    TeamMember[]   @relation("TeamMembership")
   auditLogs      AuditLog[]     @relation("AuditWorkspace")
+  extensions     Extension[]
 }
 
 model Device {
@@ -102,6 +103,7 @@ model ProfileGroup {
   updatedAt DateTime  @updatedAt
   profiles  Profile[]
   memberAccess TeamMemberGroup[]
+  extensions   ExtensionGroup[]
 
   @@unique([userId, name])
 }
@@ -298,4 +300,34 @@ model AuditLog {
 
   @@index([ownerId, createdAt])
   @@index([ownerId, action])
+}
+
+/// Extension center — workspace-এর extension (Chrome Web Store / Firefox Add-ons)।
+/// File server-এ থাকে না: desktop app store থেকে নামিয়ে cache করে, profile খোলার সময় বসায়।
+model Extension {
+  id        String           @id @default(cuid())
+  ownerId   String // workspace
+  owner     User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  engine    String // chromium, firefox
+  storeId   String // Chrome: 32-অক্ষরের id; Firefox: add-on slug
+  name      String
+  version   String           @default("")
+  enabled   Boolean          @default(true)
+  allGroups Boolean          @default(true) // false হলে শুধু groups-এর profile-এ
+  addedBy   String           @default("")
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  groups    ExtensionGroup[]
+
+  @@unique([ownerId, engine, storeId])
+}
+
+model ExtensionGroup {
+  extensionId String
+  extension   Extension    @relation(fields: [extensionId], references: [id], onDelete: Cascade)
+  groupId     String
+  group       ProfileGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([extensionId, groupId])
+  @@index([groupId])
 }

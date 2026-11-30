@@ -4,6 +4,7 @@ import { cookieSummary, parseCookies } from "./cookies.js";
 import { acquireLock, heartbeat, readDevice, releaseLock } from "./lock.service.js";
 import { assertGroupAllowed, assertProfilesVisible, canSeeGroup } from "../../middlewares/workspace.js";
 import { audit, auditProfiles, profileName } from "../audit/audit.service.js";
+import { extensionsForProfile } from "../extension/extension.service.js";
 import {
   createProfile,
   getProfiles,
@@ -46,7 +47,11 @@ export const getProfileController = async (req: Request, res: Response, next: Ne
   try {
     await assertProfilesVisible(req.ws!, [String(req.params.id)]);
     const profile = await getProfile(req.ws!.ownerId, String(req.params.id));
-    res.json({ success: true, profile });
+    // খোলার সময় যে extension-গুলো বসবে (চালু, এই browser-এর, এই group-এর বা সব group-এর)
+    const extensions = profile
+      ? await extensionsForProfile(req.ws!.ownerId, profile.browserType === "firefox" ? "firefox" : "chromium", profile.groupId)
+      : [];
+    res.json({ success: true, profile: profile && { ...profile, extensions } });
   } catch (err) {
     next(err);
   }
