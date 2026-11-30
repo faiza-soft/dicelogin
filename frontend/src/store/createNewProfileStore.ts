@@ -21,6 +21,8 @@ type FormState = {
   /** null = No group */
   groupId: string | null;
   tags: string[];
+  /** Imported cookie — normalize করা JSON; "" = নেই */
+  cookie: string;
   engine: Engine;
   engineVersion: "auto" | string; // "146"
   os: OS;
@@ -47,6 +49,7 @@ export type ApiProfile = {
   remark: string | null;
   groupId: string | null;
   tags: string[];
+  cookie: string | null;
   browserType: string;
   browserVersion: number;
   versionMode: string;
@@ -173,6 +176,7 @@ const initialState: FormState = {
   savedProxyId: null,
   groupId: null,
   tags: [],
+  cookie: "",
   proxyType: "http",
   proxyHost: "",
   proxyPort: "",
@@ -205,6 +209,7 @@ export const useProfileStore = create<Store>((set, get) => ({
       notes: p.remark ?? "",
       groupId: p.groupId ?? null,
       tags: p.tags ?? [],
+      cookie: p.cookie ?? "",
       engine,
       engineVersion: p.versionMode === "manual" ? String(p.browserVersion) : "auto",
       os: OS_VALUES.includes(p.os as OS) ? (p.os as OS) : "windows",
@@ -265,6 +270,7 @@ export const useProfileStore = create<Store>((set, get) => ({
       remark: s.notes.trim(),
       groupId: s.groupId,
       tags: s.tags,
+      cookie: s.cookie || null,
       os: { type: s.os, version: DEFAULT_OS_VERSION[s.os] },
       browser: {
         type: s.engine,

@@ -6,6 +6,7 @@ import { launchBrowser, closeBrowser, isBrowserOpen } from "./browser.service.js
 import { decryptSecret, encryptSecret } from "../../shared/utils/secretBox.js";
 import { savedProxyForProfile } from "../proxy/savedProxy.service.js";
 import { findOwnedGroup } from "../group/group.service.js";
+import { parseCookies } from "./cookies.js";
 
 // ─── Groups & Tags ───────────────────────────────────────────
 
@@ -36,12 +37,26 @@ const resolveGroupId = async (userId: string, groupId: unknown) => {
   return groupId;
 };
 
+/**
+ * Cookie — parse করে normalize করা JSON, encrypted। undefined = বদলায় না (পুরনো client)।
+ * কিছুই পড়া না গেলে 400, যাতে ভুল paste নীরবে হারিয়ে না যায়।
+ */
+const cookieData = (dto: CreateProfileDto): string | null | undefined => {
+  if (dto.cookie === undefined) return undefined;
+  if (dto.cookie === null || !String(dto.cookie).trim()) return null;
+  if (typeof dto.cookie !== "string" || dto.cookie.length > 900_000) {
+    throw new AppError("The cookie list is too large.", 400, "INVALID_COOKIES");
+  }
+  const { cookies, errors } = parseCookies(dto.cookie);
+  if (!cookies.length) throw new AppError(errors[0] ?? "No cookies found.", 400, "INVALID_COOKIES");
+  return encryptSecret(JSON.stringify(cookies));
+};
+
 // ─── DTO → Prisma data (create ও update দুটোতেই ব্যবহার) ──────────────
 
 const scalarData = (dto: CreateProfileDto) => ({
   name: dto.name ?? "",
   remark: dto.remark ?? "",
-  cookie: dto.cookie ?? null,
   browserType: dto.browser?.type ?? "chromium",
   browserVersion: dto.browser?.version ?? 146,
   versionMode: dto.browser?.versionMode ?? "auto",
@@ -96,6 +111,7 @@ const fingerprintData = (dto: CreateProfileDto) =>
     : null;
 
 type WithSecrets = {
+  cookie: string | null;
   proxy: { password: string | null } | null;
   platforms: { password: string; twoFAKey: string }[];
 };
@@ -103,6 +119,7 @@ type WithSecrets = {
 /** Edit form ও browser launch-এর জন্য secret decrypt */
 const withDecryptedSecrets = <T extends WithSecrets>(profile: T): T => ({
   ...profile,
+  cookie: decryptSecret(profile.cookie),
   proxy: profile.proxy ? { ...profile.proxy, password: decryptSecret(profile.proxy.password) } : null,
   platforms: profile.platforms.map((p) => ({
     ...p,
@@ -132,6 +149,7 @@ export const createProfile = async (userId: string, dto: CreateProfileDto) => {
   const proxy = await proxyData(userId, dto);
   const groupId = await resolveGroupId(userId, dto.groupId);
   const tags = normalizeTags(dto.tags);
+  const cookie = cookieData(dto) ?? null;
   const platforms = platformsData(dto);
   const tabs = tabsData(dto);
   const fingerprint = fingerprintData(dto);
@@ -142,12 +160,14 @@ export const createProfile = async (userId: string, dto: CreateProfileDto) => {
       ...scalarData(dto),
       groupId,
       tags,
+      cookie,
       proxy: proxy ? { create: proxy } : undefined,
       platforms: platforms.length ? { create: platforms } : undefined,
       tabs: tabs.length ? { create: tabs } : undefined,
       fingerprint: fingerprint ? { create: fingerprint } : undefined,
     },
     include: FULL_INCLUDE,
+    omit: { cookie: true },
   });
 };
 
@@ -155,6 +175,7 @@ export const getProfiles = async (userId: string) => {
   // list response-এ password / 2FA key পাঠানো হয় না
   return prisma.profile.findMany({
     where: { userId, deletedAt: null },
+    omit: { cookie: true },
     include: {
       group: { select: { id: true, name: true, color: true } },
       proxy: { omit: { password: true } },
@@ -181,12 +202,16 @@ export const updateProfile = async (userId: string, profileId: string, dto: Crea
   const proxy = await proxyData(userId, dto);
   const groupId = await resolveGroupId(userId, dto.groupId);
   const tags = normalizeTags(dto.tags);
+  const cookie = cookieData(dto);
   const platforms = platformsData(dto);
   const tabs = tabsData(dto);
   const fingerprint = fingerprintData(dto);
 
   const ops: Prisma.PrismaPromise<unknown>[] = [
-    prisma.profile.update({ where: { id: profileId }, data: { ...scalarData(dto), groupId, tags } }),
+    prisma.profile.update({
+      where: { id: profileId },
+      data: { ...scalarData(dto), groupId, tags, ...(cookie === undefined ? {} : { cookie }) },
+    }),
     prisma.proxy.deleteMany({ where: { profileId } }),
     prisma.platform.deleteMany({ where: { profileId } }),
     prisma.profileTab.deleteMany({ where: { profileId } }),
@@ -205,7 +230,7 @@ export const updateProfile = async (userId: string, profileId: string, dto: Crea
   }
 
   await prisma.$transaction(ops);
-  return prisma.profile.findUnique({ where: { id: profileId }, include: FULL_INCLUDE });
+  return prisma.profile.findUnique({ where: { id: profileId }, include: FULL_INCLUDE, omit: { cookie: true } });
 };
 
 /** Soft delete — Trash থেকে ফেরত আনা যায় */

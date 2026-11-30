@@ -1,7 +1,8 @@
 export type CreateProfileDto = {
   name?: string;
   remark?: string;
-  cookie?: string;
+  /** Cookie export (JSON / Netscape) — null বা "" = মুছে ফেলা, না পাঠালে আগেরটাই থাকে */
+  cookie?: string | null;
   groupId?: string | null;
   tags?: string[];
 

@@ -30,6 +30,7 @@ const OverviewContain = () => {
     ],
     ["Accounts", sites.length ? sites.join(", ") : "—"],
     ["Start pages", startCount ? String(startCount) : "—"],
+    ["Cookies", s.cookie ? "Imported" : "—"],
     ["WebRTC", WEBRTC_LABEL[s.webrtc]],
     ["Language", s.languageMode === "system" ? "This computer" : s.language],
   ];

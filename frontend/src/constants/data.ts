@@ -76,7 +76,7 @@ export const newProfileMenuItems = [
   { id: "identity", label: "Profile", description: "A name, group, tags and notes so you can find this profile later." },
   { id: "browser", label: "Browser & system", description: "Which browser opens and which device it reports." },
   { id: "network", label: "Network", description: "Connect directly or through a proxy. If the proxy is down, the profile won't open." },
-  { id: "accounts", label: "Accounts & pages", description: "Sites and pages that open when the profile starts." },
+  { id: "accounts", label: "Accounts & pages", description: "Sites, pages and cookies for when the profile starts." },
   { id: "privacy", label: "Privacy", description: "Protect your IP address and choose the browser language." },
 ];
 

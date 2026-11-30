@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useProfileStore } from "@/store/createNewProfileStore";
 import { cn } from "@/lib/utils";
 import { FormRow, TextInput, inputClass } from "./fields";
+import CookiesField from "./CookiesField";
 
 // নিজস্ব, বর্ণানুক্রমিক suggestion — যেকোনো domain লেখা যায়
 const SITE_SUGGESTIONS = [
@@ -117,6 +118,10 @@ export default function AccountsSection() {
           placeholder={"example.com/dashboard\nhttps://mail.example.com"}
           className={cn(inputClass, "h-auto resize-y py-2 font-mono text-xs")}
         />
+      </FormRow>
+
+      <FormRow label="Cookies" hint="Bring a logged-in session from another browser. Added once when the profile opens.">
+        <CookiesField />
       </FormRow>
     </div>
   );

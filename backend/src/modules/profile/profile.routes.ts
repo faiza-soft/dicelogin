@@ -13,6 +13,7 @@ import {
   markOpenedController,
   bulkUpdateProfilesController,
   listTagsController,
+  previewCookiesController,
   openProfileController,
   closeProfileController,
 } from "./profile.controller.js";
@@ -25,7 +26,8 @@ router.post("/", createProfileController); // POST   /api/profiles
 router.get("/", getProfilesController); // GET    /api/profiles
 router.post("/bulk-delete", bulkDeleteProfilesController); // POST   /api/profiles/bulk-delete { ids }
 router.post("/bulk-update", bulkUpdateProfilesController); // POST   /api/profiles/bulk-update { ids, groupId?, addTags?, removeTags? }
-router.get("/tags", listTagsController); // GET    /api/profiles/tags
+router.get("/tags", listTagsController);
+router.post("/cookies/preview", previewCookiesController); // POST   /api/profiles/cookies/preview { text } // GET    /api/profiles/tags
 router.get("/trash", getTrashController); // GET    /api/profiles/trash
 router.post("/trash/restore", restoreProfilesController); // POST   /api/profiles/trash/restore { ids }
 router.post("/trash/purge", purgeProfilesController); // POST   /api/profiles/trash/purge { ids } | { all: true }

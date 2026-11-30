@@ -8,6 +8,8 @@ import path from "path";
 import * as ProxyChain from "proxy-chain";
 import { getStartPageHtml } from "./startPage";
 import { findChrome, profilesRoot } from "./appSettings";
+import { CdpPipe } from "./cdpPipe";
+import { applyCookies, cookiesPending } from "./cookies";
 
 type LaunchProfile = {
   id: string;
@@ -22,9 +24,11 @@ type LaunchProfile = {
   platforms: { platformKey: string }[];
   tabs: { url: string; order: number }[];
   fingerprint: { webrtc?: string; language?: string; customLanguage?: string } | null;
+  /** Imported cookie (normalize করা JSON) */
+  cookie?: string | null;
 };
 
-type Running = { proc: ChildProcess; proxyUrl?: string };
+type Running = { proc: ChildProcess; proxyUrl?: string; cdp?: CdpPipe };
 const running = new Map<string, Running>();
 
 const PChain = ((ProxyChain as unknown as { default?: typeof ProxyChain }).default ?? ProxyChain) as typeof ProxyChain;
@@ -88,6 +92,8 @@ const launch = async (raw: unknown) => {
     `--user-data-dir=${profileDir}`,
     "--no-first-run",
     "--no-default-browser-check",
+    // DevTools pipe — cookie বসানো ও ঠিকমতো বন্ধ করার জন্য; network port খোলে না
+    "--remote-debugging-pipe",
     `--user-agent=${profile.userAgent}`,
   ];
 
@@ -122,7 +128,7 @@ const launch = async (raw: unknown) => {
     args.push(`--lang=${lang}`, `--accept-lang=${lang},${lang.split("-")[0]}`);
   }
 
-  // Start page, তারপর account site ও start pages (শুধু http/https)
+  // Start page দিয়ে খোলে; account site ও start pages (শুধু http/https) cookie বসানোর পরে
   const startPage = path.join(profileDir, "start_page.html");
   fs.writeFileSync(startPage, getStartPageHtml(profile), "utf-8");
   args.push(`file:///${startPage.replace(/\\/g, "/")}`);
@@ -130,10 +136,10 @@ const launch = async (raw: unknown) => {
     ...(profile.platforms ?? []).map((p) => `https://${p.platformKey}`),
     ...[...(profile.tabs ?? [])].sort((a, b) => a.order - b.order).map((t) => t.url),
   ].filter(isWebUrl);
-  args.push(...tabs);
 
-  await new Promise<void>((resolve, reject) => {
-    const proc = spawn(chrome, args, { stdio: "ignore" });
+  const proc = await new Promise<ChildProcess>((resolve, reject) => {
+    // fd 3/4 = DevTools pipe
+    const proc = spawn(chrome, args, { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
     proc.once("error", async (err) => {
       await closeProxy(proxyUrl);
       reject(new Error(`Chrome could not start: ${err.message}`));
@@ -141,7 +147,7 @@ const launch = async (raw: unknown) => {
     proc.once("spawn", () => {
       running.set(profile.id, { proc, proxyUrl });
       broadcast(profile.id, "running");
-      resolve();
+      resolve(proc);
     });
     // User নিজে Chrome বন্ধ করলেও UI ও proxy পরিষ্কার হয়
     proc.once("exit", () => {
@@ -153,13 +159,55 @@ const launch = async (raw: unknown) => {
       }
     });
   });
+
+  let cdp: CdpPipe | undefined;
+  try {
+    cdp = new CdpPipe(proc);
+    const entry = running.get(profile.id);
+    if (entry?.proc === proc) entry.cdp = cdp;
+  } catch {
+    cdp = undefined; // pipe না পেলে cookie ছাড়া সাধারণভাবে চলবে
+  }
+
+  // Imported cookie — নতুন import হলে একবার, site খোলার আগে
+  if (cookiesPending(profileDir, profile.cookie)) {
+    try {
+      if (!cdp) throw new Error("DevTools pipe unavailable.");
+      await applyCookies(cdp, profileDir, String(profile.cookie));
+    } catch (err) {
+      proc.kill();
+      throw new Error(`The imported cookies could not be added: ${(err as Error).message}`);
+    }
+  }
+
+  for (const url of tabs) {
+    if (cdp) {
+      try {
+        await cdp.send("Target.createTarget", { url });
+        continue;
+      } catch {
+        /* pipe বন্ধ — নিচে আলাদা Chrome command */
+      }
+    }
+    // একই user-data-dir-এ চালু Chrome-কে নতুন tab খুলতে বলা
+    spawn(chrome, [`--user-data-dir=${profileDir}`, url], { stdio: "ignore", detached: true }).unref();
+  }
 };
 
 const stop = async (id: unknown) => {
   if (typeof id !== "string") throw new Error("Invalid profile.");
   const entry = running.get(id);
   if (!entry) return;
-  entry.proc.kill();
+  // আগে ঠিকমতো বন্ধ (session/cookie disk-এ লেখা হয়), ৫ সেকেন্ডে না হলে kill
+  const { proc } = entry;
+  const force = setTimeout(() => proc.kill(), 5000);
+  proc.once("exit", () => clearTimeout(force));
+  try {
+    if (!entry.cdp) throw new Error("no pipe");
+    await entry.cdp.send("Browser.close", {}, 3000);
+  } catch {
+    proc.kill();
+  }
   // 'exit' handler map/proxy/broadcast সামলায়
 };
 

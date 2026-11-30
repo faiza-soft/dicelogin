@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { CreateProfileDto } from "./profile.types.js";
+import { cookieSummary, parseCookies } from "./cookies.js";
 import {
   createProfile,
   getProfiles,
@@ -157,6 +158,21 @@ export const bulkUpdateProfilesController = async (req: Request, res: Response, 
 export const listTagsController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     res.json({ success: true, tags: await listTags(req.user!.id) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** Cookie paste / file — save করার আগে কতগুলো পড়া গেল দেখানো (কিছু save হয় না) */
+export const previewCookiesController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const text = typeof req.body?.text === "string" ? req.body.text : "";
+    if (text.length > 900_000) {
+      res.status(400).json({ success: false, message: "The cookie list is too large." });
+      return;
+    }
+    const { cookies, errors, format } = parseCookies(text);
+    res.json({ success: true, format, errors, cookies, ...cookieSummary(cookies) });
   } catch (err) {
     next(err);
   }
