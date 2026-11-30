@@ -10,6 +10,7 @@ import { useAuth } from "@/provider/authProvider";
 import PageHeader from "@/components/common/PageHeader";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import EngineIcon from "@/components/brand/EngineIcon";
+import DevicesSection from "@/features/settings/DevicesSection";
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
 
@@ -210,6 +211,9 @@ export default function SettingsPage() {
         </Row>
         <Row label="Role">
           <p className="text-sm capitalize text-foreground">{user?.role?.toLowerCase()}</p>
+        </Row>
+        <Row label="Signed-in devices" hint="Computers and browsers where your account is signed in.">
+          <DevicesSection />
         </Row>
         <Row label="Sign out" hint="Your profiles stay saved.">
           <button

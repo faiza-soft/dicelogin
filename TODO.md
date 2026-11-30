@@ -46,7 +46,7 @@
 - [ ] **Billing / Plan / Quota** — plan অনুযায়ী profile ও member সীমা, payment
 - [ ] **Cloud sync** — profile data encrypt করে cloud-এ, অন্য PC থেকে একই session
 - [x] **Password reset** (Forgot password) — OTP দিয়ে
-- [ ] **Device list** — login করা device দেখা ও বাতিল করা
+- [x] **Device list** — login করা device দেখা ও বাতিল করা
 
 ## 🟡 মাঝারি — কোড ও UI
 

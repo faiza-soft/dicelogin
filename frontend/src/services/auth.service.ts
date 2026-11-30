@@ -1,5 +1,14 @@
 import api, { clearTokens, getStoredRefreshToken, isDesktopAuth, storeTokens } from "@/lib/api";
 
+/** Desktop app: এই PC-র নাম (Settings → Signed-in devices-এ দেখায়); browser-এ server নিজে বোঝে */
+const deviceName = async () => {
+  try {
+    return (await window.dicelogin?.app?.device?.())?.name;
+  } catch {
+    return undefined;
+  }
+};
+
 
 
 // OTP send
@@ -15,13 +24,13 @@ export const verifySignup = async (payload: {
   password: string;
   referral?: string;
 }) => {
-  const { data } = await api.post("/auth/verify-signup", payload);
+  const { data } = await api.post("/auth/verify-signup", { ...payload, deviceName: await deviceName() });
   await storeTokens(data); // desktop: token রাখা (browser-এ cookie)
   return data;
 };
 
 export const login = async (email: string, password: string) => {
-  const { data } = await api.post("/auth/login", { email, password });
+  const { data } = await api.post("/auth/login", { email, password, deviceName: await deviceName() });
   await storeTokens(data); // desktop: token রাখা (browser-এ cookie)
   return data;
 };
@@ -56,3 +65,22 @@ export const resetPassword = async (payload: { email: string; otp: string; passw
   const { data } = await api.post("/auth/password/reset", payload);
   return data;
 };
+
+// ─── Signed-in devices ───────────────────────────────────────
+
+export type SignedInDevice = {
+  id: string;
+  name: string;
+  client: "desktop" | "web";
+  lastSeenAt: string;
+  lastIp: string | null;
+  createdAt: string;
+  current: boolean;
+};
+
+export const listDevices = async (): Promise<SignedInDevice[]> => (await api.get("/auth/devices")).data.devices ?? [];
+
+export const signOutDevice = async (id: string) => (await api.post(`/auth/devices/${id}/sign-out`)).data;
+
+export const signOutOtherDevices = async (): Promise<{ signedOut: number }> =>
+  (await api.post("/auth/devices/sign-out-others")).data;
