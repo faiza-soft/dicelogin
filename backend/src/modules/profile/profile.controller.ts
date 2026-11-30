@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { CreateProfileDto } from "./profile.types.js";
 import { cookieSummary, parseCookies } from "./cookies.js";
+import { acquireLock, heartbeat, readDevice, releaseLock } from "./lock.service.js";
 import {
   createProfile,
   getProfiles,
@@ -173,6 +174,35 @@ export const previewCookiesController = async (req: Request, res: Response, next
     }
     const { cookies, errors, format } = parseCookies(text);
     res.json({ success: true, format, errors, cookies, ...cookieSummary(cookies) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ─── Running state (lock + heartbeat) ────────────────────────
+
+export const lockProfileController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const device = readDevice(req.body);
+    const lock = await acquireLock(req.user!.id, String(req.params.id), device, req.body?.force === true);
+    res.json({ success: true, lock });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const unlockProfileController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ success: true, ...(await releaseLock(req.user!.id, String(req.params.id), readDevice(req.body))) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const heartbeatController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ids = Array.isArray(req.body?.profileIds) ? req.body.profileIds : [];
+    res.json({ success: true, ...(await heartbeat(req.user!.id, readDevice(req.body), ids)) });
   } catch (err) {
     next(err);
   }

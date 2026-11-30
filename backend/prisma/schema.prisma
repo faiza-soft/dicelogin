@@ -68,6 +68,7 @@ model Profile {
   groupId        String?
   group          ProfileGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
   tags           String[]     @default([])
+  lock           ProfileLock?
 
   proxy          Proxy?
   platforms      Platform[]
@@ -91,6 +92,18 @@ model ProfileGroup {
   profiles  Profile[]
 
   @@unique([userId, name])
+}
+
+/// কোন profile কোন PC-তে খোলা — heartbeat ৯০ সেকেন্ড পুরনো হলে lock ছাড়া ধরা হয়
+model ProfileLock {
+  profileId   String   @id
+  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  deviceId    String
+  deviceName  String
+  startedAt   DateTime @default(now())
+  heartbeatAt DateTime @default(now())
+
+  @@index([deviceId])
 }
 
 model Proxy {

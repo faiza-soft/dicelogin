@@ -7,6 +7,7 @@ import { decryptSecret, encryptSecret } from "../../shared/utils/secretBox.js";
 import { savedProxyForProfile } from "../proxy/savedProxy.service.js";
 import { findOwnedGroup } from "../group/group.service.js";
 import { parseCookies } from "./cookies.js";
+import { activeLock } from "./lock.service.js";
 
 // ─── Groups & Tags ───────────────────────────────────────────
 
@@ -173,11 +174,12 @@ export const createProfile = async (userId: string, dto: CreateProfileDto) => {
 
 export const getProfiles = async (userId: string) => {
   // list response-এ password / 2FA key পাঠানো হয় না
-  return prisma.profile.findMany({
+  const rows = await prisma.profile.findMany({
     where: { userId, deletedAt: null },
     omit: { cookie: true },
     include: {
       group: { select: { id: true, name: true, color: true } },
+      lock: true,
       proxy: { omit: { password: true } },
       platforms: { omit: { password: true, twoFAKey: true } },
       tabs: true,
@@ -185,6 +187,8 @@ export const getProfiles = async (userId: string) => {
     },
     orderBy: { createdAt: "desc" },
   });
+  // শুধু চালু lock — কোন PC-তে খোলা ("Open on …")
+  return rows.map((p) => ({ ...p, lock: activeLock(p.lock) }));
 };
 
 /** একটা profile (edit form-এর জন্য — নিজের profile, তাই secret সহ) */
