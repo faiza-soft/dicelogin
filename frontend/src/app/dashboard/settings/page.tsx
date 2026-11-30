@@ -81,7 +81,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="space-y-4">
       <PageHeader title="Settings" description="Preferences for this computer and your account." />
 
       <Section title="Appearance" description="How DiceLogin looks.">

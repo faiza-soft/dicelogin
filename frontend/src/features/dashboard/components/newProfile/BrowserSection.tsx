@@ -81,7 +81,6 @@ export default function BrowserSection() {
           id="engine-version"
           value={engineVersion}
           onChange={(v) => set({ engineVersion: v })}
-          className="max-w-56"
           options={[
             { value: "auto", label: "Auto (recent)" },
             ...ENGINES[engine].versions.map((v) => ({ value: String(v), label: `${ENGINES[engine].name} ${v}` })),

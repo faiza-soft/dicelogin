@@ -70,7 +70,7 @@ export default function PrivacySection() {
             ]}
           />
           {languageMode === "custom" && (
-            <Select aria-label="Browser language" value={language} onChange={(v) => set({ language: v })} options={LANGUAGES} className="max-w-72" />
+            <Select aria-label="Browser language" value={language} onChange={(v) => set({ language: v })} options={LANGUAGES} />
           )}
         </div>
       </FormRow>

@@ -5,23 +5,39 @@ import Sidebar from "@/features/dashboard/components/Sidebar";
 import Logo from "@/components/brand/Logo";
 import { useAuth } from "@/provider/authProvider";
 import { useRouter } from "next/navigation";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { CloudOff, RefreshCw } from "lucide-react";
+import { btn } from "@/components/common/buttons";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, unreachable, retry } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && !user) router.replace("/auth");
-  }, [user, loading, router]);
+    // Server-এ পৌঁছানো না গেলে login-এ পাঠানো নয় — session হয়তো ঠিকই আছে
+    if (!loading && !user && !unreachable) router.replace("/auth");
+  }, [user, loading, unreachable, router]);
 
-  if (loading || !user) {
+  if (!loading && unreachable) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <Logo variant="mark" height={40} className="animate-pulse" priority />
+      <div className="flex h-screen items-center justify-center bg-background p-6">
+        <div className="max-w-sm text-center">
+          <span className="mx-auto flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+            <CloudOff size={22} />
+          </span>
+          <h1 className="mt-4 text-base font-semibold text-foreground">Can&apos;t reach DiceLogin</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Check your internet connection. If it&apos;s working, the DiceLogin server may be busy — try again in a moment.
+          </p>
+          <button onClick={retry} className={`${btn.primary} mt-5`}>
+            <RefreshCw size={15} /> Try again
+          </button>
+        </div>
       </div>
     );
   }
+
+  if (loading || !user) return <Connecting />;
 
   // App shell: Sidebar (240px) | Header (56px) + scrollable content
   return (
@@ -34,6 +50,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </Suspense>
         <main className="custom-scrollbar min-h-0 flex-1 overflow-auto p-4">{children}</main>
       </div>
+    </div>
+  );
+}
+
+/** শুরুতে শুধু logo; একটু দেরি হলে "Connecting…" — দ্রুত load-এ লেখা ঝলকায় না */
+function Connecting() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="flex h-screen flex-col items-center justify-center gap-3 bg-background">
+      <Logo variant="mark" height={40} className="animate-pulse" priority />
+      <p className={`text-sm text-muted-foreground transition-opacity ${slow ? "opacity-100" : "opacity-0"}`}>Connecting…</p>
     </div>
   );
 }

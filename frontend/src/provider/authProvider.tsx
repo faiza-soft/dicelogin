@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { AxiosError } from "axios";
 import { getMe } from "@/services/auth.service";
 
 type User = {
@@ -12,45 +13,59 @@ type User = {
 type AuthContextType = {
   user: User | null;
   loading: boolean;
+  /** Server-এ পৌঁছানো যায়নি (বন্ধ / internet নেই / 429) — logout নয় */
+  unreachable: boolean;
+  retry: () => void;
   setUser: (user: User | null) => void;
 };
 
-// ✅ THIS is required (missing part)
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// Windows-এ বন্ধ port-এ connect করতেই ~২ সেকেন্ড লাগে, তাই চেষ্টা কম — মোট ~৮ সেকেন্ডে উত্তর
+const RETRY_DELAYS = [700, 1500];
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unreachable, setUnreachable] = useState(false);
 
-  useEffect(() => {
-    const init = async () => {
+  const check = useCallback(async () => {
+    setLoading(true);
+    setUnreachable(false);
+    for (let attempt = 0; ; attempt++) {
       try {
-        const data = await getMe();
-        setUser(data);
-      } catch {
-        setUser(null);
-      } finally {
-        setLoading(false);
+        setUser(await getMe());
+        break;
+      } catch (err) {
+        // শুধু 401 মানে সত্যিই login নেই; বাকি সব (server বন্ধ, 429, 5xx) — আবার চেষ্টা
+        if ((err as AxiosError).response?.status === 401) {
+          setUser(null);
+          break;
+        }
+        if (attempt >= RETRY_DELAYS.length) {
+          setUser(null);
+          setUnreachable(true);
+          break;
+        }
+        await wait(RETRY_DELAYS[attempt]);
       }
-    };
-
-    init();
+    }
+    setLoading(false);
   }, []);
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void check();
+  }, [check]);
+
   return (
-    <AuthContext.Provider value={{ user, loading, setUser }}>
-      {children}
-    </AuthContext.Provider>
+    <AuthContext.Provider value={{ user, loading, unreachable, retry: check, setUser }}>{children}</AuthContext.Provider>
   );
 };
 
-// ✅ safer hook (production best practice)
 export const useAuth = () => {
   const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider");
-  }
-
+  if (!context) throw new Error("useAuth must be used inside AuthProvider");
   return context;
 };

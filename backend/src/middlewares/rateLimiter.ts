@@ -1,8 +1,11 @@
 import rateLimit from "express-rate-limit";
 
+// সাধারণ API — শুধু অস্বাভাবিক flood আটকানো। আগে ১৫ মিনিটে ১০০ ছিল: dashboard-এ কয়েকটা page
+// ঘুরলেই একজন সাধারণ user ছাড়িয়ে যেত ও logout হয়ে যেত (একই office IP-তে team হলে আরো দ্রুত)।
+// Login / OTP-র কড়া সীমা নিচে আলাদা (loginLimiter)।
 export const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // max 100 requests per IP
+  windowMs: 60 * 1000, // 1 minute
+  max: 600, // প্রতি IP-তে মিনিটে ৬০০ request
   standardHeaders: true,
   legacyHeaders: false,
   message: {
