@@ -186,6 +186,10 @@ app.whenReady().then(async () => {
         check("a tab opened later gets it too", tz2 === "Asia/Tokyo -540", tz2);
         const loc = await cdpEval(a.wsEndpoint, "Intl.DateTimeFormat().resolvedOptions().locale", { urlPart: SITE });
         check("Intl locale follows the profile language (de-DE)", loc === "de-DE", loc);
+        // data for the cloud-sync check below
+        await cdpEval(a.wsEndpoint, "localStorage.setItem('dl', 'sync-ok'); document.cookie = 'synced=yes; max-age=86400; path=/'; 'ok'", {
+          urlPart: SITE,
+        });
       }
     }
 
@@ -199,12 +203,50 @@ app.whenReady().then(async () => {
     const { getProfileCookies, setProfileCookies } = await import("../electron/profileCookies");
     await wait(1500);
     const stored = await getProfileCookies(id, engine);
-    check("reads the closed profile's cookies", stored.some((c) => c.name === "imported" && c.value === "from-dicelogin"), stored.map((c) => c.name));
+    check("reads the closed profile's cookies (name, value and site)", stored.some((c) => c.name === "imported" && c.value === "from-dicelogin" && c.domain === SITE), stored.map((c) => `${c.name}@${c.domain}`));
     if (engine === "chromium") {
       const edited = [...stored.filter((c) => c.name !== "imported"), { name: "edited", value: "yes", domain: SITE, hostOnly: true, path: "/", secure: false, httpOnly: false, expires: 1893456000 }];
       await setProfileCookies(id, engine, JSON.stringify(edited));
       const after = await getProfileCookies(id, engine);
       check("the cookie editor's changes are saved", after.some((c) => c.name === "edited") && !after.some((c) => c.name === "imported"), after.map((c) => c.name));
+
+      // Cloud sync: save on "computer A", wipe the folder ("computer B"), restore, open — still signed in
+      const http = await import("http");
+      const { prepareSnapshot, uploadSnapshot, restoreFromCloud } = await import("../electron/sync");
+      const { profilesRoot } = await import("../electron/appSettings");
+      let blobData: Buffer | null = null;
+      const blobServer = http.createServer((req, res) => {
+        if (req.method === "PUT") {
+          const chunks: Buffer[] = [];
+          req.on("data", (c: Buffer) => chunks.push(c));
+          req.on("end", () => {
+            blobData = Buffer.concat(chunks);
+            res.end("ok");
+          });
+        } else {
+          res.end(blobData ?? Buffer.alloc(0));
+        }
+      });
+      await new Promise<void>((r) => blobServer.listen(0, "127.0.0.1", () => r()));
+      const blobUrl = `http://127.0.0.1:${(blobServer.address() as { port: number }).port}/blob`;
+      try {
+        const key = Buffer.alloc(32, 7).toString("base64");
+        const snap = await prepareSnapshot(id, "chromium", key);
+        await uploadSnapshot(snap.handle, blobUrl);
+        fs.rmSync(path.join(profilesRoot(), id), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+        const r = await restoreFromCloud(id, "chromium", { id: "snap-e2e", sha256: snap.sha256, url: blobUrl }, key);
+        check("restores the cloud copy into an empty folder", r.restored, r);
+
+        const again = await launcher.launchProfile({ ...profile(id, engine, ua, proxyPort), cookie: null }, { automation: true });
+        await until(() => launcher.isProfileRunning(id), 10000);
+        const ws = again.automation!.wsEndpoint;
+        const page = await cdpEval(ws, "localStorage.getItem('dl') + ' ' + document.cookie", { openUrl: `http://${SITE}/after-sync` });
+        check("sign-ins and site storage came back from the cloud", typeof page === "string" && page.startsWith("sync-ok") && page.includes("synced=yes"), page);
+        await launcher.stopProfile(id);
+        await until(() => !launcher.isProfileRunning(id), 15000);
+      } finally {
+        blobServer.close();
+      }
     }
   };
 

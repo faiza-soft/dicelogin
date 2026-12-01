@@ -132,6 +132,7 @@ const bulkEditSchema = z.object({
     .optional(),
   tabs: z.object({ mode: z.enum(["append", "replace"]), urls: z.array(z.string().max(2000)).max(50) }).optional(),
   clearOnClose: z.enum(["none", "cookies", "cache", "all"]).optional(),
+  cloudSync: z.boolean().optional(),
 });
 
 export const bulkEditHandler: RequestHandler[] = [

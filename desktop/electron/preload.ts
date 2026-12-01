@@ -77,6 +77,17 @@ contextBridge.exposeInMainWorld("dicelogin", {
     getCookies: (id: string, engine: string) => ipcRenderer.invoke("cookies:get", id, engine),
     setCookies: (id: string, engine: string, json: string) => ipcRenderer.invoke("cookies:set", id, engine, json),
     saveFile: (defaultName: string, content: string) => ipcRenderer.invoke("cookies:save-file", defaultName, content),
+  },
+  // Cloud sync — file work on this computer; the renderer talks to the backend
+  sync: {
+    state: (id: string, engine: string) => ipcRenderer.invoke("sync:state", id, engine),
+    markDirty: (id: string, engine: string) => ipcRenderer.invoke("sync:mark-dirty", id, engine),
+    restore: (id: string, engine: string, snap: { id: string; sha256: string; url: string }, key: string) =>
+      ipcRenderer.invoke("sync:restore", id, engine, snap, key),
+    prepare: (id: string, engine: string, key: string) => ipcRenderer.invoke("sync:prepare", id, engine, key),
+    upload: (handle: string, url: string) => ipcRenderer.invoke("sync:upload", handle, url),
+    discard: (handle: string) => ipcRenderer.invoke("sync:discard", handle),
+    done: (id: string, engine: string, snapshotId: string) => ipcRenderer.invoke("sync:done", id, engine, snapshotId),
     /** running/stopped event; unsubscribe function ফেরত দেয় */
     onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => {
       const listener = (_: unknown, e: { id: string; state: "running" | "stopped" }) => cb(e);

@@ -95,6 +95,8 @@ model Profile {
   lastOpenedAt   DateTime?
   /// none | cookies | cache | all — the desktop app clears this after the browser closes
   clearOnClose   String       @default("none")
+  /// keep this profile’s browser data in the cloud (cookies, site storage, history)
+  cloudSync      Boolean      @default(true)
   deletedAt      DateTime?
   groupId        String?
   group          ProfileGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
@@ -384,6 +386,10 @@ model Plan {
   profileLimit  Int
   /// invited people, not counting the owner
   memberLimit   Int      @default(0)
+  /// cloud sync storage for the whole workspace
+  syncStorageMb Int      @default(0)
+  /// backups kept per profile (automatic ones; manual ones stay until deleted)
+  snapshotsKept Int      @default(0)
   features      String[] @default([])
   highlight     Boolean  @default(false)
   isPublic      Boolean  @default(true)
@@ -558,4 +564,38 @@ model ProfileTemplate {
   updatedAt DateTime @updatedAt
 
   @@unique([ownerId, name])
+}
+
+// ─── Cloud sync ────────────────────────────────────────────────
+// A snapshot = a profile's browser data (cookies, site storage, history …), encrypted on the
+// desktop with the workspace's data key. The server only ever stores ciphertext.
+
+model ProfileSnapshot {
+  id          String   @id @default(cuid())
+  profileId   String
+  ownerId     String // workspace
+  createdById String?
+  createdBy   String   @default("") // email
+  deviceName  String   @default("")
+  engine      String // chromium | firefox
+  sizeBytes   BigInt   @default(0)
+  sha256      String   @default("")
+  storageKey  String
+  /// auto (on close) | manual (backup) | restore (an older snapshot made current again)
+  kind        String   @default("auto")
+  /// pending (upload in progress) | ready
+  status      String   @default("pending")
+  note        String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([profileId, status, createdAt])
+  @@index([ownerId, status])
+  @@index([storageKey])
+}
+
+/// Random 256-bit key per workspace, encrypted with DATA_ENCRYPTION_KEY
+model WorkspaceKey {
+  ownerId      String   @id
+  encryptedKey String
+  createdAt    DateTime @default(now())
 }

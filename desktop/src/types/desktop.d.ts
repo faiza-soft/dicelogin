@@ -23,6 +23,16 @@ type DiceLoginCookie = {
   expires?: number;
 };
 
+interface DiceLoginSyncApi {
+  state: (id: string, engine: string) => Promise<IpcResult<{ snapshotId: string | null; dirty: boolean; at: number }>>;
+  markDirty: (id: string, engine: string) => Promise<IpcResult<unknown>>;
+  restore: (id: string, engine: string, snap: { id: string; sha256: string; url: string }, key: string) => Promise<IpcResult<{ restored: boolean }>>;
+  prepare: (id: string, engine: string, key: string) => Promise<IpcResult<{ handle: string; sizeBytes: number; sha256: string }>>;
+  upload: (handle: string, url: string) => Promise<IpcResult<void>>;
+  discard: (handle: string) => Promise<IpcResult<void>>;
+  done: (id: string, engine: string, snapshotId: string) => Promise<IpcResult<unknown>>;
+}
+
 interface DiceLoginBrowserApi {
   open: (
     profile: unknown,
@@ -100,6 +110,7 @@ interface Window {
   dicelogin?: {
     savedLogin?: DiceLoginSavedLoginApi;
     browser?: DiceLoginBrowserApi;
+    sync?: DiceLoginSyncApi;
     app?: DiceLoginAppApi;
     session?: DiceLoginSessionApi;
     update?: DiceLoginUpdateApi;

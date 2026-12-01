@@ -234,7 +234,7 @@ export const readFirefoxCookies = (dir: string) => {
       return rows.map((r) => ({
         name: r.name,
         value: r.value,
-        domain: r.host.replace(/^./, ""),
+        domain: r.host.startsWith(".") ? r.host.slice(1) : r.host,
         hostOnly: !r.host.startsWith("."),
         path: r.path || "/",
         secure: !!r.isSecure,

@@ -42,6 +42,7 @@ export type BulkEdit = {
   }>;
   tabs?: { mode: "append" | "replace"; urls: string[] };
   clearOnClose?: "none" | "cookies" | "cache" | "all";
+  cloudSync?: boolean;
 };
 
 export const bulkEditProfiles = async (edit: BulkEdit) => (await api.post<{ updated: number }>("/profiles/bulk-edit", edit)).data;

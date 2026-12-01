@@ -4,6 +4,7 @@ import { registerSavedLoginIpc } from "./savedLogin";
 import { isProfileRunning, registerLauncherIpc } from "./launcher";
 import { registerImportIpc } from "./importData";
 import { registerCookieIpc } from "./profileCookies";
+import { registerSyncIpc } from "./sync";
 import { registerUpdater } from "./updater";
 import { registerLocalApi } from "./localApi";
 import { registerSettingsIpc } from "./appSettings";
@@ -59,6 +60,7 @@ app.whenReady().then(async () => {
   registerSessionIpc();
   registerImportIpc(isProfileRunning);
   registerCookieIpc();
+  registerSyncIpc();
   registerUpdater();
   registerLocalApi();
   if (!useDevServer) {

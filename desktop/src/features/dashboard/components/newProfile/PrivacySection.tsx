@@ -42,6 +42,7 @@ export default function PrivacySection() {
   const locationMode = useProfileStore((s) => s.locationMode);
   const engine = useProfileStore((s) => s.engine);
   const clearOnClose = useProfileStore((s) => s.clearOnClose);
+  const cloudSync = useProfileStore((s) => s.cloudSync);
   const hasProxy = useProfileStore((s) => s.proxyMode !== "none");
   const set = useProfileStore((s) => s.set);
   const firefox = engine === "firefox";
@@ -74,6 +75,24 @@ export default function PrivacySection() {
             <p className="text-xs text-warning">DiceFox (Firefox) can’t change its time zone — it always uses this computer’s. Use DiceCore for this.</p>
           )}
         </div>
+      </FormRow>
+
+      <FormRow
+        label="Cloud sync"
+        hint="Save sign-ins and site data (encrypted) when the profile closes, so it opens signed in on any of your team’s computers."
+      >
+        <Segmented<"on" | "off">
+          ariaLabel="Cloud sync"
+          value={cloudSync ? "on" : "off"}
+          onChange={(v) => set({ cloudSync: v === "on" })}
+          options={[
+            { value: "on", label: "On" },
+            { value: "off", label: "Only on this computer" },
+          ]}
+        />
+        {cloudSync && (clearOnClose === "cookies" || clearOnClose === "all") && (
+          <p className="mt-2 text-xs text-muted-foreground">This profile clears its cookies when it closes, so there is nothing to sync.</p>
+        )}
       </FormRow>
 
       <FormRow

@@ -10,6 +10,7 @@ import { adminTicketsRouter, supportRouter } from "./modules/support/support.rou
 import { adminSystemRouter, announcementsRouter, systemPublicRouter } from "./modules/system/system.routes.js";
 import { maintenanceGate } from "./modules/system/settings.js";
 import { templatesRouter } from "./modules/profile/copy.routes.js";
+import { blobRouter, syncRouter } from "./modules/sync/sync.routes.js";
 import  profileRoutes from "./modules/profile/profile.routes.js";
 import { globalLimiter } from "./middlewares/rateLimiter.js";
 import { errorHandler } from "./shared/errors/errorHandler.js";
@@ -50,6 +51,9 @@ app.use("/api/account", accountRoutes);
 app.use("/api/public", publicRouter, systemPublicRouter);
 app.use("/api/announcements", announcementsRouter);
 app.use("/api/support", supportRouter);
+// signed upload / download links of the local storage driver (no session)
+app.use("/api/sync/blob", blobRouter);
+app.use("/api/sync", maintenanceGate, syncRouter);
 app.use("/api/billing", billingRouter);
 app.use("/api/admin/billing", adminBillingRouter);
 app.use("/api/admin/tickets", adminTicketsRouter);

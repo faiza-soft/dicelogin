@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 import api from "@/lib/api";
+import { syncAfterClose, syncBeforeOpen } from "@/lib/cloudSync";
 
 export type RunState = "idle" | "starting" | "running" | "stopping";
 
@@ -69,7 +70,8 @@ export const useRunStore = create<RunStore>((set, get) => {
     });
     api_.onStatus(({ id, state }) => {
       setState(id, state === "running" ? "running" : "idle");
-      if (state === "stopped") void unlock(id);
+      // save the profile back to the cloud first, then free it for other computers
+      if (state === "stopped") void syncAfterClose(id).finally(() => void unlock(id));
     });
 
     // Heartbeat — খোলা profile-গুলো এই PC-তে আছে জানানো; অন্য PC কেড়ে নিলে জানানো
@@ -130,6 +132,7 @@ export const useRunStore = create<RunStore>((set, get) => {
         let automation: { wsEndpoint: string; debugPort: number } | null = null;
         try {
           const { data } = await api.get(`/profiles/${id}`);
+          await syncBeforeOpen(data.profile);
           const result = await local.open(data.profile, { automation: true });
           if (!result.ok) throw new LaunchError(422, "LAUNCH_FAILED", result.error);
           automation = result.data.automation;
@@ -177,6 +180,7 @@ export const useRunStore = create<RunStore>((set, get) => {
           // ২) secret সহ profile backend থেকে, launch এই PC-তে
           try {
             const { data } = await api.get(`/profiles/${id}`);
+            await syncBeforeOpen(data.profile);
             const result = await local.open(data.profile);
             if (!result.ok) throw new Error(result.error);
             // কিছু extension বসানো না গেলে বা proxy-র location না পেলেও profile খোলে — জানানো

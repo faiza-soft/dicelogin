@@ -7,6 +7,8 @@ export type CreateProfileDto = {
   tags?: string[];
   /** none | cookies | cache | all */
   clearOnClose?: string;
+  /** keep browser data in the cloud (default on) */
+  cloudSync?: boolean;
 
   os: { type: string; version: string | number };
   browser: { type: string; version: number; versionMode: string };

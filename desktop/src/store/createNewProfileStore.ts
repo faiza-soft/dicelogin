@@ -46,6 +46,8 @@ type FormState = {
   locationMode: LocationMode;
   /** cleared after the browser closes */
   clearOnClose: ClearMode;
+  /** keep sign-ins and site data in the cloud */
+  cloudSync: boolean;
 };
 
 export type ClearMode = "none" | "cookies" | "cache" | "all";
@@ -87,6 +89,7 @@ export type ApiProfile = {
     location?: string;
   } | null;
   clearOnClose?: string;
+  cloudSync?: boolean;
 };
 
 /** Template settings — the same shape the form sends to the backend (no cookies or passwords) */
@@ -95,6 +98,7 @@ export type ProfileSettings = {
   groupId?: string | null;
   tags?: string[];
   clearOnClose?: string;
+  cloudSync?: boolean;
   os: { type: string; version: string | number };
   browser: { type: string; version: number; versionMode: string };
   userAgent: string;
@@ -237,6 +241,7 @@ const initialState: FormState = {
   timezone: "UTC",
   locationMode: "proxy",
   clearOnClose: "none",
+  cloudSync: true,
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -287,6 +292,7 @@ export const useProfileStore = create<Store>((set, get) => ({
       timezone: fp?.timezoneCustom || "UTC",
       locationMode: fp?.location === "block" || fp?.location === "system" ? fp.location : "proxy",
       clearOnClose: CLEAR_VALUES.includes(p.clearOnClose as ClearMode) ? (p.clearOnClose as ClearMode) : "none",
+      cloudSync: p.cloudSync !== false,
     });
   },
 
@@ -317,6 +323,7 @@ export const useProfileStore = create<Store>((set, get) => ({
       tabs: (t.tabs ?? []).map((x, i) => (typeof x === "string" ? { url: x, order: i } : { url: x.url, order: x.sortOrder ?? i })),
       fingerprint: t.fingerprint ?? null,
       clearOnClose: t.clearOnClose,
+      cloudSync: t.cloudSync,
     });
     // a template starts a new profile — keep the name the user may have typed
     set({ editingId: null, name: state.name });
@@ -408,6 +415,7 @@ export const buildPayload = (s: FormState) => {
         location: s.locationMode,
       },
       clearOnClose: s.clearOnClose,
+      cloudSync: s.cloudSync,
     };
     return payload;
 };

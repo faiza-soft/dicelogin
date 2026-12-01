@@ -42,6 +42,7 @@ export default function BulkEditDialog({ ids, onClose, onDone }: { ids: string[]
   const [langCustom, setLangCustom] = useState("en-US");
   const [webrtc, setWebrtc] = useState(KEEP);
   const [clear, setClear] = useState(KEEP);
+  const [cloud, setCloud] = useState(KEEP);
   const [tabsMode, setTabsMode] = useState(KEEP);
   const [tabs, setTabs] = useState("");
   const [remarkMode, setRemarkMode] = useState(KEEP);
@@ -73,6 +74,7 @@ export default function BulkEditDialog({ ids, onClose, onDone }: { ids: string[]
     if (webrtc !== KEEP) fp.webrtc = webrtc;
     if (Object.keys(fp).length) edit.fingerprint = fp;
     if (clear !== KEEP) edit.clearOnClose = clear as BulkEdit["clearOnClose"];
+    if (cloud !== KEEP) edit.cloudSync = cloud === "on";
     if (tabsMode !== KEEP) {
       edit.tabs = {
         mode: tabsMode as "append" | "replace",
@@ -161,6 +163,9 @@ export default function BulkEditDialog({ ids, onClose, onDone }: { ids: string[]
                   { value: "all", label: "Clear everything" },
                 ]}
               />
+            </Row>
+            <Row label="Cloud sync">
+              <Select value={cloud} onChange={setCloud} options={[keep, { value: "on", label: "On" }, { value: "off", label: "Only on this computer" }]} />
             </Row>
             <Row label="Start pages">
               <Select value={tabsMode} onChange={setTabsMode} options={[keep, { value: "append", label: "Add these pages" }, { value: "replace", label: "Replace with these pages" }]} />

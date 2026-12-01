@@ -26,6 +26,7 @@ import {
   LayoutTemplate,
   Layers3,
   SlidersHorizontal,
+  CloudUpload,
 } from "lucide-react";
 import { FaAndroid, FaApple, FaLinux, FaWindows } from "react-icons/fa";
 import api from "@/lib/api";
@@ -49,6 +50,7 @@ import SaveTemplateDialog from "@/features/profiles/SaveTemplateDialog";
 import CookiesDialog from "@/features/profiles/CookiesDialog";
 import BulkEditDialog from "@/features/profiles/BulkEditDialog";
 import CreateManyDialog from "@/features/profiles/CreateManyDialog";
+import BackupsDialog from "@/features/profiles/BackupsDialog";
 
 // ─── Types (GET /api/profiles) ───────────────────────────────
 type Profile = {
@@ -127,6 +129,7 @@ function ProfilesPage() {
   const [templateOf, setTemplateOf] = useState<{ profileId: string; name: string } | null>(null);
   const [cookiesOf, setCookiesOf] = useState<{ id: string; name: string; browserType: string } | null>(null);
   const [creatingMany, setCreatingMany] = useState(false);
+  const [backupsOf, setBackupsOf] = useState<{ id: string; name: string; browserType: string } | null>(null);
   const [myDeviceId, setMyDeviceId] = useState<string | null>(null);
   const can = useCan();
 
@@ -594,6 +597,7 @@ function ProfilesPage() {
                               onDuplicate={() => setDuplicateOf({ id: p.id, name: p.name })}
                               onTemplate={() => setTemplateOf({ profileId: p.id, name: p.name })}
                               onCookies={() => setCookiesOf({ id: p.id, name: p.name, browserType: p.browserType })}
+                              onBackups={() => setBackupsOf({ id: p.id, name: p.name, browserType: p.browserType })}
                             />
                           )}
                         </div>
@@ -657,6 +661,7 @@ function ProfilesPage() {
           void load();
         }}
       />
+      {backupsOf && <BackupsDialog profile={backupsOf} running={run[backupsOf.id] === "running"} onClose={() => setBackupsOf(null)} />}
       <CreateManyDialog open={creatingMany} groups={groups} onClose={() => setCreatingMany(false)} onDone={() => void load()} />
       <OrganizeProfilesDialog
         ids={organizeIds}
@@ -681,6 +686,7 @@ function RowMenu({
   onDuplicate,
   onTemplate,
   onCookies,
+  onBackups,
 }: {
   disabled: boolean;
   onEdit: () => void;
@@ -688,6 +694,7 @@ function RowMenu({
   onDuplicate: () => void;
   onTemplate: () => void;
   onCookies: () => void;
+  onBackups: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -713,6 +720,9 @@ function RowMenu({
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onCookies}>
           <Cookie size={14} /> Cookies
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onBackups}>
+          <CloudUpload size={14} /> Cloud backups
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={onDelete} disabled={disabled}>

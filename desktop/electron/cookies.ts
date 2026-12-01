@@ -72,7 +72,7 @@ export const fromCdp = (c: {
 }): StoredCookie => ({
   name: c.name,
   value: c.value,
-  domain: c.domain.replace(/^./, ""),
+  domain: c.domain.startsWith(".") ? c.domain.slice(1) : c.domain,
   hostOnly: !c.domain.startsWith("."),
   path: c.path || "/",
   secure: !!c.secure,

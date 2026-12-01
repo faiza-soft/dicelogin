@@ -9,7 +9,8 @@ import * as ProxyChain from "proxy-chain";
 import { getStartPageHtml } from "./startPage";
 import { findChrome, findFirefox, profilesRoot } from "./appSettings";
 import { CdpPipe } from "./cdpPipe";
-import { applyCookies, cookiesPending } from "./cookies";
+import { applyCookies, cookiesPending, readCookies, toCdp } from "./cookies";
+import { takePendingCookies } from "./syncState";
 import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
 import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, resolveEnvironment } from "./geo";
@@ -358,6 +359,22 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
       await cdp.send("Extensions.loadUnpacked", { path: e.path }, 30000);
     } catch (err) {
       warnings.push(`Extension ${e.name} wasn't added: ${(err as Error).message}`);
+    }
+  }
+
+  // Cloud sync — cookies from the cloud copy replace this computer's (Chrome's cookie file can't travel)
+  const syncedCookies = takePendingCookies(profile.id);
+  if (syncedCookies) {
+    try {
+      if (!cdp) throw new Error("DevTools pipe unavailable.");
+      const list = readCookies(syncedCookies);
+      await cdp.send("Storage.clearCookies", {}, 15000);
+      for (let i = 0; i < list.length; i += 500) {
+        await cdp.send("Storage.setCookies", { cookies: list.slice(i, i + 500).map(toCdp) }, 15000);
+      }
+    } catch (err) {
+      proc.kill();
+      throw new Error(`The synced sign-ins could not be added: ${(err as Error).message}`);
     }
   }
 

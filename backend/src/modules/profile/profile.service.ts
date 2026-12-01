@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../database/prisma.js";
 import { assertProfileRoom } from "../billing/billing.service.js";
+import { deleteProfileSnapshots } from "../sync/sync.service.js";
 import AppError from "../../shared/errors/AppError.js";
 import { CreateProfileDto } from "./profile.types.js";
 import { decryptSecret, encryptSecret } from "../../shared/utils/secretBox.js";
@@ -65,6 +66,7 @@ const scalarData = (dto: CreateProfileDto) => ({
   osVersion: String(dto.os?.version ?? "11"),
   userAgent: dto.userAgent ?? "",
   clearOnClose: ["none", "cookies", "cache", "all"].includes(dto.clearOnClose ?? "") ? dto.clearOnClose! : "none",
+  cloudSync: dto.cloudSync !== false,
 });
 
 const customProxyData = (dto: CreateProfileDto) =>
@@ -382,7 +384,10 @@ export const purgeProfiles = async (userId: string, ids?: string[]) => {
     }
     where.id = { in: unique };
   }
-  const { count } = await prisma.profile.deleteMany({ where });
+  const doomed = await prisma.profile.findMany({ where, select: { id: true } });
+  const { count } = await prisma.profile.deleteMany({ where: { id: { in: doomed.map((p) => p.id) } } });
+  // their cloud backups go too
+  await deleteProfileSnapshots(doomed.map((p) => p.id));
   return { purged: count };
 };
 
@@ -410,6 +415,7 @@ export type BulkEdit = {
   };
   tabs?: { mode: "append" | "replace"; urls: string[] };
   clearOnClose?: "none" | "cookies" | "cache" | "all";
+  cloudSync?: boolean;
 };
 
 export const bulkEditProfiles = async (userId: string, ids: string[], edit: BulkEdit) => {
@@ -445,6 +451,7 @@ export const bulkEditProfiles = async (userId: string, ids: string[], edit: Bulk
 
   const ops: Prisma.PrismaPromise<unknown>[] = [];
   for (const p of profiles) {
+    if (edit.cloudSync !== undefined) ops.push(prisma.profile.update({ where: { id: p.id }, data: { cloudSync: edit.cloudSync } }));
     if (edit.clearOnClose) ops.push(prisma.profile.update({ where: { id: p.id }, data: { clearOnClose: edit.clearOnClose } }));
     if (edit.remark) {
       const text = edit.remark.mode === "append" && p.remark ? `${p.remark}\n${edit.remark.text}` : edit.remark.text;
