@@ -284,6 +284,30 @@ app.whenReady().then(async () => {
     } else {
       console.log("DiceCore (Chrome) — skipped, Chrome not installed");
     }
+    // DiceCore engine (Chrome for Testing) — only when a folder with a downloaded engine is given
+    if (process.env.DICELOGIN_E2E_ENGINES) {
+      const { setEnginesDir, listInstalled } = await import("../electron/engines");
+      setEnginesDir(process.env.DICELOGIN_E2E_ENGINES);
+      const engine = listInstalled()[0];
+      if (engine) {
+        console.log(`DiceCore engine ${engine.version}`);
+        const p = { ...profile("e2eengine0000001", "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36", proxyPort), browserVersion: engine.major, versionMode: "manual" };
+        const r = await launcher.launchProfile(p, { automation: true });
+        const v = (await cdpEval(
+          r.automation!.wsEndpoint,
+          "navigator.userAgentData.getHighEntropyValues(['fullVersionList']).then(h => navigator.userAgent + ' | ' + h.fullVersionList.map(b => b.brand + '/' + b.version).join(','))",
+          { urlPart: "start_page.html" },
+        )) as string;
+        check(`a ${engine.major} profile runs Chrome ${engine.major} (user-agent and Client Hints)`, v.includes(`Chrome/${engine.major}.0.0.0`) && v.includes(`Google Chrome/${engine.version}`), v);
+        await launcher.stopProfile(p.id);
+        await until(() => !launcher.isProfileRunning(p.id), 15000);
+        const missing = await launcher.launchProfile({ ...p, id: "e2eengine0000002", browserVersion: 99 }).then(
+          () => "opened",
+          (err: Error) => err.message,
+        );
+        check("a version that isn't downloaded says so", missing.includes("isn’t downloaded"), missing);
+      }
+    }
     if (findFirefox()) {
       console.log("DiceFox (Firefox)");
       await runOne("firefox", "e2efirefox000001", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0 DiceLoginE2E", false);

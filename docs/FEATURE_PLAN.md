@@ -37,7 +37,7 @@
 |---|---|---|---|
 | **P1** ✅ | Everyday profile work | Clone, templates, bulk create, full bulk edit, cookie export/editor, auto-clear | 10–13 d |
 | **P2** ✅ | Cloud sync and backup | Encrypted session sync, snapshots, restore, versioning, transfer | 15–20 d |
-| **P3** | Fingerprint consistency (CDP) | Engine manager, UA-CH, platform, screen/DPR, CPU, touch, DNT, fonts list, checker page | 14–18 d |
+| **P3** ✅ | Fingerprint consistency (CDP) | Engine manager, UA-CH, platform, screen/DPR, CPU, touch, DNT, fonts list, checker page | 14–18 d |
 | **P4** | Proxy and network | SOCKS4, Change IP, latency/city/ISP, IP-change alerts, failover, DNS/IPv6, bandwidth | 8–10 d |
 | **P5** | Automation platform | Cloud API keys + REST v1, Local API CRUD, headless, DiceFox BiDi, logs, webhooks, remote launch | 16–20 d |
 | **P6** | Automation workloads | Task queue, bulk runs, scheduling (open/close + tasks), simple RPA builder | 15–25 d |
@@ -215,7 +215,7 @@ Close profile (desktop)                              Open profile (desktop)
 
 ---
 
-## P3 — Fingerprint consistency with CDP (14–18 d)
+## P3 — Fingerprint consistency with CDP (14–18 d) — ✅ done 2026-12-01
 
 All values below are set through the DevTools pipe on every target, the same way time zone works today: auto-attach and wait-for-debugger, including later tabs, pop-ups and iframes. That keeps them native and not detectable as injected JavaScript.
 

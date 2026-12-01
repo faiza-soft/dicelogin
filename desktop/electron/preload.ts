@@ -79,6 +79,17 @@ contextBridge.exposeInMainWorld("dicelogin", {
     saveFile: (defaultName: string, content: string) => ipcRenderer.invoke("cookies:save-file", defaultName, content),
     openTextFile: () => ipcRenderer.invoke("files:open-text"),
   },
+  // DiceCore engines (Chrome for Testing builds)
+  engines: {
+    list: () => ipcRenderer.invoke("engines:list"),
+    install: (major: number) => ipcRenderer.invoke("engines:install", major),
+    remove: (version: string) => ipcRenderer.invoke("engines:remove", version),
+    onProgress: (cb: (p: { major: number; stage: string; percent: number }) => void) => {
+      const listener = (_: unknown, p: { major: number; stage: string; percent: number }) => cb(p);
+      ipcRenderer.on("engines:progress", listener);
+      return () => ipcRenderer.removeListener("engines:progress", listener);
+    },
+  },
   // Cloud sync — file work on this computer; the renderer talks to the backend
   sync: {
     state: (id: string, engine: string) => ipcRenderer.invoke("sync:state", id, engine),

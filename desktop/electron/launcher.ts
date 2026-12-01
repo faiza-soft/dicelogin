@@ -15,6 +15,7 @@ import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
 import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, resolveEnvironment } from "./geo";
 import { clearProfileData, isClearMode } from "./profileClean";
+import { engineFor, listInstalled } from "./engines";
 import {
   alignChromeUa,
   alignFirefoxUa,
@@ -35,6 +36,8 @@ type LaunchProfile = {
   remark: string;
   browserType: string;
   browserVersion: number;
+  /** "manual" = exactly browserVersion (a downloaded DiceCore engine); "auto" = this computer’s Chrome */
+  versionMode?: string;
   os: string;
   osVersion: string;
   userAgent: string;
@@ -90,6 +93,27 @@ export const withProfileBusy = async <T>(id: string, fn: () => Promise<T>): Prom
   } finally {
     busy.delete(id);
   }
+};
+
+/**
+ * Which Chrome runs this profile. A fixed version needs that DiceCore engine downloaded (or the
+ * installed Chrome being that version); “Auto” uses the installed Chrome, or the newest engine.
+ */
+const pickChrome = (profile: LaunchProfile): { exe: string; version: string | null } => {
+  const system = findChrome();
+  const systemVersion = system ? chromeVersionOf(system) : null;
+  if (profile.versionMode === "manual") {
+    const engine = engineFor(profile.browserVersion);
+    if (engine) return { exe: engine.exe, version: engine.version };
+    if (system && systemVersion && Number(systemVersion.split(".")[0]) === profile.browserVersion) return { exe: system, version: systemVersion };
+    throw new Error(
+      `DiceCore ${profile.browserVersion} isn’t downloaded on this computer. Download it in Settings → Browser engines, or set the profile’s version to Auto.`,
+    );
+  }
+  if (system) return { exe: system, version: systemVersion };
+  const newest = listInstalled()[0];
+  if (newest) return { exe: newest.exe, version: newest.version };
+  throw new Error("Google Chrome was not found. Install Chrome, choose chrome.exe in Settings, or download a DiceCore engine there.");
 };
 
 /** "Chrome/146.0.7680.153" from the running browser */
@@ -302,12 +326,10 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     return launchDiceFox(profile);
   }
 
-  const chrome = findChrome();
-  if (!chrome) throw new Error("Google Chrome was not found. Install Chrome, or choose chrome.exe in Settings.");
+  const { exe: chrome, version: engineVersion } = pickChrome(profile);
 
   const profileDir = path.join(profilesRoot(), profile.id);
   // the user-agent follows the installed Chrome version, so it never claims another one
-  const engineVersion = chromeVersionOf(chrome);
   const userAgent = alignChromeUa(profile.userAgent, engineVersion);
   const hw = resolveHardware(profile.fingerprint, profile.os);
   fs.mkdirSync(profileDir, { recursive: true });

@@ -25,6 +25,12 @@ export default function BrowserSection() {
   const set = useProfileStore((s) => s.set);
   const regenerateUserAgent = useProfileStore((s) => s.regenerateUserAgent);
   const [copied, setCopied] = useState(false);
+  const [installedMajors, setInstalledMajors] = useState<number[]>([]);
+
+  // DiceCore engines downloaded on this computer
+  useEffect(() => {
+    void window.dicelogin?.engines?.list().then((r) => r.ok && setInstalledMajors(r.data.installed.map((e) => e.major)));
+  }, []);
 
   // প্রথম mount-এ (client-এ) UA তৈরি
   useEffect(() => {
@@ -76,14 +82,22 @@ export default function BrowserSection() {
         </div>
       </FormRow>
 
-      <FormRow label="Version" hint="Auto picks one of the recent versions." htmlFor="engine-version">
+      <FormRow
+        label="Version"
+        hint={engine === "chromium" ? "Auto uses the Chrome on each computer. A fixed version needs that DiceCore engine (Settings → Browser engines)." : "DiceFox uses the Firefox installed on this computer."}
+        htmlFor="engine-version"
+      >
         <Select
           id="engine-version"
           value={engineVersion}
           onChange={(v) => set({ engineVersion: v })}
           options={[
-            { value: "auto", label: "Auto (recent)" },
-            ...ENGINES[engine].versions.map((v) => ({ value: String(v), label: `${ENGINES[engine].name} ${v}` })),
+            { value: "auto", label: engine === "chromium" ? "Auto (this computer’s Chrome)" : "Auto (installed Firefox)" },
+            ...(engine === "chromium"
+              ? [...new Set([...installedMajors, ...ENGINES[engine].versions])]
+                  .sort((a, b) => b - a)
+                  .map((v) => ({ value: String(v), label: `${ENGINES[engine].name} ${v}${installedMajors.includes(v) ? "" : " (not downloaded here)"}` }))
+              : ENGINES[engine].versions.map((v) => ({ value: String(v), label: `${ENGINES[engine].name} ${v}` }))),
           ]}
         />
       </FormRow>

@@ -16,6 +16,18 @@ A profile is a separate browser. It has its own cookies, local storage, cache, h
 
 The engine is chosen when you create the profile. DiceCore uses the Google Chrome installed on your computer and DiceFox uses Mozilla Firefox — each profile still gets its own completely separate data.
 
+### Browser versions (DiceCore engines)
+
+A profile on **Auto** uses the Chrome installed on the computer it opens on. To run an exact version, download it in **Settings → Browser engines** (official Chrome for Testing builds from Google) and pick it in the profile's *Version*. The user-agent always shows the version that really runs, so they never disagree.
+
+> A profile opened once with a newer Chrome can't go back to an older one — Chrome refuses older versions of its data.
+
+## Device
+
+*Device* sets what sites can read about the hardware: screen size and pixel ratio, CPU cores, Do Not Track, and whether sites may ask for the camera and microphone. *Real* keeps this computer's values. The user-agent, `navigator.platform` and Client Hints always agree with the operating system you choose. On DiceFox the screen can't change; *Standard fonts only* hides fonts you installed yourself.
+
+Check any profile with the [fingerprint check](/check) — open it inside the profile.
+
 ## Settings
 
 - **User agent** — what the browser reports about itself. DiceLogin fills in a sensible one for the engine and version.

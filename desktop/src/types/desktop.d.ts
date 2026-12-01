@@ -23,6 +23,16 @@ type DiceLoginCookie = {
   expires?: number;
 };
 
+type DiceLoginEngine = { major: number; version: string; exe: string; sizeMb: number };
+type DiceLoginEngineOffer = { major: number; version: string; url: string; stable: boolean };
+
+interface DiceLoginEnginesApi {
+  list: () => Promise<IpcResult<{ installed: DiceLoginEngine[]; available: DiceLoginEngineOffer[] }>>;
+  install: (major: number) => Promise<IpcResult<DiceLoginEngine>>;
+  remove: (version: string) => Promise<IpcResult<void>>;
+  onProgress: (cb: (p: { major: number; stage: string; percent: number }) => void) => () => void;
+}
+
 interface DiceLoginSyncApi {
   state: (id: string, engine: string) => Promise<IpcResult<{ snapshotId: string | null; dirty: boolean; at: number }>>;
   markDirty: (id: string, engine: string) => Promise<IpcResult<unknown>>;
@@ -112,6 +122,7 @@ interface Window {
     savedLogin?: DiceLoginSavedLoginApi;
     browser?: DiceLoginBrowserApi;
     sync?: DiceLoginSyncApi;
+    engines?: DiceLoginEnginesApi;
     app?: DiceLoginAppApi;
     session?: DiceLoginSessionApi;
     update?: DiceLoginUpdateApi;

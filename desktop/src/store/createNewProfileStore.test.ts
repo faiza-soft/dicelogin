@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENGINES } from "@/constants/engines";
 import { buildUA, normalizeSite, parseProxy, versionFromUA } from "./createNewProfileStore";
 
 describe("parseProxy (New profile → Quick paste)", () => {
@@ -45,7 +46,7 @@ describe("buildUA", () => {
   });
 
   it("auto picks one of the listed versions", () => {
-    for (let i = 0; i < 20; i++) expect([146, 145, 144]).toContain(versionFromUA(buildUA("chromium", "windows", "auto")));
+    for (let i = 0; i < 20; i++) expect(ENGINES.chromium.versions).toContain(versionFromUA(buildUA("chromium", "windows", "auto")));
   });
 });
 

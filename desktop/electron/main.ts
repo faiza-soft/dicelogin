@@ -5,6 +5,7 @@ import { isProfileRunning, registerLauncherIpc } from "./launcher";
 import { registerImportIpc } from "./importData";
 import { registerCookieIpc } from "./profileCookies";
 import { registerSyncIpc } from "./sync";
+import { registerEnginesIpc } from "./engines";
 import { registerUpdater } from "./updater";
 import { registerLocalApi } from "./localApi";
 import { registerSettingsIpc } from "./appSettings";
@@ -61,6 +62,7 @@ app.whenReady().then(async () => {
   registerImportIpc(isProfileRunning);
   registerCookieIpc();
   registerSyncIpc();
+  registerEnginesIpc(path.join(app.getPath("userData"), "engines"));
   registerUpdater();
   registerLocalApi();
   if (!useDevServer) {

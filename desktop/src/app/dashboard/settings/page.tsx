@@ -13,6 +13,7 @@ import EngineIcon from "@/components/brand/EngineIcon";
 import DevicesSection from "@/features/settings/DevicesSection";
 import UpdatesRow from "@/features/update/UpdatesRow";
 import LocalApiSection from "@/features/localApi/LocalApiSection";
+import EnginesSection from "@/features/settings/EnginesSection";
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
 
@@ -205,6 +206,12 @@ export default function SettingsPage() {
             </Row>
           </>
         )}
+      </Section>
+
+      <Section title="Browser engines" description="DiceCore versions on this computer — a profile set to a version runs exactly that Chrome.">
+        <div className="px-5 py-4">
+          <EnginesSection />
+        </div>
       </Section>
 
       <Section title="Account" description="The account you are signed in with.">
