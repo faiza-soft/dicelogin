@@ -5,6 +5,8 @@ export type CreateProfileDto = {
   cookie?: string | null;
   groupId?: string | null;
   tags?: string[];
+  /** none | cookies | cache | all */
+  clearOnClose?: string;
 
   os: { type: string; version: string | number };
   browser: { type: string; version: number; versionMode: string };

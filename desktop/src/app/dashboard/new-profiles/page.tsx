@@ -19,6 +19,7 @@ import BrowserSection from "@/features/dashboard/components/newProfile/BrowserSe
 import NetworkSection from "@/features/dashboard/components/newProfile/NetworkSection";
 import AccountsSection from "@/features/dashboard/components/newProfile/AccountsSection";
 import PrivacySection from "@/features/dashboard/components/newProfile/PrivacySection";
+import TemplateBar from "@/features/profiles/TemplateBar";
 
 const SECTION_BODY: Record<string, React.ReactNode> = {
   identity: <IdentitySection />,
@@ -120,6 +121,7 @@ function ProfileEditor() {
         {/* Form */}
         <div ref={scrollRef} className="custom-scrollbar min-w-0 flex-1 overflow-y-auto">
           <div className="space-y-8 p-6">
+            <TemplateBar />
             {newProfileMenuItems.map((s) => (
               <section key={s.id} id={s.id} className="scroll-mt-6">
                 <header className="mb-5 border-b border-border pb-3">

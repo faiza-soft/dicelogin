@@ -1,6 +1,6 @@
 "use client";
 
-import { useProfileStore, type LocationMode, type TimezoneMode, type WebRtcMode } from "@/store/createNewProfileStore";
+import { useProfileStore, type ClearMode, type LocationMode, type TimezoneMode, type WebRtcMode } from "@/store/createNewProfileStore";
 import { ChoiceCards, FormRow, Segmented, Select } from "./fields";
 
 // এখানে শুধু সেই setting যা browser launch-এ সত্যিই প্রয়োগ হয় (desktop app-এর launcher)
@@ -41,6 +41,7 @@ export default function PrivacySection() {
   const timezone = useProfileStore((s) => s.timezone);
   const locationMode = useProfileStore((s) => s.locationMode);
   const engine = useProfileStore((s) => s.engine);
+  const clearOnClose = useProfileStore((s) => s.clearOnClose);
   const hasProxy = useProfileStore((s) => s.proxyMode !== "none");
   const set = useProfileStore((s) => s.set);
   const firefox = engine === "firefox";
@@ -73,6 +74,23 @@ export default function PrivacySection() {
             <p className="text-xs text-warning">DiceFox (Firefox) can’t change its time zone — it always uses this computer’s. Use DiceCore for this.</p>
           )}
         </div>
+      </FormRow>
+
+      <FormRow
+        label="When closed"
+        hint="Clear data from this computer every time the profile closes. Imported cookies are added again next time."
+      >
+        <Select
+          aria-label="When closed"
+          value={clearOnClose}
+          onChange={(v) => set({ clearOnClose: v as ClearMode })}
+          options={[
+            { value: "none", label: "Keep everything (stay signed in)" },
+            { value: "cache", label: "Clear the cache" },
+            { value: "cookies", label: "Clear cookies (sign out of sites)" },
+            { value: "all", label: "Clear everything — a fresh browser each time" },
+          ]}
+        />
       </FormRow>
 
       <FormRow label="Location" hint="What sites get when they ask for your location (they still have to ask you first).">

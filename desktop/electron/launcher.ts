@@ -13,6 +13,7 @@ import { applyCookies, cookiesPending } from "./cookies";
 import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
 import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, resolveEnvironment } from "./geo";
+import { clearProfileData, isClearMode } from "./profileClean";
 
 type LaunchProfile = {
   id: string;
@@ -36,6 +37,8 @@ type LaunchProfile = {
   } | null;
   /** Imported cookie (normalize করা JSON) */
   cookie?: string | null;
+  /** none | cookies | cache | all — cleared after the browser closes */
+  clearOnClose?: string;
   /** Extension center — এই profile-এ যা বসবে (backend ঠিক করে দেয়) */
   extensions?: { storeId: string; name?: string }[];
 };
@@ -56,6 +59,37 @@ const running = new Map<string, Running>();
 
 /** অন্য module (যেমন data import) চালু profile জানতে */
 export const isProfileRunning = (id: string) => running.has(id);
+
+/** Cookie export / editor: the open profile's DevTools pipe (Chrome) or its engine */
+export const runningInfo = (id: string) => {
+  const e = running.get(id);
+  return e ? { engine: e.engine, cdp: e.cdp } : null;
+};
+
+/** Profiles DiceLogin is reading or writing while they are closed — can't be opened meanwhile */
+const busy = new Set<string>();
+export const withProfileBusy = async <T>(id: string, fn: () => Promise<T>): Promise<T> => {
+  if (busy.has(id) || running.has(id)) throw new Error("This profile is busy. Try again in a moment.");
+  busy.add(id);
+  try {
+    return await fn();
+  } finally {
+    busy.delete(id);
+  }
+};
+
+/** "When closed, clear …" (profile setting) — after the browser has exited */
+const afterClose = (dir: string, engine: "chromium" | "firefox", mode: unknown) => {
+  if (!isClearMode(mode) || mode === "none") return;
+  // give the browser a moment to release its files
+  setTimeout(() => {
+    try {
+      clearProfileData(dir, engine, mode);
+    } catch (err) {
+      console.error("Clearing profile data failed:", (err as Error).message);
+    }
+  }, 1500);
+};
 
 /** Local API: চালু profile-এর automation ঠিকানা (না থাকলে null) */
 export const automationOf = (id: string) => running.get(id)?.automation ?? null;
@@ -191,6 +225,7 @@ const launchDiceFox = async (profile: LaunchProfile) => {
     if (entry?.proc === proc) {
       running.delete(profile.id);
       void closeProxy(entry.proxyUrl);
+      afterClose(dir, "firefox", profile.clearOnClose);
       broadcast(profile.id, "stopped");
     }
   });
@@ -203,6 +238,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
   const profile = validate(raw);
   const automate = (rawOpts as { automation?: unknown } | undefined)?.automation === true;
   if (running.has(profile.id)) throw new Error("This profile is already open.");
+  if (busy.has(profile.id)) throw new Error("DiceLogin is working on this profile's cookies. Try again in a moment.");
   if (profile.browserType === "firefox") {
     if (automate) throw new Error("Automation works with DiceCore (Chrome) profiles for now.");
     return launchDiceFox(profile);
@@ -275,6 +311,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
       if (entry?.proc === proc) {
         running.delete(profile.id);
         void closeProxy(entry.proxyUrl);
+        afterClose(profileDir, "chromium", profile.clearOnClose);
         broadcast(profile.id, "stopped");
       }
     });

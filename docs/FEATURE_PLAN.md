@@ -35,7 +35,7 @@
 
 | Phase | Theme | Main items | Effort |
 |---|---|---|---|
-| **P1** | Everyday profile work | Clone, templates, bulk create, full bulk edit, cookie export/editor, auto-clear | 10–13 d |
+| **P1** ✅ | Everyday profile work | Clone, templates, bulk create, full bulk edit, cookie export/editor, auto-clear | 10–13 d |
 | **P2** | Cloud sync and backup | Encrypted session sync, snapshots, restore, versioning, transfer | 15–20 d |
 | **P3** | Fingerprint consistency (CDP) | Engine manager, UA-CH, platform, screen/DPR, CPU, touch, DNT, fonts list, checker page | 14–18 d |
 | **P4** | Proxy and network | SOCKS4, Change IP, latency/city/ISP, IP-change alerts, failover, DNS/IPv6, bandwidth | 8–10 d |
@@ -53,7 +53,7 @@ P1 and P2 give the biggest daily value. P3 fixes the largest detection risk. P5 
 
 ---
 
-## P1 — Everyday profile work (10–13 d)
+## P1 — Everyday profile work (10–13 d) — ✅ done 2026-12-01
 
 ### 1.1 Profile cloning ❌ → ✅ (1.5 d)
 

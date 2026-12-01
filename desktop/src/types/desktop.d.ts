@@ -10,6 +10,19 @@ interface DiceLoginSavedLoginApi {
   clear: () => Promise<boolean>;
 }
 
+type DiceLoginCookie = {
+  name: string;
+  value: string;
+  domain: string;
+  hostOnly: boolean;
+  path: string;
+  secure: boolean;
+  httpOnly: boolean;
+  sameSite?: "Strict" | "Lax" | "None";
+  /** Unix seconds; missing = session cookie */
+  expires?: number;
+};
+
 interface DiceLoginBrowserApi {
   open: (
     profile: unknown,
@@ -19,6 +32,9 @@ interface DiceLoginBrowserApi {
   inspectExtension: (engine: "chromium" | "firefox", storeId: string) => Promise<IpcResult<{ name: string; version: string }>>;
   close: (id: string) => Promise<IpcResult<void>>;
   running: () => Promise<IpcResult<string[]>>;
+  getCookies: (id: string, engine: string) => Promise<IpcResult<DiceLoginCookie[]>>;
+  setCookies: (id: string, engine: string, json: string) => Promise<IpcResult<number>>;
+  saveFile: (defaultName: string, content: string) => Promise<IpcResult<{ saved: boolean; path?: string }>>;
   onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => () => void;
 }
 

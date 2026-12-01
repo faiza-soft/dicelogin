@@ -31,6 +31,17 @@ The engine is chosen when you create the profile. DiceCore uses the Google Chrom
 
 Choose **Open** to start a profile, and **Stop** (or close its window) to end it. While a profile is open, it is locked to you: teammates see that it's in use and can't open it at the same time.
 
+## Many profiles at once
+
+- **Duplicate** (⋯ → Duplicate) copies a profile's settings into up to 50 new profiles. Imported cookies are copied only if you tick the box.
+- **Templates** — ⋯ → *Save as template*, or *Save these settings as a template* on the profile form. New profiles can *Start from* a template. Templates never keep cookies or passwords.
+- **Create many** (top of the profile list) makes up to 500 profiles from a template, with numbered names like `Shop {n}`, and hands out one proxy to each — from your Proxies list or a pasted list.
+- **Edit settings** (select profiles first) changes proxy, time zone, location, language, WebRTC, start pages, notes or *When closed* for all of them. Everything you leave on *Keep as it is* stays.
+
+## When the profile closes
+
+*Privacy → When closed* can clear the cache, the cookies (signs you out of sites), or everything each time the profile closes. Imported cookies are added again the next time it opens.
+
 ## Deleting
 
 Deleted profiles go to the **Trash**, where you can restore them. Deleting from the Trash removes the profile for good.

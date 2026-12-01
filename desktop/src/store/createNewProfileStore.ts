@@ -44,7 +44,11 @@ type FormState = {
   timezoneMode: TimezoneMode;
   timezone: string; // IANA, e.g. "Europe/Berlin"
   locationMode: LocationMode;
+  /** cleared after the browser closes */
+  clearOnClose: ClearMode;
 };
+
+export type ClearMode = "none" | "cookies" | "cache" | "all";
 
 export type LanguageMode = "proxy" | "system" | "custom";
 export type TimezoneMode = "proxy" | "system" | "custom";
@@ -82,12 +86,30 @@ export type ApiProfile = {
     timezoneCustom?: string | null;
     location?: string;
   } | null;
+  clearOnClose?: string;
+};
+
+/** Template settings — the same shape the form sends to the backend (no cookies or passwords) */
+export type ProfileSettings = {
+  remark?: string;
+  groupId?: string | null;
+  tags?: string[];
+  clearOnClose?: string;
+  os: { type: string; version: string | number };
+  browser: { type: string; version: number; versionMode: string };
+  userAgent: string;
+  proxy?: { setting: string; type: string; savedProxyId?: string | null; host?: string; port?: number } | null;
+  platforms?: { platformKey: string; username?: string; password?: string; tfaKey?: string | null; sortOrder?: number }[];
+  tabs?: ({ url: string; sortOrder?: number } | string)[];
+  fingerprint?: ApiProfile["fingerprint"];
 };
 
 type Store = FormState & {
   /** edit mode — null হলে নতুন profile */
   editingId: string | null;
   loadProfile: (p: ApiProfile) => void;
+  /** New profile → “Start from template” */
+  applyTemplate: (t: ProfileSettings) => void;
   set: (patch: Partial<FormState>) => void;
   regenerateUserAgent: () => void;
   addAccount: () => void;
@@ -214,6 +236,7 @@ const initialState: FormState = {
   timezoneMode: "proxy",
   timezone: "UTC",
   locationMode: "proxy",
+  clearOnClose: "none",
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -221,6 +244,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const OS_VALUES: OS[] = ["windows", "mac", "linux", "android", "ios"];
 const PROXY_TYPES: ProxyType[] = ["http", "https", "socks5"];
 const WEBRTC_VALUES: WebRtcMode[] = ["protect", "public_only", "default"];
+const CLEAR_VALUES: ClearMode[] = ["none", "cookies", "cache", "all"];
 
 export const useProfileStore = create<Store>((set, get) => ({
   ...initialState,
@@ -262,7 +286,40 @@ export const useProfileStore = create<Store>((set, get) => ({
       timezoneMode: fp?.timezone === "system" || fp?.timezone === "custom" ? fp.timezone : "proxy",
       timezone: fp?.timezoneCustom || "UTC",
       locationMode: fp?.location === "block" || fp?.location === "system" ? fp.location : "proxy",
+      clearOnClose: CLEAR_VALUES.includes(p.clearOnClose as ClearMode) ? (p.clearOnClose as ClearMode) : "none",
     });
+  },
+
+  applyTemplate: (t) => {
+    const state = get();
+    get().loadProfile({
+      id: "",
+      name: "",
+      remark: t.remark ?? "",
+      groupId: t.groupId ?? null,
+      tags: t.tags ?? [],
+      cookie: null,
+      browserType: t.browser?.type ?? "chromium",
+      browserVersion: t.browser?.version ?? 146,
+      versionMode: t.browser?.versionMode ?? "auto",
+      os: t.os?.type ?? "windows",
+      userAgent: t.userAgent ?? "",
+      proxy: t.proxy?.savedProxyId
+        ? { setting: "saved", type: t.proxy.type, host: null, port: null, username: null, password: null, savedProxyId: t.proxy.savedProxyId }
+        : null,
+      platforms: (t.platforms ?? []).map((p, i) => ({
+        platformKey: p.platformKey,
+        username: p.username ?? "",
+        password: p.password ?? "",
+        twoFAKey: p.tfaKey ?? "",
+        order: p.sortOrder ?? i,
+      })),
+      tabs: (t.tabs ?? []).map((x, i) => (typeof x === "string" ? { url: x, order: i } : { url: x.url, order: x.sortOrder ?? i })),
+      fingerprint: t.fingerprint ?? null,
+      clearOnClose: t.clearOnClose,
+    });
+    // a template starts a new profile — keep the name the user may have typed
+    set({ editingId: null, name: state.name });
   },
 
   set: (patch) => {
@@ -287,6 +344,14 @@ export const useProfileStore = create<Store>((set, get) => ({
 
   submitProfile: async () => {
     const s = get();
+    const payload = buildPayload(s);
+    if (s.editingId) await api.patch(`/profiles/${s.editingId}`, payload);
+    else await api.post("/profiles", payload);
+  },
+}));
+
+/** Form → what the backend stores (also used for templates and “create many”) */
+export const buildPayload = (s: FormState) => {
     const userAgent = s.userAgent || buildUA(s.engine, s.os, s.engineVersion);
 
     const tabs = s.startUrls
@@ -342,9 +407,9 @@ export const useProfileStore = create<Store>((set, get) => ({
         timezoneCustom: s.timezoneMode === "custom" ? s.timezone : null,
         location: s.locationMode,
       },
+      clearOnClose: s.clearOnClose,
     };
+    return payload;
+};
 
-    if (s.editingId) await api.patch(`/profiles/${s.editingId}`, payload);
-    else await api.post("/profiles", payload);
-  },
-}));
+export const defaultFormState = (): FormState => ({ ...initialState });

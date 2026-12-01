@@ -194,6 +194,18 @@ app.whenReady().then(async () => {
     const closed = await until(() => !launcher.isProfileRunning(id), 15000);
     const secs = (Date.now() - s0) / 1000;
     check(`closes cleanly (${secs.toFixed(1)}s)`, closed && secs < 7, secs);
+
+    // Cookie export / editor on the closed profile
+    const { getProfileCookies, setProfileCookies } = await import("../electron/profileCookies");
+    await wait(1500);
+    const stored = await getProfileCookies(id, engine);
+    check("reads the closed profile's cookies", stored.some((c) => c.name === "imported" && c.value === "from-dicelogin"), stored.map((c) => c.name));
+    if (engine === "chromium") {
+      const edited = [...stored.filter((c) => c.name !== "imported"), { name: "edited", value: "yes", domain: SITE, hostOnly: true, path: "/", secure: false, httpOnly: false, expires: 1893456000 }];
+      await setProfileCookies(id, engine, JSON.stringify(edited));
+      const after = await getProfileCookies(id, engine);
+      check("the cookie editor's changes are saved", after.some((c) => c.name === "edited") && !after.some((c) => c.name === "imported"), after.map((c) => c.name));
+    }
   };
 
   try {

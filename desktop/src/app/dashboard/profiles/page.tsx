@@ -21,6 +21,11 @@ import {
   Pencil,
   Trash2,
   Tags,
+  Cookie,
+  CopyPlus,
+  LayoutTemplate,
+  Layers3,
+  SlidersHorizontal,
 } from "lucide-react";
 import { FaAndroid, FaApple, FaLinux, FaWindows } from "react-icons/fa";
 import api from "@/lib/api";
@@ -38,7 +43,12 @@ import OrganizeProfilesDialog from "@/features/groups/components/OrganizeProfile
 import { groupDot, listGroups, type ProfileGroup } from "@/services/group.service";
 import { useCan } from "@/store/workspaceStore";
 import { Select } from "@/features/dashboard/components/newProfile/fields";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import DuplicateDialog from "@/features/profiles/DuplicateDialog";
+import SaveTemplateDialog from "@/features/profiles/SaveTemplateDialog";
+import CookiesDialog from "@/features/profiles/CookiesDialog";
+import BulkEditDialog from "@/features/profiles/BulkEditDialog";
+import CreateManyDialog from "@/features/profiles/CreateManyDialog";
 
 // ─── Types (GET /api/profiles) ───────────────────────────────
 type Profile = {
@@ -112,6 +122,11 @@ function ProfilesPage() {
   const [tagFilter, setTagFilter] = useState("all");
   const [groups, setGroups] = useState<ProfileGroup[]>([]);
   const [organizeIds, setOrganizeIds] = useState<string[] | null>(null);
+  const [editIds, setEditIds] = useState<string[] | null>(null);
+  const [duplicateOf, setDuplicateOf] = useState<{ id: string; name: string } | null>(null);
+  const [templateOf, setTemplateOf] = useState<{ profileId: string; name: string } | null>(null);
+  const [cookiesOf, setCookiesOf] = useState<{ id: string; name: string; browserType: string } | null>(null);
+  const [creatingMany, setCreatingMany] = useState(false);
   const [myDeviceId, setMyDeviceId] = useState<string | null>(null);
   const can = useCan();
 
@@ -254,9 +269,14 @@ function ProfilesPage() {
         }
         actions={
           can.edit && (
-            <Link href="/dashboard/new-profiles" className={btn.primary}>
-              <Plus size={16} /> New profile
-            </Link>
+            <>
+              <button onClick={() => setCreatingMany(true)} className={btn.secondary}>
+                <Layers3 size={16} /> Create many
+              </button>
+              <Link href="/dashboard/new-profiles" className={btn.primary}>
+                <Plus size={16} /> New profile
+              </Link>
+            </>
           )
         }
       />
@@ -355,6 +375,12 @@ function ProfilesPage() {
                   className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
                 >
                   <Tags size={14} /> Group & tags
+                </button>
+                <button
+                  onClick={() => setEditIds([...selected])}
+                  className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
+                >
+                  <SlidersHorizontal size={14} /> Edit settings
                 </button>
                 <button
                   onClick={() => askDelete([...selected])}
@@ -565,6 +591,9 @@ function ProfilesPage() {
                               disabled={state !== "idle"}
                               onEdit={() => router.push(`/dashboard/new-profiles?edit=${p.id}`)}
                               onDelete={() => askDelete([p.id])}
+                              onDuplicate={() => setDuplicateOf({ id: p.id, name: p.name })}
+                              onTemplate={() => setTemplateOf({ profileId: p.id, name: p.name })}
+                              onCookies={() => setCookiesOf({ id: p.id, name: p.name, browserType: p.browserType })}
                             />
                           )}
                         </div>
@@ -617,6 +646,18 @@ function ProfilesPage() {
         busy={deleting}
         onConfirm={confirmDelete}
       />
+      <DuplicateDialog profile={duplicateOf} onClose={() => setDuplicateOf(null)} onDone={() => void load()} />
+      <SaveTemplateDialog source={templateOf} onClose={() => setTemplateOf(null)} />
+      {cookiesOf && <CookiesDialog profile={cookiesOf} running={run[cookiesOf.id] === "running"} onClose={() => setCookiesOf(null)} />}
+      <BulkEditDialog
+        ids={editIds}
+        onClose={() => setEditIds(null)}
+        onDone={() => {
+          setSelected(new Set());
+          void load();
+        }}
+      />
+      <CreateManyDialog open={creatingMany} groups={groups} onClose={() => setCreatingMany(false)} onDone={() => void load()} />
       <OrganizeProfilesDialog
         ids={organizeIds}
         groups={groups}
@@ -632,25 +673,49 @@ function ProfilesPage() {
   );
 }
 
-/** Row-এর ⋯ menu: Edit / Delete (চলমান profile-এ বন্ধ) */
-function RowMenu({ disabled, onEdit, onDelete }: { disabled: boolean; onEdit: () => void; onDelete: () => void }) {
+/** Row ⋯ menu. Edit / Delete need the browser closed; the rest work while it runs. */
+function RowMenu({
+  disabled,
+  onEdit,
+  onDelete,
+  onDuplicate,
+  onTemplate,
+  onCookies,
+}: {
+  disabled: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+  onDuplicate: () => void;
+  onTemplate: () => void;
+  onCookies: () => void;
+}) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild disabled={disabled}>
+      <DropdownMenuTrigger asChild>
         <button
           type="button"
           aria-label="More actions"
-          title={disabled ? "Stop the browser to edit or delete" : "More actions"}
-          className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 data-[state=open]:bg-accent"
+          title="More actions"
+          className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent"
         >
           <MoreHorizontal size={16} />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40">
-        <DropdownMenuItem onSelect={onEdit}>
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuItem onSelect={onEdit} disabled={disabled}>
           <Pencil size={14} /> Edit
         </DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+        <DropdownMenuItem onSelect={onDuplicate}>
+          <CopyPlus size={14} /> Duplicate
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onTemplate}>
+          <LayoutTemplate size={14} /> Save as template
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onCookies}>
+          <Cookie size={14} /> Cookies
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={onDelete} disabled={disabled}>
           <Trash2 size={14} /> Delete
         </DropdownMenuItem>
       </DropdownMenuContent>

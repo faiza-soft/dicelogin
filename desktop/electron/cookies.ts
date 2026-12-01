@@ -6,7 +6,7 @@ import fs from "fs";
 import path from "path";
 import type { CdpPipe } from "./cdpPipe";
 
-type StoredCookie = {
+export type StoredCookie = {
   name: string;
   value: string;
   domain: string;
@@ -46,7 +46,7 @@ export const readCookies = (raw: unknown): StoredCookie[] => {
     );
 };
 
-const toCdp = (c: StoredCookie) => ({
+export const toCdp = (c: StoredCookie) => ({
   name: c.name,
   value: c.value,
   // host-only cookie: domain না দিয়ে url — নইলে Chrome subdomain-এও পাঠায়
@@ -56,6 +56,29 @@ const toCdp = (c: StoredCookie) => ({
   httpOnly: !!c.httpOnly,
   ...(c.sameSite ? { sameSite: c.sameSite } : {}),
   ...(typeof c.expires === "number" && c.expires > 0 ? { expires: c.expires } : {}),
+});
+
+/** Chrome (CDP Network.Cookie) → our normalized shape */
+export const fromCdp = (c: {
+  name: string;
+  value: string;
+  domain: string;
+  path: string;
+  expires?: number;
+  secure?: boolean;
+  httpOnly?: boolean;
+  sameSite?: string;
+  session?: boolean;
+}): StoredCookie => ({
+  name: c.name,
+  value: c.value,
+  domain: c.domain.replace(/^./, ""),
+  hostOnly: !c.domain.startsWith("."),
+  path: c.path || "/",
+  secure: !!c.secure,
+  httpOnly: !!c.httpOnly,
+  ...(c.sameSite === "Strict" || c.sameSite === "Lax" || c.sameSite === "None" ? { sameSite: c.sameSite } : {}),
+  ...(!c.session && typeof c.expires === "number" && c.expires > 0 ? { expires: Math.round(c.expires) } : {}),
 });
 
 const markerFile = (profileDir: string) => path.join(profileDir, ".dicelogin-cookies");

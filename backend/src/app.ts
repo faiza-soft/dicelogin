@@ -9,6 +9,7 @@ import { adminBillingRouter, billingRouter, publicRouter } from "./modules/billi
 import { adminTicketsRouter, supportRouter } from "./modules/support/support.routes.js";
 import { adminSystemRouter, announcementsRouter, systemPublicRouter } from "./modules/system/system.routes.js";
 import { maintenanceGate } from "./modules/system/settings.js";
+import { templatesRouter } from "./modules/profile/copy.routes.js";
 import  profileRoutes from "./modules/profile/profile.routes.js";
 import { globalLimiter } from "./middlewares/rateLimiter.js";
 import { errorHandler } from "./shared/errors/errorHandler.js";
@@ -63,6 +64,7 @@ app.use("/api/team", teamRoutes);
 app.use("/api/audit", auditRoutes);
 app.use("/api/extensions", extensionRoutes);
 app.use("/api/profiles", profileRoutes);
+app.use("/api/templates", templatesRouter);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Not found" });

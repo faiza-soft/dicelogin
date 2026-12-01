@@ -64,6 +64,7 @@ const scalarData = (dto: CreateProfileDto) => ({
   os: dto.os?.type ?? "windows",
   osVersion: String(dto.os?.version ?? "11"),
   userAgent: dto.userAgent ?? "",
+  clearOnClose: ["none", "cookies", "cache", "all"].includes(dto.clearOnClose ?? "") ? dto.clearOnClose! : "none",
 });
 
 const customProxyData = (dto: CreateProfileDto) =>
@@ -392,4 +393,84 @@ export const markProfileOpened = async (userId: string, profileId: string) => {
   await findOwned(userId, profileId);
   await prisma.profile.update({ where: { id: profileId }, data: { lastOpenedAt: new Date() } });
   return { success: true };
+};
+
+// ─── Bulk edit (many profiles, only the fields that are sent) ───────────────
+
+export type BulkEdit = {
+  remark?: { mode: "replace" | "append"; text: string };
+  proxy?: { mode: "none" } | { mode: "saved"; savedProxyId: string };
+  fingerprint?: {
+    webrtc?: string;
+    timezone?: string;
+    timezoneCustom?: string | null;
+    location?: string;
+    language?: string;
+    customLanguage?: string;
+  };
+  tabs?: { mode: "append" | "replace"; urls: string[] };
+  clearOnClose?: "none" | "cookies" | "cache" | "all";
+};
+
+export const bulkEditProfiles = async (userId: string, ids: string[], edit: BulkEdit) => {
+  const unique = [...new Set(ids)].filter((id) => typeof id === "string" && id);
+  if (!unique.length || unique.length > 500) {
+    throw new AppError("Choose between 1 and 500 profiles.", 400, "INVALID_SELECTION");
+  }
+  const profiles = await prisma.profile.findMany({
+    where: { id: { in: unique }, userId, deletedAt: null },
+    select: { id: true, remark: true, tabs: { select: { url: true, order: true } } },
+  });
+
+  // validate once
+  const fp = edit.fingerprint;
+  const fpData: Prisma.FingerprintUpdateInput = {};
+  if (fp) {
+    if (fp.webrtc !== undefined) fpData.webrtc = pick(fp.webrtc, ["protect", "public_only", "default"] as const, "protect");
+    if (fp.location !== undefined) fpData.location = pick(fp.location, ["proxy", "block", "system"] as const, "proxy");
+    if (fp.language !== undefined) {
+      fpData.language = pick(fp.language, ["system", "custom", "proxy"] as const, "system");
+      fpData.customLanguage = fpData.language === "custom" ? String(fp.customLanguage ?? "") : "";
+    }
+    if (fp.timezone !== undefined) {
+      const tz = pick(fp.timezone, ["proxy", "system", "custom"] as const, "proxy");
+      if (tz === "custom" && !isTimeZone(fp.timezoneCustom)) throw new AppError("Choose a valid time zone.", 400, "INVALID_TIMEZONE");
+      fpData.timezone = tz;
+      fpData.timezoneCustom = tz === "custom" ? (fp.timezoneCustom as string) : null;
+    }
+  }
+  const saved =
+    edit.proxy?.mode === "saved" ? await savedProxyForProfile(userId, edit.proxy.savedProxyId) : null;
+  const urls = (edit.tabs?.urls ?? []).filter((u) => /^https?:\/\/\S+$/i.test(u)).slice(0, 50);
+
+  const ops: Prisma.PrismaPromise<unknown>[] = [];
+  for (const p of profiles) {
+    if (edit.clearOnClose) ops.push(prisma.profile.update({ where: { id: p.id }, data: { clearOnClose: edit.clearOnClose } }));
+    if (edit.remark) {
+      const text = edit.remark.mode === "append" && p.remark ? `${p.remark}\n${edit.remark.text}` : edit.remark.text;
+      ops.push(prisma.profile.update({ where: { id: p.id }, data: { remark: text.slice(0, 2000) } }));
+    }
+    if (edit.proxy) {
+      ops.push(prisma.proxy.deleteMany({ where: { profileId: p.id } }));
+      if (saved) ops.push(prisma.proxy.create({ data: { ...saved, profileId: p.id } }));
+    }
+    if (Object.keys(fpData).length) {
+      ops.push(
+        prisma.fingerprint.upsert({
+          where: { profileId: p.id },
+          create: { ...(fpData as Prisma.FingerprintCreateWithoutProfileInput), profileId: p.id } as Prisma.FingerprintUncheckedCreateInput,
+          update: fpData,
+        }),
+      );
+    }
+    if (edit.tabs) {
+      const start = edit.tabs.mode === "append" ? p.tabs.length : 0;
+      if (edit.tabs.mode === "replace") ops.push(prisma.profileTab.deleteMany({ where: { profileId: p.id } }));
+      if (urls.length) {
+        ops.push(prisma.profileTab.createMany({ data: urls.map((url, i) => ({ profileId: p.id, url, order: start + i })) }));
+      }
+    }
+  }
+  if (ops.length) await prisma.$transaction(ops);
+  return { updated: profiles.length };
 };

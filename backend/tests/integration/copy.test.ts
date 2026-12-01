@@ -1,0 +1,121 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { as, baseProfile, createUser, givePlan, hasTestDb, login, prisma, resetDb, type Session } from "./helpers.js";
+import { nameFor } from "../../src/modules/profile/copy.service.js";
+
+describe("name patterns", () => {
+  it("numbers profiles", () => {
+    expect(nameFor("Shop {n}", 7, "x", 2)).toBe("Shop 07");
+    expect(nameFor("{name} - {n}", 3, "Base", 1)).toBe("Base - 3");
+    expect(nameFor("Plain", 2, "x", 1)).toBe("Plain 2");
+  });
+});
+
+describe.skipIf(!hasTestDb)("duplicate, templates, create many, edit many", () => {
+  let owner: Session;
+  let sourceId = "";
+
+  beforeAll(async () => {
+    await resetDb();
+    await createUser("copy@test.dev");
+    await givePlan("copy@test.dev", "team");
+    owner = await login("copy@test.dev");
+    const res = await as(owner).post("/api/profiles", {
+      ...baseProfile,
+      name: "Source",
+      tags: ["shop"],
+      cookie: JSON.stringify([{ name: "sid", value: "1", domain: "example.com", path: "/" }]),
+      proxy: { setting: "custom", type: "socks5", host: "10.0.0.1", port: 1080, username: "u", password: "secret" },
+      platforms: [{ platformKey: "example.com", username: "me", password: "pw" }],
+      tabs: ["https://example.com/a"],
+      fingerprint: { webrtc: "protect", timezone: "custom", timezoneCustom: "Europe/Berlin", location: "block", language: "proxy" },
+      clearOnClose: "cache",
+    });
+    sourceId = res.body.profile.id;
+  });
+
+  it("duplicates settings, passwords and proxy — cookies only when asked", async () => {
+    const res = await as(owner).post(`/api/profiles/${sourceId}/clone`, { count: 2 });
+    expect(res.status).toBe(201);
+    expect(res.body.created.map((c: { name: string }) => c.name)).toEqual(["Source (copy 1)", "Source (copy 2)"]);
+    const copy = await as(owner).get(`/api/profiles/${res.body.created[0].id}`);
+    const p = copy.body.profile;
+    expect(p.proxy).toMatchObject({ host: "10.0.0.1", username: "u", password: "secret" });
+    expect(p.platforms[0]).toMatchObject({ platformKey: "example.com", password: "pw" });
+    expect(p.fingerprint).toMatchObject({ timezone: "custom", timezoneCustom: "Europe/Berlin", location: "block", language: "proxy" });
+    expect(p.clearOnClose).toBe("cache");
+    expect(p.cookie).toBeNull();
+
+    const withCookies = await as(owner).post(`/api/profiles/${sourceId}/clone`, { withCookies: true });
+    const c2 = await as(owner).get(`/api/profiles/${withCookies.body.created[0].id}`);
+    expect(c2.body.profile.cookie).toContain("sid");
+  });
+
+  it("templates keep settings but no secrets", async () => {
+    const t = await as(owner).post("/api/templates", { name: "Berlin shop", profileId: sourceId });
+    expect(t.status).toBe(201);
+    const s = JSON.stringify(t.body.template.settings);
+    expect(s).not.toContain("secret");
+    expect(s).not.toContain('"pw"');
+    expect(s).not.toContain("sid");
+    expect(t.body.template.settings.proxy).toBeNull();
+    expect((await as(owner).post("/api/templates", { name: "Berlin shop", profileId: sourceId })).status).toBe(409);
+    expect((await as(owner).get("/api/templates")).body.templates).toHaveLength(1);
+  });
+
+  it("creates many from a template with one proxy each", async () => {
+    const templateId = (await prisma.profileTemplate.findFirstOrThrow()).id;
+    const res = await as(owner).post("/api/profiles/bulk-create", {
+      templateId,
+      count: 3,
+      namePattern: "DE {n}",
+      proxies: { mode: "list", list: "1.1.1.1:8080:a:b\nsocks5://c:d@2.2.2.2:1080" },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.created.map((c: { name: string }) => c.name)).toEqual(["DE 1", "DE 2", "DE 3"]);
+    const hosts = await Promise.all(
+      res.body.created.map(async (c: { id: string }) => (await as(owner).get(`/api/profiles/${c.id}`)).body.profile.proxy.host),
+    );
+    expect(hosts).toEqual(["1.1.1.1", "2.2.2.2", "1.1.1.1"]);
+  });
+
+  it("refuses a batch over the plan limit", async () => {
+    const res = await as(owner).post("/api/profiles/bulk-create", {
+      settings: { ...baseProfile },
+      count: 400,
+      namePattern: "Too many {n}",
+      proxies: { mode: "none" },
+    });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("PLAN_LIMIT_PROFILES");
+  });
+
+  it("edits many at once — only the fields sent", async () => {
+    const ids = (await prisma.profile.findMany({ where: { name: { startsWith: "DE " } }, select: { id: true } })).map((p) => p.id);
+    const res = await as(owner).post("/api/profiles/bulk-edit", {
+      ids,
+      fingerprint: { timezone: "custom", timezoneCustom: "Asia/Tokyo" },
+      tabs: { mode: "append", urls: ["https://example.org", "javascript:alert(1)"] },
+      remark: { mode: "append", text: "checked" },
+      proxy: { mode: "none" },
+      clearOnClose: "cookies",
+    });
+    expect(res.status).toBe(200);
+    const p = (await as(owner).get(`/api/profiles/${ids[0]}`)).body.profile;
+    expect(p.fingerprint).toMatchObject({ timezone: "custom", timezoneCustom: "Asia/Tokyo", location: "block" });
+    expect(p.tabs.map((t: { url: string }) => t.url)).toEqual(["https://example.com/a", "https://example.org"]);
+    expect(p.remark).toContain("checked");
+    expect(p.proxy).toBeNull();
+    expect(p.clearOnClose).toBe("cookies");
+
+    const bad = await as(owner).post("/api/profiles/bulk-edit", { ids, fingerprint: { timezone: "custom", timezoneCustom: "Mars/X" } });
+    expect(bad.status).toBe(400);
+  });
+
+  it("records cookie exports in the audit log", async () => {
+    await as(owner).post(`/api/profiles/${sourceId}/cookies-event`, { action: "export", count: 12, format: "json" });
+    // audit writes are fire-and-forget
+    await new Promise((r) => setTimeout(r, 300));
+    const row = await prisma.auditLog.findFirst({ where: { action: "profile.cookies-export" } });
+    expect(row?.targetName).toBe("Source");
+  });
+});

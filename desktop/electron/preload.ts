@@ -73,6 +73,10 @@ contextBridge.exposeInMainWorld("dicelogin", {
     close: (id: string) => ipcRenderer.invoke("browser:close", id),
     running: () => ipcRenderer.invoke("browser:running"),
     inspectExtension: (engine: "chromium" | "firefox", storeId: string) => ipcRenderer.invoke("extensions:inspect", engine, storeId),
+    /** Cookie export / editor (works with the profile open or closed) */
+    getCookies: (id: string, engine: string) => ipcRenderer.invoke("cookies:get", id, engine),
+    setCookies: (id: string, engine: string, json: string) => ipcRenderer.invoke("cookies:set", id, engine, json),
+    saveFile: (defaultName: string, content: string) => ipcRenderer.invoke("cookies:save-file", defaultName, content),
     /** running/stopped event; unsubscribe function ফেরত দেয় */
     onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => {
       const listener = (_: unknown, e: { id: string; state: "running" | "stopped" }) => cb(e);

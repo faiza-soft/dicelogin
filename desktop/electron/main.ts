@@ -3,6 +3,7 @@ import path from "path";
 import { registerSavedLoginIpc } from "./savedLogin";
 import { isProfileRunning, registerLauncherIpc } from "./launcher";
 import { registerImportIpc } from "./importData";
+import { registerCookieIpc } from "./profileCookies";
 import { registerUpdater } from "./updater";
 import { registerLocalApi } from "./localApi";
 import { registerSettingsIpc } from "./appSettings";
@@ -57,6 +58,7 @@ app.whenReady().then(async () => {
   registerSettingsIpc();
   registerSessionIpc();
   registerImportIpc(isProfileRunning);
+  registerCookieIpc();
   registerUpdater();
   registerLocalApi();
   if (!useDevServer) {

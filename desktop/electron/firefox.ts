@@ -4,6 +4,7 @@
 import { execFile, spawn, type ChildProcess } from "child_process";
 import crypto from "crypto";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { readCookies } from "./cookies";
 
@@ -103,7 +104,7 @@ type Sqlite = {
 };
 
 // bundler-এর হাত এড়াতে getBuiltinModule (Electron-এর Node 24-এ আছে)
-const sqlite = () => {
+export const sqlite = () => {
   const getBuiltin = (process as unknown as { getBuiltinModule?: (id: string) => unknown }).getBuiltinModule;
   const mod = getBuiltin?.("node:sqlite") as Sqlite | undefined;
   if (!mod) throw new Error("This version of DiceLogin can't write Firefox cookies.");
@@ -149,7 +150,7 @@ const bootstrapProfile = (firefox: string, dir: string) =>
 // Firefox SameSite: 0 None, 1 Lax, 2 Strict, 256 = দেওয়া নেই
 const SAME_SITE = { None: 0, Lax: 1, Strict: 2 } as const;
 
-const writeCookies = async (firefox: string, dir: string, raw: string) => {
+const writeCookies = async (firefox: string, dir: string, raw: string, opts: { replaceAll?: boolean } = {}) => {
   const cookies = readCookies(raw);
   const dbFile = path.join(dir, "cookies.sqlite");
   if (!fs.existsSync(dbFile)) await bootstrapProfile(firefox, dir);
@@ -191,6 +192,7 @@ const writeCookies = async (firefox: string, dir: string, raw: string) => {
 
     db.exec("BEGIN");
     try {
+      if (opts.replaceAll) db.exec("DELETE FROM moz_cookies");
       for (const c of cookies) {
         const r = row(c);
         const keys = Object.keys(r);
@@ -208,6 +210,44 @@ const writeCookies = async (firefox: string, dir: string, raw: string) => {
   }
   fs.writeFileSync(markerFile(dir), hashOf(raw), "utf8");
   return cookies.length;
+};
+
+/** Cookie editor: the profile’s whole cookie list becomes `raw` (profile must be closed) */
+export const replaceFirefoxCookies = (firefox: string, dir: string, raw: string) => writeCookies(firefox, dir, raw, { replaceAll: true });
+
+const SAME_SITE_NAME: Record<number, "None" | "Lax" | "Strict"> = { 0: "None", 1: "Lax", 2: "Strict" };
+
+/** All cookies of a DiceFox profile — read from a copy, so it works while Firefox runs */
+export const readFirefoxCookies = (dir: string) => {
+  const dbFile = path.join(dir, "cookies.sqlite");
+  if (!fs.existsSync(dbFile)) return [];
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dl-fxc-"));
+  try {
+    for (const ext of ["", "-wal"]) if (fs.existsSync(dbFile + ext)) fs.copyFileSync(dbFile + ext, path.join(tmp, "cookies.sqlite" + ext));
+    const { DatabaseSync } = sqlite();
+    const db = new DatabaseSync(path.join(tmp, "cookies.sqlite"));
+    try {
+      const version = Number((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version);
+      const rows = db.prepare("SELECT name, value, host, path, expiry, isSecure, isHttpOnly, sameSite FROM moz_cookies").all() as {
+        name: string; value: string; host: string; path: string; expiry: number; isSecure: number; isHttpOnly: number; sameSite: number;
+      }[];
+      return rows.map((r) => ({
+        name: r.name,
+        value: r.value,
+        domain: r.host.replace(/^./, ""),
+        hostOnly: !r.host.startsWith("."),
+        path: r.path || "/",
+        secure: !!r.isSecure,
+        httpOnly: !!r.isHttpOnly,
+        ...(SAME_SITE_NAME[r.sameSite] ? { sameSite: SAME_SITE_NAME[r.sameSite] } : {}),
+        expires: Math.round(version >= 17 ? Number(r.expiry) / 1000 : Number(r.expiry)),
+      }));
+    } finally {
+      db.close();
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 };
 
 // ─── launch / stop ───────────────────────────────────────────

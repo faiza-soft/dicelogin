@@ -93,6 +93,8 @@ model Profile {
   osVersion      String       @default("11")
   userAgent      String       @default("") @db.Text
   lastOpenedAt   DateTime?
+  /// none | cookies | cache | all — the desktop app clears this after the browser closes
+  clearOnClose   String       @default("none")
   deletedAt      DateTime?
   groupId        String?
   group          ProfileGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
@@ -543,4 +545,17 @@ model SystemSetting {
   value     Json
   updatedBy String   @default("")
   updatedAt DateTime @updatedAt
+}
+
+/// Saved profile settings to start new profiles from (no cookies, no passwords)
+model ProfileTemplate {
+  id        String   @id @default(cuid())
+  ownerId   String // workspace
+  name      String
+  settings  Json
+  createdBy String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([ownerId, name])
 }
