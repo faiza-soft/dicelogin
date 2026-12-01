@@ -200,8 +200,19 @@ export const resolveEnvironment = async (fp: GeoSettings | null | undefined, pro
  * Apply time zone / location / language to every tab, pop-up and iframe — including ones opened later.
  * New targets wait until the values are set, so page scripts never see the real ones.
  */
-export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment) => {
-  const needed = env.timezone || env.geolocation || env.language;
+/** Device identity set on every target together with the environment (see fingerprint.ts) */
+export type ChromeIdentity = {
+  userAgent: string;
+  platform: string;
+  acceptLanguage?: string;
+  metadata?: Record<string, unknown>;
+  screen?: { width: number; height: number; dpr: number };
+  cores?: number;
+  touch?: boolean;
+};
+
+export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, id?: ChromeIdentity) => {
+  const needed = env.timezone || env.geolocation || env.language || id;
   if (env.blockLocation) {
     await cdp.send("Browser.setPermission", { permission: { name: "geolocation" }, setting: "denied" }).catch(() => undefined);
   }
@@ -216,6 +227,30 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment) =
         if (env.timezone) await cdp.send("Emulation.setTimezoneOverride", { timezoneId: env.timezone }, 5000, sessionId);
         if (env.geolocation) await cdp.send("Emulation.setGeolocationOverride", env.geolocation, 5000, sessionId);
         if (env.language) await cdp.send("Emulation.setLocaleOverride", { locale: env.language }, 5000, sessionId);
+        if (id) {
+          await cdp.send(
+            "Emulation.setUserAgentOverride",
+            { userAgent: id.userAgent, platform: id.platform, ...(id.acceptLanguage ? { acceptLanguage: id.acceptLanguage } : {}), ...(id.metadata ? { userAgentMetadata: id.metadata } : {}) },
+            5000,
+            sessionId,
+          );
+          if (id.screen) {
+            // width/height 0 = keep the real window; only the screen and pixel ratio are reported differently
+            await cdp.send(
+              "Emulation.setDeviceMetricsOverride",
+              { width: 0, height: 0, deviceScaleFactor: id.screen.dpr, mobile: false, screenWidth: id.screen.width, screenHeight: id.screen.height },
+              5000,
+              sessionId,
+            );
+          }
+          if (id.cores) await cdp.send("Emulation.setHardwareConcurrencyOverride", { hardwareConcurrency: id.cores }, 5000, sessionId).catch(() => undefined);
+          if (id.touch) await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 }, 5000, sessionId).catch(() => undefined);
+        }
+      } else if (id && (type === "worker" || type === "shared_worker" || type === "service_worker")) {
+        // workers have their own navigator
+        await cdp
+          .send("Network.setUserAgentOverride", { userAgent: id.userAgent, platform: id.platform, ...(id.metadata ? { userAgentMetadata: id.metadata } : {}) }, 5000, sessionId)
+          .catch(() => undefined);
       }
     } catch {
       /* target closed meanwhile */

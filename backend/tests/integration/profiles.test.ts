@@ -60,6 +60,19 @@ describe.skipIf(!hasTestDb)("profiles: secrets, locks, saved proxies, audit", ()
     expect(bad.body.error.code).toBe("INVALID_TIMEZONE");
   });
 
+  it("saves screen, CPU, Do Not Track, media and fonts; refuses bad values", async () => {
+    const ok = await as(s).post("/api/profiles", {
+      ...baseProfile,
+      name: "Hardware",
+      fingerprint: { screenResolution: "custom", customResolutionValue: "1600x900@1.25", cpuMode: "custom", cpuCore: "6", doNotTrack: "on", mediaDeviceEnabled: false, fonts: "standard" },
+    });
+    expect(ok.status).toBe(201);
+    const fp = await prisma.fingerprint.findUniqueOrThrow({ where: { profileId: ok.body.profile.id } });
+    expect(fp).toMatchObject({ screenResolution: "custom", customResolutionValue: "1600x900@1.25", cpuMode: "custom", cpuCore: "6", doNotTrack: "on", mediaDeviceEnabled: false, fonts: "standard" });
+    expect((await as(s).post("/api/profiles", { ...baseProfile, fingerprint: { screenResolution: "custom", customResolutionValue: "big" } })).body.error.code).toBe("INVALID_RESOLUTION");
+    expect((await as(s).post("/api/profiles", { ...baseProfile, fingerprint: { cpuMode: "custom", cpuCore: "7" } })).body.error.code).toBe("INVALID_CPU");
+  });
+
   it("refuses junk cookies instead of silently dropping them", async () => {
     const res = await as(s).patch(`/api/profiles/${P}`, { ...baseProfile, name: "shop", cookie: "not cookies" });
     expect(res.status).toBe(400);

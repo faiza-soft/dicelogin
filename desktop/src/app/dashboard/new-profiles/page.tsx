@@ -20,6 +20,7 @@ import NetworkSection from "@/features/dashboard/components/newProfile/NetworkSe
 import AccountsSection from "@/features/dashboard/components/newProfile/AccountsSection";
 import PrivacySection from "@/features/dashboard/components/newProfile/PrivacySection";
 import TemplateBar from "@/features/profiles/TemplateBar";
+import DeviceSection from "@/features/dashboard/components/newProfile/DeviceSection";
 
 const SECTION_BODY: Record<string, React.ReactNode> = {
   identity: <IdentitySection />,
@@ -27,6 +28,7 @@ const SECTION_BODY: Record<string, React.ReactNode> = {
   network: <NetworkSection />,
   accounts: <AccountsSection />,
   privacy: <PrivacySection />,
+  device: <DeviceSection />,
 };
 
 /**

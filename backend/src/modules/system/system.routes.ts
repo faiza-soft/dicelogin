@@ -321,3 +321,49 @@ adminSystemRouter.put(
     res.json({ success: true });
   }),
 );
+
+// ─── Fingerprint checker (website /check) — where this visitor's IP is ───
+
+const ipCache = new Map<string, { at: number; data: Record<string, unknown> }>();
+
+systemPublicRouter.get(
+  "/ip",
+  asyncHandler(async (req, res) => {
+    const ip = (req.ip ?? "").replace(/^::ffff:/, "");
+    res.set("Cache-Control", "no-store");
+    const hit = ipCache.get(ip);
+    if (hit && Date.now() - hit.at < 10 * 60 * 1000) {
+      res.json({ success: true, ip, ...hit.data });
+      return;
+    }
+    let data: Record<string, unknown> = {};
+    const local = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|fc|fd)/.test(ip);
+    if (ip && !local) {
+      try {
+        const r = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, { signal: AbortSignal.timeout(5000) });
+        const j = (await r.json()) as {
+          success?: boolean;
+          country?: string;
+          country_code?: string;
+          city?: string;
+          timezone?: { id?: string };
+          connection?: { isp?: string; org?: string };
+        };
+        if (j.success !== false) {
+          data = {
+            country: j.country ?? null,
+            countryCode: j.country_code ?? null,
+            city: j.city ?? null,
+            timezone: j.timezone?.id ?? null,
+            isp: j.connection?.isp ?? j.connection?.org ?? null,
+          };
+        }
+      } catch {
+        /* lookup unavailable — the page still shows the IP */
+      }
+    }
+    if (ipCache.size > 5000) ipCache.clear();
+    ipCache.set(ip, { at: Date.now(), data });
+    res.json({ success: true, ip, local, ...data });
+  }),
+);

@@ -46,6 +46,10 @@ export type CreateProfileDto = {
     displayLanguage?: string;
     customLanguage?: string;
     screenResolution?: string;
+    customResolutionValue?: string;
+    cpuMode?: string;
+    cpuCore?: string;
+    mediaDeviceEnabled?: boolean;
     predefinedScreenResolution?: string;
     fonts?: string;
     canvas?: { enabled: boolean; noiseId: string | null };

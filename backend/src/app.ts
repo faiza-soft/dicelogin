@@ -24,6 +24,9 @@ import morgan from "morgan";
 import helmet from "helmet";
 const app:Express= express();
 
+// Behind a reverse proxy (nginx, Cloudflare): TRUST_PROXY=1 so req.ip is the visitor, not the proxy
+if (process.env.TRUST_PROXY) app.set("trust proxy", /^\d+$/.test(process.env.TRUST_PROXY) ? Number(process.env.TRUST_PROXY) : process.env.TRUST_PROXY);
+
 // CLIENT_URL — comma-separated (dev: localhost:8000, desktop app: localhost:17800)
 const allowedOrigins = (process.env.CLIENT_URL ?? "")
   .split(",")

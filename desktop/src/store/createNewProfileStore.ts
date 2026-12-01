@@ -48,6 +48,14 @@ type FormState = {
   clearOnClose: ClearMode;
   /** keep sign-ins and site data in the cloud */
   cloudSync: boolean;
+  screenMode: "real" | "custom";
+  screenSize: string; // "1920x1080"
+  screenDpr: string; // "1", "1.25" …
+  cpuMode: "real" | "custom";
+  cpuCores: string;
+  dnt: "default" | "on" | "off";
+  mediaAllowed: boolean;
+  fonts: "real" | "standard";
 };
 
 export type ClearMode = "none" | "cookies" | "cache" | "all";
@@ -87,6 +95,13 @@ export type ApiProfile = {
     timezone?: string;
     timezoneCustom?: string | null;
     location?: string;
+    screenResolution?: string;
+    customResolutionValue?: string;
+    cpuMode?: string;
+    cpuCore?: string;
+    doNotTrack?: string;
+    mediaDeviceEnabled?: boolean;
+    fonts?: string;
   } | null;
   clearOnClose?: string;
   cloudSync?: boolean;
@@ -242,6 +257,14 @@ const initialState: FormState = {
   locationMode: "proxy",
   clearOnClose: "none",
   cloudSync: true,
+  screenMode: "real",
+  screenSize: "1920x1080",
+  screenDpr: "1",
+  cpuMode: "real",
+  cpuCores: "8",
+  dnt: "default",
+  mediaAllowed: true,
+  fonts: "real",
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -293,6 +316,15 @@ export const useProfileStore = create<Store>((set, get) => ({
       locationMode: fp?.location === "block" || fp?.location === "system" ? fp.location : "proxy",
       clearOnClose: CLEAR_VALUES.includes(p.clearOnClose as ClearMode) ? (p.clearOnClose as ClearMode) : "none",
       cloudSync: p.cloudSync !== false,
+      // old profiles store "Predefined" / "Custom" (never applied) — they mean the real values
+      screenMode: fp?.screenResolution === "custom" ? "custom" : "real",
+      screenSize: (fp?.customResolutionValue ?? "1920x1080").split("@")[0],
+      screenDpr: (fp?.customResolutionValue ?? "").split("@")[1] ?? "1",
+      cpuMode: fp?.cpuMode === "custom" ? "custom" : "real",
+      cpuCores: /^\d+$/.test(fp?.cpuCore ?? "") ? fp!.cpuCore! : "8",
+      dnt: fp?.doNotTrack === "on" || fp?.doNotTrack === "off" ? fp.doNotTrack : "default",
+      mediaAllowed: fp?.mediaDeviceEnabled !== false,
+      fonts: fp?.fonts === "standard" ? "standard" : "real",
     });
   },
 
@@ -413,6 +445,13 @@ export const buildPayload = (s: FormState) => {
         timezone: s.timezoneMode,
         timezoneCustom: s.timezoneMode === "custom" ? s.timezone : null,
         location: s.locationMode,
+        screenResolution: s.screenMode,
+        ...(s.screenMode === "custom" ? { customResolutionValue: s.screenDpr === "1" ? s.screenSize : `${s.screenSize}@${s.screenDpr}` } : {}),
+        cpuMode: s.cpuMode,
+        ...(s.cpuMode === "custom" ? { cpuCore: s.cpuCores } : {}),
+        doNotTrack: s.dnt,
+        mediaDeviceEnabled: s.mediaAllowed,
+        fonts: s.fonts,
       },
       clearOnClose: s.clearOnClose,
       cloudSync: s.cloudSync,

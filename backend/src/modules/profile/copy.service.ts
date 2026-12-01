@@ -62,6 +62,13 @@ export const profileToDto = (p: FullProfile, opts: { withCookies?: boolean; with
           timezone: fp.timezone,
           timezoneCustom: fp.timezoneCustom ?? undefined,
           location: fp.location,
+          screenResolution: fp.screenResolution,
+          customResolutionValue: fp.customResolutionValue,
+          cpuMode: fp.cpuMode,
+          cpuCore: fp.cpuCore,
+          doNotTrack: fp.doNotTrack,
+          mediaDeviceEnabled: fp.mediaDeviceEnabled,
+          fonts: fp.fonts,
         }
       : null,
   };

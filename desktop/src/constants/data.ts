@@ -83,5 +83,6 @@ export const newProfileMenuItems = [
   { id: "network", label: "Network", description: "Connect directly or through a proxy. If the proxy is down, the profile won't open." },
   { id: "accounts", label: "Accounts & pages", description: "Sites, pages and cookies for when the profile starts." },
   { id: "privacy", label: "Privacy", description: "Protect your IP address and choose the browser language." },
+  { id: "device", label: "Device", description: "The screen, processor and other details sites can read. “Real” keeps this computer’s values." },
 ];
 

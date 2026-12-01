@@ -134,6 +134,29 @@ const fingerprintData = (dto: CreateProfileDto) => {
     timezone,
     timezoneCustom: timezone === "custom" ? (fp.timezoneCustom as string) : null,
     location: pick(fp.location, ["proxy", "block", "system"] as const, "proxy"),
+    ...hardwareData(fp),
+  };
+};
+
+const RES_RE = /^(\d{3,5})x(\d{3,5})(@\d(\.\d{1,2})?)?$/;
+const CORES = ["1", "2", "4", "6", "8", "10", "12", "16", "20", "24", "32"];
+
+/** Screen, CPU, Do Not Track, camera / microphone, fonts (desktop app applies them) */
+const hardwareData = (fp: NonNullable<CreateProfileDto["fingerprint"]>) => {
+  const screen = pick(fp.screenResolution, ["real", "custom"] as const, "real");
+  if (screen === "custom" && !RES_RE.test(fp.customResolutionValue ?? "")) {
+    throw new AppError("Enter the screen size like 1920x1080.", 400, "INVALID_RESOLUTION");
+  }
+  const cpu = pick(fp.cpuMode, ["real", "custom"] as const, "real");
+  if (cpu === "custom" && !CORES.includes(String(fp.cpuCore))) throw new AppError("Choose a number of CPU cores.", 400, "INVALID_CPU");
+  return {
+    screenResolution: screen,
+    ...(screen === "custom" ? { customResolutionValue: fp.customResolutionValue! } : {}),
+    cpuMode: cpu,
+    ...(cpu === "custom" ? { cpuCore: String(fp.cpuCore) } : {}),
+    doNotTrack: pick(fp.doNotTrack, ["default", "on", "off"] as const, "default"),
+    mediaDeviceEnabled: fp.mediaDeviceEnabled !== false,
+    fonts: pick(fp.fonts, ["real", "standard"] as const, "real"),
   };
 };
 

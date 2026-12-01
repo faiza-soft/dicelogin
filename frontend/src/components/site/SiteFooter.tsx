@@ -23,6 +23,7 @@ const columns = [
     links: [
       { href: "/docs", label: "Documentation" },
       { href: "/docs/local-api", label: "Local API" },
+      { href: "/check", label: "Fingerprint check" },
       { href: "/blog", label: "Blog" },
       { href: "/contact", label: "Contact" },
     ],

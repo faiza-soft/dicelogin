@@ -82,7 +82,18 @@ const profile = (id: string, engine: "chromium" | "firefox", ua: string, proxyPo
   proxy: { type: "http", host: "127.0.0.1", port: proxyPort, username: PROXY_USER, password: PROXY_PASS },
   platforms: [],
   tabs: [{ url: `http://${SITE}/check`, order: 1 }],
-  fingerprint: { webrtc: "protect", language: "custom", customLanguage: "de-DE", timezone: "proxy", location: "proxy" },
+  fingerprint: {
+    webrtc: "protect",
+    language: "custom",
+    customLanguage: "de-DE",
+    timezone: "proxy",
+    location: "proxy",
+    screenResolution: "custom",
+    customResolutionValue: "1600x900@1.25",
+    cpuMode: "custom",
+    cpuCore: "6",
+    doNotTrack: "on",
+  },
   cookie: JSON.stringify([
     { name: "imported", value: "from-dicelogin", domain: SITE, hostOnly: true, path: "/", secure: false, httpOnly: false, expires: 1893456000 },
   ]),
@@ -138,7 +149,7 @@ const cdpEval = (ws: string, expression: string, opts: { urlPart?: string; openU
         }
         if (!targetId) throw new Error("page not found");
         const { sessionId } = (await call("Target.attachToTarget", { targetId, flatten: true })) as { sessionId: string };
-        const r = (await call("Runtime.evaluate", { expression, returnByValue: true }, sessionId)) as { result?: { value?: unknown } };
+        const r = (await call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId)) as { result?: { value?: unknown } };
         resolve(r.result?.value);
       } catch (err) {
         reject(err);
@@ -169,7 +180,10 @@ app.whenReady().then(async () => {
     const hit = seen.find((s) => s.ua);
     check("the page went through the proxy", reached, seen);
     check("proxy username / password (with ':' and '@') passed correctly", hit?.auth === `${PROXY_USER}:${PROXY_PASS}`, hit?.auth);
-    check("user-agent is the profile's", hit?.ua === ua, hit?.ua);
+    // the version in the user-agent follows the installed browser
+    const { alignChromeUa, alignFirefoxUa, chromeVersionOf, firefoxVersionOf } = await import("../electron/fingerprint");
+    const expectedUa = engine === "firefox" ? alignFirefoxUa(ua, firefoxVersionOf(findFirefox()!)) : alignChromeUa(ua, chromeVersionOf(findChrome()!));
+    check("user-agent is the profile's (version = installed browser)", hit?.ua === expectedUa, hit?.ua);
     check("language is de-DE", !!hit?.lang?.startsWith("de-DE"), hit?.lang);
     check("imported cookie is sent", !!hit?.cookie?.includes("imported=from-dicelogin"), hit?.cookie);
     console.log(`    (first request after ${Math.round((Date.now() - t0) / 100) / 10}s)`);
@@ -186,6 +200,19 @@ app.whenReady().then(async () => {
         check("a tab opened later gets it too", tz2 === "Asia/Tokyo -540", tz2);
         const loc = await cdpEval(a.wsEndpoint, "Intl.DateTimeFormat().resolvedOptions().locale", { urlPart: SITE });
         check("Intl locale follows the profile language (de-DE)", loc === "de-DE", loc);
+        const ident = (await cdpEval(
+          a.wsEndpoint,
+          "navigator.userAgentData.getHighEntropyValues(['platformVersion','fullVersionList']).then(h => JSON.stringify({ platform: navigator.platform, ch: navigator.userAgentData.platform, chv: h.platformVersion, brands: navigator.userAgentData.brands.map(b => b.brand), w: screen.width, h: screen.height, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, dnt: navigator.doNotTrack, ua: navigator.userAgent }))",
+          // Client Hints exist only on secure pages — the file:// start page is one
+          { urlPart: "start_page.html" },
+        )) as string;
+        const id = JSON.parse(ident) as Record<string, unknown>;
+        check("navigator.platform and Client Hints say Windows 11", id.platform === "Win32" && id.ch === "Windows" && id.chv === "19.0.0", id);
+        check("Client Hints keep the browser's real brands", Array.isArray(id.brands) && (id.brands as string[]).includes("Google Chrome"), id.brands);
+        check("screen 1600x900 at 1.25x", id.w === 1600 && id.h === 900 && id.dpr === 1.25, { w: id.w, h: id.h, dpr: id.dpr });
+        check("6 CPU cores", id.cores === 6, id.cores);
+        check("Do Not Track on", id.dnt === "1", id.dnt);
+        check("page user-agent matches the header", id.ua === expectedUa, id.ua);
         // data for the cloud-sync check below
         await cdpEval(a.wsEndpoint, "localStorage.setItem('dl', 'sync-ok'); document.cookie = 'synced=yes; max-age=86400; path=/'; 'ok'", {
           urlPart: SITE,

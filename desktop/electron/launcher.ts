@@ -15,6 +15,19 @@ import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
 import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, resolveEnvironment } from "./geo";
 import { clearProfileData, isClearMode } from "./profileClean";
+import {
+  alignChromeUa,
+  alignFirefoxUa,
+  chromeVersionOf,
+  firefoxIdentityPrefs,
+  firefoxVersionOf,
+  platformFor,
+  resolveHardware,
+  userAgentMetadata,
+  writeChromeDnt,
+  type Brand,
+  type HardwareSettings,
+} from "./fingerprint";
 
 type LaunchProfile = {
   id: string;
@@ -35,7 +48,7 @@ type LaunchProfile = {
     timezone?: string;
     timezoneCustom?: string | null;
     location?: string;
-  } | null;
+  } & HardwareSettings | null;
   /** Imported cookie (normalize করা JSON) */
   cookie?: string | null;
   /** none | cookies | cache | all — cleared after the browser closes */
@@ -76,6 +89,44 @@ export const withProfileBusy = async <T>(id: string, fn: () => Promise<T>): Prom
     return await fn();
   } finally {
     busy.delete(id);
+  }
+};
+
+/** "Chrome/146.0.7680.153" from the running browser */
+const chromeFullVersion = async (cdp: CdpPipe) => {
+  try {
+    const v = await cdp.send<{ product: string }>("Browser.getVersion", {}, 5000);
+    return /\/([\d.]+)/.exec(v.product)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/** The browser's own Client Hint brands (Chrome adds a "GREASE" brand that changes by version) */
+const realHints = async (cdp: CdpPipe): Promise<{ brands?: Brand[]; fullVersionList?: Brand[] } | undefined> => {
+  try {
+    const { targetInfos } = await cdp.send<{ targetInfos: { targetId: string; type: string }[] }>("Target.getTargets", {}, 5000);
+    const page = targetInfos.find((t) => t.type === "page");
+    if (!page) return undefined;
+    const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId: page.targetId, flatten: true }, 5000);
+    try {
+      const r = await cdp.send<{ result?: { value?: string } }>(
+        "Runtime.evaluate",
+        {
+          expression:
+            "navigator.userAgentData ? navigator.userAgentData.getHighEntropyValues(['fullVersionList']).then((v) => JSON.stringify({ brands: navigator.userAgentData.brands, fullVersionList: v.fullVersionList })) : ''",
+          awaitPromise: true,
+          returnByValue: true,
+        },
+        5000,
+        sessionId,
+      );
+      return r.result?.value ? (JSON.parse(r.result.value) as { brands: Brand[]; fullVersionList: Brand[] }) : undefined;
+    } finally {
+      await cdp.send("Target.detachFromTarget", { sessionId }, 5000).catch(() => undefined);
+    }
+  } catch {
+    return undefined;
   }
 };
 
@@ -214,7 +265,13 @@ const launchDiceFox = async (profile: LaunchProfile) => {
 
   let proc: ChildProcess;
   try {
-    proc = await launchFirefox(firefox, dir, profile, fxProxy, urls, firefoxEnvironmentPrefs(env));
+    // the user-agent follows the installed Firefox version, so it never claims another one
+    const fxProfile = { ...profile, userAgent: alignFirefoxUa(profile.userAgent, firefoxVersionOf(firefox)) };
+    const hw = resolveHardware(profile.fingerprint, profile.os);
+    proc = await launchFirefox(firefox, dir, fxProfile, fxProxy, urls, [
+      ...firefoxIdentityPrefs(profile.os, profile.osVersion, hw),
+      ...firefoxEnvironmentPrefs(env),
+    ]);
   } catch (err) {
     await closeProxy(proxyUrl);
     throw err;
@@ -249,6 +306,10 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
   if (!chrome) throw new Error("Google Chrome was not found. Install Chrome, or choose chrome.exe in Settings.");
 
   const profileDir = path.join(profilesRoot(), profile.id);
+  // the user-agent follows the installed Chrome version, so it never claims another one
+  const engineVersion = chromeVersionOf(chrome);
+  const userAgent = alignChromeUa(profile.userAgent, engineVersion);
+  const hw = resolveHardware(profile.fingerprint, profile.os);
   fs.mkdirSync(profileDir, { recursive: true });
 
   const args = [
@@ -257,7 +318,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     "--no-default-browser-check",
     // DevTools pipe — cookie বসানো ও ঠিকমতো বন্ধ করার জন্য; network port খোলে না
     "--remote-debugging-pipe",
-    `--user-agent=${profile.userAgent}`,
+    `--user-agent=${userAgent}`,
   ];
   // Extension center — store থেকে (cache) তৈরি; বসানো হয় pipe দিয়ে (Chrome 137+ --load-extension মানে না)
   const ext = await prepareExtensions("chromium", profile.extensions ?? []);
@@ -289,6 +350,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
   if (env.language) args.push(`--lang=${env.language}`, `--accept-lang=${acceptLanguages(env.language).join(",")}`);
 
   // Start page দিয়ে খোলে; account site ও start pages (শুধু http/https) cookie বসানোর পরে
+  writeChromeDnt(profileDir, hw.dnt);
   const startPage = path.join(profileDir, "start_page.html");
   fs.writeFileSync(startPage, getStartPageHtml(profile), "utf-8");
   args.push(`file:///${startPage.replace(/\\/g, "/")}`);
@@ -343,7 +405,25 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
   // Time zone / location / language in every tab — before any site opens
   try {
     if (!cdp) throw new Error("DevTools pipe unavailable.");
-    await applyEnvironmentToChrome(cdp, env);
+    if (hw.blockMedia) {
+      for (const name of ["videoCapture", "audioCapture"]) {
+        await cdp.send("Browser.setPermission", { permission: { name }, setting: "denied" }).catch(() => undefined);
+      }
+    }
+    const fullVersion = engineVersion ?? (await chromeFullVersion(cdp));
+    await applyEnvironmentToChrome(cdp, env, {
+      userAgent,
+      platform: platformFor(profile.os, profile.osVersion).nav,
+      acceptLanguage: env.language ? acceptLanguages(env.language).join(",") : undefined,
+      // iOS Chrome is WebKit and has no Client Hints
+      metadata:
+        profile.os === "ios" || !fullVersion
+          ? undefined
+          : userAgentMetadata(profile.os, profile.osVersion, fullVersion, await realHints(cdp)),
+      screen: hw.screen,
+      cores: hw.cores,
+      touch: hw.touch,
+    });
   } catch (err) {
     if (env.timezone || env.geolocation) {
       // fail closed: a profile with a proxy must not show the real time zone
