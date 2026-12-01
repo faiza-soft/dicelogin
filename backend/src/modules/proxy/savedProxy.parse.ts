@@ -4,7 +4,7 @@
 //   username:password@host:port
 //   socks5://username:password@host:port   (scheme দিলে সেটাই type)
 //   CSV: type,host,port,username,password[,name]   (header লাইন বাদ যায়)
-export const PROXY_TYPES = ["http", "https", "socks5"] as const;
+export const PROXY_TYPES = ["http", "https", "socks5", "socks4"] as const;
 export type SavedProxyType = (typeof PROXY_TYPES)[number];
 
 export type ParsedProxy = {
@@ -29,6 +29,7 @@ const normType = (v: string | undefined, fallback: SavedProxyType): SavedProxyTy
   if (!v) return fallback;
   const t = v.toLowerCase();
   if (t === "socks" || t === "socks5h") return "socks5";
+  if (t === "socks4a") return "socks4";
   return (PROXY_TYPES as readonly string[]).includes(t) ? (t as SavedProxyType) : null;
 };
 

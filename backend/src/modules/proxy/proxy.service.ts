@@ -18,9 +18,12 @@ export const checkProxyService = async (
       agent = new HttpsProxyAgent(`http://${auth}${host}:${port}`);
     }
 
-    const response = await nodeFetch("http://ip-api.com/json/", {
+    const started = Date.now();
+    const response = await nodeFetch("http://ip-api.com/json/?fields=status,message,query,countryCode,regionName,city,isp,org,timezone,mobile,hosting", {
       agent,
+      timeout: 15000,
     } as any);
+    const latencyMs = Date.now() - started;
 
     const data = await response.json() as any;
 
@@ -31,6 +34,10 @@ export const checkProxyService = async (
         country: data.countryCode?.toLowerCase(),
         region:  data.regionName?.toLowerCase(),
         city:    data.city?.toLowerCase(),
+        isp:     data.isp || data.org || undefined,
+        kind:    data.mobile ? "mobile" : data.hosting ? "datacenter" : "residential",
+        timezone: data.timezone || undefined,
+        latencyMs,
       };
     }
 

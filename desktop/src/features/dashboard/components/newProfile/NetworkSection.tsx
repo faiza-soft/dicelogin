@@ -8,6 +8,7 @@ import api from "@/lib/api";
 import { parseProxy, useProfileStore, type ProxyType } from "@/store/createNewProfileStore";
 import { FormRow, Segmented, TextInput } from "./fields";
 import SavedProxyPicker from "./SavedProxyPicker";
+import BackupProxiesPicker from "./BackupProxiesPicker";
 
 type TestResult = { ok: true; ip: string; place: string } | { ok: false; error: string };
 
@@ -110,6 +111,7 @@ export default function NetworkSection() {
                 { value: "http", label: "HTTP" },
                 { value: "https", label: "HTTPS" },
                 { value: "socks5", label: "SOCKS5" },
+                { value: "socks4", label: "SOCKS4" },
               ]}
             />
           </FormRow>
@@ -182,6 +184,12 @@ export default function NetworkSection() {
             </div>
           </FormRow>
         </>
+      )}
+
+      {s.proxyMode !== "none" && (
+        <FormRow label="Backup proxies" hint="Saved proxies tried in this order if the proxy above doesn’t answer when the profile opens.">
+          <BackupProxiesPicker />
+        </FormRow>
       )}
     </div>
   );

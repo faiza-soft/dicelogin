@@ -2,7 +2,7 @@ import api from "@/lib/api";
 
 // Proxies page — /api/proxies
 
-export type ProxyProtocol = "http" | "https" | "socks5";
+export type ProxyProtocol = "http" | "https" | "socks5" | "socks4";
 
 export type SavedProxy = {
   id: string;
@@ -20,6 +20,11 @@ export type SavedProxy = {
   checkCountry: string | null;
   checkCity: string | null;
   checkError: string | null;
+  checkIsp?: string | null;
+  /** "residential" | "mobile" | "datacenter" */
+  checkKind?: string | null;
+  checkLatencyMs?: number | null;
+  checkTimezone?: string | null;
   createdAt: string;
   profileCount?: number;
 };

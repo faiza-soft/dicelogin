@@ -3,6 +3,7 @@ import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 import api from "@/lib/api";
 import { syncAfterClose, syncBeforeOpen } from "@/lib/cloudSync";
+import { showIpChanged } from "@/lib/ipChangedToast";
 
 export type RunState = "idle" | "starting" | "running" | "stopping";
 
@@ -24,6 +25,8 @@ export class LaunchError extends Error {
 
 type RunStore = {
   run: Record<string, RunState>;
+  /** bytes through each open profile's proxy (desktop app) */
+  traffic: Record<string, number>;
   conflict: RunConflict | null;
   open: (id: string, opts?: { force?: boolean }) => Promise<void>;
   /** Local API: toast / dialog ছাড়া; automation ঠিকানা ফেরত দেয়, ব্যর্থ হলে LaunchError */
@@ -36,6 +39,12 @@ const message = (err: unknown, fallback: string) =>
   (err as AxiosError<{ message?: string }>).response?.data?.message || fallback;
 
 const HEARTBEAT_MS = 30_000;
+const TRAFFIC_MS = 5_000;
+const EXIT_IP_MS = 120_000;
+
+// open profiles: name (for messages) and the IP their proxy exited from when they opened
+const openNames = new Map<string, string>();
+const firstExitIp = new Map<string, string>();
 
 // এই PC-র id ও নাম — Electron থেকে একবার
 let deviceInfo: Promise<{ deviceId: string; deviceName: string } | null> | null = null;
@@ -71,7 +80,10 @@ export const useRunStore = create<RunStore>((set, get) => {
     api_.onStatus(({ id, state }) => {
       setState(id, state === "running" ? "running" : "idle");
       // save the profile back to the cloud first, then free it for other computers
-      if (state === "stopped") void syncAfterClose(id).finally(() => void unlock(id));
+      if (state === "stopped") {
+        firstExitIp.delete(id);
+        void syncAfterClose(id).finally(() => void unlock(id));
+      }
     });
 
     // Heartbeat — খোলা profile-গুলো এই PC-তে আছে জানানো; অন্য PC কেড়ে নিলে জানানো
@@ -96,10 +108,41 @@ export const useRunStore = create<RunStore>((set, get) => {
         /* network — পরের বার আবার */
       }
     }, HEARTBEAT_MS);
+
+    const proxyApi = window.dicelogin?.proxy;
+    if (proxyApi) {
+      // data used through each open profile's proxy
+      setInterval(async () => {
+        if (!Object.values(get().run).includes("running")) {
+          if (Object.keys(get().traffic).length) set({ traffic: {} });
+          return;
+        }
+        const r = await proxyApi.traffic().catch(() => null);
+        if (r?.ok) set({ traffic: r.data });
+      }, TRAFFIC_MS);
+
+      // a rotating / dropped proxy that comes back on another IP — warn while the profile is open
+      setInterval(async () => {
+        const ids = Object.entries(get().run)
+          .filter(([, st]) => st === "running")
+          .map(([id]) => id);
+        for (const id of ids) {
+          const r = await proxyApi.exitIp(id).catch(() => null);
+          if (!r?.ok || !r.data?.ip) continue;
+          const before = firstExitIp.get(id);
+          if (!before) firstExitIp.set(id, r.data.ip);
+          else if (before !== r.data.ip) {
+            firstExitIp.set(id, r.data.ip);
+            showIpChanged({ name: openNames.get(id) ?? "A profile", from: before, to: r.data.ip, onClose: () => void get().stop(id) });
+          }
+        }
+      }, EXIT_IP_MS);
+    }
   }
 
   return {
     run: {},
+    traffic: {},
     conflict: null,
     clearConflict: () => set({ conflict: null }),
 
@@ -132,6 +175,7 @@ export const useRunStore = create<RunStore>((set, get) => {
         let automation: { wsEndpoint: string; debugPort: number } | null = null;
         try {
           const { data } = await api.get(`/profiles/${id}`);
+          openNames.set(id, data.profile?.name ?? "");
           await syncBeforeOpen(data.profile);
           const result = await local.open(data.profile, { automation: true });
           if (!result.ok) throw new LaunchError(422, "LAUNCH_FAILED", result.error);
@@ -180,6 +224,7 @@ export const useRunStore = create<RunStore>((set, get) => {
           // ২) secret সহ profile backend থেকে, launch এই PC-তে
           try {
             const { data } = await api.get(`/profiles/${id}`);
+            openNames.set(id, data.profile?.name ?? "");
             await syncBeforeOpen(data.profile);
             const result = await local.open(data.profile);
             if (!result.ok) throw new Error(result.error);

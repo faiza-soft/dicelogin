@@ -38,7 +38,7 @@
 | **P1** ✅ | Everyday profile work | Clone, templates, bulk create, full bulk edit, cookie export/editor, auto-clear | 10–13 d |
 | **P2** ✅ | Cloud sync and backup | Encrypted session sync, snapshots, restore, versioning, transfer | 15–20 d |
 | **P3** ✅ | Fingerprint consistency (CDP) | Engine manager, UA-CH, platform, screen/DPR, CPU, touch, DNT, fonts list, checker page | 14–18 d |
-| **P4** | Proxy and network | SOCKS4, Change IP, latency/city/ISP, IP-change alerts, failover, DNS/IPv6, bandwidth | 8–10 d |
+| **P4** ✅ | Proxy and network | SOCKS4, Change IP, latency/city/ISP, IP-change alerts, failover, DNS/IPv6, bandwidth | 8–10 d |
 | **P5** | Automation platform | Cloud API keys + REST v1, Local API CRUD, headless, DiceFox BiDi, logs, webhooks, remote launch | 16–20 d |
 | **P6** | Automation workloads | Task queue, bulk runs, scheduling (open/close + tasks), simple RPA builder | 15–25 d |
 | **P7** | Security and monitoring | Profile PIN, login history, security alerts, CPU/RAM per profile, launch error reports, usage stats | 8–10 d |
@@ -323,7 +323,9 @@ All values below are set through the DevTools pipe on every target, the same way
 
 ---
 
-## P4 — Proxy and network (8–10 d)
+## P4 — Proxy and network (8–10 d) — ✅ done 2026-12-01
+
+Done: SOCKS4/4a (tunnel, checker, import, forms), Change IP button (called from the desktop main process, then re-check), rich check (latency, ISP, residential/mobile/datacenter, time zone), IP-change alert every 2 min with "Close profile", failover to up to 5 backup proxies (never no proxy), per-profile local proxy for every proxied profile with `--host-resolver-rules` against local DNS and Firefox `network.trr.mode=5`, data used per open profile. Not done: "Change IP on each open", monthly data totals, auto-close on country change, DNS test in the checker, provider presets (4.9).
 
 | # | Feature | Plan | Effort |
 |---|---|---|---|
@@ -575,14 +577,14 @@ Every item from the comparison list, where it lands:
 | | Do Not Track | ❌ | P3.7 |
 | | Consistency management | 🟡 | P3.11 |
 | Proxy | HTTP/HTTPS/SOCKS5, auth, assignment, pool, bulk import, testing, mapping, geo detection, WebRTC | ✅ | — |
-| | SOCKS4 | ❌ | P4.1 |
-| | Rotation / change IP | ❌ | P4.2 |
-| | Health check detail | 🟡 | P4.3 |
-| | IP change detection | ❌ | P4.4 |
-| | Failover | ❌ | P4.5 |
-| | DNS leak | 🟡 | P4.6 |
-| | IPv6 | ❌ | P4.7 |
-| | Connection / bandwidth monitoring | ❌ | P4.8 |
+| | SOCKS4 | ✅ | P4.1 |
+| | Rotation / change IP | ✅ | P4.2 |
+| | Health check detail | ✅ | P4.3 |
+| | IP change detection | ✅ | P4.4 |
+| | Failover | ✅ | P4.5 |
+| | DNS leak | ✅ | P4.6 |
+| | IPv6 | ✅ | P4.7 |
+| | Connection / bandwidth monitoring | ✅ | P4.8 |
 | Storage | Cookie import, storage isolation, persistent sessions | ✅ | — |
 | | Cookie export | ❌ | P1.5 |
 | | Cookie editing | ❌ | P1.6 |

@@ -6,6 +6,7 @@ import { assertGroupAllowed, assertProfilesVisible, canSeeGroup } from "../../mi
 import { audit, auditProfiles, profileName } from "../audit/audit.service.js";
 import { extensionsForProfile } from "../extension/extension.service.js";
 import { recordRevision } from "./history.service.js";
+import { backupConnections } from "../proxy/savedProxy.service.js";
 import {
   createProfile,
   getProfiles,
@@ -52,7 +53,9 @@ export const getProfileController = async (req: Request, res: Response, next: Ne
     const extensions = profile
       ? await extensionsForProfile(req.ws!.ownerId, profile.browserType === "firefox" ? "firefox" : "chromium", profile.groupId)
       : [];
-    res.json({ success: true, profile: profile && { ...profile, extensions } });
+    // backup proxies (failover) with their passwords — only for opening the profile
+    const backupProxies = profile ? await backupConnections(req.ws!.ownerId, profile.backupProxyIds ?? []) : [];
+    res.json({ success: true, profile: profile && { ...profile, extensions, backupProxies } });
   } catch (err) {
     next(err);
   }

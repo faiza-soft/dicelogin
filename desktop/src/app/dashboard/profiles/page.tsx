@@ -118,6 +118,7 @@ function ProfilesPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const run = useRunStore((s) => s.run);
+  const traffic = useRunStore((s) => s.traffic);
   const openProfile = useRunStore((s) => s.open);
   const stopProfile = useRunStore((s) => s.stop);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -590,6 +591,11 @@ function ProfilesPage() {
                           {state === "running" && (
                             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
                               <span className="size-1.5 rounded-full bg-success" /> Running
+                              {traffic[p.id] != null && (
+                                <span className="font-normal text-muted-foreground tabular-nums" title="Data used through the proxy since the profile opened">
+                                  · {formatBytes(traffic[p.id])}
+                                </span>
+                              )}
                             </span>
                           )}
                           {state === "idle" && p.lock && p.lock.deviceId !== myDeviceId && (
@@ -766,6 +772,9 @@ function RowMenu({
     </DropdownMenu>
   );
 }
+
+const formatBytes = (n: number) =>
+  n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(0)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`;
 
 function RunButton({ state, onOpen, onStop }: { state: RunState; onOpen: () => void; onStop: () => void }) {
   if (state === "starting" || state === "stopping") {

@@ -143,7 +143,7 @@ export const parseGeo = (providerIndex: number, json: Record<string, unknown>) =
 };
 
 /** Where the proxy's exit IP is. Cached 10 minutes per proxy. Throws if no service answers. */
-export const lookupGeo = async (proxy: GeoProxy): Promise<Geo> => {
+export const lookupGeo = async (proxy: GeoProxy, opts: { fresh?: boolean } = {}): Promise<Geo> => {
   // automated tests: fixed answer without the internet
   const fixed = process.env.DICELOGIN_TEST_GEO;
   if (fixed) return JSON.parse(fixed) as Geo;
@@ -151,7 +151,7 @@ export const lookupGeo = async (proxy: GeoProxy): Promise<Geo> => {
   // the password is part of the key (hashed), so a changed password is checked again
   const key = crypto.createHash("sha256").update(JSON.stringify([proxy.type, proxy.host, proxy.port, proxy.username, proxy.password])).digest("hex");
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.geo;
+  if (hit && !opts.fresh && Date.now() - hit.at < CACHE_MS) return hit.geo;
 
   let lastError = "no answer";
   for (let i = 0; i < PROVIDERS.length; i++) {

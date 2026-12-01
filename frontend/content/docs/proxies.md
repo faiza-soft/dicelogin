@@ -5,7 +5,7 @@ section: Basics
 order: 3
 ---
 
-DiceLogin works with the proxies you already have. It supports **HTTP**, **HTTPS** and **SOCKS5**, with or without a username and password.
+DiceLogin works with the proxies you already have. It supports **HTTP**, **HTTPS**, **SOCKS5** and **SOCKS4**, with or without a username and password (SOCKS4 has no passwords — only a user id).
 
 ## Set a proxy on one profile
 
@@ -16,7 +16,8 @@ In the profile's settings, open **Proxy**, choose the type, and enter host, port
 The **Proxies** page keeps a list you can reuse:
 
 - **Add** one proxy, or **Import** many at once by pasting a list.
-- **Check** proxies to see which ones work.
+- **Check** proxies to see which ones work. A check shows the exit IP, city and country, how fast the proxy answered, the provider (ISP) and whether the address looks residential, mobile or datacenter.
+- **Change IP**: if your provider gives you a rotation link, add it to the proxy as *IP refresh link*. The rotate button calls it from your computer and checks the proxy again so you see the new address.
 - **Assign** a saved proxy to many profiles in one step.
 
 Pasted lists can use these formats, one proxy per line:
@@ -26,7 +27,17 @@ host:port
 host:port:username:password
 username:password@host:port
 socks5://username:password@host:port
+socks4://host:port
 ```
+
+## Backup proxies
+
+In a profile's **Network** settings you can add up to five saved proxies as **backups**. When the profile opens, DiceLogin checks its proxy first; if it doesn't answer, the first backup that does is used, and you are told which one. If none answers, the profile does not open — it never falls back to your own connection.
+
+## While a profile is open
+
+- **Data used** — the Profiles list shows how much data each open profile has sent and received through its proxy. Useful for metered residential proxies.
+- **IP changes** — every two minutes DiceLogin asks where the proxy exits. If the address changed (a rotating proxy, or the provider reconnected), you get a warning with a button to close the profile.
 
 ## Good to know
 
@@ -34,3 +45,5 @@ socks5://username:password@host:port
 - A profile without a proxy uses your normal internet connection.
 - With *Match the proxy*, the time zone, location and language come from where the proxy is. DiceLogin asks a location service through the proxy when the profile opens; if it can't, you see a warning and the computer's values are used that time.
 - Keep **WebRTC** on *Protect* so WebRTC can't show your real IP next to the proxy.
+- **DNS**: with a proxy, site names are looked up by the proxy, not by your computer. DiceLogin also blocks local look-ups in the browser, so a mistake can't leak which sites you visit.
+- **IPv6**: all page traffic goes through the proxy, so your own IPv6 address isn't used. If your proxy has only IPv4, sites see only IPv4.

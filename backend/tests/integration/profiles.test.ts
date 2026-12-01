@@ -119,6 +119,37 @@ describe.skipIf(!hasTestDb)("profiles: secrets, locks, saved proxies, audit", ()
     expect(res.body.errors).toHaveLength(1);
   });
 
+  it("imports SOCKS4 lines (socks4a:// is the same thing)", async () => {
+    const res = await as(s).post("/api/proxies/import", { text: "socks4://9.9.9.1:1080\nsocks4a://9.9.9.2:1080", type: "http" });
+    expect(res.body.imported).toBe(2);
+    const rows = await prisma.savedProxy.findMany({ where: { host: { in: ["9.9.9.1", "9.9.9.2"] } } });
+    expect(rows.map((r) => r.type)).toEqual(["socks4", "socks4"]);
+  });
+
+  it("backup proxies: only your own saved proxies are kept, and the edit form gets their passwords", async () => {
+    const mine = (await as(s).post("/api/proxies", { type: "socks5", host: "backup.test.dev", port: 1080, username: "b", password: "BACKUP-PW" })).body.proxy;
+    await createUser("mallory@test.dev");
+    const m = await login("mallory@test.dev");
+    const theirs = (await as(m).post("/api/proxies", { type: "http", host: "other.test.dev", port: 80 })).body.proxy;
+
+    const created = await as(s).post("/api/profiles", { ...baseProfile, name: "with backups", proxy: PROXY, backupProxyIds: [mine.id, theirs.id, "nope"] });
+    expect(created.status).toBe(201);
+    const id = created.body.profile.id;
+    const row = await prisma.profile.findUniqueOrThrow({ where: { id } });
+    expect(row.backupProxyIds).toEqual([mine.id]);
+
+    const one = (await as(s).get(`/api/profiles/${id}`)).body.profile;
+    expect(one.backupProxies).toHaveLength(1);
+    expect(one.backupProxies[0]).toMatchObject({ host: "backup.test.dev", type: "socks5", password: "BACKUP-PW" });
+    expect(JSON.stringify((await as(s).get("/api/profiles")).body)).not.toContain("BACKUP-PW");
+
+    // an edit without the field keeps them; [] clears them
+    await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "with backups", proxy: PROXY });
+    expect((await prisma.profile.findUniqueOrThrow({ where: { id } })).backupProxyIds).toEqual([mine.id]);
+    await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "with backups", proxy: PROXY, backupProxyIds: [] });
+    expect((await prisma.profile.findUniqueOrThrow({ where: { id } })).backupProxyIds).toEqual([]);
+  });
+
   it("writes an audit trail without any secret values", async () => {
     // audit writes are fire-and-forget — give them a moment
     await new Promise((r) => setTimeout(r, 300));

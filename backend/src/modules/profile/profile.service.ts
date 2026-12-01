@@ -5,7 +5,7 @@ import { deleteProfileSnapshots } from "../sync/sync.service.js";
 import AppError from "../../shared/errors/AppError.js";
 import { CreateProfileDto } from "./profile.types.js";
 import { decryptSecret, encryptSecret } from "../../shared/utils/secretBox.js";
-import { savedProxyForProfile } from "../proxy/savedProxy.service.js";
+import { ownedBackupIds, savedProxyForProfile } from "../proxy/savedProxy.service.js";
 import { findOwnedGroup } from "../group/group.service.js";
 import { parseCookies } from "./cookies.js";
 import { LOCK_TTL_MS, activeLock } from "./lock.service.js";
@@ -222,6 +222,7 @@ export const createProfile = async (userId: string, dto: CreateProfileDto) => {
     data: {
       userId,
       ...scalarData(dto),
+      backupProxyIds: (await ownedBackupIds(userId, dto.backupProxyIds)) ?? [],
       groupId,
       tags,
       cookie,
@@ -272,11 +273,18 @@ export const updateProfile = async (userId: string, profileId: string, dto: Crea
   const platforms = platformsData(dto);
   const tabs = tabsData(dto);
   const fingerprint = fingerprintData(dto);
+  const backups = await ownedBackupIds(userId, dto.backupProxyIds);
 
   const ops: Prisma.PrismaPromise<unknown>[] = [
     prisma.profile.update({
       where: { id: profileId },
-      data: { ...scalarData(dto), groupId, tags, ...(cookie === undefined ? {} : { cookie }) },
+      data: {
+        ...scalarData(dto),
+        groupId,
+        tags,
+        ...(cookie === undefined ? {} : { cookie }),
+        ...(backups === undefined ? {} : { backupProxyIds: backups }),
+      },
     }),
     prisma.proxy.deleteMany({ where: { profileId } }),
     prisma.platform.deleteMany({ where: { profileId } }),

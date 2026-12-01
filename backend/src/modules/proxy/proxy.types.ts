@@ -14,5 +14,10 @@ export interface CheckProxyResponse {
   country?: string;
   region?:  string;
   city?:    string;
+  isp?:     string;
+  /** residential | datacenter | mobile */
+  kind?:    string;
+  timezone?: string;
+  latencyMs?: number;
   error?:   string;
 }

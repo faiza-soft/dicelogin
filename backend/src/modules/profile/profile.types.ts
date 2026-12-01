@@ -9,6 +9,8 @@ export type CreateProfileDto = {
   clearOnClose?: string;
   /** keep browser data in the cloud (default on) */
   cloudSync?: boolean;
+  /** saved proxy ids tried in order if the main proxy doesn’t answer */
+  backupProxyIds?: string[];
 
   os: { type: string; version: string | number };
   browser: { type: string; version: number; versionMode: string };

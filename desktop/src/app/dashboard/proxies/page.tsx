@@ -12,6 +12,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCw,
   Search,
   Trash2,
   TriangleAlert,
@@ -51,6 +52,8 @@ const regionName = (code: string | null) => {
 
 const titleCase = (s: string | null) => (s ? s.replace(/\b\w/g, (c) => c.toUpperCase()) : "");
 
+const KIND_LABEL: Record<string, string> = { residential: "Residential", mobile: "Mobile", datacenter: "Datacenter" };
+
 function Status({ p, checking }: { p: SavedProxy; checking: boolean }) {
   if (checking) {
     return (
@@ -61,12 +64,21 @@ function Status({ p, checking }: { p: SavedProxy; checking: boolean }) {
   }
   if (p.checkStatus === "ok") {
     const place = [titleCase(p.checkCity), regionName(p.checkCountry)].filter(Boolean).join(", ");
+    const details = [
+      p.checkLatencyMs != null ? `${p.checkLatencyMs} ms` : "",
+      p.checkKind ? KIND_LABEL[p.checkKind] ?? p.checkKind : "",
+      p.checkIsp ?? "",
+      p.checkTimezone ?? "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
     return (
       <span className="flex items-start gap-1.5">
         <CircleCheck size={14} className="mt-0.5 shrink-0 text-success" />
         <span className="min-w-0">
           <span className="block font-mono text-xs text-foreground">{p.checkIp}</span>
           {place && <span className="block truncate text-xs text-muted-foreground">{place}</span>}
+          {details && <span className="block max-w-[260px] truncate text-[11px] text-subtle-foreground" title={details}>{details}</span>}
         </span>
       </span>
     );
@@ -93,6 +105,7 @@ export default function ProxiesPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [checking, setChecking] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState<Set<string>>(new Set());
   const [form, setForm] = useState<{ open: boolean; editId: string | null }>({ open: false, editId: null });
   const [importOpen, setImportOpen] = useState(false);
   const [assignFor, setAssignFor] = useState<SavedProxy | null>(null);
@@ -158,6 +171,26 @@ export default function ProxiesPage() {
       toast(failed ? `${ids.length - failed} working · ${failed} not working` : `All ${ids.length} working`, {
         icon: failed ? "⚠️" : "✅",
       });
+    }
+  };
+
+  /** Calls the provider's "change IP" link from this computer, then checks the proxy again */
+  const changeIp = async (p: SavedProxy) => {
+    const api = window.dicelogin?.proxy;
+    if (!api || !p.changeIpUrl) return;
+    setChanging((s) => new Set([...s, p.id]));
+    try {
+      const r = await api.changeIp(p.changeIpUrl);
+      if (!r.ok) {
+        toast.error(r.error || "The provider didn't change the IP.");
+        return;
+      }
+      toast.success("IP change requested — checking the new address…");
+      // most providers need a few seconds to switch
+      await new Promise((res) => setTimeout(res, 4000));
+      await check([p.id]);
+    } finally {
+      setChanging((s) => new Set([...s].filter((id) => id !== p.id)));
     }
   };
 
@@ -353,6 +386,17 @@ export default function ProxiesPage() {
                         >
                           <Wifi size={13} /> Check
                         </button>
+                        {p.changeIpUrl && (
+                          <button
+                            onClick={() => changeIp(p)}
+                            disabled={changing.has(p.id) || checking.has(p.id)}
+                            className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+                            title="Change IP (calls your provider's rotation link)"
+                            aria-label="Change IP"
+                          >
+                            <RotateCw size={14} className={changing.has(p.id) ? "animate-spin" : undefined} />
+                          </button>
+                        )}
                         <button
                           onClick={() => setForm({ open: true, editId: p.id })}
                           className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"

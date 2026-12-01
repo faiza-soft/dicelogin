@@ -5,7 +5,6 @@ import { isTrustedSender } from "./origins";
 import { execFileSync, spawn, type ChildProcess } from "child_process";
 import fs from "fs";
 import path from "path";
-import * as ProxyChain from "proxy-chain";
 import { getStartPageHtml } from "./startPage";
 import { findChrome, findFirefox, profilesRoot } from "./appSettings";
 import { CdpPipe } from "./cdpPipe";
@@ -16,6 +15,7 @@ import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEng
 import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, resolveEnvironment } from "./geo";
 import { clearProfileData, isClearMode } from "./profileClean";
 import { engineFor, listInstalled } from "./engines";
+import { chooseUpstream, startProfileProxy, type ProfileProxy } from "./profileProxy";
 import {
   alignChromeUa,
   alignFirefoxUa,
@@ -42,6 +42,8 @@ type LaunchProfile = {
   osVersion: string;
   userAgent: string;
   proxy: { type: string; host: string; port: number; username: string | null; password: string | null } | null;
+  /** saved proxies tried in order if the main one doesn’t answer */
+  backupProxies?: { name?: string; type: string; host: string; port: number; username: string | null; password: string | null }[];
   platforms: { platformKey: string }[];
   tabs: { url: string; order: number }[];
   fingerprint: {
@@ -66,7 +68,7 @@ export type Automation = { wsEndpoint: string; debugPort: number };
 
 type Running = {
   proc: ChildProcess;
-  proxyUrl?: string;
+  proxy?: ProfileProxy;
   cdp?: CdpPipe;
   engine: "chromium" | "firefox";
   /** Local API দিয়ে খোলা — Puppeteer / Playwright-এর DevTools ঠিকানা */
@@ -76,6 +78,9 @@ const running = new Map<string, Running>();
 
 /** অন্য module (যেমন data import) চালু profile জানতে */
 export const isProfileRunning = (id: string) => running.has(id);
+
+/** The proxy an open profile goes through (for traffic and exit-IP checks) */
+export const runningProxies = () => [...running.entries()].filter(([, e]) => !!e.proxy).map(([id, e]) => ({ id, proxy: e.proxy! }));
 
 /** Cookie export / editor: the open profile's DevTools pipe (Chrome) or its engine */
 export const runningInfo = (id: string) => {
@@ -192,7 +197,6 @@ const readDevToolsPort = async (profileDir: string, proc: ChildProcess): Promise
   throw new Error("Chrome did not open its automation port.");
 };
 
-const PChain = ((ProxyChain as unknown as { default?: typeof ProxyChain }).default ?? ProxyChain) as typeof ProxyChain;
 
 // ─── helpers ─────────────────────────────────────────────────
 
@@ -210,13 +214,8 @@ const broadcast = (id: string, state: "running" | "stopped") => {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send("browser:status", { id, state });
 };
 
-const closeProxy = async (url?: string) => {
-  if (!url) return;
-  try {
-    await PChain.closeAnonymizedProxy(url, true);
-  } catch {
-    /* already closed */
-  }
+const closeProxy = async (p?: ProfileProxy) => {
+  await p?.close();
 };
 
 /** Renderer থেকে আসা data যাচাই — ভুল হলে Error */
@@ -228,7 +227,7 @@ const validate = (raw: unknown): LaunchProfile => {
   }
   if (p.proxy) {
     const { type, host, port } = p.proxy;
-    if (!["http", "https", "socks5"].includes(type) || typeof host !== "string" || !/^[\w.-]{1,253}$/.test(host)) {
+    if (!["http", "https", "socks5", "socks4"].includes(type) || typeof host !== "string" || !/^[\w.-]{1,253}$/.test(host)) {
       throw new Error("Invalid proxy.");
     }
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid proxy port.");
@@ -236,20 +235,12 @@ const validate = (raw: unknown): LaunchProfile => {
   return p as LaunchProfile;
 };
 
-/** Proxy-তে username/password থাকলে proxy-chain দিয়ে local proxy (browser-কে password দিতে হয় না) */
-const openProxyTunnel = async (proxy: NonNullable<LaunchProfile["proxy"]>) => {
-  const { type, host, port, username, password } = proxy;
-  const scheme = type === "socks5" ? "socks5" : "http";
-  if (!(username && password)) return { scheme, host, port, tunnelUrl: undefined as string | undefined };
-  try {
-    const tunnelUrl = await PChain.anonymizeProxy(
-      `${scheme}://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host}:${port}`,
-    );
-    const u = new URL(tunnelUrl);
-    return { scheme: "http" as const, host: u.hostname, port: Number(u.port), tunnelUrl };
-  } catch (err) {
-    throw new Error(`The proxy could not be started: ${(err as Error).message}`);
-  }
+/** The profile's local proxy (with failover to backup proxies); fail-closed — no proxy, no browser */
+const openProfileProxy = async (profile: LaunchProfile) => {
+  if (!profile.proxy) return { proxy: undefined, warning: null as string | null };
+  const backups = (profile.backupProxies ?? []).filter((b) => b && ["http", "https", "socks5", "socks4"].includes(b.type) && b.host && b.port);
+  const { upstream, warning } = await chooseUpstream(profile.proxy, backups);
+  return { proxy: await startProfileProxy(upstream), warning };
 };
 
 const tabsOf = (profile: LaunchProfile) =>
@@ -267,13 +258,8 @@ const launchDiceFox = async (profile: LaunchProfile) => {
   fs.mkdirSync(dir, { recursive: true });
 
   // Proxy — fail-closed: tunnel না হলে browser খোলে না
-  let fxProxy: FxProxy = null;
-  let proxyUrl: string | undefined;
-  if (profile.proxy) {
-    const t = await openProxyTunnel(profile.proxy);
-    proxyUrl = t.tunnelUrl;
-    fxProxy = { scheme: t.scheme === "socks5" ? "socks5" : "http", host: t.host, port: t.port };
-  }
+  const { proxy: localProxy, warning: proxyWarning } = await openProfileProxy(profile);
+  const fxProxy: FxProxy = localProxy ? { scheme: "http", host: "127.0.0.1", port: Number(new URL(localProxy.url).port) } : null;
 
   const startPage = path.join(dir, "start_page.html");
   fs.writeFileSync(startPage, getStartPageHtml(profile), "utf-8");
@@ -297,21 +283,21 @@ const launchDiceFox = async (profile: LaunchProfile) => {
       ...firefoxEnvironmentPrefs(env),
     ]);
   } catch (err) {
-    await closeProxy(proxyUrl);
+    await closeProxy(localProxy);
     throw err;
   }
-  running.set(profile.id, { proc, proxyUrl, engine: "firefox" });
+  running.set(profile.id, { proc, proxy: localProxy, engine: "firefox" });
   broadcast(profile.id, "running");
   proc.once("exit", () => {
     const entry = running.get(profile.id);
     if (entry?.proc === proc) {
       running.delete(profile.id);
-      void closeProxy(entry.proxyUrl);
+      void closeProxy(entry.proxy);
       afterClose(dir, "firefox", profile.clearOnClose);
       broadcast(profile.id, "stopped");
     }
   });
-  return { automation: null, warnings: [...ext.warnings, ...env.warnings] } satisfies LaunchResult;
+  return { automation: null, warnings: [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings] } satisfies LaunchResult;
 };
 
 // ─── launch / stop ───────────────────────────────────────────
@@ -353,11 +339,11 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
   }
 
   // Proxy — fail-closed: tunnel না হলে browser খোলে না
-  let proxyUrl: string | undefined;
-  if (profile.proxy) {
-    const t = await openProxyTunnel(profile.proxy);
-    proxyUrl = t.tunnelUrl;
-    args.push(`--proxy-server=${t.tunnelUrl ?? `${t.scheme}://${t.host}:${t.port}`}`);
+  const { proxy: localProxy, warning: proxyWarning } = await openProfileProxy(profile);
+  if (localProxy) {
+    args.push(`--proxy-server=${localProxy.url}`);
+    // nothing is looked up on this computer’s DNS — only the local proxy is reachable by address
+    args.push("--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1");
   }
 
   // Privacy (New profile → Privacy)
@@ -382,11 +368,11 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     // fd 3/4 = DevTools pipe
     const proc = spawn(chrome, args, { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
     proc.once("error", async (err) => {
-      await closeProxy(proxyUrl);
+      await closeProxy(localProxy);
       reject(new Error(`Chrome could not start: ${err.message}`));
     });
     proc.once("spawn", () => {
-      running.set(profile.id, { proc, proxyUrl, engine: "chromium" });
+      running.set(profile.id, { proc, proxy: localProxy, engine: "chromium" });
       broadcast(profile.id, "running");
       resolve(proc);
     });
@@ -395,7 +381,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
       const entry = running.get(profile.id);
       if (entry?.proc === proc) {
         running.delete(profile.id);
-        void closeProxy(entry.proxyUrl);
+        void closeProxy(entry.proxy);
         afterClose(profileDir, "chromium", profile.clearOnClose);
         broadcast(profile.id, "stopped");
       }
@@ -422,7 +408,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     cdp = undefined; // pipe না পেলে cookie ছাড়া সাধারণভাবে চলবে
   }
 
-  const warnings = [...ext.warnings, ...env.warnings];
+  const warnings = [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings];
 
   // Time zone / location / language in every tab — before any site opens
   try {
@@ -570,7 +556,7 @@ export function registerLauncherIpc() {
       } else {
         entry.proc.kill();
       }
-      void closeProxy(entry.proxyUrl);
+      void closeProxy(entry.proxy);
     }
   });
 }

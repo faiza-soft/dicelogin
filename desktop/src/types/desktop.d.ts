@@ -33,6 +33,12 @@ interface DiceLoginEnginesApi {
   onProgress: (cb: (p: { major: number; stage: string; percent: number }) => void) => () => void;
 }
 
+interface DiceLoginProxyApi {
+  traffic: () => Promise<IpcResult<Record<string, number>>>;
+  exitIp: (id: string) => Promise<IpcResult<{ ip: string; countryCode: string; timezone: string } | null>>;
+  changeIp: (url: string) => Promise<IpcResult<{ status: number; body: string }>>;
+}
+
 interface DiceLoginSyncApi {
   state: (id: string, engine: string) => Promise<IpcResult<{ snapshotId: string | null; dirty: boolean; at: number }>>;
   markDirty: (id: string, engine: string) => Promise<IpcResult<unknown>>;
@@ -123,6 +129,7 @@ interface Window {
     browser?: DiceLoginBrowserApi;
     sync?: DiceLoginSyncApi;
     engines?: DiceLoginEnginesApi;
+    proxy?: DiceLoginProxyApi;
     app?: DiceLoginAppApi;
     session?: DiceLoginSessionApi;
     update?: DiceLoginUpdateApi;

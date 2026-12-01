@@ -179,6 +179,10 @@ const runCheck = async (p: Connection & { id: string }) => {
       checkIp: result.ip ?? null,
       checkCountry: result.country ?? null,
       checkCity: result.city ?? null,
+      checkIsp: result.isp ?? null,
+      checkKind: result.kind ?? null,
+      checkTimezone: result.timezone ?? null,
+      checkLatencyMs: result.latencyMs ?? null,
       checkError: result.success ? null : (result.error ?? "Check failed").slice(0, 300),
     },
   });
@@ -222,4 +226,28 @@ export const assignSavedProxy = async (userId: string, id: string, profileIds: s
 export const savedProxyForProfile = async (userId: string, id: string) => {
   const proxy = await findOwned(userId, id);
   return { ...connectionFields(proxy), setting: "saved", savedProxyId: proxy.id, ipChecker: "ip-api" };
+};
+
+// ─── Backup proxies (failover) ───────────────────────────────
+
+/** Only saved proxies of this workspace, in the given order, at most 5 */
+export const ownedBackupIds = async (userId: string, ids: unknown): Promise<string[] | undefined> => {
+  if (ids === undefined) return undefined;
+  if (!Array.isArray(ids)) return [];
+  const unique = [...new Set(ids.filter((v): v is string => typeof v === "string"))].slice(0, 5);
+  if (!unique.length) return [];
+  const rows = await prisma.savedProxy.findMany({ where: { id: { in: unique }, userId }, select: { id: true } });
+  const owned = new Set(rows.map((r) => r.id));
+  return unique.filter((id) => owned.has(id));
+};
+
+/** Connection details (password decrypted) for the desktop launcher */
+export const backupConnections = async (userId: string, ids: string[]) => {
+  if (!ids.length) return [];
+  const rows = await prisma.savedProxy.findMany({ where: { id: { in: ids }, userId } });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids
+    .map((id) => byId.get(id))
+    .filter((r): r is NonNullable<typeof r> => !!r)
+    .map((r) => ({ id: r.id, name: r.name, type: r.type, host: r.host, port: r.port, username: r.username, password: decryptSecret(r.password) }));
 };

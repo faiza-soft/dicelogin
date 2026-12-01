@@ -97,6 +97,8 @@ model Profile {
   clearOnClose   String       @default("none")
   /// keep this profile’s browser data in the cloud (cookies, site storage, history)
   cloudSync      Boolean      @default(true)
+  /// saved proxies tried in order when the profile’s own proxy doesn’t answer
+  backupProxyIds String[]     @default([])
   deletedAt      DateTime?
   groupId        String?
   group          ProfileGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
@@ -211,6 +213,12 @@ model SavedProxy {
   checkCountry  String?
   checkCity     String?
   checkError    String?
+  /// round trip through the proxy, ms
+  checkLatencyMs Int?
+  checkIsp      String?
+  /// residential | datacenter | mobile (from the IP’s network)
+  checkKind     String?
+  checkTimezone String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   profileProxies Proxy[]

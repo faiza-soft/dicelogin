@@ -4,7 +4,7 @@ import { ENGINES, type Engine } from "@/constants/engines";
 
 // ─── Types ───────────────────────────────────────────────────
 export type OS = "windows" | "mac" | "linux" | "android" | "ios";
-export type ProxyType = "http" | "https" | "socks5";
+export type ProxyType = "http" | "https" | "socks5" | "socks4";
 export type WebRtcMode = "protect" | "public_only" | "default";
 
 export type Account = {
@@ -48,6 +48,8 @@ type FormState = {
   clearOnClose: ClearMode;
   /** keep sign-ins and site data in the cloud */
   cloudSync: boolean;
+  /** saved proxies tried in order if the profile's proxy doesn't answer */
+  backupProxyIds: string[];
   screenMode: "real" | "custom";
   screenSize: string; // "1920x1080"
   screenDpr: string; // "1", "1.25" …
@@ -105,6 +107,7 @@ export type ApiProfile = {
   } | null;
   clearOnClose?: string;
   cloudSync?: boolean;
+  backupProxyIds?: string[];
 };
 
 /** Template settings — the same shape the form sends to the backend (no cookies or passwords) */
@@ -191,10 +194,10 @@ export const parseProxy = (
   let s = raw.trim();
   if (!s) return null;
   let type: ProxyType | undefined;
-  const scheme = s.match(/^(https?|socks5h?):\/\//i);
+  const scheme = s.match(/^(https?|socks5h?|socks4a?):\/\//i);
   if (scheme) {
     const t = scheme[1].toLowerCase();
-    type = t.startsWith("socks") ? "socks5" : (t as ProxyType);
+    type = t.startsWith("socks4") ? "socks4" : t.startsWith("socks") ? "socks5" : (t as ProxyType);
     s = s.slice(scheme[0].length);
   }
   let user = "";
@@ -257,6 +260,7 @@ const initialState: FormState = {
   locationMode: "proxy",
   clearOnClose: "none",
   cloudSync: true,
+  backupProxyIds: [],
   screenMode: "real",
   screenSize: "1920x1080",
   screenDpr: "1",
@@ -270,7 +274,7 @@ const initialState: FormState = {
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 const OS_VALUES: OS[] = ["windows", "mac", "linux", "android", "ios"];
-const PROXY_TYPES: ProxyType[] = ["http", "https", "socks5"];
+const PROXY_TYPES: ProxyType[] = ["http", "https", "socks5", "socks4"];
 const WEBRTC_VALUES: WebRtcMode[] = ["protect", "public_only", "default"];
 const CLEAR_VALUES: ClearMode[] = ["none", "cookies", "cache", "all"];
 
@@ -316,6 +320,7 @@ export const useProfileStore = create<Store>((set, get) => ({
       locationMode: fp?.location === "block" || fp?.location === "system" ? fp.location : "proxy",
       clearOnClose: CLEAR_VALUES.includes(p.clearOnClose as ClearMode) ? (p.clearOnClose as ClearMode) : "none",
       cloudSync: p.cloudSync !== false,
+      backupProxyIds: p.backupProxyIds ?? [],
       // old profiles store "Predefined" / "Custom" (never applied) — they mean the real values
       screenMode: fp?.screenResolution === "custom" ? "custom" : "real",
       screenSize: (fp?.customResolutionValue ?? "1920x1080").split("@")[0],
@@ -455,6 +460,7 @@ export const buildPayload = (s: FormState) => {
       },
       clearOnClose: s.clearOnClose,
       cloudSync: s.cloudSync,
+      backupProxyIds: s.proxyMode === "none" ? [] : s.backupProxyIds,
     };
     return payload;
 };

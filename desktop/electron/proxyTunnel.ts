@@ -90,6 +90,23 @@ const socks5Connect = async (p: TunnelProxy, host: string, port: number, timeout
   return s;
 };
 
+/** SOCKS4a: the proxy resolves the host name (no local DNS) */
+const socks4Connect = async (p: TunnelProxy, host: string, port: number, timeoutMs: number) => {
+  const s = await connectTcp(p.host, p.port, timeoutMs);
+  const user = Buffer.from(p.username ?? "");
+  s.write(Buffer.concat([Buffer.from([4, 1, (port >> 8) & 255, port & 255, 0, 0, 0, 1]), user, Buffer.from([0]), Buffer.from(host), Buffer.from([0])]));
+  const reply = await readUntil(s, (b) => b.length >= 8, timeoutMs);
+  if (reply[1] !== 0x5a) {
+    s.destroy();
+    throw new Error(`Proxy refused the connection (SOCKS4 code ${reply[1]})`);
+  }
+  return s;
+};
+
 /** Raw socket to host:port via the proxy (caller wraps it in TLS) */
 export const tunnelTo = (p: TunnelProxy, host: string, port: number, timeoutMs = 8000) =>
-  p.type === "socks5" ? socks5Connect(p, host, port, timeoutMs) : httpConnect(p, host, port, timeoutMs);
+  p.type === "socks5"
+    ? socks5Connect(p, host, port, timeoutMs)
+    : p.type === "socks4"
+      ? socks4Connect(p, host, port, timeoutMs)
+      : httpConnect(p, host, port, timeoutMs);

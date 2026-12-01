@@ -51,6 +51,8 @@ export const buildUserJs = (profile: FxProfile, proxy: FxProxy) => {
   if (proxy) {
     lines.push(pref("network.proxy.type", 1), pref("network.proxy.failover_direct", false), pref("network.proxy.no_proxies_on", ""));
     lines.push(pref("network.proxy.allow_hijacking_localhost", true));
+    // no DNS-over-HTTPS and no DNS prefetch of its own — names go through the proxy
+    lines.push(pref("network.trr.mode", 5), pref("network.dns.disablePrefetch", true), pref("network.predictor.enabled", false));
     if (proxy.scheme === "socks5") {
       lines.push(
         pref("network.proxy.socks", proxy.host),

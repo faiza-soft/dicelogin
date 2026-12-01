@@ -79,6 +79,12 @@ contextBridge.exposeInMainWorld("dicelogin", {
     saveFile: (defaultName: string, content: string) => ipcRenderer.invoke("cookies:save-file", defaultName, content),
     openTextFile: () => ipcRenderer.invoke("files:open-text"),
   },
+  // Proxies of open profiles
+  proxy: {
+    traffic: () => ipcRenderer.invoke("proxy:traffic"),
+    exitIp: (id: string) => ipcRenderer.invoke("proxy:exit-ip", id),
+    changeIp: (url: string) => ipcRenderer.invoke("proxy:change-ip", url),
+  },
   // DiceCore engines (Chrome for Testing builds)
   engines: {
     list: () => ipcRenderer.invoke("engines:list"),

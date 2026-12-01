@@ -5,7 +5,9 @@ import { buildUA, normalizeSite, parseProxy, versionFromUA } from "./createNewPr
 describe("parseProxy (New profile → Quick paste)", () => {
   it.each([
     ["socks5://user:pass@203.0.113.10:1080", { type: "socks5", host: "203.0.113.10", port: "1080", user: "user", pass: "pass" }],
-    ["http://host.example.com:8080", { type: "http", host: "host.example.com", port: "8080", user: "", pass: "" }],
+    ["socks4://1.2.3.4:1080", { type: "socks4", host: "1.2.3.4", port: "1080", user: "", pass: "" }],
+    ["socks4a://1.2.3.4:1080", { type: "socks4", host: "1.2.3.4", port: "1080", user: "", pass: "" }],
+    ["http://host.example.com:8080",{ type: "http", host: "host.example.com", port: "8080", user: "", pass: "" }],
     ["1.2.3.4:3128", { type: undefined, host: "1.2.3.4", port: "3128", user: "", pass: "" }],
     ["1.2.3.4:3128:alice:secret", { type: undefined, host: "1.2.3.4", port: "3128", user: "alice", pass: "secret" }],
     ["bob:pw@1.2.3.4:3128", { type: undefined, host: "1.2.3.4", port: "3128", user: "bob", pass: "pw" }],
