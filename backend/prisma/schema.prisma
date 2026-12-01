@@ -599,3 +599,15 @@ model WorkspaceKey {
   encryptedKey String
   createdAt    DateTime @default(now())
 }
+
+/// A profile's settings before each change (secrets inside are encrypted) — "History" → restore
+model ProfileRevision {
+  id        String   @id @default(cuid())
+  profileId String
+  ownerId   String
+  settings  String   @db.Text // encrypted JSON (CreateProfileDto without cookies)
+  changedBy String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([profileId, createdAt])
+}

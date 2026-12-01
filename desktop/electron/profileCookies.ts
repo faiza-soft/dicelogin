@@ -108,6 +108,22 @@ const engineOf = (v: unknown): Engine => (v === "firefox" ? "firefox" : "chromiu
 export function registerCookieIpc() {
   ipcMain.handle("cookies:get", guarded((id, engine) => getProfileCookies(String(id), engineOf(engine))));
   ipcMain.handle("cookies:set", guarded((id, engine, raw) => setProfileCookies(String(id), engineOf(engine), String(raw))));
+  // Import: pick a .dicelogin (or JSON) file and read it (max 50 MB)
+  ipcMain.handle(
+    "files:open-text",
+    guarded(async () => {
+      const win = BrowserWindow.getFocusedWindow() ?? undefined;
+      const result = await dialog.showOpenDialog(win!, {
+        title: "Import profiles",
+        properties: ["openFile"],
+        filters: [{ name: "DiceLogin profiles", extensions: ["dicelogin", "json"] }],
+      });
+      if (result.canceled || !result.filePaths[0]) return null;
+      const file = result.filePaths[0];
+      if (fs.statSync(file).size > 50 * 1024 * 1024) throw new Error("The file is larger than 50 MB.");
+      return { name: path.basename(file), text: fs.readFileSync(file, "utf8") };
+    }),
+  );
   // Export: the renderer formats the file, we only ask where to save it
   ipcMain.handle(
     "cookies:save-file",

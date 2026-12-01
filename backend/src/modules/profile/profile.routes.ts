@@ -19,7 +19,15 @@ import {
   unlockProfileController,
   heartbeatController,
 } from "./profile.controller.js";
-import { bulkCreateHandler, bulkEditHandler, cloneHandler, cookiesEventHandler } from "./copy.routes.js";
+import {
+  bulkCreateHandler,
+  bulkEditHandler,
+  cloneHandler,
+  cookiesEventHandler,
+  exportHandler,
+  restoreRevisionHandler,
+  revisionsHandler,
+} from "./copy.routes.js";
 
 const router: ExpressRouter = Router();
 
@@ -32,6 +40,7 @@ router.post("/", edit, createProfileController); // POST   /api/profiles
 router.get("/", getProfilesController); // GET    /api/profiles
 router.post("/bulk-create", edit, ...bulkCreateHandler); // POST   /api/profiles/bulk-create { templateId | settings, count, namePattern, proxies }
 router.post("/bulk-edit", edit, ...bulkEditHandler); // POST   /api/profiles/bulk-edit { ids, remark?, proxy?, fingerprint?, tabs? }
+router.post("/export", edit, ...exportHandler); // POST   /api/profiles/export { ids, withCookies } — settings for a .dicelogin file
 router.post("/bulk-delete", edit, bulkDeleteProfilesController); // POST   /api/profiles/bulk-delete { ids }
 router.post("/bulk-update", edit, bulkUpdateProfilesController); // POST   /api/profiles/bulk-update { ids, groupId?, addTags?, removeTags? }
 router.get("/tags", listTagsController);
@@ -43,6 +52,8 @@ router.post("/trash/purge", manage, purgeProfilesController); // POST   /api/pro
 router.get("/:id", getProfileController); // GET    /api/profiles/:id
 router.patch("/:id", edit, updateProfileController);
 router.post("/:id/cookies-event", edit, ...cookiesEventHandler); // POST   /api/profiles/:id/cookies-event { action, count, format? }
+router.get("/:id/revisions", ...revisionsHandler); // GET    /api/profiles/:id/revisions — settings history
+router.post("/:id/revisions/:rid/restore", edit, ...restoreRevisionHandler);
 router.post("/:id/clone", edit, ...cloneHandler); // POST   /api/profiles/:id/clone { count?, withCookies?, namePattern? }
 router.delete("/:id", edit, deleteProfileController); // DELETE /api/profiles/:id (soft)
 router.post("/:id/lock", lockProfileController); // POST   /api/profiles/:id/lock { deviceId, deviceName, force? } — 409 অন্য PC-তে খোলা

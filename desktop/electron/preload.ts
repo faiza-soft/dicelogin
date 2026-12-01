@@ -77,6 +77,7 @@ contextBridge.exposeInMainWorld("dicelogin", {
     getCookies: (id: string, engine: string) => ipcRenderer.invoke("cookies:get", id, engine),
     setCookies: (id: string, engine: string, json: string) => ipcRenderer.invoke("cookies:set", id, engine, json),
     saveFile: (defaultName: string, content: string) => ipcRenderer.invoke("cookies:save-file", defaultName, content),
+    openTextFile: () => ipcRenderer.invoke("files:open-text"),
   },
   // Cloud sync — file work on this computer; the renderer talks to the backend
   sync: {

@@ -5,6 +5,7 @@ import { acquireLock, heartbeat, readDevice, releaseLock } from "./lock.service.
 import { assertGroupAllowed, assertProfilesVisible, canSeeGroup } from "../../middlewares/workspace.js";
 import { audit, auditProfiles, profileName } from "../audit/audit.service.js";
 import { extensionsForProfile } from "../extension/extension.service.js";
+import { recordRevision } from "./history.service.js";
 import {
   createProfile,
   getProfiles,
@@ -62,6 +63,7 @@ export const updateProfileController = async (req: Request, res: Response, next:
     await assertProfilesVisible(req.ws!, [String(req.params.id)]);
     assertGroupAllowed(req.ws!, (req.body as CreateProfileDto)?.groupId);
     const dto = req.body as CreateProfileDto;
+    await recordRevision(req.ws!.ownerId, String(req.params.id), req.user!.email);
     const profile = await updateProfile(req.ws!.ownerId, String(req.params.id), dto);
     audit(
       req,

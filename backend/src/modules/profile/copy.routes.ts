@@ -6,7 +6,9 @@ import { maintenanceGate } from "../system/settings.js";
 import { validateBody } from "../../middlewares/validate.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { audit, auditProfiles } from "../audit/audit.service.js";
-import { bulkEditProfiles } from "./profile.service.js";
+import { bulkEditProfiles, getProfile } from "./profile.service.js";
+import { listRevisions, restoreRevision } from "./history.service.js";
+import { profileToDto } from "./copy.service.js";
 import { bulkCreate, cloneProfile, createTemplate, deleteTemplate, listTemplates, renameTemplate } from "./copy.service.js";
 import type { CreateProfileDto } from "./profile.types.js";
 import prisma from "../../database/prisma.js";
@@ -159,5 +161,45 @@ export const cookiesEventHandler: RequestHandler[] = [
       name: p?.name || "Untitled profile",
     }, { count: req.body.count, ...(req.body.format ? { format: req.body.format } : {}) });
     res.json({ success: true });
+  }),
+];
+
+// ─── Settings history — /api/profiles/:id/revisions ──────────
+
+export const revisionsHandler: RequestHandler[] = [
+  asyncHandler(async (req, res) => {
+    await assertProfilesVisible(req.ws!, [pid(req)]);
+    res.json({ success: true, revisions: await listRevisions(req.ws!.ownerId, pid(req)) });
+  }),
+];
+
+export const restoreRevisionHandler: RequestHandler[] = [
+  asyncHandler(async (req, res) => {
+    await assertProfilesVisible(req.ws!, [pid(req)]);
+    const profile = await restoreRevision(req.ws!.ownerId, pid(req), String(req.params.rid), req.user!.email);
+    audit(req, "profile.update", { type: "profile", id: pid(req), name: profile?.name || "Untitled profile" }, { restoredVersion: true });
+    res.json({ success: true, profile });
+  }),
+];
+
+// ─── Export (for a .dicelogin file the desktop app encrypts) — /api/profiles/export ───
+
+export const exportHandler: RequestHandler[] = [
+  validateBody(z.object({ ids: z.array(z.string().max(40)).min(1).max(500), withCookies: z.boolean().default(false) })),
+  asyncHandler(async (req, res) => {
+    await assertProfilesVisible(req.ws!, req.body.ids);
+    const profiles = [];
+    for (const id of req.body.ids as string[]) {
+      const p = await getProfile(req.ws!.ownerId, id);
+      if (!p) continue;
+      const dto = profileToDto(p, { withCookies: req.body.withCookies });
+      // groups and saved proxies are this team's — the file carries a plain copy instead
+      if (dto.proxy?.setting === "saved" && p.proxy) {
+        dto.proxy = { setting: "custom", type: p.proxy.type, host: p.proxy.host ?? undefined, port: p.proxy.port ?? undefined, username: p.proxy.username ?? undefined, password: p.proxy.password ?? undefined };
+      }
+      profiles.push({ ...dto, groupId: undefined });
+    }
+    await auditProfiles(req, "profile.export", req.body.ids, { withCookies: req.body.withCookies });
+    res.json({ success: true, profiles });
   }),
 ];

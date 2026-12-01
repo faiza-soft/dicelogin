@@ -118,4 +118,28 @@ describe.skipIf(!hasTestDb)("duplicate, templates, create many, edit many", () =
     const row = await prisma.auditLog.findFirst({ where: { action: "profile.cookies-export" } });
     expect(row?.targetName).toBe("Source");
   });
+it("keeps a settings history and can restore an older version (secrets included, cookies untouched)", async () => {
+    await as(owner).patch(`/api/profiles/${sourceId}`, { ...baseProfile, name: "Source v2", remark: "changed", tabs: [], proxy: null });
+    const list = await as(owner).get(`/api/profiles/${sourceId}/revisions`);
+    expect(list.status).toBe(200);
+    expect(list.body.revisions[0].changed).toEqual(expect.arrayContaining(["Name", "Notes", "Proxy", "Start pages"]));
+    const stored = await prisma.profileRevision.findFirstOrThrow({ where: { profileId: sourceId } });
+    expect(stored.settings).not.toContain("secret");
+
+    const r = await as(owner).post(`/api/profiles/${sourceId}/revisions/${list.body.revisions[0].id}/restore`);
+    expect(r.status).toBe(200);
+    const p = (await as(owner).get(`/api/profiles/${sourceId}`)).body.profile;
+    expect(p.name).toBe("Source");
+    expect(p.proxy).toMatchObject({ host: "10.0.0.1", password: "secret" });
+    expect(p.cookie).toContain("sid");
+  });
+
+  it("exports profiles with a plain proxy copy and no group", async () => {
+    const res = await as(owner).post("/api/profiles/export", { ids: [sourceId], withCookies: true });
+    expect(res.status).toBe(200);
+    expect(res.body.profiles[0]).toMatchObject({ name: "Source", proxy: { host: "10.0.0.1", password: "secret" } });
+    expect(res.body.profiles[0].groupId).toBeUndefined();
+    expect(res.body.profiles[0].cookie).toContain("sid");
+  });
 });
+

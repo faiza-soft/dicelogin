@@ -27,6 +27,9 @@ import {
   Layers3,
   SlidersHorizontal,
   CloudUpload,
+  History,
+  FileDown,
+  FileUp,
 } from "lucide-react";
 import { FaAndroid, FaApple, FaLinux, FaWindows } from "react-icons/fa";
 import api from "@/lib/api";
@@ -51,6 +54,8 @@ import CookiesDialog from "@/features/profiles/CookiesDialog";
 import BulkEditDialog from "@/features/profiles/BulkEditDialog";
 import CreateManyDialog from "@/features/profiles/CreateManyDialog";
 import BackupsDialog from "@/features/profiles/BackupsDialog";
+import HistoryDialog from "@/features/profiles/HistoryDialog";
+import { ExportFileDialog, ImportFileDialog } from "@/features/profiles/TransferFileDialogs";
 
 // ─── Types (GET /api/profiles) ───────────────────────────────
 type Profile = {
@@ -130,6 +135,9 @@ function ProfilesPage() {
   const [cookiesOf, setCookiesOf] = useState<{ id: string; name: string; browserType: string } | null>(null);
   const [creatingMany, setCreatingMany] = useState(false);
   const [backupsOf, setBackupsOf] = useState<{ id: string; name: string; browserType: string } | null>(null);
+  const [historyOf, setHistoryOf] = useState<{ id: string; name: string } | null>(null);
+  const [exportIds, setExportIds] = useState<string[] | null>(null);
+  const [importing, setImporting] = useState(false);
   const [myDeviceId, setMyDeviceId] = useState<string | null>(null);
   const can = useCan();
 
@@ -273,6 +281,9 @@ function ProfilesPage() {
         actions={
           can.edit && (
             <>
+              <button onClick={() => setImporting(true)} className={btn.secondary} title="Import a .dicelogin file">
+                <FileUp size={16} /> Import
+              </button>
               <button onClick={() => setCreatingMany(true)} className={btn.secondary}>
                 <Layers3 size={16} /> Create many
               </button>
@@ -384,6 +395,12 @@ function ProfilesPage() {
                   className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
                 >
                   <SlidersHorizontal size={14} /> Edit settings
+                </button>
+                <button
+                  onClick={() => setExportIds([...selected])}
+                  className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
+                >
+                  <FileDown size={14} /> Export
                 </button>
                 <button
                   onClick={() => askDelete([...selected])}
@@ -598,6 +615,8 @@ function ProfilesPage() {
                               onTemplate={() => setTemplateOf({ profileId: p.id, name: p.name })}
                               onCookies={() => setCookiesOf({ id: p.id, name: p.name, browserType: p.browserType })}
                               onBackups={() => setBackupsOf({ id: p.id, name: p.name, browserType: p.browserType })}
+                              onHistory={() => setHistoryOf({ id: p.id, name: p.name })}
+                              onExport={() => setExportIds([p.id])}
                             />
                           )}
                         </div>
@@ -661,6 +680,11 @@ function ProfilesPage() {
           void load();
         }}
       />
+      {historyOf && (
+        <HistoryDialog profile={historyOf} running={run[historyOf.id] === "running"} onClose={() => setHistoryOf(null)} onRestored={() => void load()} />
+      )}
+      <ExportFileDialog ids={exportIds} onClose={() => setExportIds(null)} />
+      <ImportFileDialog open={importing} onClose={() => setImporting(false)} onDone={() => void load()} />
       {backupsOf && <BackupsDialog profile={backupsOf} running={run[backupsOf.id] === "running"} onClose={() => setBackupsOf(null)} />}
       <CreateManyDialog open={creatingMany} groups={groups} onClose={() => setCreatingMany(false)} onDone={() => void load()} />
       <OrganizeProfilesDialog
@@ -687,6 +711,8 @@ function RowMenu({
   onTemplate,
   onCookies,
   onBackups,
+  onHistory,
+  onExport,
 }: {
   disabled: boolean;
   onEdit: () => void;
@@ -695,6 +721,8 @@ function RowMenu({
   onTemplate: () => void;
   onCookies: () => void;
   onBackups: () => void;
+  onHistory: () => void;
+  onExport: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -723,6 +751,12 @@ function RowMenu({
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onBackups}>
           <CloudUpload size={14} /> Cloud backups
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onHistory}>
+          <History size={14} /> History
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onExport}>
+          <FileDown size={14} /> Export to file
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={onDelete} disabled={disabled}>
