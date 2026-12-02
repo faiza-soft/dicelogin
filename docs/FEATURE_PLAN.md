@@ -39,7 +39,7 @@
 | **P2** ✅ | Cloud sync and backup | Encrypted session sync, snapshots, restore, versioning, transfer | 15–20 d |
 | **P3** ✅ | Fingerprint consistency (CDP) | Engine manager, UA-CH, platform, screen/DPR, CPU, touch, DNT, fonts list, checker page | 14–18 d |
 | **P4** ✅ | Proxy and network | SOCKS4, Change IP, latency/city/ISP, IP-change alerts, failover, DNS/IPv6, bandwidth | 8–10 d |
-| **P5** | Automation platform | Cloud API keys + REST v1, Local API CRUD, headless, DiceFox BiDi, logs, webhooks, remote launch | 16–20 d |
+| **P5** ✅ | Automation platform | Cloud API keys + REST v1, Local API CRUD, headless, DiceFox BiDi, logs, webhooks, remote launch | 16–20 d |
 | **P6** | Automation workloads | Task queue, bulk runs, scheduling (open/close + tasks), simple RPA builder | 15–25 d |
 | **P7** ✅ | Security and monitoring | Profile PIN, login history, security alerts, CPU/RAM per profile, launch error reports, usage stats | 8–10 d |
 | **P8** | Browser customization | Bookmarks, homepage, theme, downloads, per-profile Chrome settings | 5–7 d |
@@ -341,7 +341,21 @@ Done: SOCKS4/4a (tunnel, checker, import, forms), Change IP button (called from 
 
 ---
 
-## P5 — Automation platform (16–20 d)
+## P5 — Automation platform (16–20 d) — ✅ done 2026-12-02
+
+Done:
+- **API keys** (sha256, scoped, expiry, per-key per-minute limit from `Plan.apiRpm`) and `/api/v1`, which reuses the app's routes behind scope checks. Covers profiles, templates, groups, proxies, usage and webhooks. The hand-written OpenAPI 3.1 is served at `/api/v1/openapi.json`, plus the website page `/docs/api`. Portal: Account → API and webhooks. Audit `apikey.create/revoke`, and an email when a key is created.
+- **Local API**: create, edit and delete profiles, groups and proxies (through the signed-in app), `headless`, `protocol`.
+- **Headless** for Chrome (`--headless=new`) and Firefox (`-headless`), automation only.
+- **DiceFox automation** over WebDriver BiDi. Checked end to end: `session.new` and `getTree`.
+- **LaunchEvent**: opened, closed, failed and ip_changed from every source. Shown in Profile → Activity and in the admin's top launch errors.
+- **Remote launch**: an SSE stream from the app when "Allow remote control" is on; `POST /api/v1/profiles/:id/launch|stop`; `GET /api/v1/devices`.
+- **Webhooks**: HMAC-signed, SSRF-guarded (checked again at send time), 3 tries, switched off after 20 failures in a row, 50 deliveries kept.
+
+Not done:
+- a Postman collection (import the OpenAPI instead)
+- the remote hub across several server processes (it's in memory)
+- a webhook queue (P6)
 
 ### 5.1 Cloud REST API with API keys ❌ (5 d)
 
@@ -605,16 +619,16 @@ Every item from the comparison list, where it lands:
 | | Cookie backup | ❌ | P2 |
 | | Automatic clearing | ❌ | P1.7 |
 | Automation | Local API, CDP, Puppeteer, Playwright, Selenium | ✅ | — |
-| | REST (cloud) API | ❌ | P5.1 |
-| | API profile creation/management | ❌ | P5.1–5.2 |
-| | WebDriver (DiceFox) | ❌ | P5.4 |
+| | REST (cloud) API | ✅ | P5.1 |
+| | API profile creation/management | ✅ | P5.1–5.2 |
+| | WebDriver (DiceFox) | ✅ | P5.4 |
 | | Bulk automation, task queue | ❌ | P6.1–6.2 |
 | | Scheduled automation | ❌ | P6.3 |
 | | Workflow / RPA | ❌ | P6.5 |
-| | Webhooks | ❌ | P5.7 |
-| | Automation logs, error handling | ❌ | P5.5 |
-| | Remote launch | ❌ | P5.6 |
-| | Headless | ❌ | P5.3 |
+| | Webhooks | ✅ | P5.7 |
+| | Automation logs, error handling | ✅ | P5.5 |
+| | Remote launch | ✅ | P5.6 |
+| | Headless | ✅ | P5.3 |
 | Team | Roles, permissions, sharing, workspaces, audit, proxy sharing, concurrent access | ✅ | — |
 | | Profile ownership | 🟡 | P1 (createdBy shown + "assigned to" field) |
 | | Cloud sync | ❌ | P2 |
@@ -642,8 +656,8 @@ Every item from the comparison list, where it lands:
 | | Cloud storage / sync | ❌ | P2 |
 | | Migration | ❌ | P2.6 |
 | | Multi-OS | ❌ | P10 |
-| | Headless | ❌ | P5.3 |
-| | Remote management | ❌ | P5.6 |
+| | Headless | ✅ | P5.3 |
+| | Remote management | ✅ | P5.6 |
 | | Cloud phone | ❌ | P11.2 |
 
 ---

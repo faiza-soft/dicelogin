@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import prisma from "../../database/prisma.js";
+import { emitEvent } from "../automation/webhook.service.js";
 import AppError from "../../shared/errors/AppError.js";
 import { decryptSecret, encryptSecret } from "../../shared/utils/secretBox.js";
 import fs from "fs";
@@ -164,6 +165,7 @@ export const commitSnapshot = async (ownerId: string, profileId: string, id: str
   const ready = await prisma.profileSnapshot.update({ where: { id }, data: { status: "ready", createdAt: new Date() }, select: snapshotSelect });
   const { plan } = await effectivePlan(ownerId);
   await prune(profileId, plan.snapshotsKept ?? 0);
+  emitEvent(ownerId, "snapshot.created", { profileId, snapshotId: ready.id, kind: ready.kind, sizeBytes: Number(ready.sizeBytes), device: ready.deviceName });
   return out(ready);
 };
 

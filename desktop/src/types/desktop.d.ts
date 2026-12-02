@@ -61,8 +61,10 @@ interface DiceLoginSyncApi {
 interface DiceLoginBrowserApi {
   open: (
     profile: unknown,
-    opts?: { automation?: boolean },
-  ) => Promise<IpcResult<{ automation: { wsEndpoint: string; debugPort: number } | null; warnings: string[] }>>;
+    opts?: { automation?: boolean; headless?: boolean },
+  ) => Promise<
+    IpcResult<{ automation: { wsEndpoint: string; debugPort: number; protocol: "cdp" | "webDriverBiDi" } | null; warnings: string[]; headless?: boolean }>
+  >;
   /** Extension center: store থেকে নামিয়ে নাম / version */
   inspectExtension: (engine: "chromium" | "firefox", storeId: string) => Promise<IpcResult<{ name: string; version: string }>>;
   close: (id: string) => Promise<IpcResult<void>>;

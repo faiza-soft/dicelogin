@@ -9,6 +9,7 @@ import ServiceNotice from "@/features/update/ServiceNotice";
 import { useLocalApiBridge } from "@/features/localApi/useLocalApiBridge";
 import { useWorkspace } from "@/store/workspaceStore";
 import { flushAppErrors } from "@/lib/errorReports";
+import { remoteControlEnabled, startRemoteControl } from "@/lib/remoteControl";
 import Logo from "@/components/brand/Logo";
 import { useAuth } from "@/provider/authProvider";
 import { useRouter } from "next/navigation";
@@ -32,6 +33,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     if (user) void loadWorkspace();
   }, [user, loadWorkspace]);
+  // remote control (cloud API launch / stop) — only while it's on in Settings
+  useEffect(() => {
+    if (!user || !window.dicelogin) return;
+    let stop: (() => void) | null = null;
+    const sync = () => {
+      stop?.();
+      stop = remoteControlEnabled() ? startRemoteControl() : null;
+    };
+    sync();
+    window.addEventListener("dicelogin:remote-control", sync);
+    return () => {
+      window.removeEventListener("dicelogin:remote-control", sync);
+      stop?.();
+    };
+  }, [user]);
   // app crashes saved by the desktop app — sent only if error reports are on
   useEffect(() => {
     if (!user) return;

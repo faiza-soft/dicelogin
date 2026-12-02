@@ -15,6 +15,7 @@ import UpdatesRow from "@/features/update/UpdatesRow";
 import LocalApiSection from "@/features/localApi/LocalApiSection";
 import EnginesSection from "@/features/settings/EnginesSection";
 import ErrorReportsToggle from "@/features/settings/ErrorReportsToggle";
+import RemoteControlToggle from "@/features/settings/RemoteControlToggle";
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
 
@@ -238,6 +239,9 @@ export default function SettingsPage() {
       <Section title="Automation" description="Control profiles from your own scripts (Puppeteer, Playwright, Selenium).">
         <Row label="Local API" hint="A small API on this computer. Off until you turn it on.">
           <LocalApiSection />
+        </Row>
+        <Row label="Remote control" hint="Open and close profiles here from the DiceLogin cloud API.">
+          <RemoteControlToggle />
         </Row>
       </Section>
 

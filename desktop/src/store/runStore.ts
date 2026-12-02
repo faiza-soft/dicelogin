@@ -31,10 +31,17 @@ type RunStore = {
   traffic: Record<string, number>;
   /** CPU % and memory of each open profile (desktop app) */
   resources: Record<string, { cpu: number | null; memory: number; processes: number }>;
+  /** open profiles without a window */
+  headless: Record<string, boolean>;
   conflict: RunConflict | null;
-  open: (id: string, opts?: { force?: boolean; name?: string }) => Promise<void>;
+  open: (id: string, opts?: { force?: boolean; name?: string; source?: LaunchSource }) => Promise<void>;
   /** Local API: toast / dialog ছাড়া; automation ঠিকানা ফেরত দেয়, ব্যর্থ হলে LaunchError */
-  openForAutomation: (id: string, force: boolean, pin?: string) => Promise<{ wsEndpoint: string; debugPort: number }>;
+  openForAutomation: (
+    id: string,
+    force: boolean,
+    pin?: string,
+    opts?: { headless?: boolean; source?: LaunchSource },
+  ) => Promise<{ wsEndpoint: string; debugPort: number; protocol: string }>;
   stop: (id: string) => Promise<void>;
   clearConflict: () => void;
 };
@@ -55,6 +62,21 @@ const warnIfLowMemory = async () => {
   toast(`This computer has only ${free} GB of memory free. Close some profiles or apps if it gets slow.`, { icon: "⚠️", duration: 8000 });
 };
 const EXIT_IP_MS = 120_000;
+
+export type LaunchSource = "app" | "local-api" | "cloud-api" | "remote" | "schedule";
+
+// how each open profile was opened, and when (for the launch log)
+const openedAt = new Map<string, { at: number; source: LaunchSource; headless: boolean }>();
+
+/** Activity log + webhooks (profile.opened / closed / launch.failed / proxy.ip_changed) — never blocks */
+const reportLaunch = (
+  id: string,
+  body: { source: LaunchSource; result: "opened" | "closed" | "failed" | "ip_changed"; error?: string; durationMs?: number; headless?: boolean; fromIp?: string; toIp?: string },
+) => {
+  void getDevice().then((device) =>
+    api.post(`/profiles/${id}/launch-events`, { ...body, deviceName: device?.deviceName }, { pinPrompt: false }).catch(() => undefined),
+  );
+};
 
 // open profiles: name (for messages) and the IP their proxy exited from when they opened
 const openNames = new Map<string, string>();
@@ -96,6 +118,14 @@ export const useRunStore = create<RunStore>((set, get) => {
       // save the profile back to the cloud first, then free it for other computers
       if (state === "stopped") {
         firstExitIp.delete(id);
+        const o = openedAt.get(id);
+        openedAt.delete(id);
+        set((s) => {
+          const headless = { ...s.headless };
+          delete headless[id];
+          return { headless };
+        });
+        if (o) reportLaunch(id, { source: o.source, result: "closed", durationMs: Date.now() - o.at, headless: o.headless });
         void syncAfterClose(id).finally(() => void unlock(id));
       }
     });
@@ -161,6 +191,7 @@ export const useRunStore = create<RunStore>((set, get) => {
           if (!before) firstExitIp.set(id, r.data.ip);
           else if (before !== r.data.ip) {
             firstExitIp.set(id, r.data.ip);
+            reportLaunch(id, { source: openedAt.get(id)?.source ?? "app", result: "ip_changed", fromIp: before, toIp: r.data.ip });
             showIpChanged({ name: openNames.get(id) ?? "A profile", from: before, to: r.data.ip, onClose: () => void get().stop(id) });
           }
         }
@@ -170,12 +201,15 @@ export const useRunStore = create<RunStore>((set, get) => {
 
   return {
     run: {},
+    headless: {},
     traffic: {},
     resources: {},
     conflict: null,
     clearConflict: () => set({ conflict: null }),
 
-    openForAutomation: async (id, force, pin) => {
+    openForAutomation: async (id, force, pin, opts) => {
+      const source: LaunchSource = opts?.source ?? "local-api";
+      const headless = opts?.headless === true;
       const local = desktop();
       if (!local) throw new LaunchError(400, "DESKTOP_ONLY", "Profiles open only in the desktop app.");
       const device = await getDevice();
@@ -201,7 +235,7 @@ export const useRunStore = create<RunStore>((set, get) => {
             throw err;
           }
         }
-        let automation: { wsEndpoint: string; debugPort: number } | null = null;
+        let automation: { wsEndpoint: string; debugPort: number; protocol: string } | null = null;
         try {
           // a profile with a PIN: the caller sends it (nobody may be at the computer to type it)
           if (pin) {
@@ -211,8 +245,11 @@ export const useRunStore = create<RunStore>((set, get) => {
           const { data } = await api.get(`/profiles/${id}`, { pinPrompt: false });
           openNames.set(id, data.profile?.name ?? "");
           await syncBeforeOpen(data.profile);
-          const result = await local.open(data.profile, { automation: true });
-          if (!result.ok) throw new LaunchError(422, "LAUNCH_FAILED", result.error);
+          const result = await local.open(data.profile, { automation: true, headless });
+          if (!result.ok) {
+            reportLaunch(id, { source, result: "failed", error: result.error, headless });
+            throw new LaunchError(422, "LAUNCH_FAILED", result.error);
+          }
           automation = result.data.automation;
         } catch (err) {
           void unlock(id);
@@ -227,8 +264,11 @@ export const useRunStore = create<RunStore>((set, get) => {
           if (err instanceof Error && !(err instanceof LaunchError)) reportClientError("launch", err.message, { via: "local-api" });
           throw err;
         }
-        if (!automation) throw new LaunchError(500, "NO_AUTOMATION", "Chrome did not open its automation port.");
+        if (!automation) throw new LaunchError(500, "NO_AUTOMATION", "The browser did not open its automation port.");
         setState(id, "running");
+        openedAt.set(id, { at: Date.now(), source, headless });
+        if (headless) set((s) => ({ headless: { ...s.headless, [id]: true } }));
+        reportLaunch(id, { source, result: "opened", headless });
         void api.post(`/profiles/${id}/opened`, device ? { ...device, deviceName: `${device.deviceName} (Local API)` } : undefined).catch(() => {});
         return automation;
       } catch (err) {
@@ -271,6 +311,7 @@ export const useRunStore = create<RunStore>((set, get) => {
             const result = await local.open(data.profile);
             if (!result.ok) {
               reportClientError("launch", result.error, { engine: data.profile?.browserType ?? "" });
+              reportLaunch(id, { source: opts?.source ?? "app", result: "failed", error: result.error });
               throw new Error(result.error);
             }
             // কিছু extension বসানো না গেলে বা proxy-র location না পেলেও profile খোলে — জানানো
@@ -282,6 +323,8 @@ export const useRunStore = create<RunStore>((set, get) => {
             throw err;
           }
           setState(id, "running");
+          openedAt.set(id, { at: Date.now(), source: opts?.source ?? "app", headless: false });
+          reportLaunch(id, { source: opts?.source ?? "app", result: "opened" });
           void api.post(`/profiles/${id}/opened`, device ?? undefined).catch(() => {}); // "Last opened" — ব্যর্থ হলে launch-এ প্রভাব নেই
           return;
         }

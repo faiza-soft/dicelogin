@@ -5,7 +5,7 @@ import prisma from "../../database/prisma.js";
 // Audit log — workspace-এ কে কখন কী করেছে।
 // লেখা ব্যর্থ হলেও আসল কাজ থামে না (শুধু console-এ)। Password / cookie / secret কখনো details-এ নয়।
 
-export type AuditTarget = { type: "profile" | "group" | "proxy" | "member" | "team" | "extension"; id?: string | null; name?: string };
+export type AuditTarget = { type: "profile" | "group" | "proxy" | "member" | "team" | "extension" | "apikey" | "webhook"; id?: string | null; name?: string };
 
 const clip = (v: string, n = 200) => (v.length > n ? `${v.slice(0, n)}…` : v);
 

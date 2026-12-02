@@ -26,6 +26,8 @@ type Data = {
   items: ClientError[];
   lastWeek: Partial<Record<"launch" | "crash", number>>;
   byVersion: { appVersion: string; count: number }[];
+  /** every customer's failed opens, last 7 days (from the launch log) */
+  launchErrors?: { error: string; count: number }[];
 };
 
 const selectCls = "h-9 rounded-md border border-input bg-card px-2.5 text-sm outline-none focus:border-foreground/40";
@@ -57,6 +59,19 @@ export default function AdminErrorsPage() {
             hint={data.byVersion[0] ? `${data.byVersion[0].count} reports in 7 days` : undefined}
           />
         </div>
+      )}
+
+      {!!data?.launchErrors?.length && (
+        <Panel title="Most common reasons profiles didn't open" description="All customers, last 7 days" bodyClassName="p-0">
+          <ul className="divide-y divide-border">
+            {data.launchErrors.map((l) => (
+              <li key={l.error} className="flex items-start gap-3 px-5 py-2.5 text-sm">
+                <span className="min-w-0 flex-1 break-words text-foreground">{l.error}</span>
+                <span className="tabular-nums text-muted-foreground">{l.count}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       )}
 
       <form

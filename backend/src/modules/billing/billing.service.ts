@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { Prisma, type Plan } from "@prisma/client";
+import { emitEvent } from "../automation/webhook.service.js";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 
@@ -219,7 +220,20 @@ export const setCancelAtPeriodEnd = async (ownerId: string, cancel: boolean) => 
 // ─── Staff ───────────────────────────────────────────────────
 
 /** Payment received: the invoice is paid and the plan starts or extends */
-export const markInvoicePaid = async (id: string, reference: string | null, provider = "manual") =>
+export const markInvoicePaid = async (id: string, reference: string | null, provider = "manual") => {
+  const result = await markInvoicePaidTx(id, reference, provider);
+  emitEvent(result.invoice.userId, "invoice.paid", {
+    invoiceId: result.invoice.id,
+    number: (result.invoice as { number?: string }).number ?? null,
+    amount: result.invoice.total,
+    currency: result.invoice.currency,
+    planId: result.invoice.planId,
+    paidUntil: result.subscription.currentPeriodEnd,
+  });
+  return result;
+};
+
+const markInvoicePaidTx = async (id: string, reference: string | null, provider: string) =>
   prisma.$transaction(async (tx) => {
     const invoice = await tx.invoice.findUnique({ where: { id } });
     if (!invoice) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");

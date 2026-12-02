@@ -23,6 +23,8 @@ import extensionRoutes from "./modules/extension/extension.routes.js";
 import morgan from "morgan";
 import helmet from "helmet";
 import usageRoutes from "./modules/usage/usage.routes.js";
+import { apiKeysRouter, buildV1Router, devicesRouter, webhooksRouter } from "./modules/automation/automation.routes.js";
+import { openApiHandler } from "./modules/automation/openapi.js";
 import { adminErrorRouter, clientErrorRouter } from "./modules/clientError/clientError.routes.js";
 const app:Express= express();
 
@@ -77,6 +79,23 @@ app.use("/api/profiles", profileRoutes);
 app.use("/api/templates", templatesRouter);
 app.use("/api/usage", usageRoutes);
 app.use("/api/client-errors", clientErrorRouter);
+app.use("/api/api-keys", apiKeysRouter);
+app.use("/api/webhooks", webhooksRouter);
+app.use("/api/devices", maintenanceGate, devicesRouter);
+// Cloud REST API (API keys) — the same routes as the app, limited by the key's permissions
+app.use(
+  "/api/v1",
+  buildV1Router({
+    profiles: profileRoutes,
+    groups: groupRoutes,
+    proxies: savedProxyRoutes,
+    proxyCheck: proxyRoutes,
+    templates: templatesRouter,
+    usage: usageRoutes,
+    openapi: openApiHandler,
+    maintenance: maintenanceGate,
+  }),
+);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Not found" });

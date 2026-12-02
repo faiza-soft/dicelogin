@@ -20,6 +20,7 @@ import {
   heartbeatController,
 } from "./profile.controller.js";
 import { pinHandler, unlockPinHandler } from "./pin.routes.js";
+import { activityHandler, launchEventHandler } from "../automation/automation.routes.js";
 import {
   bulkCreateHandler,
   bulkEditHandler,
@@ -60,6 +61,8 @@ router.delete("/:id", edit, deleteProfileController); // DELETE /api/profiles/:i
 router.post("/:id/lock", lockProfileController); // POST   /api/profiles/:id/lock { deviceId, deviceName, force? } — 409 অন্য PC-তে খোলা
 router.post("/:id/unlock", unlockProfileController); // POST   /api/profiles/:id/unlock { deviceId }
 router.post("/:id/opened", markOpenedController);
+router.post("/:id/launch-events", ...launchEventHandler); // POST   /api/profiles/:id/launch-events { source, result, error?, durationMs? } — from the desktop app
+router.get("/:id/activity", activityHandler); // GET    /api/profiles/:id/activity
 router.put("/:id/pin", edit, ...pinHandler); // PUT    /api/profiles/:id/pin { pin: "1234" | null, currentPin? }
 router.post("/:id/pin/verify", ...unlockPinHandler); // POST   /api/profiles/:id/pin/verify { pin } → { token } for X-Profile-Unlock // POST   /api/profiles/:id/opened (desktop launch হলে সময় লেখা)
 

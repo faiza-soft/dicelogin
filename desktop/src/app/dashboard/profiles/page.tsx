@@ -32,8 +32,10 @@ import {
   FileUp,
   KeyRound,
   Lock,
+  Activity,
 } from "lucide-react";
 import PinSettingsDialog from "@/features/pin/PinSettingsDialog";
+import ActivityDialog from "@/features/profiles/ActivityDialog";
 import { FaAndroid, FaApple, FaLinux, FaWindows } from "react-icons/fa";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -125,6 +127,8 @@ function ProfilesPage() {
   const run = useRunStore((s) => s.run);
   const traffic = useRunStore((s) => s.traffic);
   const resources = useRunStore((s) => s.resources);
+  const headless = useRunStore((s) => s.headless);
+  const [activityOf, setActivityOf] = useState<{ id: string; name: string } | null>(null);
   const [pinOf, setPinOf] = useState<{ id: string; name: string; hasPin: boolean } | null>(null);
   const openProfile = useRunStore((s) => s.open);
   const stopProfile = useRunStore((s) => s.stop);
@@ -601,6 +605,7 @@ function ProfilesPage() {
                           {state === "running" && (
                             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
                               <span className="size-1.5 rounded-full bg-success" /> Running
+                              {headless[p.id] && <span className="font-normal text-muted-foreground">(headless)</span>}
                               {traffic[p.id] != null && (
                                 <span className="font-normal text-muted-foreground tabular-nums" title="Data used through the proxy since the profile opened">
                                   · {formatBytes(traffic[p.id])}
@@ -643,6 +648,7 @@ function ProfilesPage() {
                               onHistory={() => setHistoryOf({ id: p.id, name: p.name })}
                               onExport={() => setExportIds([p.id])}
                               hasPin={!!p.hasPin}
+                              onActivity={() => setActivityOf({ id: p.id, name: p.name })}
                               onPin={() => setPinOf({ id: p.id, name: p.name, hasPin: !!p.hasPin })}
                             />
                           )}
@@ -698,6 +704,7 @@ function ProfilesPage() {
       />
       <DuplicateDialog profile={duplicateOf} onClose={() => setDuplicateOf(null)} onDone={() => void load()} />
       <SaveTemplateDialog source={templateOf} onClose={() => setTemplateOf(null)} />
+      {activityOf && <ActivityDialog profile={activityOf} onClose={() => setActivityOf(null)} />}
       {pinOf && (
         <PinSettingsDialog
           profile={pinOf}
@@ -749,7 +756,9 @@ function RowMenu({
   onExport,
   hasPin,
   onPin,
+  onActivity,
 }: {
+  onActivity: () => void;
   hasPin: boolean;
   onPin: () => void;
   disabled: boolean;
@@ -789,6 +798,9 @@ function RowMenu({
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onBackups}>
           <CloudUpload size={14} /> Cloud backups
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onActivity}>
+          <Activity size={14} /> Activity
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onHistory}>
           <History size={14} /> History

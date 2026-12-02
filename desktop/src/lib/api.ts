@@ -35,6 +35,10 @@ export const clearTokens = async () => {
   await session()?.clear();
 };
 
+/** The current access token (desktop) — for the remote-control stream, which axios can't carry */
+export const currentAccessToken = () => accessToken;
+export const apiBaseUrl = baseURL;
+
 export const getStoredRefreshToken = async () => (await session()?.get()) ?? null;
 
 // ─── Team (workspace) ────────────────────────────────────────

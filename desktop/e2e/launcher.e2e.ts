@@ -281,6 +281,21 @@ app.whenReady().then(async () => {
     if (findChrome()) {
       console.log("DiceCore (Chrome)");
       await runOne("chromium", "e2echrome0000001", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", true);
+      // headless: no window, still the profile's user-agent (not "HeadlessChrome")
+      console.log("DiceCore headless");
+      const hp = profile("e2eheadless00001", "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort);
+      const refused = await launcher.launchProfile(hp, { headless: true }).then(
+        () => "opened",
+        (err: Error) => err.message,
+      );
+      check("headless needs automation", refused.includes("automation"), refused);
+      const h = await launcher.launchProfile(hp, { automation: true, headless: true });
+      check("headless opens with a DevTools endpoint", h.headless === true && h.automation?.protocol === "cdp", h);
+      check("listed as headless", launcher.headlessIds().includes(hp.id));
+      const hua = (await cdpEval(h.automation!.wsEndpoint, "navigator.userAgent", { urlPart: "start_page.html" })) as string;
+      check("headless keeps the profile's user-agent", hua.includes("DiceLoginE2E") && !hua.includes("Headless"), hua);
+      await launcher.stopProfile(hp.id);
+      await until(() => !launcher.isProfileRunning(hp.id), 15000);
     } else {
       console.log("DiceCore (Chrome) — skipped, Chrome not installed");
     }
@@ -311,6 +326,31 @@ app.whenReady().then(async () => {
     if (findFirefox()) {
       console.log("DiceFox (Firefox)");
       await runOne("firefox", "e2efirefox000001", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0 DiceLoginE2E", false);
+
+      // automation through WebDriver BiDi (Puppeteer protocol: "webDriverBiDi", Selenium 4)
+      console.log("DiceFox automation (WebDriver BiDi)");
+      const fp = profile("e2efirefoxbidi01", "firefox", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0 DiceLoginE2E", proxyPort);
+      const fr = await launcher.launchProfile(fp, { automation: true, headless: true });
+      const fa = fr.automation;
+      check("BiDi endpoint on 127.0.0.1", !!fa && fa.protocol === "webDriverBiDi" && /^ws:\/\/127\.0\.0\.1:\d+\/session$/.test(fa.wsEndpoint), fa);
+      const bidi = await new Promise<string>((resolve) => {
+        const ws = new WebSocket(fa!.wsEndpoint);
+        const t = setTimeout(() => resolve("timeout"), 15000);
+        ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "session.new", params: { capabilities: {} } }));
+        ws.onmessage = (m) => {
+          const msg = JSON.parse(String(m.data));
+          if (msg.id === 1) ws.send(JSON.stringify({ id: 2, method: "browsingContext.getTree", params: {} }));
+          if (msg.id === 2) {
+            clearTimeout(t);
+            ws.close();
+            resolve(msg.type === "success" ? `contexts:${msg.result.contexts.length}` : JSON.stringify(msg));
+          }
+        };
+        ws.onerror = () => resolve("socket error");
+      });
+      check("a BiDi session starts and sees the open tabs", bidi.startsWith("contexts:") && bidi !== "contexts:0", bidi);
+      await launcher.stopProfile(fp.id);
+      await until(() => !launcher.isProfileRunning(fp.id), 15000);
     } else {
       console.log("DiceFox (Firefox) — skipped, Firefox not installed");
     }

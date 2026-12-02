@@ -402,6 +402,8 @@ model Plan {
   syncStorageMb Int      @default(0)
   /// backups kept per profile (automatic ones; manual ones stay until deleted)
   snapshotsKept Int      @default(0)
+  /// cloud REST API (API keys): requests per minute per key; 0 = no API on this plan
+  apiRpm        Int      @default(0)
   features      String[] @default([])
   highlight     Boolean  @default(false)
   isPublic      Boolean  @default(true)
@@ -673,4 +675,81 @@ model ClientError {
 
   @@index([createdAt])
   @@index([kind, createdAt])
+}
+
+/// Cloud REST API key — "dl_live_…", shown once; only the sha256 is stored. Acts as the workspace owner within its scopes.
+model ApiKey {
+  id         String    @id @default(cuid())
+  ownerId    String
+  name       String
+  /// first characters, to recognise the key in lists ("dl_live_ab12…")
+  prefix     String
+  hash       String    @unique
+  /// profiles:read profiles:write proxies:read proxies:write groups:read groups:write launch webhooks
+  scopes     String[]
+  createdBy  String    @default("")
+  lastUsedAt DateTime?
+  lastUsedIp String?
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([ownerId])
+}
+
+/// Every profile open / close / failed open, from any source — Profile → Activity, admin top errors, webhooks
+model LaunchEvent {
+  id          String   @id @default(cuid())
+  ownerId     String
+  profileId   String
+  profileName String   @default("")
+  userEmail   String   @default("")
+  deviceName  String   @default("")
+  /// app | local-api | cloud-api | remote | schedule
+  source      String   @default("app")
+  /// opened | closed | failed
+  result      String
+  error       String?  @db.Text
+  durationMs  Int?
+  headless    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([profileId, createdAt])
+  @@index([result, createdAt])
+}
+
+/// Outgoing webhook — POSTs signed JSON to the customer's URL when events happen
+model Webhook {
+  id        String   @id @default(cuid())
+  ownerId   String
+  url       String
+  /// encrypted (secretBox); the receiver checks X-DiceLogin-Signature with it
+  secret    String
+  events    String[]
+  active    Boolean  @default(true)
+  createdBy String   @default("")
+  /// turned off by itself after many failures in a row
+  failCount Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deliveries WebhookDelivery[]
+
+  @@index([ownerId])
+}
+
+model WebhookDelivery {
+  id         String   @id @default(cuid())
+  webhookId  String
+  webhook    Webhook  @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  event      String
+  /// HTTP status (0 = no answer)
+  status     Int      @default(0)
+  ok         Boolean  @default(false)
+  error      String?
+  attempt    Int      @default(1)
+  durationMs Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([webhookId, createdAt])
 }

@@ -75,7 +75,7 @@ contextBridge.exposeInMainWorld("dicelogin", {
   },
   // Profile browser এই PC-তে চালানো (main process launcher)
   browser: {
-    open: (profile: unknown, opts?: { automation?: boolean }) => ipcRenderer.invoke("browser:open", profile, opts),
+    open: (profile: unknown, opts?: { automation?: boolean; headless?: boolean }) => ipcRenderer.invoke("browser:open", profile, opts),
     close: (id: string) => ipcRenderer.invoke("browser:close", id),
     running: () => ipcRenderer.invoke("browser:running"),
     inspectExtension: (engine: "chromium" | "firefox", storeId: string) => ipcRenderer.invoke("extensions:inspect", engine, storeId),

@@ -10,6 +10,7 @@ import { bulkEditProfiles, getProfile } from "./profile.service.js";
 import { listRevisions, restoreRevision } from "./history.service.js";
 import { profileToDto } from "./copy.service.js";
 import { assertUnlocked } from "./pin.service.js";
+import { emitEvent } from "../automation/webhook.service.js";
 import { bulkCreate, cloneProfile, createTemplate, deleteTemplate, listTemplates, renameTemplate } from "./copy.service.js";
 import type { CreateProfileDto } from "./profile.types.js";
 import prisma from "../../database/prisma.js";
@@ -37,6 +38,9 @@ export const cloneHandler: RequestHandler[] = [
       count: created.length,
       withCookies: req.body.withCookies,
     });
+    for (const p of created as { id: string; name: string }[]) {
+      emitEvent(req.ws!.ownerId, "profile.created", { profileId: p.id, profileName: p.name, by: req.user!.email, copiedFrom: pid(req) });
+    }
     res.status(201).json({ success: true, created });
   }),
 ];
@@ -65,6 +69,9 @@ export const bulkCreateHandler: RequestHandler[] = [
       bulk: true,
       proxies: req.body.proxies.mode,
     });
+    for (const p of result.created as { id: string; name: string }[]) {
+      emitEvent(req.ws!.ownerId, "profile.created", { profileId: p.id, profileName: p.name, by: req.user!.email });
+    }
     res.status(201).json({ success: true, ...result });
   }),
 ];

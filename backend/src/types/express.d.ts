@@ -15,6 +15,8 @@ declare global {
       ws?: Workspace;
       /** এই login-এর Device id (token থেকে) */
       sessionDeviceId?: string;
+      /** cloud REST API (/api/v1): the key used — the request acts as the workspace owner within these scopes */
+      apiKey?: { id: string; name: string; scopes: string[] };
     }
   }
 }

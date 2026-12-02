@@ -78,13 +78,13 @@ const send = (res: http.ServerResponse, status: number, body: unknown) => {
 const fail = (res: http.ServerResponse, err: ApiError) =>
   send(res, err.status, { success: false, error: { code: err.code, message: err.message } });
 
-const readBody = (req: http.IncomingMessage) =>
+const readBody = (req: http.IncomingMessage, limit = 64 * 1024) =>
   new Promise<Record<string, unknown>>((resolve, reject) => {
     let size = 0;
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => {
       size += c.length;
-      if (size > 64 * 1024) {
+      if (size > limit) {
         reject(new ApiError(413, "TOO_LARGE", "Request body is too large."));
         req.destroy();
       } else chunks.push(c);
@@ -112,6 +112,40 @@ const profileIdOf = (v: unknown) => {
   return v;
 };
 
+/**
+ * Create / change / delete through the signed-in app (the same rules as in the app: your role in the
+ * team, plan limits, PINs). Only these routes are passed on.
+ */
+const FORWARD = [
+  "POST /profiles",
+  "GET /profiles/:id",
+  "PATCH /profiles/:id",
+  "DELETE /profiles/:id",
+  "GET /profiles/:id/activity",
+  "GET /groups",
+  "POST /groups",
+  "PATCH /groups/:id",
+  "DELETE /groups/:id",
+  "GET /proxies",
+  "POST /proxies",
+  "PATCH /proxies/:id",
+  "POST /proxies/bulk-delete",
+];
+
+/** "/profiles/abc…" for "PATCH /api/v1/profiles/abc…" if that route is passed on, else null */
+export const forwardPath = (method: string, pathname: string) => {
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts[0] !== "api" || parts[1] !== "v1") return null;
+  const rest = parts.slice(2);
+  for (const route of FORWARD) {
+    const [m, pattern] = route.split(" ");
+    const want = pattern.split("/").filter(Boolean);
+    if (m !== method || want.length !== rest.length) continue;
+    if (want.every((w, i) => (w === ":id" ? ID_RE.test(rest[i]) : w === rest[i]))) return "/" + rest.join("/");
+  }
+  return null;
+};
+
 const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
   // Website থেকে ডাকা আটকানো: browser সবসময় Origin পাঠায়; Host দিয়ে DNS-rebinding আটকানো
   if (req.headers.origin) return fail(res, new ApiError(403, "FORBIDDEN", "Browsers can't call the Local API."));
@@ -127,6 +161,13 @@ const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
   const url = new URL(req.url ?? "/", `http://127.0.0.1:${settings.port}`);
   const route = `${req.method} ${url.pathname.replace(/\/+$/, "")}`;
 
+  const forwardTo = forwardPath(req.method ?? "", url.pathname);
+  if (forwardTo) {
+    const body = req.method === "GET" || req.method === "DELETE" ? undefined : await readBody(req, 4 * 1024 * 1024);
+    const data = await askApp("api", { method: req.method, path: forwardTo, body });
+    return send(res, req.method === "POST" ? 201 : 200, { success: true, data });
+  }
+
   switch (route) {
     case "GET /api/v1/status":
       return send(res, 200, { success: true, data: { app: "DiceLogin", version: app.getVersion(), signedIn: rendererReady } });
@@ -140,12 +181,25 @@ const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
       const body = await readBody(req);
       const id = profileIdOf(body.profile_id);
       const existing = automationOf(id);
-      if (existing) return send(res, 200, { success: true, data: { profile_id: id, ws_endpoint: existing.wsEndpoint, debug_port: existing.debugPort, already_open: true } });
+      if (existing) {
+        return send(res, 200, {
+          success: true,
+          data: { profile_id: id, ws_endpoint: existing.wsEndpoint, debug_port: existing.debugPort, protocol: existing.protocol, already_open: true },
+        });
+      }
       if (isProfileRunning(id)) {
         throw new ApiError(409, "OPEN_WITHOUT_AUTOMATION", "This profile is open in DiceLogin without automation. Stop it first.");
       }
-      const result = (await askApp("start", { profileId: id, force: body.force === true, ...(typeof body.pin === "string" ? { pin: body.pin.slice(0, 20) } : {}) })) as { wsEndpoint: string; debugPort: number };
-      return send(res, 200, { success: true, data: { profile_id: id, ws_endpoint: result.wsEndpoint, debug_port: result.debugPort } });
+      const result = (await askApp("start", {
+        profileId: id,
+        force: body.force === true,
+        headless: body.headless === true,
+        ...(typeof body.pin === "string" ? { pin: body.pin.slice(0, 20) } : {}),
+      })) as { wsEndpoint: string; debugPort: number; protocol: string };
+      return send(res, 200, {
+        success: true,
+        data: { profile_id: id, ws_endpoint: result.wsEndpoint, debug_port: result.debugPort, protocol: result.protocol, headless: body.headless === true },
+      });
     }
 
     case "POST /api/v1/browser/stop": {
@@ -161,7 +215,7 @@ const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
       const a = automationOf(id);
       return send(res, 200, {
         success: true,
-        data: { profile_id: id, running: isProfileRunning(id), ws_endpoint: a?.wsEndpoint ?? null, debug_port: a?.debugPort ?? null },
+        data: { profile_id: id, running: isProfileRunning(id), ws_endpoint: a?.wsEndpoint ?? null, debug_port: a?.debugPort ?? null, protocol: a?.protocol ?? null },
       });
     }
 

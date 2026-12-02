@@ -262,6 +262,7 @@ export const launchFirefox = async (
   proxy: FxProxy,
   urls: string[],
   extraPrefs: [string, string | number | boolean][] = [],
+  extraArgs: string[] = [],
 ): Promise<ChildProcess> => {
   fs.mkdirSync(dir, { recursive: true });
 
@@ -280,7 +281,7 @@ export const launchFirefox = async (
   // -wait-for-browser: Windows launcher process আসল browser বন্ধ হওয়া পর্যন্ত থাকে,
   // তাই 'exit' মানেই user Firefox বন্ধ করেছে
   return new Promise<ChildProcess>((resolve, reject) => {
-    const proc = spawn(firefox, ["-no-remote", "-wait-for-browser", "-profile", dir, ...urls], { stdio: "ignore" });
+    const proc = spawn(firefox, ["-no-remote", "-wait-for-browser", ...extraArgs, "-profile", dir, ...urls], { stdio: "ignore" });
     proc.once("error", (err) => reject(new Error(`Firefox could not start: ${err.message}`)));
     proc.once("spawn", () => resolve(proc));
   });

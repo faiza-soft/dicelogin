@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { CreateProfileDto } from "./profile.types.js";
+import { emitEvent } from "../automation/webhook.service.js";
 import { cookieSummary, parseCookies } from "./cookies.js";
 import { acquireLock, heartbeat, readDevice, releaseLock } from "./lock.service.js";
 import { assertGroupAllowed, assertProfilesVisible, canSeeGroup } from "../../middlewares/workspace.js";
@@ -29,6 +30,7 @@ export const createProfileController = async (req: Request, res: Response, next:
     assertGroupAllowed(req.ws!, dto?.groupId);
     const profile = await createProfile(userId, dto);
     audit(req, "profile.create", { type: "profile", id: profile.id, name: profile.name || "Untitled profile" });
+    emitEvent(req.ws!.ownerId, "profile.created", { profileId: profile.id, profileName: profile.name, by: req.user!.email });
     res.status(201).json({ success: true, profile });
   } catch (err) {
     next(err);
@@ -88,6 +90,7 @@ export const deleteProfileController = async (req: Request, res: Response, next:
     const name = await profileName(req.ws!.ownerId, String(req.params.id));
     const result = await deleteProfiles(req.ws!.ownerId, [String(req.params.id)]);
     audit(req, "profile.delete", { type: "profile", id: String(req.params.id), name });
+    emitEvent(req.ws!.ownerId, "profile.deleted", { profileIds: [String(req.params.id)], by: req.user!.email });
     res.json({ success: true, ...result });
   } catch (err) {
     next(err);
@@ -100,7 +103,9 @@ export const bulkDeleteProfilesController = async (req: Request, res: Response, 
     const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
     await assertProfilesVisible(req.ws!, ids);
     await auditProfiles(req, "profile.delete", ids);
-    res.json({ success: true, ...(await deleteProfiles(req.ws!.ownerId, ids)) });
+    const deleted = await deleteProfiles(req.ws!.ownerId, ids);
+    emitEvent(req.ws!.ownerId, "profile.deleted", { profileIds: ids, by: req.user!.email });
+    res.json({ success: true, ...deleted });
   } catch (err) {
     next(err);
   }

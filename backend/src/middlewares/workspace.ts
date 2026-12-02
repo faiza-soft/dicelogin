@@ -40,7 +40,8 @@ export const resolveWorkspace = async (user: { id: string; email: string }, requ
 /** isAuth-এর পরে — req.ws */
 export const withWorkspace = async (req: Request, _res: Response, next: NextFunction) => {
   try {
-    req.ws = await resolveWorkspace(req.user!, req.get("x-dicelogin-workspace") || undefined);
+    // an API key always works in its owner's workspace
+    req.ws = await resolveWorkspace(req.user!, req.apiKey ? undefined : req.get("x-dicelogin-workspace") || undefined);
     next();
   } catch (err) {
     next(err);

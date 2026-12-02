@@ -1,5 +1,6 @@
 // Profile browser launcher — user-এর নিজের PC-তে Chrome চালায় (আগে backend server-এ চলত)।
 // Renderer profile-এর তথ্য (GET /api/profiles/:id) পাঠায়; এখানে সব মান যাচাই করে spawn করা হয়।
+import net from "net";
 import { app, ipcMain, BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { isTrustedSender } from "./origins";
 import { execFileSync, spawn, type ChildProcess } from "child_process";
@@ -62,9 +63,46 @@ type LaunchProfile = {
   extensions?: { storeId: string; name?: string }[];
 };
 
-export type LaunchResult = { automation: Automation | null; warnings: string[] };
+export type LaunchResult = { automation: Automation | null; warnings: string[]; headless?: boolean };
 
-export type Automation = { wsEndpoint: string; debugPort: number };
+/** cdp: DiceCore (Chrome DevTools Protocol); webDriverBiDi: DiceFox (Firefox) */
+export type Automation = { wsEndpoint: string; debugPort: number; protocol: "cdp" | "webDriverBiDi" };
+
+export type LaunchOptions = { automation?: boolean; headless?: boolean };
+
+const readOptions = (raw: unknown): LaunchOptions => {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  return { automation: o.automation === true, headless: o.headless === true };
+};
+
+/** A free port on 127.0.0.1 (for Firefox's WebDriver BiDi server) */
+const freePort = () =>
+  new Promise<number>((resolve, reject) => {
+    const srv = net.createServer();
+    srv.once("error", reject);
+    srv.listen(0, "127.0.0.1", () => {
+      const { port } = srv.address() as net.AddressInfo;
+      srv.close(() => resolve(port));
+    });
+  });
+
+/** Wait until Firefox's WebDriver BiDi server takes connections */
+const waitForPort = async (port: number, proc: ChildProcess, ms = 30000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (proc.exitCode !== null) throw new Error("Firefox closed before it was ready.");
+    const ok = await new Promise<boolean>((resolve) => {
+      const s = net.connect({ host: "127.0.0.1", port }, () => {
+        s.destroy();
+        resolve(true);
+      });
+      s.once("error", () => resolve(false));
+    });
+    if (ok) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error("Firefox did not open its automation port.");
+};
 
 type Running = {
   proc: ChildProcess;
@@ -73,6 +111,8 @@ type Running = {
   engine: "chromium" | "firefox";
   /** Local API দিয়ে খোলা — Puppeteer / Playwright-এর DevTools ঠিকানা */
   automation?: Automation;
+  /** no window (automation only) */
+  headless?: boolean;
 };
 const running = new Map<string, Running>();
 
@@ -178,6 +218,8 @@ const afterClose = (dir: string, engine: "chromium" | "firefox", mode: unknown) 
 /** Local API: চালু profile-এর automation ঠিকানা (না থাকলে null) */
 export const automationOf = (id: string) => running.get(id)?.automation ?? null;
 export const runningIds = () => [...running.keys()];
+/** open profiles without a window */
+export const headlessIds = () => [...running.entries()].filter(([, e]) => e.headless).map(([id]) => id);
 
 /**
  * Chrome "--remote-debugging-port=0" দিলে নিজে একটা খালি port নেয় ও user-data-dir-এ
@@ -190,7 +232,7 @@ const readDevToolsPort = async (profileDir: string, proc: ChildProcess): Promise
     try {
       const [port, wsPath] = fs.readFileSync(file, "utf8").split(/\r?\n/);
       if (/^\d+$/.test(port) && wsPath?.startsWith("/devtools/browser/")) {
-        return { debugPort: Number(port), wsEndpoint: `ws://127.0.0.1:${port}${wsPath}` };
+        return { debugPort: Number(port), wsEndpoint: `ws://127.0.0.1:${port}${wsPath}`, protocol: "cdp" };
       }
     } catch {
       /* এখনো লেখা হয়নি */
@@ -253,7 +295,7 @@ const tabsOf = (profile: LaunchProfile) =>
   ].filter(isWebUrl);
 
 /** DiceFox — Firefox; Chrome-এর data-র সাথে না মেশাতে আলাদা folder */
-const launchDiceFox = async (profile: LaunchProfile) => {
+const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   const firefox = findFirefox();
   if (!firefox) throw new Error("Firefox was not found. Install Firefox, or choose firefox.exe in Settings.");
 
@@ -276,6 +318,17 @@ const launchDiceFox = async (profile: LaunchProfile) => {
   const env = await resolveEnvironment(profile.fingerprint, profile.proxy);
   env.timezone = undefined;
 
+  // automation: WebDriver BiDi on a port of 127.0.0.1 (Puppeteer, Selenium 4)
+  const bidiPort = opts.automation ? await freePort() : null;
+  const extraArgs = [...(bidiPort ? [`--remote-debugging-port=${bidiPort}`] : []), ...(opts.headless ? ["-headless"] : [])];
+  const bidiPrefs: [string, string | number | boolean][] = bidiPort
+    ? [
+        ["remote.active-protocols", 1],
+        ["remote.allowed-origins", ""],
+        ["remote.allowed-hosts", "127.0.0.1,localhost"],
+      ]
+    : [];
+
   let proc: ChildProcess;
   try {
     // the user-agent follows the installed Firefox version, so it never claims another one
@@ -284,12 +337,13 @@ const launchDiceFox = async (profile: LaunchProfile) => {
     proc = await launchFirefox(firefox, dir, fxProfile, fxProxy, urls, [
       ...firefoxIdentityPrefs(profile.os, profile.osVersion, hw),
       ...firefoxEnvironmentPrefs(env),
-    ]);
+      ...bidiPrefs,
+    ], extraArgs);
   } catch (err) {
     await closeProxy(localProxy);
     throw err;
   }
-  running.set(profile.id, { proc, proxy: localProxy, engine: "firefox" });
+  running.set(profile.id, { proc, proxy: localProxy, engine: "firefox", headless: !!opts.headless });
   broadcast(profile.id, "running");
   proc.once("exit", () => {
     const entry = running.get(profile.id);
@@ -300,19 +354,37 @@ const launchDiceFox = async (profile: LaunchProfile) => {
       broadcast(profile.id, "stopped");
     }
   });
-  return { automation: null, warnings: [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings] } satisfies LaunchResult;
+  let automation: Automation | null = null;
+  if (bidiPort) {
+    try {
+      await waitForPort(bidiPort, proc);
+      automation = { wsEndpoint: `ws://127.0.0.1:${bidiPort}/session`, debugPort: bidiPort, protocol: "webDriverBiDi" };
+      const entry = running.get(profile.id);
+      if (entry?.proc === proc) entry.automation = automation;
+    } catch (err) {
+      proc.kill();
+      throw err;
+    }
+  }
+  return {
+    automation,
+    headless: !!opts.headless,
+    warnings: [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings],
+  } satisfies LaunchResult;
 };
 
 // ─── launch / stop ───────────────────────────────────────────
 
 const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> => {
   const profile = validate(raw);
-  const automate = (rawOpts as { automation?: unknown } | undefined)?.automation === true;
+  const opts = readOptions(rawOpts);
+  const automate = !!opts.automation;
+  // a browser without a window is only useful to scripts
+  if (opts.headless && !automate) throw new Error("Headless profiles are for automation (Local API or cloud API).");
   if (running.has(profile.id)) throw new Error("This profile is already open.");
   if (busy.has(profile.id)) throw new Error("DiceLogin is working on this profile's cookies. Try again in a moment.");
   if (profile.browserType === "firefox") {
-    if (automate) throw new Error("Automation works with DiceCore (Chrome) profiles for now.");
-    return launchDiceFox(profile);
+    return launchDiceFox(profile, opts);
   }
 
   const { exe: chrome, version: engineVersion } = pickChrome(profile);
@@ -330,6 +402,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     // DevTools pipe — cookie বসানো ও ঠিকমতো বন্ধ করার জন্য; network port খোলে না
     "--remote-debugging-pipe",
     `--user-agent=${userAgent}`,
+    ...(opts.headless ? ["--headless=new"] : []),
   ];
   // Extension center — store থেকে (cache) তৈরি; বসানো হয় pipe দিয়ে (Chrome 137+ --load-extension মানে না)
   const ext = await prepareExtensions("chromium", profile.extensions ?? []);
@@ -375,7 +448,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
       reject(new Error(`Chrome could not start: ${err.message}`));
     });
     proc.once("spawn", () => {
-      running.set(profile.id, { proc, proxy: localProxy, engine: "chromium" });
+      running.set(profile.id, { proc, proxy: localProxy, engine: "chromium", headless: !!opts.headless });
       broadcast(profile.id, "running");
       resolve(proc);
     });
@@ -492,7 +565,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     // একই user-data-dir-এ চালু Chrome-কে নতুন tab খুলতে বলা
     spawn(chrome, [`--user-data-dir=${profileDir}`, url], { stdio: "ignore", detached: true }).unref();
   }
-  return { automation: automationOf(profile.id), warnings };
+  return { automation: automationOf(profile.id), warnings, headless: !!opts.headless };
 };
 
 /** Local API থেকে — একই launch, error-এ throw */

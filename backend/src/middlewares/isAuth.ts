@@ -14,6 +14,8 @@ export const isAuth = async (
   res: Response,
   next: NextFunction
 ) => {
+  // /api/v1: already signed in with an API key (apiKeyAuth)
+  if (req.apiKey && req.user) return next();
   try {
     const token = readAccessToken(req); // Bearer header বা cookie
 

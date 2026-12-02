@@ -24,9 +24,24 @@ DiceLogin must be open and signed in. Requests run in the team currently selecte
 |---|---|---|---|
 | GET | `/api/v1/status` | — | `version`, `signedIn` |
 | GET | `/api/v1/profiles` | `?group=<name or id>&q=<text>` | `profile_id`, `name`, `browser`, `os`, `group`, `tags`, `proxy`, `running_here`, `open_on` |
-| POST | `/api/v1/browser/start` | `{ "profile_id": "...", "force": false }` | `ws_endpoint`, `debug_port` (`already_open: true` if it was already started by the API) |
+| POST | `/api/v1/browser/start` | `{ "profile_id": "...", "force": false, "headless": false, "pin": "1234" }` | `ws_endpoint`, `debug_port`, `protocol` (`cdp` for DiceCore, `webDriverBiDi` for DiceFox); `already_open: true` if the API had already started it |
 | POST | `/api/v1/browser/stop` | `{ "profile_id": "..." }` | `stopped` |
-| GET | `/api/v1/browser/status` | `?profile_id=...` | `running`, `ws_endpoint` |
+| GET | `/api/v1/browser/status` | `?profile_id=...` | `running`, `ws_endpoint`, `protocol` |
+
+**Create, change and delete** — passed on to DiceLogin with your account, so your role in the team and the plan's limits apply. The bodies are the same as the [cloud API](/docs/api).
+
+| Method | Path |
+|---|---|
+| POST | `/api/v1/profiles` |
+| GET, PATCH, DELETE | `/api/v1/profiles/{id}` |
+| GET | `/api/v1/profiles/{id}/activity` |
+| GET, POST | `/api/v1/groups` |
+| PATCH, DELETE | `/api/v1/groups/{id}` |
+| GET, POST | `/api/v1/proxies` |
+| PATCH | `/api/v1/proxies/{id}` |
+| POST | `/api/v1/proxies/bulk-delete` |
+
+**Headless:** `"headless": true` opens the profile without a window. Its user-agent, proxy, time zone and other settings are the same as with a window. A headless profile shows as *Running (headless)* in the app.
 
 Responses are `{ "success": true, "data": ... }` or `{ "success": false, "error": { "code", "message" } }`.
 
@@ -39,7 +54,7 @@ Responses are `{ "success": true, "data": ... }` or `{ "success": false, "error"
 | 423 | `PIN_REQUIRED` | the profile has a PIN; send it as `"pin": "1234"` in the start request |
 | 403 | `WRONG_PIN` | the PIN isn't right |
 | 429 | `PIN_LOCKED` | 5 wrong PINs; wait 15 minutes |
-| 422 | `LAUNCH_FAILED` | the browser could not start (e.g. proxy down, DiceFox profile) |
+| 422 | `LAUNCH_FAILED` | the browser could not start (e.g. the proxy is down) |
 | 503 | `APP_NOT_READY` | DiceLogin isn't open or signed in |
 
 ## Puppeteer
@@ -76,7 +91,19 @@ const page = await context.newPage();
 
 Use `debug_port` with `options.add_experimental_option("debuggerAddress", f"127.0.0.1:{debug_port}")`.
 
+## DiceFox (Firefox) profiles
+
+DiceFox is driven with **WebDriver BiDi**: `protocol` is `webDriverBiDi` and `ws_endpoint` looks like `ws://127.0.0.1:PORT/session`.
+
+```js
+import puppeteer from "puppeteer-core";
+
+const browser = await puppeteer.connect({ browserWSEndpoint: data.ws_endpoint, protocol: "webDriverBiDi" });
+```
+
+Selenium 4 can use the same endpoint through its BiDi support. Playwright can't drive DiceFox: it only works with its own patched Firefox. Use DiceCore profiles with Playwright.
+
 ## Limits
 
-- DiceCore (Chrome) profiles only for now; DiceFox answers `422`.
-- The DevTools port the browser opens is bound to 127.0.0.1 and exists only while that profile runs.
+- The automation port the browser opens is bound to 127.0.0.1 and exists only while that profile runs.
+- To open profiles from another machine, use the [cloud API](/docs/api) with remote control on. Scripts that drive the browser still run on this computer.

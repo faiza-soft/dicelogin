@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({ ipcMain: { handle: vi.fn() }, app: { getPath: () => "" } }));
 vi.mock("./launcher", () => ({ runningPids: () => [] }));
 
-const { cpuPercent, parseProcessLines, treeOf } = await import("./resources");
+// vi.mock calls are hoisted above this import
+import { cpuPercent, parseProcessLines, treeOf } from "./resources";
 
 describe("parseProcessLines", () => {
   it("reads 'pid parent memory cpu' lines and skips junk", () => {

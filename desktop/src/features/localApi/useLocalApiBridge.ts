@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { AxiosError } from "axios";
 import api from "@/lib/api";
 import { useRunStore } from "@/store/runStore";
 
@@ -59,7 +60,30 @@ export function useLocalApiBridge(enabled: boolean) {
             }));
         }
         case "start":
-          return openForAutomation(String(args.profileId), args.force === true, typeof args.pin === "string" ? args.pin : undefined);
+          return openForAutomation(String(args.profileId), args.force === true, typeof args.pin === "string" ? args.pin : undefined, {
+            headless: args.headless === true,
+          });
+        // create / change / delete — the main process only passes on its own list of routes
+        case "api": {
+          const method = String(args.method);
+          const path = String(args.path);
+          if (!["GET", "POST", "PATCH", "DELETE"].includes(method) || !/^\/(profiles|groups|proxies)(\/|$)/.test(path)) {
+            throw Object.assign(new Error("Not allowed."), { status: 403, code: "FORBIDDEN" });
+          }
+          try {
+            const { data } = await api.request({ method, url: path, data: args.body, pinPrompt: false });
+            const rest = { ...(data as Record<string, unknown>) };
+            delete rest.success;
+            return rest;
+          } catch (err) {
+            const e = err as AxiosError<{ message?: string; error?: { code?: string } }>;
+            if (!e.response) throw err;
+            throw Object.assign(new Error(e.response.data?.message ?? "The request failed."), {
+              status: e.response.status,
+              code: e.response.data?.error?.code ?? "API_ERROR",
+            });
+          }
+        }
         default:
           throw Object.assign(new Error(`Unknown operation ${op}`), { status: 404, code: "NOT_FOUND" });
       }

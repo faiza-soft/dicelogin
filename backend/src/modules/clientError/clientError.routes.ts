@@ -6,6 +6,7 @@ import { allow, requireStaff } from "../../middlewares/staff.js";
 import { validateBody } from "../../middlewares/validate.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import prisma from "../../database/prisma.js";
+import { topLaunchErrors } from "../automation/launch.service.js";
 
 // Error reports from the desktop app (only when the person allows it in Settings):
 //  launch — a profile that failed to open; crash — a part of the app stopped unexpectedly.
@@ -64,7 +65,7 @@ adminErrorRouter.get(
       ...(q ? { message: { contains: q, mode: "insensitive" as const } } : {}),
     };
     const since = new Date(Date.now() - 7 * 86400_000);
-    const [items, lastWeek, byVersion] = await Promise.all([
+    const [items, lastWeek, byVersion, launchErrors] = await Promise.all([
       prisma.clientError.findMany({ where, orderBy: { createdAt: "desc" }, take: 200 }),
       prisma.clientError.groupBy({ by: ["kind"], where: { createdAt: { gte: since } }, _count: { _all: true } }),
       prisma.clientError.groupBy({
@@ -74,6 +75,7 @@ adminErrorRouter.get(
         orderBy: { _count: { appVersion: "desc" } },
         take: 10,
       }),
+      topLaunchErrors(),
     ]);
     const userIds = [...new Set(items.map((i) => i.userId).filter((v): v is string => !!v))];
     const users = userIds.length ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true } }) : [];
@@ -83,6 +85,8 @@ adminErrorRouter.get(
       items: items.map((i) => ({ ...i, userEmail: i.userId ? (emailOf.get(i.userId) ?? null) : null })),
       lastWeek: Object.fromEntries(lastWeek.map((g) => [g.kind, g._count._all])),
       byVersion: byVersion.map((g) => ({ appVersion: g.appVersion || "unknown", count: g._count._all })),
+      // every customer's failed opens (reported for all, not only those who allow error reports)
+      launchErrors,
     });
   }),
 );
