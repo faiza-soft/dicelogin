@@ -82,3 +82,22 @@ describe("extra protection in the payload", () => {
     expect(buildPayload({ ...base, protectionSaved: true }).protection).toMatchObject({ enabled: false });
   });
 });
+
+describe("a proxy line pasted into the Server box", () => {
+  it("splits host:port:user:pass (usernames with dashes and region settings)", async () => {
+    const { splitProxyLine } = await import("./createNewProfileStore");
+    expect(splitProxyLine("gw.example-proxy.net:10000:USER123456-zone-custom-region-US-st-Delaware-city-Newark:ab12cd")).toEqual({
+      host: "gw.example-proxy.net",
+      port: "10000",
+      user: "USER123456-zone-custom-region-US-st-Delaware-city-Newark",
+      pass: "ab12cd",
+    });
+    expect(splitProxyLine("socks5://u:p@1.2.3.4:1080")).toMatchObject({ type: "socks5", host: "1.2.3.4", port: "1080", user: "u", pass: "p" });
+  });
+  it("leaves a plain host name (or a half-typed one) alone", async () => {
+    const { splitProxyLine } = await import("./createNewProfileStore");
+    expect(splitProxyLine("gw.example-proxy.net")).toBeNull();
+    expect(splitProxyLine("gw.example-proxy.net:")).toBeNull();
+    expect(splitProxyLine("gw.example-proxy.net:99999")).toBeNull();
+  });
+});

@@ -302,6 +302,17 @@ export const parseProxy = (
   return { type, host, port, user: safeDecode(user), pass: safeDecode(pass) };
 };
 
+/**
+ * A whole proxy line typed or pasted into the Server box ("host:port:user:pass", "socks5://user:pass@host:port" …)
+ * → its parts; null when it's just a host name (host names never contain ":").
+ */
+export const splitProxyLine = (value: string) => {
+  const v = value.trim();
+  if (!v.includes(":")) return null;
+  const parsed = parseProxy(v);
+  return parsed && parsed.host && parsed.port ? parsed : null;
+};
+
 /** লেখার মাঝপথে ভাঙা "%" থাকলেও throw না করে যেমন আছে তেমন */
 const safeDecode = (v: string) => {
   try {

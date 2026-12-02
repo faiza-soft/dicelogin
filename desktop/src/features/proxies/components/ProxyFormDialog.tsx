@@ -7,7 +7,7 @@ import { ClipboardPaste, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { btn } from "@/components/common/buttons";
 import { Segmented, TextInput } from "@/features/dashboard/components/newProfile/fields";
-import { parseProxy } from "@/store/createNewProfileStore";
+import { parseProxy, splitProxyLine } from "@/store/createNewProfileStore";
 import {
   createProxy,
   getProxy,
@@ -181,6 +181,13 @@ export default function ProxyFormDialog({
                   aria-label="Host"
                   value={form.host}
                   onChange={(e) => set({ host: e.target.value })}
+                  onPaste={(e) => {
+                    // a whole proxy line pasted here fills in port, username and password too (only on paste)
+                    const line = splitProxyLine(e.clipboardData.getData("text"));
+                    if (!line) return;
+                    e.preventDefault();
+                    set({ host: line.host, port: line.port, username: line.user, password: line.pass, ...(line.type ? { type: line.type } : {}) });
+                  }}
                   placeholder="Host or IP"
                   spellCheck={false}
                   required

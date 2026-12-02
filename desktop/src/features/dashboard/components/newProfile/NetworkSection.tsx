@@ -5,7 +5,7 @@ import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 import { CircleCheck, CircleX, ClipboardPaste, Loader2, Wifi } from "lucide-react";
 import api from "@/lib/api";
-import { parseProxy, useProfileStore, type ProxyType } from "@/store/createNewProfileStore";
+import { parseProxy, splitProxyLine, useProfileStore, type ProxyType } from "@/store/createNewProfileStore";
 import { FormRow, Segmented, TextInput } from "./fields";
 import SavedProxyPicker from "./SavedProxyPicker";
 import BackupProxiesPicker from "./BackupProxiesPicker";
@@ -122,6 +122,22 @@ export default function NetworkSection() {
                 id="proxy-host"
                 value={s.proxyHost}
                 onChange={(e) => s.set({ proxyHost: e.target.value })}
+                onPaste={(e) => {
+                  // a whole proxy line pasted here fills in port, username and password too (only on paste —
+                  // typing "1.2.3.4:8080" key by key must not split halfway)
+                  const line = splitProxyLine(e.clipboardData.getData("text"));
+                  if (!line) return;
+                  e.preventDefault();
+                  s.set({
+                    proxyHost: line.host,
+                    proxyPort: line.port,
+                    proxyUser: line.user,
+                    proxyPass: line.pass,
+                    ...(line.type ? { proxyType: line.type } : {}),
+                  });
+                  setResult(null);
+                  toast.success("Proxy details filled in");
+                }}
                 placeholder="Host or IP"
                 spellCheck={false}
               />
