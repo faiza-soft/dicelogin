@@ -151,7 +151,7 @@ export default function CustomizeSection() {
           <div className="flex gap-2">
             <TextInput
               aria-label="Download folder"
-              placeholder="D:\Downloads\Shop 1"
+              placeholder="D:\Downloads\Shop 1  or  /Users/me/Downloads/Shop 1"
               value={prefs.downloadDir ?? ""}
               onChange={(e) => set({ downloadDir: e.target.value.trim() || null })}
               className="font-mono text-xs"

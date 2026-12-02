@@ -108,6 +108,9 @@ describe.skipIf(!hasTestDb)("profiles: secrets, locks, saved proxies, audit", ()
       expect(r.body.error.code).toBe("INVALID_BROWSER_PREFS");
     }
 
+    // a macOS / Linux folder is fine too
+    expect((await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "Custom", browserPrefs: { ...prefs, downloadDir: "/Users/me/Downloads" } })).status).toBe(200);
+
     await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "Custom" });
     expect((await as(s).get(`/api/profiles/${id}`)).body.profile.browserPrefs.homepage).toBe("https://example.com");
 

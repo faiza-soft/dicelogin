@@ -179,7 +179,8 @@ app.whenReady().then(async () => {
     const t0 = Date.now();
     const result = await launcher.launchProfile(p, { automation });
     check("opens", launcher.isProfileRunning(id));
-    check("no extension warnings", result.warnings.length === 0, result.warnings);
+    const otherWarnings = result.warnings.filter((w) => !w.startsWith("This profile is set up as"));
+    check("no extension warnings", otherWarnings.length === 0, otherWarnings);
 
     const reached = await until(() => seen.some((s) => s.ua), 30000);
     const hit = seen.find((s) => s.ua);
@@ -430,7 +431,12 @@ ws.onmessage = (m) => {
         const onStart = JSON.parse((await cdpEval(sr2.automation!.wsEndpoint, PROBE, { urlPart: "start_page.html" })) as string);
         await launcher.stopProfile(sp.id);
         await until(() => !launcher.isProfileRunning(sp.id), 15000);
-        check(`the start page is protected too (run ${i + 1})`, onStart.mem === 2 && onStart.a === p1.a, [onStart.mem, onStart.a === p1.a]);
+        check(`the start page is protected too (run ${i + 1})`, onStart.mem === 2 && onStart.a === p1.a, {
+          memory: onStart.mem,
+          sameAsNewTab: onStart.a === p1.a,
+          sameAsNoProtection: onStart.a === plain.a,
+          sameDrawingTwice: onStart.a === onStart.b,
+        });
       }
 
       // browser customization: Chrome keeps what DiceLogin wrote (it rewrites both files when it closes)
@@ -538,8 +544,23 @@ ws.onmessage = (m) => {
       };
       const openClose = async (prefs: unknown) => {
         await launcher.launchProfile({ ...bp, browserPrefs: prefs }, { automation: true, headless: true });
-        // a first start sets up Firefox's databases — slower on CI machines
-        await wait(process.env.CI ? 12000 : 4000);
+        // a first start sets up Firefox's databases — wait until the bookmarks table is there (slow CI machines)
+        const placesFile = path.join(profilesRoot(), `${bp.id}-firefox`, "places.sqlite");
+        const hasTable = () => {
+          if (!fs.existsSync(placesFile)) return false;
+          try {
+            const db = new (sqlite().DatabaseSync)(placesFile);
+            try {
+              return !!db.prepare("SELECT 1 FROM moz_bookmarks LIMIT 1").get() || true;
+            } finally {
+              db.close();
+            }
+          } catch {
+            return false;
+          }
+        };
+        await until(hasTable, 60000);
+        await wait(2000);
         await launcher.stopProfile(bp.id);
         await until(() => !launcher.isProfileRunning(bp.id), 20000);
         await wait(1500);

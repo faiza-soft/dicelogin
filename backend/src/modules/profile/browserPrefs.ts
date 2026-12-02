@@ -45,7 +45,11 @@ export const browserPrefsSchema = z
       .string()
       .trim()
       .max(260)
-      .refine((p) => /^[a-zA-Z]:[\\/]/.test(p) && !/[<>"|?*]/.test(p.slice(2)), "Use a full Windows folder path, like D:\\Downloads")
+      // Windows (D:\Downloads) or macOS / Linux (/Users/me/Downloads); no characters a folder name can't have
+      .refine(
+        (p) => (/^[a-zA-Z]:[\\/]/.test(p) && !/[<>"|?*]/.test(p.slice(2))) || (/^\/[^\0]*$/.test(p) && !p.includes("/../")),
+        "Use a full folder path, like D:\\Downloads or /Users/me/Downloads",
+      )
       .nullable()
       .default(null),
     askWhereToSave: z.boolean().default(false),

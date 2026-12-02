@@ -50,7 +50,8 @@ export const readPrefs = (raw: unknown): BrowserPrefs | null => {
     startup: pick(r.startup, ["pages", "continue"] as const, "pages"),
     homepage: isWeb(r.homepage) ? r.homepage : null,
     themeColor: typeof r.themeColor === "string" && /^#[0-9a-fA-F]{6}$/.test(r.themeColor) ? r.themeColor : null,
-    downloadDir: typeof r.downloadDir === "string" && /^[a-zA-Z]:[\\/]/.test(r.downloadDir) ? r.downloadDir : null,
+    // a full path: D:\… on Windows, /… on macOS and Linux
+    downloadDir: typeof r.downloadDir === "string" && /^([a-zA-Z]:[\\/]|\/)/.test(r.downloadDir) ? r.downloadDir : null,
     askWhereToSave: r.askWhereToSave === true,
     thirdPartyCookies: pick(r.thirdPartyCookies, ["default", "block"] as const, "default"),
     savePasswords: r.savePasswords !== false,

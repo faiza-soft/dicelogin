@@ -137,10 +137,16 @@ const bootstrapProfile = (firefox: string, dir: string) =>
     const tick = setInterval(() => {
       if (fs.existsSync(db) || Date.now() - started > 20000) {
         clearInterval(tick);
-        // headless window নেই, তাই জোর করে বন্ধ; একটু অপেক্ষা যাতে file লেখা শেষ হয়
+        // no window to close, so it's stopped; then wait until it has really exited (macOS / Linux keep the
+        // database locked until then) before DiceLogin writes the cookies
         setTimeout(() => {
-          if (proc.pid) killTree(proc.pid);
-          resolve();
+          if (proc.exitCode !== null || !proc.pid) return resolve();
+          const giveUp = setTimeout(resolve, 10000);
+          proc.once("exit", () => {
+            clearTimeout(giveUp);
+            setTimeout(resolve, 300);
+          });
+          killTree(proc.pid);
         }, 1500);
       }
     }, 250);

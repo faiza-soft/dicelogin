@@ -31,6 +31,9 @@ describe("readPrefs", () => {
     expect(p.homepage).toBeNull();
     expect(p.themeColor).toBe("#12ab34");
     expect(p.downloadDir).toBeNull();
+    // macOS / Linux folders are full paths too
+    expect(readPrefs({ downloadDir: "/Users/me/Downloads/Shop 1" })!.downloadDir).toBe("/Users/me/Downloads/Shop 1");
+    expect(readPrefs({ downloadDir: "relative/folder" })!.downloadDir).toBeNull();
     expect(p.notifications).toBe("ask");
     expect(readPrefs(null)).toBeNull();
   });
