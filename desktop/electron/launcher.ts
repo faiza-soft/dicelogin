@@ -428,6 +428,9 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     "--no-default-browser-check",
     // DevTools pipe — cookie বসানো ও ঠিকমতো বন্ধ করার জন্য; network port খোলে না
     "--remote-debugging-pipe",
+    // DevTools control makes Chrome report navigator.webdriver = true, which sites read as "automated
+    // browser" — a profile opened from DiceLogin must look like a normal Chrome
+    "--disable-blink-features=AutomationControlled",
     `--user-agent=${userAgent}`,
     ...(opts.headless ? ["--headless=new"] : []),
   ];

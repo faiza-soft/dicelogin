@@ -208,7 +208,7 @@ app.whenReady().then(async () => {
         check("Intl locale follows the profile language (de-DE)", loc === "de-DE", loc);
         const ident = (await cdpEval(
           a.wsEndpoint,
-          "navigator.userAgentData.getHighEntropyValues(['platformVersion','fullVersionList']).then(h => JSON.stringify({ platform: navigator.platform, ch: navigator.userAgentData.platform, chv: h.platformVersion, brands: navigator.userAgentData.brands.map(b => b.brand), w: screen.width, h: screen.height, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, dnt: navigator.doNotTrack, ua: navigator.userAgent }))",
+          "navigator.userAgentData.getHighEntropyValues(['platformVersion','fullVersionList']).then(h => JSON.stringify({ platform: navigator.platform, ch: navigator.userAgentData.platform, chv: h.platformVersion, brands: navigator.userAgentData.brands.map(b => b.brand), w: screen.width, h: screen.height, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, dnt: navigator.doNotTrack, ua: navigator.userAgent, webdriver: navigator.webdriver }))",
           // Client Hints exist only on secure pages — the file:// start page is one
           { urlPart: "start_page.html" },
         )) as string;
@@ -219,6 +219,8 @@ app.whenReady().then(async () => {
         check("6 CPU cores", id.cores === 6, id.cores);
         check("Do Not Track on", id.dnt === "1", id.dnt);
         check("page user-agent matches the header", id.ua === expectedUa, id.ua);
+        // sites look for this to spot automated browsers — a profile opened from DiceLogin must not show it
+        check("navigator.webdriver is false", id.webdriver === false, id.webdriver);
         // data for the cloud-sync check below
         await cdpEval(a.wsEndpoint, "localStorage.setItem('dl', 'sync-ok'); document.cookie = 'synced=yes; max-age=86400; path=/'; 'ok'", {
           urlPart: SITE,
