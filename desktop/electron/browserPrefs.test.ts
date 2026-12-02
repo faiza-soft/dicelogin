@@ -103,6 +103,16 @@ describe("Firefox", () => {
     });
   });
 
+  it("a database Firefox never finished (no bookmark tables) is treated as new", () => {
+    const dir = tmp();
+    const { DatabaseSync } = (process as unknown as { getBuiltinModule: (id: string) => { DatabaseSync: new (f: string) => { exec: (q: string) => void; close: () => void } } }).getBuiltinModule("node:sqlite");
+    const db = new DatabaseSync(path.join(dir, "places.sqlite"));
+    db.exec("CREATE TABLE moz_meta (key TEXT, value TEXT)");
+    db.close();
+    const prefs = Object.fromEntries(writeFirefoxBookmarks(dir, [{ name: "A", url: "https://a.example/", folder: "" }]));
+    expect(prefs["browser.places.importBookmarksHTML"]).toBe(true);
+  });
+
   it("a new profile gets a bookmarks.html to import on first start", () => {
     const dir = tmp();
     const prefs = Object.fromEntries(writeFirefoxBookmarks(dir, [{ name: "A & B", url: "https://a.example/?x=1&y=2", folder: "F" }]));

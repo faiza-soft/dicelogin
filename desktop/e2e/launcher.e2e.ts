@@ -229,7 +229,8 @@ app.whenReady().then(async () => {
     await launcher.stopProfile(id);
     const closed = await until(() => !launcher.isProfileRunning(id), 15000);
     const secs = (Date.now() - s0) / 1000;
-    check(`closes cleanly (${secs.toFixed(1)}s)`, closed && secs < 7, secs);
+    // CI machines are slower (and Windows CI has no interactive desktop for Firefox's close message)
+    check(`closes cleanly (${secs.toFixed(1)}s)`, closed && secs < (process.env.CI ? 20 : 7), secs);
 
     // Cookie export / editor on the closed profile
     const { getProfileCookies, setProfileCookies } = await import("../electron/profileCookies");
@@ -537,7 +538,8 @@ ws.onmessage = (m) => {
       };
       const openClose = async (prefs: unknown) => {
         await launcher.launchProfile({ ...bp, browserPrefs: prefs }, { automation: true, headless: true });
-        await wait(4000);
+        // a first start sets up Firefox's databases — slower on CI machines
+        await wait(process.env.CI ? 12000 : 4000);
         await launcher.stopProfile(bp.id);
         await until(() => !launcher.isProfileRunning(bp.id), 20000);
         await wait(1500);

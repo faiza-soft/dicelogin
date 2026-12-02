@@ -275,7 +275,19 @@ const FX_IMPORTED_FILE = "dicelogin-imported-bookmarks.json";
  */
 export const writeFirefoxBookmarks = (dir: string, bookmarks: Bookmark[]): [string, string | boolean][] => {
   const dbFile = path.join(dir, "places.sqlite");
-  if (!fs.existsSync(dbFile)) {
+  // a database Firefox never finished setting up (closed right after its first start) counts as new
+  const ready = (() => {
+    if (!fs.existsSync(dbFile)) return false;
+    const db = new (sqlite().DatabaseSync)(dbFile);
+    try {
+      return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'moz_bookmarks'").get();
+    } catch {
+      return false;
+    } finally {
+      db.close();
+    }
+  })();
+  if (!ready) {
     if (!bookmarks.length) return [];
     const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
     const items = (list: Bookmark[]) => list.map((b) => `<DT><A HREF="${esc(b.url)}">${esc(b.name || b.url)}</A>`).join("\n");

@@ -147,6 +147,9 @@ jobs:
           cache-dependency-path: desktop/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
+      # pnpm may reuse an install made without the Electron program (desktop job) — fetch it
+      - name: Electron program
+        run: node node_modules/electron/install.js
 
       # GitHub's Windows image ships Google Chrome and Firefox
       - name: Launcher E2E (real Chrome and Firefox — proxy, user-agent, language, cookies, automation, stop)
@@ -183,6 +186,9 @@ jobs:
           cache-dependency-path: desktop/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
+      # pnpm may reuse an install made without the Electron program (desktop job) — fetch it
+      - name: Electron program
+        run: node node_modules/electron/install.js
 
       # GitHub's macOS image ships Google Chrome and Firefox
       - name: Launcher E2E (real Chrome and Firefox)
@@ -228,6 +234,9 @@ jobs:
           cache-dependency-path: desktop/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
+      # pnpm may reuse an install made without the Electron program (desktop job) — fetch it
+      - name: Electron program
+        run: node node_modules/electron/install.js
 
       # a screen for the browsers that open with a window; Ubuntu 24.04 blocks the user namespaces
       # Chrome's sandbox needs unless this is relaxed (normal desktops allow it for installed Chrome)
