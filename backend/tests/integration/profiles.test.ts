@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { as, baseProfile, createUser, hasTestDb, login, prisma, resetDb, type Session } from "./helpers.js";
+import { as, baseProfile, createUser, givePlan, hasTestDb, login, prisma, resetDb, type Session } from "./helpers.js";
 
 const PROXY = { setting: "custom", type: "http", host: "proxy.test.dev", port: 8080, username: "u", password: "PROXY-SECRET" };
 const COOKIES = JSON.stringify([{ domain: ".example.com", name: "sid", value: "COOKIE-SECRET", path: "/" }]);
@@ -13,6 +13,7 @@ describe.skipIf(!hasTestDb)("profiles: secrets, locks, saved proxies, audit", ()
   beforeAll(async () => {
     await resetDb();
     await createUser("carol@test.dev");
+    await givePlan("carol@test.dev"); // more than the Free plan's 5 profiles
     s = await login("carol@test.dev");
     P = (await as(s).post("/api/profiles", { ...baseProfile, name: "shop", proxy: PROXY, cookie: COOKIES })).body.profile.id;
   });
@@ -116,6 +117,31 @@ describe.skipIf(!hasTestDb)("profiles: secrets, locks, saved proxies, audit", ()
 
     await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "Custom", browserPrefs: null });
     expect((await as(s).get(`/api/profiles/${id}`)).body.profile.browserPrefs).toBeNull();
+  });
+
+  it("extra protection: off unless set, gets its own seed, keeps it on save, a duplicate gets a new one", async () => {
+    const plain = await as(s).post("/api/profiles", { ...baseProfile, name: "Plain" });
+    expect((await as(s).get(`/api/profiles/${plain.body.profile.id}`)).body.profile.protection).toBeNull();
+
+    const res = await as(s).post("/api/profiles", { ...baseProfile, name: "Guarded", protection: { enabled: true, webgl: "masked", deviceMemory: 8 } });
+    expect(res.status).toBe(201);
+    const id = res.body.profile.id;
+    const p1 = (await as(s).get(`/api/profiles/${id}`)).body.profile.protection;
+    expect(p1).toMatchObject({ enabled: true, canvas: true, webgl: "masked", deviceMemory: 8, battery: "real" });
+    expect(p1.seed).toMatch(/^[0-9a-f]{32}$/);
+
+    // the form sends the settings back without the seed — it stays
+    await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "Guarded", protection: { enabled: true, webgl: "real" } });
+    const p2 = (await as(s).get(`/api/profiles/${id}`)).body.profile.protection;
+    expect(p2.seed).toBe(p1.seed);
+    expect(p2.webgl).toBe("real");
+
+    const copy = (await as(s).post(`/api/profiles/${id}/clone`, {})).body.created[0];
+    const p3 = (await as(s).get(`/api/profiles/${copy.id}`)).body.profile.protection;
+    expect(p3.enabled).toBe(true);
+    expect(p3.seed).not.toBe(p1.seed);
+
+    expect((await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "Guarded", protection: { deviceMemory: 3 } })).body.error.code).toBe("INVALID_PROTECTION");
   });
 
   it("refuses junk cookies instead of silently dropping them", async () => {

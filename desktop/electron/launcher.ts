@@ -1,6 +1,7 @@
 // Profile browser launcher — user-এর নিজের PC-তে Chrome চালায় (আগে backend server-এ চলত)।
 // Renderer profile-এর তথ্য (GET /api/profiles/:id) পাঠায়; এখানে সব মান যাচাই করে spawn করা হয়।
 import net from "net";
+import { firefoxProtectionPrefs, protectionScript, readProtection } from "./protection";
 import { applyChromePrefs, applyFirefoxPrefs, readPrefs } from "./browserPrefs";
 import { app, ipcMain, BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { isTrustedSender } from "./origins";
@@ -62,6 +63,8 @@ type LaunchProfile = {
   clearOnClose?: string;
   /** bookmarks, startup, home page, colour, downloads, privacy toggles (browserPrefs.ts) */
   browserPrefs?: unknown;
+  /** extra protection, experimental (protection.ts) */
+  protection?: unknown;
   /** Extension center — এই profile-এ যা বসবে (backend ঠিক করে দেয়) */
   extensions?: { storeId: string; name?: string }[];
 };
@@ -351,6 +354,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
       ...firefoxIdentityPrefs(profile.os, profile.osVersion, hw),
       ...firefoxEnvironmentPrefs(env),
       ...customPrefs,
+      ...firefoxProtectionPrefs(readProtection(profile.protection)),
       ...bidiPrefs,
     ], extraArgs);
   } catch (err) {
@@ -532,6 +536,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
       screen: hw.screen,
       cores: hw.cores,
       touch: hw.touch,
+      protectionScript: protectionScript(readProtection(profile.protection), profile.os),
     });
   } catch (err) {
     if (env.timezone || env.geolocation) {

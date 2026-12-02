@@ -39,6 +39,21 @@ Check any profile with the [fingerprint check](/check) — open it inside the pr
 - **Start pages and accounts** — sites that open when the profile starts.
 - **Group, tags and note** — for finding the profile later.
 
+## Protection (experimental)
+
+**Protection** is off unless you turn it on for a profile. When it is on:
+
+- **DiceCore** changes values that sites use to recognise a computer:
+  - drawings (canvas and WebGL pictures)
+  - processed sound (audio)
+  - measured element sizes
+  - optionally: the graphics card name (a common one for the profile's system, with WebGPU hidden so the two can't disagree), memory size, battery, connection type, speech voices, and how many cameras and microphones a site sees before asking.
+- **DiceFox** turns on Firefox's own fingerprinting protection instead.
+
+Each profile gets its own values. They stay the same on every visit, because values that change every time are a warning sign in themselves. A duplicated profile gets new values of its own.
+
+These changes are made with page scripts, before any site code runs, in every tab, frame and worker. Most sites won't notice, but careful sites can. Keep it off for profiles that already work well.
+
 ## Customize
 
 The **Customize** part of a profile sets up the browser the way a person would by hand. These are the browser's own settings, so sites see nothing unusual.

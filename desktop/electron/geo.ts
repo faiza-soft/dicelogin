@@ -209,6 +209,8 @@ export type ChromeIdentity = {
   screen?: { width: number; height: number; dpr: number };
   cores?: number;
   touch?: boolean;
+  /** extra protection (protection.ts) — runs before any site code in pages, frames and workers */
+  protectionScript?: string | null;
 };
 
 export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, id?: ChromeIdentity) => {
@@ -245,12 +247,17 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
           }
           if (id.cores) await cdp.send("Emulation.setHardwareConcurrencyOverride", { hardwareConcurrency: id.cores }, 5000, sessionId).catch(() => undefined);
           if (id.touch) await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 }, 5000, sessionId).catch(() => undefined);
+          if (id.protectionScript) {
+            await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: id.protectionScript, runImmediately: true }, 5000, sessionId);
+          }
         }
       } else if (id && (type === "worker" || type === "shared_worker" || type === "service_worker")) {
         // workers have their own navigator
         await cdp
           .send("Network.setUserAgentOverride", { userAgent: id.userAgent, platform: id.platform, ...(id.metadata ? { userAgentMetadata: id.metadata } : {}) }, 5000, sessionId)
           .catch(() => undefined);
+        // the worker is still paused — the script runs before its own code
+        if (id.protectionScript) await cdp.send("Runtime.evaluate", { expression: id.protectionScript }, 5000, sessionId).catch(() => undefined);
       }
     } catch {
       /* target closed meanwhile */

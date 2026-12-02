@@ -22,6 +22,7 @@ import PrivacySection from "@/features/dashboard/components/newProfile/PrivacySe
 import TemplateBar from "@/features/profiles/TemplateBar";
 import DeviceSection from "@/features/dashboard/components/newProfile/DeviceSection";
 import CustomizeSection from "@/features/dashboard/components/newProfile/CustomizeSection";
+import ProtectionSection from "@/features/dashboard/components/newProfile/ProtectionSection";
 
 const SECTION_BODY: Record<string, React.ReactNode> = {
   identity: <IdentitySection />,
@@ -30,6 +31,7 @@ const SECTION_BODY: Record<string, React.ReactNode> = {
   accounts: <AccountsSection />,
   privacy: <PrivacySection />,
   device: <DeviceSection />,
+  protection: <ProtectionSection />,
   customize: <CustomizeSection />,
 };
 

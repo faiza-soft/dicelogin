@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../database/prisma.js";
+import { protectionData } from "./protection.js";
 import { browserPrefsData } from "./browserPrefs.js";
 import { assertProfileRoom } from "../billing/billing.service.js";
 import { deleteProfileSnapshots } from "../sync/sync.service.js";
@@ -224,6 +225,7 @@ export const createProfile = async (userId: string, dto: CreateProfileDto) => {
       userId,
       ...scalarData(dto),
       ...browserPrefsData(dto.browserPrefs),
+      ...protectionData(dto.protection),
       backupProxyIds: (await ownedBackupIds(userId, dto.backupProxyIds)) ?? [],
       groupId,
       tags,
@@ -269,6 +271,10 @@ export const getProfile = async (userId: string, profileId: string) => {
 /** পুরো profile replace — form যা পাঠায় সেটাই নতুন অবস্থা */
 export const updateProfile = async (userId: string, profileId: string, dto: CreateProfileDto) => {
   await findOwned(userId, profileId);
+  // the profile keeps its protection seed when its settings are saved again
+  const previousProtection =
+    dto.protection === undefined ? undefined : (await prisma.profile.findUnique({ where: { id: profileId }, select: { protection: true } }))?.protection;
+  const protection = protectionData(dto.protection, previousProtection);
 
   const proxy = await proxyData(userId, dto);
   const groupId = await resolveGroupId(userId, dto.groupId);
@@ -285,6 +291,7 @@ export const updateProfile = async (userId: string, profileId: string, dto: Crea
       data: {
         ...scalarData(dto),
         ...browserPrefsData(dto.browserPrefs),
+        ...protection,
         groupId,
         tags,
         ...(cookie === undefined ? {} : { cookie }),

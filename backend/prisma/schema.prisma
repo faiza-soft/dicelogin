@@ -103,6 +103,8 @@ model Profile {
   backupProxyIds String[]     @default([])
   /// bookmarks, startup, home page, colour, downloads, privacy toggles (browserPrefs.ts) — written into the browser's own settings
   browserPrefs   Json?
+  /// extra protection (canvas / WebGL / audio … with a per-profile seed) — experimental, off unless set (protection.ts)
+  protection     Json?
   /// optional PIN asked before the profile opens or its cookies are read (bcrypt hash; a team guard, not encryption)
   pinHash        String?
   deletedAt      DateTime?

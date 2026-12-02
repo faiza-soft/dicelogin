@@ -52,6 +52,10 @@ type FormState = {
   backupProxyIds: string[];
   /** bookmarks, startup, colour, downloads, privacy toggles (Customize) */
   browserPrefs: BrowserPrefsForm;
+  /** extra protection (experimental) */
+  protection: ProtectionForm;
+  /** the saved profile already had protection settings (keep sending them, so its seed stays) */
+  protectionSaved: boolean;
   screenMode: "real" | "custom";
   screenSize: string; // "1920x1080"
   screenDpr: string; // "1", "1.25" …
@@ -111,6 +115,7 @@ export type ApiProfile = {
   cloudSync?: boolean;
   backupProxyIds?: string[];
   browserPrefs?: Partial<BrowserPrefsForm> | null;
+  protection?: Partial<ProtectionForm> | null;
 };
 
 /** Template settings — the same shape the form sends to the backend (no cookies or passwords) */
@@ -121,6 +126,7 @@ export type ProfileSettings = {
   clearOnClose?: string;
   cloudSync?: boolean;
   browserPrefs?: Partial<BrowserPrefsForm> | null;
+  protection?: Partial<ProtectionForm> | null;
   os: { type: string; version: string | number };
   browser: { type: string; version: number; versionMode: string };
   userAgent: string;
@@ -216,6 +222,44 @@ export const DEFAULT_BROWSER_PREFS: BrowserPrefsForm = {
   popups: "block",
 };
 
+// ─── Extra protection (experimental) ─────────────────────────
+export type ProtectionForm = {
+  enabled: boolean;
+  canvas: boolean;
+  webglImage: boolean;
+  audio: boolean;
+  clientRects: boolean;
+  webgl: "real" | "masked";
+  webgpu: "auto" | "real" | "hide";
+  deviceMemory: 0.5 | 1 | 2 | 4 | 8 | null;
+  battery: "real" | "desktop";
+  mediaDevices: { audioinput: number; audiooutput: number; videoinput: number } | null;
+  network: "real" | "masked";
+  voices: "real" | "os";
+};
+
+export const DEFAULT_PROTECTION: ProtectionForm = {
+  enabled: false,
+  canvas: true,
+  webglImage: true,
+  audio: true,
+  clientRects: true,
+  webgl: "real",
+  webgpu: "auto",
+  deviceMemory: null,
+  battery: "real",
+  mediaDevices: null,
+  network: "real",
+  voices: "os",
+};
+
+const withoutSeed = (p: unknown): Partial<ProtectionForm> => {
+  if (!p || typeof p !== "object") return {};
+  const copy = { ...(p as Record<string, unknown>) };
+  delete copy.seed;
+  return copy as Partial<ProtectionForm>;
+};
+
 // ─── Proxy string parser ─────────────────────────────────────
 /**
  * একটা লাইন থেকে proxy বের করে:
@@ -295,6 +339,8 @@ const initialState: FormState = {
   cloudSync: true,
   backupProxyIds: [],
   browserPrefs: DEFAULT_BROWSER_PREFS,
+  protection: DEFAULT_PROTECTION,
+  protectionSaved: false,
   screenMode: "real",
   screenSize: "1920x1080",
   screenDpr: "1",
@@ -356,6 +402,8 @@ export const useProfileStore = create<Store>((set, get) => ({
       cloudSync: p.cloudSync !== false,
       backupProxyIds: p.backupProxyIds ?? [],
       browserPrefs: { ...DEFAULT_BROWSER_PREFS, ...(p.browserPrefs ?? {}) },
+      protection: { ...DEFAULT_PROTECTION, ...withoutSeed(p.protection) },
+      protectionSaved: !!p.protection,
       // old profiles store "Predefined" / "Custom" (never applied) — they mean the real values
       screenMode: fp?.screenResolution === "custom" ? "custom" : "real",
       screenSize: (fp?.customResolutionValue ?? "1920x1080").split("@")[0],
@@ -397,6 +445,7 @@ export const useProfileStore = create<Store>((set, get) => ({
       clearOnClose: t.clearOnClose,
       cloudSync: t.cloudSync,
       browserPrefs: t.browserPrefs,
+      protection: t.protection,
     });
     // a template starts a new profile — keep the name the user may have typed
     set({ editingId: null, name: state.name });
@@ -499,6 +548,8 @@ export const buildPayload = (s: FormState) => {
       backupProxyIds: s.proxyMode === "none" ? [] : s.backupProxyIds,
       // nothing changed from the defaults → nothing to write into the browser
       browserPrefs: JSON.stringify(s.browserPrefs) === JSON.stringify(DEFAULT_BROWSER_PREFS) ? null : s.browserPrefs,
+      // never turned on → nothing; otherwise the settings (the server keeps the profile's seed)
+      protection: s.protection.enabled || s.protectionSaved ? s.protection : null,
     };
     return payload;
 };

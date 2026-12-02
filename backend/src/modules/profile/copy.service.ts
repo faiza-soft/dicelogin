@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../database/prisma.js";
+import { protectionForCopy } from "./protection.js";
 import AppError from "../../shared/errors/AppError.js";
 import { assertGroupAllowed, type Workspace } from "../../middlewares/workspace.js";
 import { assertProfileRoom } from "../billing/billing.service.js";
@@ -31,6 +32,8 @@ export const profileToDto = (p: FullProfile, opts: { withCookies?: boolean; with
     cloudSync: p.cloudSync,
     backupProxyIds: p.backupProxyIds,
     browserPrefs: (p.browserPrefs as Record<string, unknown> | null) ?? undefined,
+    // a copy gets its own seed, so two profiles never share these values
+    protection: protectionForCopy(p.protection),
     cookie: opts.withCookies && p.cookie ? p.cookie : undefined,
     proxy: !proxy
       ? null

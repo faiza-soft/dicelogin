@@ -13,6 +13,8 @@ export type CreateProfileDto = {
   backupProxyIds?: string[];
   /** bookmarks, startup, home page, colour, downloads, privacy toggles — absent: unchanged, null: defaults */
   browserPrefs?: Record<string, unknown> | null;
+  /** extra protection (experimental) — absent: unchanged, null: off */
+  protection?: Record<string, unknown> | null;
 
   os: { type: string; version: string | number };
   browser: { type: string; version: number; versionMode: string };

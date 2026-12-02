@@ -43,7 +43,7 @@
 | **P6** ✅ | Automation workloads | Task queue, bulk runs, scheduling (open/close + tasks), simple RPA builder | 15–25 d |
 | **P7** ✅ | Security and monitoring | Profile PIN, login history, security alerts, CPU/RAM per profile, launch error reports, usage stats | 8–10 d |
 | **P8** ✅ | Browser customization | Bookmarks, homepage, theme, downloads, per-profile Chrome settings | 5–7 d |
-| **P9** | Extra protection (experimental) | Canvas / WebGL / audio / ClientRects noise, WebGL vendor, device memory, battery, media devices, network info | 10–14 d |
+| **P9** ✅ | Extra protection (experimental) | Canvas / WebGL / audio / ClientRects noise, WebGL vendor, device memory, battery, media devices, network info | 10–14 d |
 | **P10** | Platforms | macOS and Linux desktop builds | 10–15 d |
 | **P11** | Long-term | Custom DiceCore (patched Chromium), cloud phones | months — separate project |
 
@@ -509,7 +509,19 @@ All of these write files into the profile folder before launch. They are genuine
 
 ---
 
-## P9 — Extra protection (experimental) (10–14 d)
+## P9 — Extra protection (experimental) (10–14 d) — ✅ done 2026-12-02
+
+Done:
+- `Profile.protection`: off unless set. The seed is made by the server and kept on save; duplicates, templates and files get a new one.
+- One script runs in every page, frame (`runImmediately`) and paused worker. Wrapped functions are Proxies, and `Function.prototype.toString` is wrapped too, so they print exactly as the originals.
+- **Canvas and WebGL**: seeded low-bit noise, identical for `getImageData` / `toDataURL` / `toBlob` / `convertToBlob` / `readPixels`.
+- **Audio**: once per buffer, plus analyser data. **Element sizes**: rects and rect lists.
+- **Masked WebGL vendor / renderer** (ANGLE strings per OS); WebGPU hidden when masked.
+- **deviceMemory** (pages and workers), plugged-in battery, `NetworkInformation`, speech voices filtered by OS, media device counts before permission.
+- **DiceFox**: Firefox's `privacy.fingerprintingProtection`.
+- **E2E**: stable per profile, different between profiles, unchanged when off, native `toString`, worker coverage, WebGPU hidden, masked renderer, no globals.
+
+Not done: font measurement limiting, and per-profile seeds for Firefox (it uses its own).
 
 Opt-in per profile, off by default, with the note *"Changes values with page scripts. Most sites won't notice, but careful sites can. For the strongest protection use the upcoming DiceCore build."*
 
@@ -521,17 +533,17 @@ All scripts are injected with `Page.addScriptToEvaluateOnNewDocument` (all frame
 
 | Feature | Technique |
 |---|---|
-| Canvas noise ❌ | Wrap `toDataURL`, `toBlob`, `getImageData`; deterministic LSB noise from seed. |
-| WebGL image noise ❌ | Wrap `readPixels`; same approach. |
-| WebGL vendor / renderer ❌ | Wrap `getParameter` for `UNMASKED_VENDOR/RENDERER_WEBGL` with a plausible GPU for the OS. Alternative real option: Chrome `--use-angle=` choice (d3d11 / d3d9 / gl / swiftshader) changes the genuine renderer string. |
-| WebGPU ❌ | Match adapter info to the WebGL choice, or hide WebGPU (`navigator.gpu` undefined) when WebGL is masked. |
-| AudioContext noise ❌ | Wrap `getChannelData` / `AnalyserNode.getFloatFrequencyData`; tiny seeded noise. |
-| ClientRects noise ❌ | Wrap `getBoundingClientRect` / `getClientRects` with sub-pixel seeded offsets. |
-| Device memory ❌ | `navigator.deviceMemory` getter (and Client Hint `Sec-CH-Device-Memory` through 3.2 metadata where Chrome exposes it). |
-| Battery ❌ | `navigator.getBattery` returns a plausible charging desktop battery, or reject like desktops without a battery. |
-| Media device counts ❌ | `enumerateDevices` returns N mics / speakers / cameras with empty labels until permission. |
-| Network information ❌ | `navigator.connection` effectiveType / downlink / rtt matching the proxy type. |
-| Speech voices ❌ | `speechSynthesis.getVoices()` list matching the OS. |
+| Canvas noise ✅ | Wrap `toDataURL`, `toBlob`, `getImageData`; deterministic LSB noise from seed. |
+| WebGL image noise ✅ | Wrap `readPixels`; same approach. |
+| WebGL vendor / renderer ✅ | Wrap `getParameter` for `UNMASKED_VENDOR/RENDERER_WEBGL` with a plausible GPU for the OS. Alternative real option: Chrome `--use-angle=` choice (d3d11 / d3d9 / gl / swiftshader) changes the genuine renderer string. |
+| WebGPU ✅ | Match adapter info to the WebGL choice, or hide WebGPU (`navigator.gpu` undefined) when WebGL is masked. |
+| AudioContext noise ✅ | Wrap `getChannelData` / `AnalyserNode.getFloatFrequencyData`; tiny seeded noise. |
+| ClientRects noise ✅ | Wrap `getBoundingClientRect` / `getClientRects` with sub-pixel seeded offsets. |
+| Device memory ✅ | `navigator.deviceMemory` getter (and Client Hint `Sec-CH-Device-Memory` through 3.2 metadata where Chrome exposes it). |
+| Battery ✅ | `navigator.getBattery` returns a plausible charging desktop battery, or reject like desktops without a battery. |
+| Media device counts ✅ | `enumerateDevices` returns N mics / speakers / cameras with empty labels until permission. |
+| Network information ✅ | `navigator.connection` effectiveType / downlink / rtt matching the proxy type. |
+| Speech voices ✅ | `speechSynthesis.getVoices()` list matching the OS. |
 | Fonts (DiceCore) ❌ | Limit font detection through measurement (`offsetWidth` probes) for a standard OS font list. Hardest to do well; lowest priority. |
 
 **Testing:**
@@ -605,23 +617,23 @@ Every item from the comparison list, where it lands:
 | | Scheduling | ✅ | P6.3 |
 | | Versioning | ❌ | P2.3 (data), P2.4 (settings) |
 | | Status management | ✅ | (running / open on another computer) |
-| Fingerprint | Canvas | ❌ | P9 / P11 |
-| | WebGL image, metadata, vendor/renderer | ❌ | P9 (+ ANGLE choice) / P11 |
-| | AudioContext | ❌ | P9 |
-| | WebGPU | ❌ | P9 |
+| Fingerprint | Canvas | ✅ | P9 (page script; P11 native) |
+| | WebGL image, metadata, vendor/renderer | ✅ | P9 (+ ANGLE choice) / P11 |
+| | AudioContext | ✅ | P9 |
+| | WebGPU | ✅ | P9 |
 | | User-agent | ✅ | consistency in P3 |
-| | Browser version | 🟡 | P3.1 |
+| | Browser version | ✅ | P3.1 |
 | | OS spoofing | 🟡 | P3.2–3.3 |
-| | Screen, DPR, color depth | ❌ | P3.4 |
-| | CPU cores | ❌ | P3.5 |
-| | Device memory | ❌ | P9 |
-| | Touch | ❌ | P3.6 |
+| | Screen, DPR, color depth | ✅ | P3.4 |
+| | CPU cores | ✅ | P3.5 |
+| | Device memory | ✅ | P9 |
+| | Touch | ✅ | P3.6 |
 | | Time zone, geolocation, language, locale | ✅ | (Firefox time zone: P11) |
 | | Fonts | ❌ | P3.9 / P9 |
-| | Client Hints | ❌ | P3.2 |
-| | Media devices | 🟡 | P3.8 / P9 |
-| | Battery, Network Information | ❌ | P9 |
-| | Do Not Track | ❌ | P3.7 |
+| | Client Hints | ✅ | P3.2 |
+| | Media devices | ✅ | P3.8 / P9 |
+| | Battery, Network Information | ✅ | P9 |
+| | Do Not Track | ✅ | P3.7 |
 | | Consistency management | 🟡 | P3.11 |
 | Proxy | HTTP/HTTPS/SOCKS5, auth, assignment, pool, bulk import, testing, mapping, geo detection, WebRTC | ✅ | — |
 | | SOCKS4 | ✅ | P4.1 |

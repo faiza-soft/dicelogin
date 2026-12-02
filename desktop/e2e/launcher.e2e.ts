@@ -2,6 +2,7 @@
 // একটা password-দেওয়া test proxy নিজেই উত্তর দেয় আর browser যা পাঠায় তা রেখে দেয়:
 // proxy দিয়ে গেল কি না, User-Agent, ভাষা, imported cookie। তারপর automation (DevTools) ও বন্ধ করা।
 //   npm run test:e2e        (Chrome / Firefox install না থাকলে সেই অংশ skip)
+import crypto from "crypto";
 import { app } from "electron";
 import fs from "fs";
 import os from "os";
@@ -372,6 +373,55 @@ ws.onmessage = (m) => {
       check("scripts stop at their time limit", !slow.ok && /time limit/.test(slow.error ?? ""), slow.error);
       await launcher.stopProfile(ap.id);
       await until(() => !launcher.isProfileRunning(ap.id), 15000);
+
+      // extra protection: seeded canvas, native-looking functions, workers too
+      console.log("Extra protection");
+      const DRAW = `(() => { const c = document.createElement("canvas"); c.width = 220; c.height = 40; const x = c.getContext("2d"); x.fillStyle = "#f60"; x.fillRect(10, 5, 120, 25); x.fillStyle = "#069"; x.font = "16px Arial"; x.fillText("DiceLogin 123 <canvas>", 4, 22); return c.toDataURL(); })()`;
+      const PROBE = `(async () => {
+        const gl = document.createElement("canvas").getContext("webgl");
+        const ext = gl && gl.getExtension("WEBGL_debug_renderer_info");
+        const worker = await new Promise((res) => { const w = new Worker(URL.createObjectURL(new Blob(["postMessage(navigator.deviceMemory)"]))); w.onmessage = (e) => res(e.data); setTimeout(() => res("timeout"), 5000); });
+        return JSON.stringify({
+          a: ${DRAW}, b: ${DRAW},
+          ts: Function.prototype.toString.call(HTMLCanvasElement.prototype.toDataURL),
+          tsts: Function.prototype.toString.toString(),
+          name: HTMLCanvasElement.prototype.toDataURL.name, len: CanvasRenderingContext2D.prototype.getImageData.length,
+          mem: navigator.deviceMemory, worker, gpu: typeof navigator.gpu,
+          renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
+          globals: Object.keys(window).filter((k) => /dice|__/i.test(k)),
+        });
+      })()`;
+      const probe = async (id: string, protection: unknown) => {
+        const pp = { ...profile(id, "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort), protection };
+        const r = await launcher.launchProfile(pp, { automation: true, headless: true });
+        // a new tab, like the sites a profile opens (paused until everything is set); the start page file is
+        // a secure page (file://) — navigator.deviceMemory exists only on those
+        const { profilesRoot } = await import("../electron/appSettings");
+        const startFile = `file:///${path.join(profilesRoot(), id, "start_page.html").replace(/\\/g, "/")}`;
+        const out = JSON.parse((await cdpEval(r.automation!.wsEndpoint, PROBE, { openUrl: startFile })) as string);
+        await launcher.stopProfile(id);
+        await until(() => !launcher.isProfileRunning(id), 15000);
+        return out;
+      };
+      const shield = { enabled: true, webgl: "masked", deviceMemory: 2 };
+      const plain = await probe("e2eprotectoff001", null);
+      const p1 = await probe("e2eprotectona001", { ...shield, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" });
+      const p1again = await probe("e2eprotectona002", { ...shield, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" });
+      const p2 = await probe("e2eprotectonb001", { ...shield, seed: "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2" });
+      const hsh = (v: string) => (v ? crypto.createHash("sha1").update(v).digest("hex").slice(0, 8) : "-");
+      const shapes = { plain: [hsh(plain.a), hsh(plain.b)], p1: [hsh(p1.a), hsh(p1.b)], p1again: [hsh(p1again.a), hsh(p1again.b)], p2: [hsh(p2.a), hsh(p2.b)] };
+      check("canvas: the same drawing gives the same result in a profile", p1.a === p1.b && p1.a === p1again.a, shapes);
+      check("canvas: different from the real one and from another profile", p1.a !== plain.a && p1.a !== p2.a && p2.a !== plain.a, shapes);
+      check("without protection nothing changes", plain.a === plain.b && typeof plain.mem === "number" && plain.globals.length === 0, plain.mem);
+      check("wrapped functions still look native", p1.ts === "function toDataURL() { [native code] }" && p1.tsts === "function toString() { [native code] }" && p1.name === "toDataURL" && p1.len === plain.len, [p1.ts, p1.tsts]);
+      check("device memory, in pages and workers", p1.mem === 2 && p1.worker === 2, [p1.mem, p1.worker]);
+      check("WebGPU hidden when the graphics card is masked", p1.gpu === "undefined", p1.gpu);
+      check(
+        "masked graphics card (or no WebGL in headless)",
+        p1.renderer === null || /^ANGLE \(/.test(p1.renderer) && p1.renderer !== plain.renderer,
+        [p1.renderer, plain.renderer],
+      );
+      check("no globals left behind", p1.globals.length === 0, p1.globals);
 
       // browser customization: Chrome keeps what DiceLogin wrote (it rewrites both files when it closes)
       console.log("DiceCore browser settings");

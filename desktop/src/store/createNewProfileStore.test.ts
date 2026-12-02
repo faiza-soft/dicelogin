@@ -71,3 +71,14 @@ describe("browser customization in the payload", () => {
     expect(buildPayload(changed).browserPrefs).toMatchObject({ popups: "allow", startup: "pages" });
   });
 });
+
+describe("extra protection in the payload", () => {
+  it("sends nothing until it's turned on; keeps sending once a profile had it", async () => {
+    const { buildPayload, defaultFormState, DEFAULT_PROTECTION } = await import("./createNewProfileStore");
+    const base = { ...defaultFormState(), userAgent: "Mozilla/5.0 Chrome/146.0.0.0" };
+    expect(buildPayload(base).protection).toBeNull();
+    expect(buildPayload({ ...base, protection: { ...DEFAULT_PROTECTION, enabled: true } }).protection).toMatchObject({ enabled: true, canvas: true });
+    // turned off later: still sent (enabled false), so the profile keeps its seed if it's turned on again
+    expect(buildPayload({ ...base, protectionSaved: true }).protection).toMatchObject({ enabled: false });
+  });
+});
