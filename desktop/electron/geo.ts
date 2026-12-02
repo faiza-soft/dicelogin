@@ -220,68 +220,103 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
   }
   if (!needed) return;
 
-  const applyTo = async (sessionId: string, type: string) => {
+  // a tab can be attached twice (found at launch and through auto-attach): the script must run once —
+  // twice would undo its own changes
+  const scripted = new Set<string>();
+  const firstScript = (targetId: string | undefined) => {
+    if (!targetId) return true;
+    if (scripted.has(targetId)) return false;
+    scripted.add(targetId);
+    return true;
+  };
+
+  const applyTo = async (sessionId: string, type: string, targetId?: string) => {
     const page = type === "page" || type === "iframe" || type === "tab";
+    // each setting on its own: one that fails (e.g. a second session on the same tab) never skips the others
+    const step = (method: string, params: Record<string, unknown>) => cdp.send(method, params, 5000, sessionId).catch(() => undefined);
     try {
       if (page) {
         // follow this target's own iframes / workers too
-        await cdp.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }, 5000, sessionId);
-        if (env.timezone) await cdp.send("Emulation.setTimezoneOverride", { timezoneId: env.timezone }, 5000, sessionId);
-        if (env.geolocation) await cdp.send("Emulation.setGeolocationOverride", env.geolocation, 5000, sessionId);
-        if (env.language) await cdp.send("Emulation.setLocaleOverride", { locale: env.language }, 5000, sessionId);
+        await step("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
+        if (env.timezone) await step("Emulation.setTimezoneOverride", { timezoneId: env.timezone });
+        if (env.geolocation) await step("Emulation.setGeolocationOverride", env.geolocation);
+        if (env.language) await step("Emulation.setLocaleOverride", { locale: env.language });
         if (id) {
-          await cdp.send(
-            "Emulation.setUserAgentOverride",
-            { userAgent: id.userAgent, platform: id.platform, ...(id.acceptLanguage ? { acceptLanguage: id.acceptLanguage } : {}), ...(id.metadata ? { userAgentMetadata: id.metadata } : {}) },
-            5000,
-            sessionId,
-          );
+          await step("Emulation.setUserAgentOverride", {
+            userAgent: id.userAgent,
+            platform: id.platform,
+            ...(id.acceptLanguage ? { acceptLanguage: id.acceptLanguage } : {}),
+            ...(id.metadata ? { userAgentMetadata: id.metadata } : {}),
+          });
           if (id.screen) {
             // width/height 0 = keep the real window; only the screen and pixel ratio are reported differently
-            await cdp.send(
-              "Emulation.setDeviceMetricsOverride",
-              { width: 0, height: 0, deviceScaleFactor: id.screen.dpr, mobile: false, screenWidth: id.screen.width, screenHeight: id.screen.height },
-              5000,
-              sessionId,
-            );
+            await step("Emulation.setDeviceMetricsOverride", {
+              width: 0,
+              height: 0,
+              deviceScaleFactor: id.screen.dpr,
+              mobile: false,
+              screenWidth: id.screen.width,
+              screenHeight: id.screen.height,
+            });
           }
-          if (id.cores) await cdp.send("Emulation.setHardwareConcurrencyOverride", { hardwareConcurrency: id.cores }, 5000, sessionId).catch(() => undefined);
-          if (id.touch) await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 }, 5000, sessionId).catch(() => undefined);
-          if (id.protectionScript) {
-            await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: id.protectionScript, runImmediately: true }, 5000, sessionId);
-          }
+          if (id.cores) await step("Emulation.setHardwareConcurrencyOverride", { hardwareConcurrency: id.cores });
+          if (id.touch) await step("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+        }
+        // the protection script (runs before the page's own code: the target is still paused)
+        if (id?.protectionScript && firstScript(targetId)) {
+          await step("Page.addScriptToEvaluateOnNewDocument", { source: id.protectionScript, runImmediately: true });
         }
       } else if (id && (type === "worker" || type === "shared_worker" || type === "service_worker")) {
         // workers have their own navigator
-        await cdp
-          .send("Network.setUserAgentOverride", { userAgent: id.userAgent, platform: id.platform, ...(id.metadata ? { userAgentMetadata: id.metadata } : {}) }, 5000, sessionId)
-          .catch(() => undefined);
+        await step("Network.setUserAgentOverride", { userAgent: id.userAgent, platform: id.platform, ...(id.metadata ? { userAgentMetadata: id.metadata } : {}) });
         // the worker is still paused — the script runs before its own code
-        if (id.protectionScript) await cdp.send("Runtime.evaluate", { expression: id.protectionScript }, 5000, sessionId).catch(() => undefined);
+        if (id.protectionScript && firstScript(targetId)) await step("Runtime.evaluate", { expression: id.protectionScript });
       }
-    } catch {
-      /* target closed meanwhile */
     } finally {
-      await cdp.send("Runtime.runIfWaitingForDebugger", {}, 5000, sessionId).catch(() => undefined);
+      await step("Runtime.runIfWaitingForDebugger", {});
     }
   };
+
+  // tabs open before now (the start page) are handled below and reloaded; auto-attach handles only
+  // the ones opened later — one path per tab, so nothing is applied twice or after the reload
+  const { targetInfos } = await cdp.send<{ targetInfos: { targetId: string; type: string; attached: boolean }[] }>("Target.getTargets");
+  const existing = targetInfos.filter((x) => x.type === "page");
+  const existingIds = new Set(existing.map((t) => t.targetId));
 
   cdp.onEvent((e) => {
     if (e.method !== "Target.attachedToTarget") return;
     const sessionId = e.params.sessionId as string | undefined;
-    const info = e.params.targetInfo as { type?: string } | undefined;
-    if (sessionId) void applyTo(sessionId, info?.type ?? "");
+    const info = e.params.targetInfo as { type?: string; targetId?: string } | undefined;
+    if (!sessionId) return;
+    if (info?.targetId && existingIds.has(info.targetId)) {
+      // already running — set up and reloaded below
+      void cdp.send("Runtime.runIfWaitingForDebugger", {}, 5000, sessionId).catch(() => undefined);
+      return;
+    }
+    void applyTo(sessionId, info?.type ?? "", info?.targetId);
   });
 
-  // tabs that already exist (the start page) and everything opened later
   await cdp.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
-  const { targetInfos } = await cdp.send<{ targetInfos: { targetId: string; type: string; attached: boolean }[] }>("Target.getTargets");
-  for (const t of targetInfos.filter((x) => x.type === "page")) {
+  for (const t of existing) {
     try {
       const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId: t.targetId, flatten: true });
-      await applyTo(sessionId, "page");
-      // the start page loaded before the values were set — show it again with them
+      await applyTo(sessionId, "page", t.targetId);
+      // the start page loaded before the values were set — show it again with them, and wait until the
+      // new page has loaded, so nothing reads the old one (without the values / protection) meanwhile
+      await cdp.send("Page.enable", {}, 5000, sessionId).catch(() => undefined);
+      const loaded = new Promise<void>((resolve) => {
+        const timer = setTimeout(done, 8000);
+        const off = cdp.onEvent((e) => {
+          if (e.sessionId === sessionId && e.method === "Page.loadEventFired") done();
+        });
+        function done() {
+          clearTimeout(timer);
+          off();
+          resolve();
+        }
+      });
       await cdp.send("Page.reload", {}, 5000, sessionId).catch(() => undefined);
+      await loaded;
     } catch {
       /* closed */
     }

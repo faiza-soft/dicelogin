@@ -422,6 +422,15 @@ ws.onmessage = (m) => {
         [p1.renderer, plain.renderer],
       );
       check("no globals left behind", p1.globals.length === 0, p1.globals);
+      // the start page itself (it loads before DiceLogin attaches, then is reloaded with everything set)
+      for (let i = 0; i < 3; i++) {
+        const sp = { ...profile(`e2estartpage000${i}`, "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort), protection: { ...shield, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" } };
+        const sr2 = await launcher.launchProfile(sp, { automation: true, headless: true });
+        const onStart = JSON.parse((await cdpEval(sr2.automation!.wsEndpoint, PROBE, { urlPart: "start_page.html" })) as string);
+        await launcher.stopProfile(sp.id);
+        await until(() => !launcher.isProfileRunning(sp.id), 15000);
+        check(`the start page is protected too (run ${i + 1})`, onStart.mem === 2 && onStart.a === p1.a, [onStart.mem, onStart.a === p1.a]);
+      }
 
       // browser customization: Chrome keeps what DiceLogin wrote (it rewrites both files when it closes)
       console.log("DiceCore browser settings");
