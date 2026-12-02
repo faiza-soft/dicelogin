@@ -1,5 +1,9 @@
 import net from "net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// CI runs unit tests without the Electron program — proxyIpc loads electron and the launcher
+vi.mock("electron", () => ({ app: { getPath: () => "", on: vi.fn() }, BrowserWindow: { getAllWindows: () => [] }, ipcMain: { handle: vi.fn(), on: vi.fn() } }));
+vi.mock("./launcher", () => ({ runningProxies: () => [] }));
 import { chooseUpstream, startProfileProxy, upstreamUrl } from "./profileProxy";
 import { callChangeIpUrl } from "./proxyIpc";
 
