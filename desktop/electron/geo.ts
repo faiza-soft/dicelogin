@@ -75,14 +75,17 @@ const getJson = async (url: string, proxy: GeoProxy, timeoutMs: number) => {
   const u = new URL(url);
   const raw = await tunnelTo(proxy, u.hostname, 443, timeoutMs);
   const socket = tls.connect({ socket: raw, servername: u.hostname });
+  // The request must go over this tunnel. (With `agent: false` Node ignores `createConnection` and
+  // connects directly — the lookup then saw this computer's own IP, not the proxy's.)
+  const agent = new https.Agent({ keepAlive: false });
+  agent.createConnection = (() => socket) as typeof agent.createConnection;
   return new Promise<Record<string, unknown>>((resolve, reject) => {
     const req = https.request(
       {
         host: u.hostname,
         path: u.pathname + u.search,
         method: "GET",
-        agent: false,
-        createConnection: () => socket,
+        agent,
         timeout: timeoutMs,
         headers: { "User-Agent": "DiceLogin", Accept: "application/json", Connection: "close" },
       },

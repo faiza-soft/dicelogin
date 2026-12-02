@@ -142,3 +142,35 @@ describe("SOCKS5 tunnel", () => {
     );
   });
 });
+
+describe("location lookup goes through the proxy", () => {
+  // A proxy that says yes to CONNECT and then hangs up: the lookup must fail. If it succeeds, it went to
+  // the internet directly and saw this computer's own location (a real bug once).
+  it("never falls back to a direct connection", async () => {
+    const { lookupGeo } = await import("./geo");
+    const targets: string[] = [];
+    const proxy = net.createServer((s) => {
+      s.once("data", (d) => {
+        targets.push(String(d).split(" ")[1] ?? "");
+        s.write("HTTP/1.1 200 Connection established\r\n\r\n");
+        setTimeout(() => s.destroy(), 50);
+      });
+      s.on("error", () => {});
+    });
+    await new Promise<void>((r) => proxy.listen(0, "127.0.0.1", r));
+    const port = (proxy.address() as net.AddressInfo).port;
+    const saved = process.env.DICELOGIN_TEST_GEO;
+    delete process.env.DICELOGIN_TEST_GEO;
+    try {
+      const result = await lookupGeo({ type: "http", host: "127.0.0.1", port, username: null, password: null }, { fresh: true }).then(
+        (g) => `answered ${g.ip}`,
+        () => "failed",
+      );
+      expect(result).toBe("failed");
+      expect(targets.some((t) => t.endsWith(":443"))).toBe(true);
+    } finally {
+      if (saved !== undefined) process.env.DICELOGIN_TEST_GEO = saved;
+      proxy.close();
+    }
+  }, 60_000);
+});
