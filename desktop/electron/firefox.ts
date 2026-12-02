@@ -2,6 +2,7 @@
 // Firefox-এ command-line proxy / UA flag নেই, তাই সব setting user.js-এ (প্রতিবার খোলার আগে লেখা)।
 // Imported cookie Firefox চালু হওয়ার আগে সরাসরি তার cookies.sqlite-এ লেখা হয়।
 import { execFile, spawn, type ChildProcess } from "child_process";
+import { closeGracefully, hostOs, killTree } from "./platform";
 import crypto from "crypto";
 import fs from "fs";
 import os from "os";
@@ -138,8 +139,8 @@ const bootstrapProfile = (firefox: string, dir: string) =>
         clearInterval(tick);
         // headless window নেই, তাই জোর করে বন্ধ; একটু অপেক্ষা যাতে file লেখা শেষ হয়
         setTimeout(() => {
-          if (proc.pid) execFile("taskkill", ["/F", "/T", "/PID", String(proc.pid)], () => resolve());
-          else resolve();
+          if (proc.pid) killTree(proc.pid);
+          resolve();
         }, 1500);
       }
     }, 250);
@@ -287,10 +288,12 @@ export const launchFirefox = async (
   });
 };
 
-/** launcher process-এর child = আসল Firefox browser process */
+/** Windows: the launcher process's child is the real Firefox browser process */
 const browserPid = (launcherPid: number) =>
   new Promise<string | null>((resolve) =>
-    execFile(
+    hostOs() !== "windows"
+      ? resolve(null)
+      : execFile(
       "powershell.exe",
       ["-NoProfile", "-NonInteractive", "-Command", `(Get-CimInstance Win32_Process -Filter "ParentProcessId=${launcherPid}").ProcessId`],
       { windowsHide: true, timeout: 5000 },
@@ -308,9 +311,5 @@ export const stopFirefox = async (proc: ChildProcess) => {
     proc.kill();
     return;
   }
-  const pid = String(proc.pid);
-  const force = setTimeout(() => execFile("taskkill", ["/F", "/T", "/PID", pid], () => undefined), 8000);
-  proc.once("exit", () => clearTimeout(force));
-  const main = await browserPid(proc.pid);
-  execFile("taskkill", ["/PID", main ?? pid], { windowsHide: true }, () => undefined);
+  closeGracefully(proc, await browserPid(proc.pid));
 };

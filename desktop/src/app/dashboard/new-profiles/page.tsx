@@ -52,7 +52,9 @@ function ProfileEditor() {
   useEffect(() => {
     let alive = true;
     if (!editId) {
-      if (useProfileStore.getState().editingId) reset();
+      // a new profile: start from this computer's system (unless the form was already being filled in)
+      const st = useProfileStore.getState();
+      if (st.editingId || (!st.name && !st.userAgent)) reset();
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect

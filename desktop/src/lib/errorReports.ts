@@ -1,7 +1,7 @@
 import api from "@/lib/api";
 
 // Error reports — sent to DiceLogin only when "Send error reports" is on (Settings, off by default).
-// Only the error message and app / Windows versions go out: no profile data, cookies or page addresses.
+// Only the error message and app / system versions go out: no profile data, cookies or page addresses.
 
 const KEY = "dicelogin.errorReports";
 
@@ -31,7 +31,7 @@ const appVersions = () => {
   versions ??= (async () => {
     const info = await window.dicelogin?.app?.info?.().catch(() => null);
     const ua = navigator.userAgent;
-    return { appVersion: info?.version ?? "", os: /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "macOS" : "other" };
+    return { appVersion: info?.version ?? "", os: /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "other" };
   })();
   return versions;
 };

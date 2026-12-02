@@ -44,6 +44,8 @@ const friendly = (err: unknown) => {
   const msg = (err as Error)?.message ?? String(err);
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::ERR/i.test(msg)) return "Couldn't reach the update server.";
   if (/404/.test(msg)) return "No update information on the server yet.";
+  // macOS installs updates only into a signed app
+  if (/code signature|not signed|signature/i.test(msg)) return "This copy of DiceLogin isn't signed, so it can't update itself — download the new version from the website.";
   return "Update check failed.";
 };
 

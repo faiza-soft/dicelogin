@@ -44,7 +44,7 @@
 | **P7** ✅ | Security and monitoring | Profile PIN, login history, security alerts, CPU/RAM per profile, launch error reports, usage stats | 8–10 d |
 | **P8** ✅ | Browser customization | Bookmarks, homepage, theme, downloads, per-profile Chrome settings | 5–7 d |
 | **P9** ✅ | Extra protection (experimental) | Canvas / WebGL / audio / ClientRects noise, WebGL vendor, device memory, battery, media devices, network info | 10–14 d |
-| **P10** | Platforms | macOS and Linux desktop builds | 10–15 d |
+| **P10** ✅ | Platforms | macOS and Linux desktop builds | 10–15 d |
 | **P11** | Long-term | Custom DiceCore (patched Chromium), cloud phones | months — separate project |
 
 **Recommended order:** P1 → P2 → P3 → P4 → P7 → P5 → P8 → P6 → P9 → P10. P11 is a separate project.
@@ -554,7 +554,23 @@ All scripts are injected with `Page.addScriptToEvaluateOnNewDocument` (all frame
 
 ---
 
-## P10 — macOS and Linux (10–15 d)
+## P10 — macOS and Linux (10–15 d) — ✅ code done 2026-12-02 (first run on real Macs / Linux in CI)
+
+Done:
+- `electron/platform.ts` holds what differs per system:
+  - browser locations, and the choose dialog (.app on macOS)
+  - Chrome for Testing platform and program path (win64 / mac-arm64 / mac-x64 / linux64)
+  - browser versions (version folder / Info.plist / `--version`; application.ini in Resources on macOS)
+  - closing: `taskkill` on Windows, SIGTERM then SIGKILL elsewhere
+  - CPU/RAM through `ps`
+  - secure storage: Linux `basic_text` counts as not available
+- New profiles start with this computer's system, and a warning appears when a profile's desktop system differs from the computer's.
+- electron-builder: macOS dmg + zip (arm64, x64; hardened runtime, entitlements; signing and notarization from env), Linux AppImage + deb. `scripts/dist.mjs` builds for the current system.
+- Updates: `latest-mac.yml` / `latest-linux.yml`; an unsigned Mac app shows a clear message instead of failing silently.
+- CI: macOS and Linux jobs run the real-browser E2E (Linux under xvfb) and build the installers.
+- Docs: RELEASING.md covers macOS and Linux.
+
+Not checked yet: everything on real macOS and Linux. The first CI run after a push is the first test. Signing needs the Apple Developer account.
 
 - **Electron already runs on both. Work:**
   - browser paths (Chrome/Firefox/Chrome for Testing per OS)

@@ -222,6 +222,13 @@ export const DEFAULT_BROWSER_PREFS: BrowserPrefsForm = {
   popups: "block",
 };
 
+/** This computer's system — new profiles start with it, so fonts and graphics match what the profile says */
+export const hostProfileOs = (): OS => {
+  if (typeof navigator === "undefined") return "windows";
+  const p = navigator.platform.toLowerCase();
+  return p.startsWith("mac") ? "mac" : p.startsWith("linux") ? "linux" : "windows";
+};
+
 // ─── Extra protection (experimental) ─────────────────────────
 export type ProtectionForm = {
   enabled: boolean;
@@ -469,7 +476,7 @@ export const useProfileStore = create<Store>((set, get) => ({
     set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)) })),
   removeAccount: (id) => set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) })),
 
-  reset: () => set({ ...initialState, editingId: null }),
+  reset: () => set({ ...initialState, os: hostProfileOs(), editingId: null }),
 
   submitProfile: async () => {
     const s = get();

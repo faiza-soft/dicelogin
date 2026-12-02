@@ -92,7 +92,7 @@ export default function SettingsPage() {
       <PageHeader title="Settings" description="Preferences for this computer and your account." />
 
       <Section title="Appearance" description="How DiceLogin looks.">
-        <Row label="Theme" hint="System follows your Windows setting.">
+        <Row label="Theme" hint="System follows your computer's setting.">
           <ThemeToggle />
         </Row>
       </Section>
@@ -120,12 +120,12 @@ export default function SettingsPage() {
                 ) : (
                   <div className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
                     <TriangleAlert size={16} className="mt-0.5 text-destructive" />
-                    <p className="text-foreground">Chrome was not found. Install Google Chrome or choose chrome.exe.</p>
+                    <p className="text-foreground">Chrome was not found. Install Google Chrome, or choose where it is.</p>
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">
                   <button onClick={async () => setInfo(await desktop.chooseChrome())} className={btn.secondary}>
-                    Choose chrome.exe…
+                    Choose Chrome…
                   </button>
                   {info?.chromeIsCustom && (
                     <button onClick={async () => setInfo(await desktop.resetChrome())} className={btn.ghost}>
@@ -152,13 +152,13 @@ export default function SettingsPage() {
                   <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/40 p-3 text-sm">
                     <TriangleAlert size={16} className="mt-0.5 text-warning" />
                     <p className="text-foreground">
-                      Firefox was not found. Install Mozilla Firefox to open DiceFox profiles, or choose firefox.exe.
+                      Firefox was not found. Install Mozilla Firefox to open DiceFox profiles, or choose where it is.
                     </p>
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">
                   <button onClick={async () => setInfo(await desktop.chooseFirefox())} className={btn.secondary}>
-                    Choose firefox.exe…
+                    Choose Firefox…
                   </button>
                   {info?.firefoxIsCustom && (
                     <button onClick={async () => setInfo(await desktop.resetFirefox())} className={btn.ghost}>
@@ -255,7 +255,7 @@ export default function SettingsPage() {
         </Row>
         <Row
           label="Error reports"
-          hint="When a profile fails to open or part of the app stops, send the error message and the app and Windows versions. No profile data, cookies or page addresses."
+          hint="When a profile fails to open or part of the app stops, send the error message and the app and system versions. No profile data, cookies or page addresses."
         >
           <ErrorReportsToggle />
         </Row>

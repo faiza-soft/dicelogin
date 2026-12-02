@@ -2,6 +2,7 @@
 // Chrome 146 really runs 146 (its user-agent, Client Hints and behaviour all agree).
 // https://github.com/GoogleChromeLabs/chrome-for-testing
 import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from "electron";
+import { cftExecutable, cftPlatform, hostOs } from "./platform";
 import fs from "fs";
 import https from "https";
 import os from "os";
@@ -66,7 +67,7 @@ export const listAvailable = async (): Promise<AvailableEngine[]> => {
   const list: AvailableEngine[] = [];
   for (let major = stable; major > stable - OFFER; major--) {
     const entry = m.milestones[String(major)];
-    const url = entry?.downloads.chrome?.find((d) => d.platform === "win64")?.url;
+    const url = entry?.downloads.chrome?.find((d) => d.platform === cftPlatform())?.url;
     if (entry && url && url.startsWith("https://storage.googleapis.com/chrome-for-testing-public/")) {
       list.push({ major, version: entry.version, url, stable: major === stable });
     }
@@ -97,7 +98,7 @@ export const listInstalled = (withSize = false): InstalledEngine[] => {
   return fs
     .readdirSync(enginesDir)
     .filter((v) => VERSION_RE.test(v))
-    .map((version) => ({ version, exe: path.join(enginesDir, version, "chrome-win64", "chrome.exe") }))
+    .map((version) => ({ version, exe: path.join(enginesDir, version, cftExecutable()) }))
     .filter((e) => fs.existsSync(e.exe))
     .map((e) => ({ ...e, major: Number(e.version.split(".")[0]), sizeMb: withSize ? dirSizeMb(path.join(enginesDir, e.version)) : 0 }))
     .sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
@@ -108,7 +109,10 @@ export const engineFor = (major: number) => listInstalled().find((e) => e.major 
 
 /** Version of an engine exe inside our folder (the folder is named after it) */
 export const engineVersionOfExe = (exe: string) => {
-  const v = path.basename(path.dirname(path.dirname(exe)));
+  if (!enginesDir) return null;
+  const rel = path.relative(enginesDir, exe);
+  if (rel.startsWith("..") || path.isAbsolute(rel)) return null;
+  const v = rel.split(path.sep)[0];
   return VERSION_RE.test(v) ? v : null;
 };
 
@@ -161,7 +165,10 @@ export const installEngine = (major: number, onProgress: (p: { major: number; st
       const staging = path.join(root(), `.${offer.version}.part`);
       fs.rmSync(staging, { recursive: true, force: true });
       await extract(zip, { dir: staging });
-      if (!fs.existsSync(path.join(staging, "chrome-win64", "chrome.exe"))) throw new Error("The download didn't contain Chrome.");
+      const program = path.join(staging, cftExecutable());
+      if (!fs.existsSync(program)) throw new Error("The download didn't contain Chrome.");
+      // zips don't always keep the "can run" flag on macOS / Linux
+      if (hostOs() !== "windows") fs.chmodSync(program, 0o755);
       const target = path.join(root(), offer.version);
       fs.rmSync(target, { recursive: true, force: true });
       fs.renameSync(staging, target);

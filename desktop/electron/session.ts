@@ -1,6 +1,7 @@
 // Desktop login session — refresh token Windows DPAPI (safeStorage) দিয়ে encrypt করে
 // userData/session.bin-এ। Access token শুধু renderer-এর memory-তে থাকে।
 import { app, ipcMain, safeStorage } from "electron";
+import { secureStorageReady } from "./platform";
 import fs from "fs";
 import path from "path";
 import { isTrustedSender } from "./origins";
@@ -9,7 +10,7 @@ const file = () => path.join(app.getPath("userData"), "session.bin");
 
 const read = (): string | null => {
   try {
-    if (!safeStorage.isEncryptionAvailable() || !fs.existsSync(file())) return null;
+    if (!secureStorageReady(safeStorage) || !fs.existsSync(file())) return null;
     const token = safeStorage.decryptString(fs.readFileSync(file()));
     return token || null;
   } catch {
@@ -22,7 +23,7 @@ export function registerSessionIpc() {
 
   ipcMain.handle("session:set", (event, token: unknown) => {
     if (!isTrustedSender(event) || typeof token !== "string" || token.length > 4096) return false;
-    if (!safeStorage.isEncryptionAvailable()) return false;
+    if (!secureStorageReady(safeStorage)) return false;
     fs.writeFileSync(file(), safeStorage.encryptString(token), { mode: 0o600 });
     return true;
   });

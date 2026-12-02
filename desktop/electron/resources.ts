@@ -1,6 +1,7 @@
 // CPU and memory of each open profile: its browser process and all the processes it started
 // (tabs, GPU, network…). One Windows process query per sample; CPU is the change since the last sample.
 import { execFile } from "child_process";
+import { listProcessesPosix } from "./platform";
 import { ipcMain } from "electron";
 import os from "os";
 import { runningPids } from "./launcher";
@@ -24,7 +25,7 @@ export const parseProcessLines = (out: string): Proc[] =>
 /** All Chrome / Firefox processes on this computer (Windows) */
 export const listBrowserProcesses = () =>
   new Promise<Proc[]>((resolve) => {
-    if (process.platform !== "win32") return resolve([]);
+    if (process.platform !== "win32") return void listProcessesPosix().then(resolve);
     execFile(
       "powershell.exe",
       ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", QUERY],

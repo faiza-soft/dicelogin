@@ -3,6 +3,7 @@
 // DiceCore (Chrome): set over the DevTools pipe on every tab (native — not page scripts).
 // DiceFox (Firefox): prefs in user.js where Firefox has them.
 import fs from "fs";
+import { chromeVersion, firefoxVersion } from "./platform";
 import path from "path";
 
 export type Os = "windows" | "mac" | "linux" | "android" | "ios";
@@ -99,26 +100,10 @@ export const platformFor = (os: string, osVersion = ""): PlatformInfo => {
 // ─── Real engine version (so the user-agent never claims another Chrome / Firefox) ───
 
 /** Chrome keeps its files in a folder named after its version next to chrome.exe */
-export const chromeVersionOf = (chromeExe: string) => {
-  try {
-    const dir = path.dirname(chromeExe);
-    const versions = fs.readdirSync(dir).filter((n) => /^\d+\.\d+\.\d+\.\d+$/.test(n));
-    versions.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-    return versions[0] ?? null;
-  } catch {
-    return null;
-  }
-};
+export const chromeVersionOf = (chromeExe: string) => chromeVersion(chromeExe);
 
 /** Firefox: application.ini → Version=146.0.1 */
-export const firefoxVersionOf = (firefoxExe: string) => {
-  try {
-    const ini = fs.readFileSync(path.join(path.dirname(firefoxExe), "application.ini"), "utf8");
-    return /^Version=([\d.]+)/m.exec(ini)?.[1] ?? null;
-  } catch {
-    return null;
-  }
-};
+export const firefoxVersionOf = (firefoxExe: string) => firefoxVersion(firefoxExe);
 
 /** "…Chrome/131.0.0.0…" → the installed major, reduced like real Chrome ("146.0.0.0") */
 export const alignChromeUa = (ua: string, fullVersion: string | null) => {

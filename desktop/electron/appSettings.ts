@@ -1,6 +1,7 @@
 // Desktop-only settings (userData/settings.json): Chrome / Firefox path override।
 // Settings page এখান থেকে app info নেয়, Chrome বাছে, profile data folder খোলে।
 import { app, dialog, ipcMain, shell, BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { browserPicker, chromeCandidates, firefoxCandidates } from "./platform";
 import crypto from "crypto";
 import fs from "fs";
 import os from "os";
@@ -34,30 +35,15 @@ export const device = () => {
   return { id, name: os.hostname().slice(0, 80) || "This computer" };
 };
 
-/** Chrome খোঁজা: settings → CHROMIUM_PATH → Windows-এর সাধারণ জায়গা */
+/** Chrome: the one chosen in Settings → CHROMIUM_PATH → the usual places on this system */
 export const findChrome = (): string | null => {
-  const custom = readSettings().chromePath;
-  const candidates = [
-    custom,
-    process.env.CHROMIUM_PATH,
-    path.join(process.env.PROGRAMFILES ?? "C:\\Program Files", "Google\\Chrome\\Application\\chrome.exe"),
-    path.join(process.env["PROGRAMFILES(X86)"] ?? "C:\\Program Files (x86)", "Google\\Chrome\\Application\\chrome.exe"),
-    path.join(process.env.LOCALAPPDATA ?? "", "Google\\Chrome\\Application\\chrome.exe"),
-    path.join(process.env.PROGRAMFILES ?? "C:\\Program Files", "Chromium\\Application\\chrome.exe"),
-  ].filter((p): p is string => !!p);
+  const candidates = [readSettings().chromePath, process.env.CHROMIUM_PATH, ...chromeCandidates()].filter((p): p is string => !!p);
   return candidates.find((p) => fs.existsSync(p)) ?? null;
 };
 
-/** Firefox খোঁজা: settings → FIREFOX_PATH → Windows-এর সাধারণ জায়গা */
+/** Firefox: the one chosen in Settings → FIREFOX_PATH → the usual places on this system */
 export const findFirefox = (): string | null => {
-  const custom = readSettings().firefoxPath;
-  const candidates = [
-    custom,
-    process.env.FIREFOX_PATH,
-    path.join(process.env.PROGRAMFILES ?? "C:\\Program Files", "Mozilla Firefox\\firefox.exe"),
-    path.join(process.env["PROGRAMFILES(X86)"] ?? "C:\\Program Files (x86)", "Mozilla Firefox\\firefox.exe"),
-    path.join(process.env.LOCALAPPDATA ?? "", "Mozilla Firefox\\firefox.exe"),
-  ].filter((p): p is string => !!p);
+  const candidates = [readSettings().firefoxPath, process.env.FIREFOX_PATH, ...firefoxCandidates()].filter((p): p is string => !!p);
   return candidates.find((p) => fs.existsSync(p)) ?? null;
 };
 
@@ -70,18 +56,14 @@ const info = () => ({
   profilesDir: profilesRoot(),
 });
 
-/** chrome.exe / firefox.exe বাছাই dialog */
-const chooseExe = async (event: IpcMainInvokeEvent, key: "chromePath" | "firefoxPath", exe: string, label: string) => {
+/** Choose the Chrome / Firefox program (chrome.exe on Windows, the .app on a Mac, the program on Linux) */
+const chooseExe = async (event: IpcMainInvokeEvent, key: "chromePath" | "firefoxPath", kind: "chrome" | "firefox") => {
   const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
-  const result = await dialog.showOpenDialog(win!, {
-    title: `Choose ${exe}`,
-    properties: ["openFile"],
-    filters: [{ name: label, extensions: ["exe"] }],
-  });
+  const picker = browserPicker(kind);
+  const result = await dialog.showOpenDialog(win!, { title: picker.title, properties: picker.properties, filters: picker.filters });
   const picked = result.filePaths[0];
-  if (!result.canceled && picked && path.basename(picked).toLowerCase() === exe && fs.existsSync(picked)) {
-    writeSettings({ ...readSettings(), [key]: picked });
-  }
+  const program = !result.canceled && picked ? picker.resolve(picked) : null;
+  if (program && fs.existsSync(program)) writeSettings({ ...readSettings(), [key]: program });
   return info();
 };
 
@@ -111,9 +93,9 @@ export function registerSettingsIpc() {
   ipcMain.handle("app:info", guard(() => info()));
   ipcMain.handle("app:device", guard(() => device()));
 
-  ipcMain.handle("app:choose-chrome", guard((event) => chooseExe(event, "chromePath", "chrome.exe", "Chrome")));
+  ipcMain.handle("app:choose-chrome", guard((event) => chooseExe(event, "chromePath", "chrome")));
   ipcMain.handle("app:reset-chrome", guard(() => resetExe("chromePath")));
-  ipcMain.handle("app:choose-firefox", guard((event) => chooseExe(event, "firefoxPath", "firefox.exe", "Firefox")));
+  ipcMain.handle("app:choose-firefox", guard((event) => chooseExe(event, "firefoxPath", "firefox")));
   ipcMain.handle("app:reset-firefox", guard(() => resetExe("firefoxPath")));
   ipcMain.handle("app:choose-folder", (event, title: unknown) => (isTrustedSender(event) ? chooseFolder(event, title) : null));
 

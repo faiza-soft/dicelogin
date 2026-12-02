@@ -1,4 +1,4 @@
-# DiceLogin Windows installer — `npm run dist`
+# DiceLogin installers — `npm run dist` builds for the system it runs on (Windows, macOS or Linux)
 appId: com.dicelogin.desktop
 productName: DiceLogin
 copyright: Copyright © 2026 DiceLogin
@@ -35,3 +35,42 @@ nsis:
   installerIcon: electron/assets/icon.ico
   uninstallerIcon: electron/assets/icon.ico
   artifactName: DiceLogin-Setup-${version}.exe
+
+# ─── macOS — `npm run dist` on a Mac ───────────────────────────
+# Signing and notarization happen when the keys are given (see docs/RELEASING.md):
+#   CSC_LINK / CSC_KEY_PASSWORD — the "Developer ID Application" certificate (.p12)
+#   APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID — notarization
+# Without them the app is built unsigned: macOS warns on first open and auto-update can't work.
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip # auto-update downloads the zip
+      arch: [arm64, x64]
+  icon: electron/assets/icon.png
+  category: public.app-category.productivity
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: electron/assets/entitlements.mac.plist
+  entitlementsInherit: electron/assets/entitlements.mac.plist
+  artifactName: DiceLogin-${version}-mac-${arch}.${ext}
+
+dmg:
+  artifactName: DiceLogin-${version}-${arch}.dmg
+
+# ─── Linux — `npm run dist` on Linux ───────────────────────────
+linux:
+  target:
+    - target: AppImage # updates itself
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+  icon: electron/assets/icon.png
+  category: Network
+  maintainer: DiceLogin <support@dicelogin.com>
+  synopsis: Multi-profile browser management
+  artifactName: DiceLogin-${version}-${arch}.${ext}
+
+deb:
+  # the keyring service, so sign-ins are stored encrypted
+  depends: [libsecret-1-0]

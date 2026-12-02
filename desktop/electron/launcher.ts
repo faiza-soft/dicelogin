@@ -1,11 +1,12 @@
 // Profile browser launcher — user-এর নিজের PC-তে Chrome চালায় (আগে backend server-এ চলত)।
 // Renderer profile-এর তথ্য (GET /api/profiles/:id) পাঠায়; এখানে সব মান যাচাই করে spawn করা হয়।
 import net from "net";
+import { hostOs, killTree } from "./platform";
 import { firefoxProtectionPrefs, protectionScript, readProtection } from "./protection";
 import { applyChromePrefs, applyFirefoxPrefs, readPrefs } from "./browserPrefs";
 import { app, ipcMain, BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { isTrustedSender } from "./origins";
-import { execFileSync, spawn, type ChildProcess } from "child_process";
+import { spawn, type ChildProcess } from "child_process";
 import fs from "fs";
 import path from "path";
 import { getStartPageHtml } from "./startPage";
@@ -286,6 +287,14 @@ const validate = (raw: unknown): LaunchProfile => {
   return p as LaunchProfile;
 };
 
+const OS_NAME: Record<string, string> = { windows: "Windows", mac: "macOS", linux: "Linux" };
+
+/** A desktop profile set up as another system than this computer's — sites can notice (fonts, graphics, keyboard) */
+export const osMismatchWarning = (profileOs: string, host = hostOs()) =>
+  OS_NAME[profileOs] && profileOs !== host
+    ? `This profile is set up as ${OS_NAME[profileOs]} but runs on ${OS_NAME[host]}. Careful sites can notice the difference (fonts, graphics).`
+    : null;
+
 /** The profile's local proxy (with failover to backup proxies); fail-closed — no proxy, no browser */
 const openProfileProxy = async (profile: LaunchProfile) => {
   if (!profile.proxy) return { proxy: undefined, warning: null as string | null };
@@ -387,7 +396,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   return {
     automation,
     headless: !!opts.headless,
-    warnings: [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings],
+    warnings: [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings, ...[osMismatchWarning(profile.os)].filter((w): w is string => !!w)],
   } satisfies LaunchResult;
 };
 
@@ -513,7 +522,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     cdp = undefined; // pipe না পেলে cookie ছাড়া সাধারণভাবে চলবে
   }
 
-  const warnings = [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings];
+  const warnings = [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings, ...[osMismatchWarning(profile.os)].filter((w): w is string => !!w)];
 
   // Time zone / location / language in every tab — before any site opens
   try {
@@ -653,12 +662,8 @@ export function registerLauncherIpc() {
   app.on("before-quit", () => {
     for (const [, entry] of running) {
       if (entry.engine === "firefox" && entry.proc.pid) {
-        // launcher process মারলে Firefox থেকে যায় — পুরো tree
-        try {
-          execFileSync("taskkill", ["/F", "/T", "/PID", String(entry.proc.pid)], { stdio: "ignore" });
-        } catch {
-          /* already closed */
-        }
+        // on Windows killing Firefox's launcher process leaves Firefox running — the whole tree
+        killTree(entry.proc.pid);
       } else {
         entry.proc.kill();
       }
