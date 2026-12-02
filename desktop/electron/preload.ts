@@ -96,6 +96,12 @@ contextBridge.exposeInMainWorld("dicelogin", {
     setCookies: (id: string, engine: string, json: string) => ipcRenderer.invoke("cookies:set", id, engine, json),
     saveFile: (defaultName: string, content: string) => ipcRenderer.invoke("cookies:save-file", defaultName, content),
     openTextFile: () => ipcRenderer.invoke("files:open-text"),
+    /** running / stopped events; returns an unsubscribe function */
+    onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => {
+      const listener = (_: unknown, e: { id: string; state: "running" | "stopped" }) => cb(e);
+      ipcRenderer.on("browser:status", listener);
+      return () => ipcRenderer.removeListener("browser:status", listener);
+    },
   },
   // Proxies of open profiles
   proxy: {
@@ -124,11 +130,5 @@ contextBridge.exposeInMainWorld("dicelogin", {
     upload: (handle: string, url: string) => ipcRenderer.invoke("sync:upload", handle, url),
     discard: (handle: string) => ipcRenderer.invoke("sync:discard", handle),
     done: (id: string, engine: string, snapshotId: string) => ipcRenderer.invoke("sync:done", id, engine, snapshotId),
-    /** running/stopped event; unsubscribe function ফেরত দেয় */
-    onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => {
-      const listener = (_: unknown, e: { id: string; state: "running" | "stopped" }) => cb(e);
-      ipcRenderer.on("browser:status", listener);
-      return () => ipcRenderer.removeListener("browser:status", listener);
-    },
   },
 });
