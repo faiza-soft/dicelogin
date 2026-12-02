@@ -27,7 +27,7 @@ A key works in its team, with the owner's access, and only within its permission
 | `profiles:write` | create, edit, duplicate, delete profiles and templates |
 | `proxies:read` / `proxies:write` | saved proxies (reading, checking an unsaved proxy / adding, changing, checking, deleting) |
 | `groups:read` / `groups:write` | groups |
-| `launch` | open and close profiles on your computers |
+| `launch` | open and close profiles on your computers; runs, flows and schedules |
 | `webhooks` | manage webhooks |
 
 Delete a key and it stops working at once. Every change made with a key shows in the audit log as `owner@example.com (API key "name")`.
@@ -58,6 +58,11 @@ Base URL: `https://api.dicelogin.com/api/v1`. The full description, for Postman,
 | POST | `/proxy/check-proxy` | check a proxy that isn't saved |
 | GET | `/usage?days=30` | usage statistics |
 | GET, POST | `/webhooks` | webhooks |
+| GET, POST | `/runs` | runs: a flow, a script, open or close on many profiles ([Automation](/docs/automation)) |
+| GET | `/runs/{id}` | a run with each profile's result |
+| POST | `/runs/{id}/cancel` | stop what hasn't started |
+| GET, POST, PATCH, DELETE | `/flows` | flows |
+| GET, POST, PUT, DELETE | `/schedules` | schedules |
 
 Create a profile:
 
@@ -102,6 +107,7 @@ Add a webhook in **Account → API and webhooks** (or `POST /webhooks`) with an 
 | `proxy.ip_changed` | an open profile's proxy started using another IP |
 | `snapshot.created` | a cloud backup of a profile was saved |
 | `invoice.paid` | an invoice was paid |
+| `run.finished` | every profile of a run is done, failed or cancelled (`data.counts`) |
 
 Each delivery is a `POST` with JSON:
 

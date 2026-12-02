@@ -8,6 +8,7 @@ import { registerSyncIpc } from "./sync";
 import { registerEnginesIpc } from "./engines";
 import { registerProxyIpc } from "./proxyIpc";
 import { registerResourcesIpc } from "./resources";
+import { registerTasksIpc } from "./tasksIpc";
 import { registerErrorLog } from "./errorLog";
 import { registerUpdater } from "./updater";
 import { registerLocalApi } from "./localApi";
@@ -69,6 +70,7 @@ app.whenReady().then(async () => {
   registerEnginesIpc(path.join(app.getPath("userData"), "engines"));
   registerProxyIpc();
   registerResourcesIpc();
+  registerTasksIpc();
   registerUpdater();
   registerLocalApi();
   if (!useDevServer) {

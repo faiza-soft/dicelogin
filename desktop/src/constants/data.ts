@@ -9,6 +9,7 @@ import {
   ScrollText,
   CreditCard,
   Settings,
+  Workflow,
   LucideIcon,
 } from "lucide-react";
 
@@ -42,6 +43,7 @@ export const sidebarSections: SidebarSection[] = [
       { id: "groups", label: "Groups", icon: Folder, path: "/dashboard/groups" },
       { id: "proxies", label: "Proxies", icon: Globe, path: "/dashboard/proxies", need: "edit" },
       { id: "extensions", label: "Extensions", icon: Puzzle, path: "/dashboard/extensions" },
+      { id: "automation", label: "Automation", icon: Workflow, path: "/dashboard/automation" },
     ],
   },
   {

@@ -1,0 +1,52 @@
+"use client";
+
+import { useState } from "react";
+import PageHeader from "@/components/common/PageHeader";
+import RunsTab from "@/features/automation/RunsTab";
+import FlowsTab from "@/features/automation/FlowsTab";
+import SchedulesTab from "@/features/automation/SchedulesTab";
+import ScriptsTab from "@/features/automation/ScriptsTab";
+import WorkerToggle from "@/features/automation/WorkerToggle";
+import { readWorkerSettings } from "@/lib/taskWorker";
+import { cn } from "@/lib/utils";
+
+const TABS = [
+  { id: "runs", label: "Runs" },
+  { id: "flows", label: "Flows" },
+  { id: "schedules", label: "Schedules" },
+  { id: "scripts", label: "Scripts" },
+] as const;
+
+export default function AutomationPage() {
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("runs");
+  const [workerOn, setWorkerOn] = useState(() => (typeof window !== "undefined" ? readWorkerSettings().enabled : false));
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Automation" description="Run flows and scripts on many profiles, and open profiles on a schedule." />
+      <div className="rounded-lg border border-border bg-card px-4 py-3">
+        <WorkerToggle onChange={(s) => setWorkerOn(s.enabled)} />
+      </div>
+      <div role="tablist" className="flex gap-1 border-b border-border">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
+              tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === "runs" && <RunsTab workerOn={workerOn} />}
+      {tab === "flows" && <FlowsTab />}
+      {tab === "schedules" && <SchedulesTab />}
+      {tab === "scripts" && <ScriptsTab />}
+    </div>
+  );
+}

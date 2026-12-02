@@ -69,6 +69,17 @@ contextBridge.exposeInMainWorld("dicelogin", {
     takeErrors: () => ipcRenderer.invoke("app:take-errors"),
     chooseFolder: (title?: string) => ipcRenderer.invoke("app:choose-folder", title),
   },
+  // Automation tasks: flows, scripts, recorder
+  tasks: {
+    runFlow: (r: unknown) => ipcRenderer.invoke("tasks:run-flow", r),
+    runScript: (r: unknown) => ipcRenderer.invoke("tasks:run-script", r),
+    cancel: (taskId: string) => ipcRenderer.invoke("tasks:cancel", taskId),
+    listScripts: () => ipcRenderer.invoke("scripts:list"),
+    openScriptsFolder: () => ipcRenderer.invoke("scripts:open-folder"),
+    openScreenshotsFolder: () => ipcRenderer.invoke("screenshots:open-folder"),
+    recordStart: (profileId: string) => ipcRenderer.invoke("recorder:start", profileId),
+    recordStop: (profileId: string) => ipcRenderer.invoke("recorder:stop", profileId),
+  },
   // CPU / memory of open profiles
   resources: {
     sample: () => ipcRenderer.invoke("resources:sample"),

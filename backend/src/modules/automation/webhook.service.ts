@@ -19,6 +19,7 @@ export const EVENTS = [
   "proxy.ip_changed",
   "snapshot.created",
   "invoice.paid",
+  "run.finished",
 ] as const;
 export type WebhookEvent = (typeof EVENTS)[number] | "ping";
 

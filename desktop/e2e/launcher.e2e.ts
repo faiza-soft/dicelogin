@@ -40,6 +40,10 @@ const PROXY_USER = "e2e-user";
 const PROXY_PASS = "e2e:p@ss"; // ":" ও "@" — encode ঠিক হয় কি না
 const SITE = "dicelogin.test";
 
+// a page for the automation flow checks
+const FORM_PAGE =
+  "<!doctype html><title>form</title><input id=\"q\" name=\"q\"><button id=\"go\" onclick=\"document.getElementById('out').textContent='hi '+document.getElementById('q').value\">Go</button><p id=\"out\"></p><div class=\"total\">42.00</div>";
+
 const startProxy = async () => {
   const server = new ProxyChain.Server({
     port: 0,
@@ -61,7 +65,7 @@ const startProxy = async () => {
         customResponseFunction: () => ({
           statusCode: hostname === SITE ? 200 : 403,
           headers: { "content-type": "text/html" },
-          body: "<!doctype html><title>e2e</title><p>ok</p>",
+          body: request.url?.includes("/form") ? FORM_PAGE : "<!doctype html><title>e2e</title><p>ok</p>",
         }),
       };
     },
@@ -296,6 +300,78 @@ app.whenReady().then(async () => {
       check("headless keeps the profile's user-agent", hua.includes("DiceLoginE2E") && !hua.includes("Headless"), hua);
       await launcher.stopProfile(hp.id);
       await until(() => !launcher.isProfileRunning(hp.id), 15000);
+
+      // automation: a no-code flow (real clicks and typing), the recorder, and a script in its sandbox
+      console.log("Flows, recorder and scripts");
+      const ap = profile("e2eflowrunner001", "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort);
+      const ar = await launcher.launchProfile(ap, { automation: true, headless: true });
+      const { runFlow } = await import("../electron/flowRunner");
+      const { FlowRecorder } = await import("../electron/recorder");
+      const cdpOf = launcher.runningInfo(ap.id)!.cdp!;
+      const rec = new FlowRecorder(cdpOf);
+      await rec.start();
+      const shots = path.join(userData, "shots-e2e");
+      const fr = await runFlow(
+        cdpOf,
+        [
+          { type: "goto", url: `http://${SITE}/form` },
+          { type: "waitFor", selector: "#q", timeoutMs: 10000 },
+          { type: "type", selector: "#q", text: "{{profile.name}}", clear: true },
+          { type: "click", selector: "#go" },
+          { type: "extract", selector: "#out", saveAs: "out" },
+          { type: "ifExists", selector: ".missing", then: [{ type: "stop", message: "should not happen" }], else: [{ type: "extract", selector: ".total", saveAs: "total" }] },
+          { type: "repeat", times: 2, steps: [{ type: "scroll", pixels: 200 }] },
+          { type: "screenshot", name: "after" },
+        ],
+        { vars: { "profile.name": "Shop 7" }, screenshotDir: shots, isCancelled: () => false, label: "e2e", keepTab: false },
+      );
+      check("a flow types, clicks and reads the page", fr.ok && fr.outputs.out === "hi Shop 7" && fr.outputs.total === "42.00", fr);
+      check("a flow saves screenshots", fr.screenshots.length === 1 && fs.existsSync(fr.screenshots[0]));
+      const recorded = await rec.stop();
+      check(
+        "the recorder turned the typing and the click into steps",
+        recorded.some((s) => s.type === "type" && s.selector === "#q" && s.text === "Shop 7") && recorded.some((s) => s.type === "click" && s.selector === "#go"),
+        recorded,
+      );
+      const bad = await runFlow(cdpOf, [{ type: "goto", url: `http://${SITE}/form` }, { type: "click", selector: "#nope" }], {
+        vars: {},
+        screenshotDir: shots,
+        isCancelled: () => false,
+        label: "e2e",
+      });
+      check("a failing step says which and why", !bad.ok && /^Step 2: /.test(bad.error ?? ""), bad.error);
+
+      const { scriptsDir, ensureScriptsDir, runScript } = await import("../electron/scriptRunner");
+      ensureScriptsDir();
+      fs.writeFileSync(
+        path.join(scriptsDir(), "e2e-check.js"),
+        `const fs = require("fs");
+let outside = "allowed";
+try { fs.readFileSync(${JSON.stringify(path.join(process.cwd(), "package.json"))}); } catch (e) { outside = e.code; }
+const ws = new WebSocket(process.env.DICELOGIN_WS_ENDPOINT);
+ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "Browser.getVersion" }));
+ws.onmessage = (m) => {
+  const r = JSON.parse(m.data);
+  console.log("DICELOGIN_RESULT " + JSON.stringify({ product: r.result.product, outside, profile: JSON.parse(process.env.DICELOGIN_PROFILE).name }));
+  ws.close();
+};`,
+      );
+      const sr = await runScript({
+        taskId: "e2e-script",
+        name: "e2e-check.js",
+        wsEndpoint: ar.automation!.wsEndpoint,
+        protocol: "cdp",
+        profile: { id: ap.id, name: "Shop 7" },
+        vars: {},
+        timeoutMs: 30000,
+      });
+      check("a script drives the profile and reports a result", sr.ok && String(sr.result?.product).includes("Chrome") && sr.result?.profile === "Shop 7", sr);
+      check("a script can't read DiceLogin's files", sr.result?.outside === "ERR_ACCESS_DENIED", sr.result);
+      fs.writeFileSync(path.join(scriptsDir(), "e2e-slow.js"), "setTimeout(() => {}, 60000);");
+      const slow = await runScript({ taskId: "e2e-slow", name: "e2e-slow.js", wsEndpoint: "", protocol: "cdp", profile: { id: ap.id, name: "x" }, vars: {}, timeoutMs: 1500 });
+      check("scripts stop at their time limit", !slow.ok && /time limit/.test(slow.error ?? ""), slow.error);
+      await launcher.stopProfile(ap.id);
+      await until(() => !launcher.isProfileRunning(ap.id), 15000);
 
       // browser customization: Chrome keeps what DiceLogin wrote (it rewrites both files when it closes)
       console.log("DiceCore browser settings");

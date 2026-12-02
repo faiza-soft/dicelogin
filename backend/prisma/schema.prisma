@@ -755,3 +755,104 @@ model WebhookDelivery {
 
   @@index([webhookId, createdAt])
 }
+
+/// No-code automation (RPA): a list of steps run with the browser's DevTools on DiceCore profiles
+model Flow {
+  id          String   @id @default(cuid())
+  ownerId     String
+  name        String
+  description String   @default("")
+  /// [{ type: "goto" | "click" | "type" | …, … }] — validated in flow.schema.ts
+  steps       Json
+  createdBy   String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerId])
+}
+
+/// One batch of tasks (bulk run, schedule firing, API call) — progress is the sum of its tasks
+model Run {
+  id         String   @id @default(cuid())
+  ownerId    String
+  name       String   @default("")
+  /// open | close | flow | script
+  kind       String
+  flowId     String?
+  scriptName String?
+  params     Json?
+  /// app | api | schedule
+  source     String   @default("app")
+  scheduleId String?
+  createdBy  String   @default("")
+  createdAt  DateTime @default(now())
+  tasks      Task[]
+
+  @@index([ownerId, createdAt])
+}
+
+/// One profile's part of a run. A DiceLogin app claims it, runs it on its computer and reports back.
+model Task {
+  id          String    @id @default(cuid())
+  ownerId     String
+  runId       String
+  run         Run       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  scheduleId  String?
+  profileId   String
+  profileName String    @default("")
+  kind        String
+  flowId      String?
+  scriptName  String?
+  params      Json?
+  runAt       DateTime  @default(now())
+  /// queued | running | done | failed | cancelled | missed
+  status      String    @default("queued")
+  /// a computer (desktop device id); null = any computer of the team with tasks on
+  deviceId    String?
+  deviceName  String    @default("")
+  claimedAt   DateTime?
+  finishedAt  DateTime?
+  result      Json?
+  log         String?   @db.Text
+  error       String?   @db.Text
+  createdAt   DateTime  @default(now())
+
+  @@index([ownerId, status, runAt])
+  @@index([runId])
+  @@index([scheduleId, status])
+}
+
+/// "Open every weekday at 09:00 and close after 20 minutes", "run flow X every 6 hours"
+model Schedule {
+  id          String    @id @default(cuid())
+  ownerId     String
+  name        String
+  /// the profiles, or every profile of a group
+  profileIds  String[]  @default([])
+  groupId     String?
+  /// open | flow | script
+  action      String
+  flowId      String?
+  scriptName  String?
+  /// { closeAfterMin?, headless?, closeWhenDone? }
+  params      Json?
+  /// times: at these local times on these days · interval: every N hours
+  mode        String    @default("times")
+  times       String[]  @default([])
+  /// 0 = Sunday … 6 = Saturday
+  days        Int[]     @default([])
+  everyHours  Int?
+  timezone    String    @default("UTC")
+  /// the computer that runs it
+  deviceId    String
+  deviceName  String    @default("")
+  active      Boolean   @default(true)
+  lastRunAt   DateTime?
+  nextRunAt   DateTime?
+  createdBy   String    @default("")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([active, nextRunAt])
+  @@index([ownerId])
+}

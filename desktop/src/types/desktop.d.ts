@@ -33,6 +33,26 @@ interface DiceLoginEnginesApi {
   onProgress: (cb: (p: { major: number; stage: string; percent: number }) => void) => () => void;
 }
 
+type DiceLoginFlowResult = { ok: boolean; outputs: Record<string, string>; screenshots: string[]; log: string; error: string | null; stoppedAt?: number };
+
+interface DiceLoginTasksApi {
+  runFlow: (r: { taskId: string; profileId: string; steps: unknown[]; vars: Record<string, string>; label: string; keepTab?: boolean }) => Promise<IpcResult<DiceLoginFlowResult>>;
+  runScript: (r: {
+    taskId: string;
+    profileId: string;
+    profileName: string;
+    scriptName: string;
+    vars: Record<string, string>;
+    timeoutMin?: number;
+  }) => Promise<IpcResult<{ ok: boolean; log: string; result: Record<string, unknown> | null; error: string | null }>>;
+  cancel: (taskId: string) => Promise<IpcResult<boolean>>;
+  listScripts: () => Promise<IpcResult<{ dir: string; scripts: { name: string; size: number; modifiedAt: string }[] }> | null>;
+  openScriptsFolder: () => Promise<string | null>;
+  openScreenshotsFolder: () => Promise<IpcResult<string>>;
+  recordStart: (profileId: string) => Promise<IpcResult<boolean>>;
+  recordStop: (profileId: string) => Promise<IpcResult<unknown[]>>;
+}
+
 type DiceLoginSystemMemory = { freeMemory: number; totalMemory: number; cores: number };
 
 interface DiceLoginResourcesApi {
@@ -152,6 +172,7 @@ interface Window {
     engines?: DiceLoginEnginesApi;
     proxy?: DiceLoginProxyApi;
     resources?: DiceLoginResourcesApi;
+    tasks?: DiceLoginTasksApi;
     app?: DiceLoginAppApi;
     session?: DiceLoginSessionApi;
     update?: DiceLoginUpdateApi;

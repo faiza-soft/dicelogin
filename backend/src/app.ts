@@ -25,6 +25,7 @@ import helmet from "helmet";
 import usageRoutes from "./modules/usage/usage.routes.js";
 import { apiKeysRouter, buildV1Router, devicesRouter, webhooksRouter } from "./modules/automation/automation.routes.js";
 import { openApiHandler } from "./modules/automation/openapi.js";
+import { flowsRouter, runsRouter, schedulesRouter, tasksRouter } from "./modules/automation/workloads.routes.js";
 import { adminErrorRouter, clientErrorRouter } from "./modules/clientError/clientError.routes.js";
 const app:Express= express();
 
@@ -82,6 +83,11 @@ app.use("/api/client-errors", clientErrorRouter);
 app.use("/api/api-keys", apiKeysRouter);
 app.use("/api/webhooks", webhooksRouter);
 app.use("/api/devices", maintenanceGate, devicesRouter);
+app.use(["/api/flows", "/api/runs", "/api/tasks", "/api/schedules"], maintenanceGate);
+app.use("/api/flows", flowsRouter);
+app.use("/api/runs", runsRouter);
+app.use("/api/tasks", tasksRouter);
+app.use("/api/schedules", schedulesRouter);
 // Cloud REST API (API keys) — the same routes as the app, limited by the key's permissions
 app.use(
   "/api/v1",
@@ -93,6 +99,9 @@ app.use(
     templates: templatesRouter,
     usage: usageRoutes,
     openapi: openApiHandler,
+    runs: runsRouter,
+    flows: flowsRouter,
+    schedules: schedulesRouter,
     maintenance: maintenanceGate,
   }),
 );

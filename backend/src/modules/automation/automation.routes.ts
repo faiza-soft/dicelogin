@@ -185,6 +185,9 @@ export const buildV1Router = (mounts: {
   proxyCheck: ExpressRouter;
   templates: ExpressRouter;
   usage: ExpressRouter;
+  runs: ExpressRouter;
+  flows: ExpressRouter;
+  schedules: ExpressRouter;
   openapi: RequestHandler;
   maintenance: RequestHandler;
 }) => {
@@ -228,5 +231,9 @@ export const buildV1Router = (mounts: {
   v1.use("/proxies", readWrite("proxies"), mounts.proxies);
   v1.use("/proxy", needScope("proxies:read"), mounts.proxyCheck);
   v1.use("/webhooks", needScope("webhooks"), webhooksRouter);
+  // automation workloads: run flows / scripts / opens on your computers
+  v1.use("/runs", needScope("launch"), mounts.runs);
+  v1.use("/flows", needScope("launch"), mounts.flows);
+  v1.use("/schedules", needScope("launch"), mounts.schedules);
   return v1;
 };

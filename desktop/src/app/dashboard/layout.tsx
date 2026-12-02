@@ -10,6 +10,7 @@ import { useLocalApiBridge } from "@/features/localApi/useLocalApiBridge";
 import { useWorkspace } from "@/store/workspaceStore";
 import { flushAppErrors } from "@/lib/errorReports";
 import { remoteControlEnabled, startRemoteControl } from "@/lib/remoteControl";
+import { readWorkerSettings, startTaskWorker } from "@/lib/taskWorker";
 import Logo from "@/components/brand/Logo";
 import { useAuth } from "@/provider/authProvider";
 import { useRouter } from "next/navigation";
@@ -45,6 +46,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     window.addEventListener("dicelogin:remote-control", sync);
     return () => {
       window.removeEventListener("dicelogin:remote-control", sync);
+      stop?.();
+    };
+  }, [user]);
+  // automation tasks (bulk runs, schedules, API) — only while "Run tasks on this computer" is on
+  useEffect(() => {
+    if (!user || !window.dicelogin) return;
+    let stop: (() => void) | null = null;
+    const sync = () => {
+      stop?.();
+      stop = readWorkerSettings().enabled ? startTaskWorker() : null;
+    };
+    sync();
+    window.addEventListener("dicelogin:task-worker", sync);
+    return () => {
+      window.removeEventListener("dicelogin:task-worker", sync);
       stop?.();
     };
   }, [user]);

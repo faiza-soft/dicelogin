@@ -9,7 +9,7 @@ export const hasTestDb = !!process.env.TEST_DATABASE_URL;
 
 /** সব data মুছে শুরু — User মুছলে cascade-এ বাকি সব */
 export const resetDb = async () => {
-  await prisma.$executeRawUnsafe('TRUNCATE TABLE "User", "LoginEvent", "ProfileSession", "ClientError", "ApiKey", "LaunchEvent", "Webhook", "ProfileTemplate", "ProfileRevision", "ProfileSnapshot", "WorkspaceKey" CASCADE');
+  await prisma.$executeRawUnsafe('TRUNCATE TABLE "User", "LoginEvent", "ProfileSession", "ClientError", "ApiKey", "LaunchEvent", "Webhook", "ProfileTemplate", "ProfileRevision", "ProfileSnapshot", "WorkspaceKey", "Flow", "Run", "Schedule" CASCADE');
 };
 
 export const createUser = async (email: string, password = "Passw0rd!") => {

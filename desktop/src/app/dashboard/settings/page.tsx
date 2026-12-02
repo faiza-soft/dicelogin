@@ -16,6 +16,7 @@ import LocalApiSection from "@/features/localApi/LocalApiSection";
 import EnginesSection from "@/features/settings/EnginesSection";
 import ErrorReportsToggle from "@/features/settings/ErrorReportsToggle";
 import RemoteControlToggle from "@/features/settings/RemoteControlToggle";
+import WorkerToggle from "@/features/automation/WorkerToggle";
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
 
@@ -242,6 +243,9 @@ export default function SettingsPage() {
         </Row>
         <Row label="Remote control" hint="Open and close profiles here from the DiceLogin cloud API.">
           <RemoteControlToggle />
+        </Row>
+        <Row label="Tasks" hint="Runs, schedules and API tasks run on computers where this is on, while DiceLogin is open.">
+          <WorkerToggle />
         </Row>
       </Section>
 

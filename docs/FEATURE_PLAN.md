@@ -40,7 +40,7 @@
 | **P3** ✅ | Fingerprint consistency (CDP) | Engine manager, UA-CH, platform, screen/DPR, CPU, touch, DNT, fonts list, checker page | 14–18 d |
 | **P4** ✅ | Proxy and network | SOCKS4, Change IP, latency/city/ISP, IP-change alerts, failover, DNS/IPv6, bandwidth | 8–10 d |
 | **P5** ✅ | Automation platform | Cloud API keys + REST v1, Local API CRUD, headless, DiceFox BiDi, logs, webhooks, remote launch | 16–20 d |
-| **P6** | Automation workloads | Task queue, bulk runs, scheduling (open/close + tasks), simple RPA builder | 15–25 d |
+| **P6** ✅ | Automation workloads | Task queue, bulk runs, scheduling (open/close + tasks), simple RPA builder | 15–25 d |
 | **P7** ✅ | Security and monitoring | Profile PIN, login history, security alerts, CPU/RAM per profile, launch error reports, usage stats | 8–10 d |
 | **P8** ✅ | Browser customization | Bookmarks, homepage, theme, downloads, per-profile Chrome settings | 5–7 d |
 | **P9** | Extra protection (experimental) | Canvas / WebGL / audio / ClientRects noise, WebGL vendor, device memory, battery, media devices, network info | 10–14 d |
@@ -416,7 +416,17 @@ Not done:
 
 ---
 
-## P6 — Automation workloads (15–25 d)
+## P6 — Automation workloads (15–25 d) — ✅ done 2026-12-02
+
+Done:
+- **Server**: Flow, Run, Task and Schedule. Tasks are claimed by computers (atomically, respecting group access); `/api/tasks` is desktop only. Schedules use time-zone-aware times or intervals, are ticked every 30 s, and tasks nobody took within 30 min are marked missed. The `run.finished` webhook fires when a run ends, and v1 has `/runs`, `/flows` and `/schedules` (permission `launch`).
+- **Desktop worker**: Settings / Automation, a per-computer limit on profiles at once, no new tasks under 1.5 GB of free memory, cancel checks during runs, PIN profiles explained.
+- **Flow runner** (CDP pipe, a new tab, real mouse and key events with human-like timing) and the **recorder** (clicks, typing, pages; passwords become `{{password}}`).
+- **Scripts**: a local folder only; Node in Electron with `--permission` (only the scripts folder is readable or writable, no child processes); a time limit; `DICELOGIN_RESULT`.
+- **UI**: the Automation page (Runs, Flows with editor and recorder, Schedules, Scripts) and Profiles → Run….
+- **E2E**: a real Chrome runs a flow (type, click, read, if, repeat, screenshot), the recorder output, and a script inside its sandbox and time limit.
+
+Not done: flows in DiceFox (Firefox) profiles; per-profile variables from a CSV file (the API takes `params.vars`).
 
 ### 6.1 Task queue and worker (4 d)
 
@@ -428,7 +438,7 @@ Not done:
 
 - "Run on selected profiles" — open N profiles one after another (or a few at a time), run a script or flow, close, and report per profile.
 
-### 6.3 Scheduling ❌ (3 d)
+### 6.3 Scheduling ✅ (3 d)
 
 - Per profile or group: "Open every day at 09:00 and close at 09:20", "Run flow X every 6 hours".
 - Stored on the server and executed by the chosen computer when DiceLogin is running there. Missed runs are shown, not silently skipped.
@@ -438,7 +448,7 @@ Not done:
 - Upload a Node script (Puppeteer/Playwright) that receives `{ wsEndpoint, profile }`.
 - Runs in a separate Node process with a time limit and no access to DiceLogin's own files. Logs are captured.
 
-### 6.5 No-code flow builder (RPA) ❌ (6–12 d)
+### 6.5 No-code flow builder (RPA) ✅ (6–12 d)
 
 - A visual list of steps: open URL, wait for element, click, type (with variables per profile), scroll, wait random, screenshot, extract text, if/else on element present, loop over rows.
 - Executed with CDP on DiceCore.
@@ -592,7 +602,7 @@ Every item from the comparison list, where it lands:
 | | Import / export (file) | 🟡 | P2.6 |
 | | Transfer | ❌ | P2.5 |
 | | Backup / restore | 🟡 | P2.3 |
-| | Scheduling | ❌ | P6.3 |
+| | Scheduling | ✅ | P6.3 |
 | | Versioning | ❌ | P2.3 (data), P2.4 (settings) |
 | | Status management | ✅ | (running / open on another computer) |
 | Fingerprint | Canvas | ❌ | P9 / P11 |
@@ -631,9 +641,9 @@ Every item from the comparison list, where it lands:
 | | REST (cloud) API | ✅ | P5.1 |
 | | API profile creation/management | ✅ | P5.1–5.2 |
 | | WebDriver (DiceFox) | ✅ | P5.4 |
-| | Bulk automation, task queue | ❌ | P6.1–6.2 |
-| | Scheduled automation | ❌ | P6.3 |
-| | Workflow / RPA | ❌ | P6.5 |
+| | Bulk automation, task queue | ✅ | P6.1–6.2 |
+| | Scheduled automation | ✅ | P6.3 |
+| | Workflow / RPA | ✅ | P6.5 |
 | | Webhooks | ✅ | P5.7 |
 | | Automation logs, error handling | ✅ | P5.5 |
 | | Remote launch | ✅ | P5.6 |

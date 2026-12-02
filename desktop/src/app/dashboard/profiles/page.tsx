@@ -33,9 +33,11 @@ import {
   KeyRound,
   Lock,
   Activity,
+  Workflow,
 } from "lucide-react";
 import PinSettingsDialog from "@/features/pin/PinSettingsDialog";
 import ActivityDialog from "@/features/profiles/ActivityDialog";
+import RunDialog from "@/features/automation/RunDialog";
 import { FaAndroid, FaApple, FaLinux, FaWindows } from "react-icons/fa";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -129,6 +131,7 @@ function ProfilesPage() {
   const resources = useRunStore((s) => s.resources);
   const headless = useRunStore((s) => s.headless);
   const [activityOf, setActivityOf] = useState<{ id: string; name: string } | null>(null);
+  const [runIds, setRunIds] = useState<string[] | null>(null);
   const [pinOf, setPinOf] = useState<{ id: string; name: string; hasPin: boolean } | null>(null);
   const openProfile = useRunStore((s) => s.open);
   const stopProfile = useRunStore((s) => s.stop);
@@ -393,6 +396,9 @@ function ProfilesPage() {
             <span className="font-medium text-foreground">{selected.size} selected</span>
             <button onClick={openSelected} className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">
               <Play size={14} /> Open selected
+            </button>
+            <button onClick={() => setRunIds([...selected])} className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline">
+              <Workflow size={14} /> Run…
             </button>
             {can.edit && (
               <>
@@ -704,6 +710,7 @@ function ProfilesPage() {
       />
       <DuplicateDialog profile={duplicateOf} onClose={() => setDuplicateOf(null)} onDone={() => void load()} />
       <SaveTemplateDialog source={templateOf} onClose={() => setTemplateOf(null)} />
+      {runIds && <RunDialog profileIds={runIds} onClose={() => setRunIds(null)} />}
       {activityOf && <ActivityDialog profile={activityOf} onClose={() => setActivityOf(null)} />}
       {pinOf && (
         <PinSettingsDialog
