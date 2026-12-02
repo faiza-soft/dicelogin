@@ -39,7 +39,7 @@ export const activeLock = (
 const ownedProfile = async (userId: string, profileId: string) => {
   const profile = await prisma.profile.findFirst({
     where: { id: profileId, userId, deletedAt: null },
-    select: { id: true, lock: true },
+    select: { id: true, name: true, lock: true },
   });
   if (!profile) throw new AppError("Profile not found", 404, "PROFILE_NOT_FOUND");
   return profile;
@@ -56,7 +56,7 @@ export const acquireLock = async (
   force: boolean,
   userEmail = "",
 ) => {
-  const { lock } = await ownedProfile(userId, profileId);
+  const { lock, name } = await ownedProfile(userId, profileId);
   if (lock && lock.deviceId !== device.deviceId && isFresh(lock.heartbeatAt) && !force) {
     throw new AppError(`This profile is open on ${lock.deviceName}.`, 409, "PROFILE_LOCKED", {
       deviceName: lock.deviceName,
@@ -72,6 +72,13 @@ export const acquireLock = async (
     update: { ...device, userEmail, heartbeatAt: now, ...(sameDevice ? {} : { startedAt: now }) },
     select: { deviceName: true, startedAt: true },
   });
+  // usage statistics: a new stretch of "open" starts (the previous one, if any, ends now)
+  if (!sameDevice) {
+    await prisma.profileSession.updateMany({ where: { profileId, endedAt: null }, data: { endedAt: now } });
+    await prisma.profileSession.create({
+      data: { ownerId: userId, profileId, profileName: name.slice(0, 120), userEmail, deviceId: device.deviceId, deviceName: device.deviceName, startedAt: now, lastSeenAt: now },
+    });
+  }
   // অন্য PC-র চালু lock কেড়ে নেওয়া হলো (audit log-এর জন্য)
   const tookOverFrom =
     lock && lock.deviceId !== device.deviceId && isFresh(lock.heartbeatAt)
@@ -87,6 +94,10 @@ export const acquireLock = async (
 export const heartbeat = async (device: DeviceInfo, profileIds: string[]) => {
   const ids = [...new Set(profileIds)].filter((id) => typeof id === "string" && id).slice(0, 500);
   if (!ids.length) return { lost: [] as string[] };
+  await prisma.profileSession.updateMany({
+    where: { profileId: { in: ids }, deviceId: device.deviceId, endedAt: null },
+    data: { lastSeenAt: new Date() },
+  });
   const { count } = await prisma.profileLock.updateMany({
     where: { profileId: { in: ids }, deviceId: device.deviceId },
     data: { heartbeatAt: new Date(), deviceName: device.deviceName },
@@ -105,5 +116,7 @@ export const releaseLock = async (profileId: string, device: DeviceInfo) => {
   await prisma.profileLock.deleteMany({
     where: { profileId, deviceId: device.deviceId },
   });
+  const now = new Date();
+  await prisma.profileSession.updateMany({ where: { profileId, deviceId: device.deviceId, endedAt: null }, data: { endedAt: now, lastSeenAt: now } });
   return { released: true };
 };

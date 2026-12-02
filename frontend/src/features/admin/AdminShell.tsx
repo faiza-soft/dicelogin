@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   Activity,
+  Bug,
   Building2,
   CreditCard,
   Flag,
@@ -33,6 +34,7 @@ const items: (NavItem & { section: AdminSection; group?: string })[] = [
   { href: "/admin/announcements", label: "Announcements", icon: Megaphone, section: "announcements", group: "Product" },
   { href: "/admin/releases", label: "Releases", icon: Package, section: "releases", group: "Product" },
   { href: "/admin/system", label: "System", icon: Activity, section: "system", group: "DiceLogin" },
+  { href: "/admin/errors", label: "App errors", icon: Bug, section: "errors", group: "DiceLogin" },
   { href: "/admin/staff", label: "Staff", icon: UserCog, section: "staff", group: "DiceLogin" },
   { href: "/admin/log", label: "Admin log", icon: History, section: "log", group: "DiceLogin" },
 ];

@@ -43,6 +43,10 @@ Check any profile with the [fingerprint check](/check) — open it inside the pr
 
 Choose **Open** to start a profile, and **Stop** (or close its window) to end it. While a profile is open, it is locked to you: teammates see that it's in use and can't open it at the same time.
 
+Next to **Running**, the Profiles list shows how much of the computer the profile's browser uses: CPU (share of the whole computer) and memory, for the browser and all its tabs together. If the computer has less than 1.5 GB of memory free when you open another profile, DiceLogin warns you.
+
+A profile with a lock icon has a PIN — see [Profile PIN](/docs/team#profile-pin).
+
 ## Many profiles at once
 
 - **Duplicate** (⋯ → Duplicate) copies a profile's settings into up to 50 new profiles. Imported cookies are copied only if you tick the box.

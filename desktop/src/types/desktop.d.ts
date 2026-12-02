@@ -33,6 +33,15 @@ interface DiceLoginEnginesApi {
   onProgress: (cb: (p: { major: number; stage: string; percent: number }) => void) => () => void;
 }
 
+type DiceLoginSystemMemory = { freeMemory: number; totalMemory: number; cores: number };
+
+interface DiceLoginResourcesApi {
+  sample: () => Promise<
+    IpcResult<{ profiles: Record<string, { cpu: number | null; memory: number; processes: number }>; system: DiceLoginSystemMemory }>
+  >;
+  system: () => Promise<IpcResult<DiceLoginSystemMemory>>;
+}
+
 interface DiceLoginProxyApi {
   traffic: () => Promise<IpcResult<Record<string, number>>>;
   exitIp: (id: string) => Promise<IpcResult<{ ip: string; countryCode: string; timezone: string } | null>>;
@@ -115,6 +124,14 @@ interface DiceLoginAppApi {
   openProfilesFolder: () => Promise<boolean | null>;
   /** পুরনো (server-এ চলা) browser data এই PC-তে copy — folder dialog খোলে */
   importBrowserData: (ids: string[]) => Promise<DiceLoginImportResult | null>;
+  /** app problems saved since last time (the list is cleared) */
+  takeErrors?: () => Promise<
+    IpcResult<{
+      reports: { kind: "crash"; message: string; details: Record<string, string | number | boolean | null>; at: string }[];
+      appVersion: string;
+      os: string;
+    }>
+  >;
 }
 
 interface DiceLoginSessionApi {
@@ -130,6 +147,7 @@ interface Window {
     sync?: DiceLoginSyncApi;
     engines?: DiceLoginEnginesApi;
     proxy?: DiceLoginProxyApi;
+    resources?: DiceLoginResourcesApi;
     app?: DiceLoginAppApi;
     session?: DiceLoginSessionApi;
     update?: DiceLoginUpdateApi;

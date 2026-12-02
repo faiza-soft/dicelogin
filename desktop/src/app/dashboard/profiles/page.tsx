@@ -30,7 +30,10 @@ import {
   History,
   FileDown,
   FileUp,
+  KeyRound,
+  Lock,
 } from "lucide-react";
+import PinSettingsDialog from "@/features/pin/PinSettingsDialog";
 import { FaAndroid, FaApple, FaLinux, FaWindows } from "react-icons/fa";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -75,6 +78,8 @@ type Profile = {
   tags: string[];
   /** অন্য (বা এই) PC-তে খোলা — backend-এর চালু lock */
   lock: { deviceId: string; deviceName: string; userEmail?: string; startedAt: string } | null;
+  /** a PIN is asked before it opens */
+  hasPin?: boolean;
 };
 
 
@@ -119,6 +124,8 @@ function ProfilesPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const run = useRunStore((s) => s.run);
   const traffic = useRunStore((s) => s.traffic);
+  const resources = useRunStore((s) => s.resources);
+  const [pinOf, setPinOf] = useState<{ id: string; name: string; hasPin: boolean } | null>(null);
   const openProfile = useRunStore((s) => s.open);
   const stopProfile = useRunStore((s) => s.stop);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -133,7 +140,7 @@ function ProfilesPage() {
   const [editIds, setEditIds] = useState<string[] | null>(null);
   const [duplicateOf, setDuplicateOf] = useState<{ id: string; name: string } | null>(null);
   const [templateOf, setTemplateOf] = useState<{ profileId: string; name: string } | null>(null);
-  const [cookiesOf, setCookiesOf] = useState<{ id: string; name: string; browserType: string } | null>(null);
+  const [cookiesOf, setCookiesOf] = useState<{ id: string; name: string; browserType: string; hasPin?: boolean } | null>(null);
   const [creatingMany, setCreatingMany] = useState(false);
   const [backupsOf, setBackupsOf] = useState<{ id: string; name: string; browserType: string } | null>(null);
   const [historyOf, setHistoryOf] = useState<{ id: string; name: string } | null>(null);
@@ -497,7 +504,10 @@ function ProfilesPage() {
                         {(currentPage - 1) * PAGE_SIZE + i + 1}
                       </td>
                       <td className="py-3 pr-3">
-                        <p className="font-medium text-foreground">{p.name || "Untitled profile"}</p>
+                        <p className="flex items-center gap-1.5 font-medium text-foreground">
+                          {p.name || "Untitled profile"}
+                          {p.hasPin && <Lock size={12} className="text-muted-foreground" aria-label="Protected with a PIN" />}
+                        </p>
                         <button
                           onClick={() => copyId(p.id)}
                           title="Copy profile ID"
@@ -596,6 +606,15 @@ function ProfilesPage() {
                                   · {formatBytes(traffic[p.id])}
                                 </span>
                               )}
+                              {resources[p.id] && (
+                                <span
+                                  className="font-normal text-muted-foreground tabular-nums"
+                                  title={`CPU and memory of this profile's browser (${resources[p.id].processes} processes)`}
+                                >
+                                  · {resources[p.id].cpu != null ? `${resources[p.id].cpu}% CPU · ` : ""}
+                                  {formatBytes(resources[p.id].memory)}
+                                </span>
+                              )}
                             </span>
                           )}
                           {state === "idle" && p.lock && p.lock.deviceId !== myDeviceId && (
@@ -609,7 +628,7 @@ function ProfilesPage() {
                           )}
                           <RunButton
                             state={state}
-                            onOpen={() => openProfile(p.id)}
+                            onOpen={() => openProfile(p.id, { name: p.name })}
                             onStop={() => stopProfile(p.id)}
                           />
                           {can.edit && (
@@ -619,10 +638,12 @@ function ProfilesPage() {
                               onDelete={() => askDelete([p.id])}
                               onDuplicate={() => setDuplicateOf({ id: p.id, name: p.name })}
                               onTemplate={() => setTemplateOf({ profileId: p.id, name: p.name })}
-                              onCookies={() => setCookiesOf({ id: p.id, name: p.name, browserType: p.browserType })}
+                              onCookies={() => setCookiesOf({ id: p.id, name: p.name, browserType: p.browserType, hasPin: !!p.hasPin })}
                               onBackups={() => setBackupsOf({ id: p.id, name: p.name, browserType: p.browserType })}
                               onHistory={() => setHistoryOf({ id: p.id, name: p.name })}
                               onExport={() => setExportIds([p.id])}
+                              hasPin={!!p.hasPin}
+                              onPin={() => setPinOf({ id: p.id, name: p.name, hasPin: !!p.hasPin })}
                             />
                           )}
                         </div>
@@ -677,6 +698,13 @@ function ProfilesPage() {
       />
       <DuplicateDialog profile={duplicateOf} onClose={() => setDuplicateOf(null)} onDone={() => void load()} />
       <SaveTemplateDialog source={templateOf} onClose={() => setTemplateOf(null)} />
+      {pinOf && (
+        <PinSettingsDialog
+          profile={pinOf}
+          onClose={() => setPinOf(null)}
+          onChanged={(hasPin) => setProfiles((list) => list.map((x) => (x.id === pinOf.id ? { ...x, hasPin } : x)))}
+        />
+      )}
       {cookiesOf && <CookiesDialog profile={cookiesOf} running={run[cookiesOf.id] === "running"} onClose={() => setCookiesOf(null)} />}
       <BulkEditDialog
         ids={editIds}
@@ -719,7 +747,11 @@ function RowMenu({
   onBackups,
   onHistory,
   onExport,
+  hasPin,
+  onPin,
 }: {
+  hasPin: boolean;
+  onPin: () => void;
   disabled: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -763,6 +795,9 @@ function RowMenu({
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onExport}>
           <FileDown size={14} /> Export to file
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onPin}>
+          <KeyRound size={14} /> {hasPin ? "Change PIN" : "Protect with PIN"}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={onDelete} disabled={disabled}>

@@ -4,6 +4,7 @@ import { Router, type Router as ExpressRouter, Request } from "express";
 import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
 import { CAN_EDIT, CAN_MANAGE, assertProfilesVisible, requireRole, withWorkspace } from "../../middlewares/workspace.js";
+import { assertUnlocked } from "../profile/pin.service.js";
 import { validateBody } from "../../middlewares/validate.js";
 import AppError from "../../shared/errors/AppError.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
@@ -116,6 +117,7 @@ syncRouter.get(
   "/profiles/:id/snapshots/latest",
   asyncHandler(async (req, res) => {
     await assertProfilesVisible(req.ws!, [pid(req)]);
+    await assertUnlocked(req, req.ws!.ownerId, [pid(req)]);
     res.json({ success: true, ...(await latestSnapshot(req.ws!.ownerId, pid(req))) });
   }),
 );

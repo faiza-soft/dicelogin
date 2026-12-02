@@ -240,7 +240,7 @@ export const getProfiles = async (userId: string) => {
   // list response-এ password / 2FA key পাঠানো হয় না
   const rows = await prisma.profile.findMany({
     where: { userId, deletedAt: null },
-    omit: { cookie: true },
+    omit: { cookie: true, pinHash: false },
     include: {
       group: { select: { id: true, name: true, color: true } },
       lock: true,
@@ -252,14 +252,16 @@ export const getProfiles = async (userId: string) => {
     orderBy: { createdAt: "desc" },
   });
   // শুধু চালু lock — কোন PC-তে খোলা ("Open on …")
-  return rows.map((p) => ({ ...p, lock: activeLock(p.lock) }));
+  return rows.map(({ pinHash, ...p }) => ({ ...p, hasPin: !!pinHash, lock: activeLock(p.lock) }));
 };
 
 /** একটা profile (edit form-এর জন্য — নিজের profile, তাই secret সহ) */
 export const getProfile = async (userId: string, profileId: string) => {
   await findOwned(userId, profileId);
-  const profile = await prisma.profile.findUnique({ where: { id: profileId }, include: FULL_INCLUDE });
-  return profile && withDecryptedSecrets(profile);
+  const profile = await prisma.profile.findUnique({ where: { id: profileId }, include: FULL_INCLUDE, omit: { pinHash: false } });
+  if (!profile) return null;
+  const { pinHash, ...rest } = profile;
+  return { ...withDecryptedSecrets(rest), hasPin: !!pinHash };
 };
 
 /** পুরো profile replace — form যা পাঠায় সেটাই নতুন অবস্থা */

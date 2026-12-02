@@ -1,4 +1,14 @@
 import axios, { AxiosError, InternalAxiosRequestConfig, AxiosInstance } from "axios";
+import { askPin, unlockHeader } from "@/store/pinStore";
+
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** false: a profile PIN is not asked for here (the 423 error comes back instead) */
+    pinPrompt?: boolean;
+    /** profile names for the PIN dialog */
+    pinNames?: Record<string, string>;
+  }
+}
 
 const baseURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
@@ -60,6 +70,12 @@ const refreshApi: AxiosInstance = axios.create({ baseURL, withCredentials: true 
 
 api.interceptors.request.use(desktopHeaders);
 api.interceptors.request.use(workspaceHeader);
+// unlocked profiles (PIN entered) — the server only accepts each token from the person it was made for
+api.interceptors.request.use((config) => {
+  const unlock = unlockHeader();
+  if (unlock && /\/(profiles|sync)\//.test(config.url ?? "")) config.headers.set("X-Profile-Unlock", unlock);
+  return config;
+});
 refreshApi.interceptors.request.use(desktopHeaders);
 
 type QueueItem = {
@@ -107,6 +123,15 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
     if (originalRequest.url?.includes("/auth/refresh")) return Promise.reject(error);
+
+    // a profile with a PIN — ask for it, then try once more
+    const pinIds = (error.response.data as { error?: { details?: { profileIds?: string[] } } } | undefined)?.error?.details?.profileIds;
+    const pinRequest = originalRequest as typeof originalRequest & { _pinRetry?: boolean };
+    if (error.response.status === 423 && code === "PIN_REQUIRED" && pinIds?.length && originalRequest.pinPrompt !== false && !pinRequest._pinRetry) {
+      pinRequest._pinRetry = true;
+      for (const id of pinIds) await askPin(id, originalRequest.pinNames?.[id]);
+      return api.request(originalRequest);
+    }
 
     // expired / missing access token → একবার refresh করে আবার চেষ্টা
     if (error.response.status === 401 && !originalRequest._retry) {

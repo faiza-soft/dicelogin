@@ -79,6 +79,9 @@ const running = new Map<string, Running>();
 /** অন্য module (যেমন data import) চালু profile জানতে */
 export const isProfileRunning = (id: string) => running.has(id);
 
+/** Main browser process of each open profile (CPU / memory) */
+export const runningPids = () => [...running.entries()].flatMap(([id, e]) => (e.proc.pid ? [{ id, pid: e.proc.pid }] : []));
+
 /** The proxy an open profile goes through (for traffic and exit-IP checks) */
 export const runningProxies = () => [...running.entries()].filter(([, e]) => !!e.proxy).map(([id, e]) => ({ id, proxy: e.proxy! }));
 

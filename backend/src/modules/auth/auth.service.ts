@@ -13,6 +13,7 @@ import {
 } from "../../shared/utils/jwt.js";
 import prisma from "../../database/prisma.js";
 import { checkSecondFactor } from "../account/twoFactor.service.js";
+import { recordLogin, securityAlert } from "../account/security.service.js";
 
 // Phase 0 schema (migration 20261129000000): OTP ও refresh token hash করে রাখা হয়,
 // refresh token family + মেয়াদ + reuse detection, ভুল OTP-তে attempt গোনা ও lock।
@@ -179,6 +180,7 @@ export const verifySignupService = async (email: string, otp: string, password: 
     data: { password: await bcrypt.hash(password, 10), isVerified: true, ...OTP_CLEARED },
   });
   const device = await createDevice(updated.id, info);
+  await recordLogin({ userId: updated.id, email: updated.email, result: "ok", info });
   return issueTokens(updated, undefined, device.id);
 };
 
@@ -217,6 +219,7 @@ export const resetPasswordService = async (email: string, otp: string, password:
     prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } }),
     prisma.device.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } }),
   ]);
+  securityAlert(user.id, "password_changed", { How: "Password reset with an email code" });
 };
 
 // 🔐 LOGIN
@@ -229,8 +232,10 @@ export const loginService = async (email: string, password: string, info: Client
 
   // একই message — কোন email-এর account আছে তা ফাঁস না করার জন্য
   if (!user || !user.isVerified || !user.password || !(await bcrypt.compare(password, user.password))) {
+    await recordLogin({ userId: user?.id ?? null, email, result: "wrong_password", info });
     throw new AppError("Invalid email or password", 401, "INVALID_CREDENTIALS");
   }
+  if (user.suspendedAt) await recordLogin({ userId: user.id, email, result: "blocked", info });
   assertNotSuspended(user);
 
   // Two-step sign-in on: no session yet — a short ticket for /auth/login/2fa
@@ -239,6 +244,7 @@ export const loginService = async (email: string, password: string, info: Client
   }
 
   const device = await createDevice(user.id, info);
+  await recordLogin({ userId: user.id, email, result: "ok", info });
   return issueTokens(user, undefined, device.id);
 };
 
@@ -256,8 +262,16 @@ export const loginTwoFactorService = async (ticket: unknown, code: unknown, ip?:
     throw new AppError("This sign-in has expired. Please log in again.", 401, "2FA_TICKET_EXPIRED");
   }
   assertNotSuspended(user);
-  const result = await checkSecondFactor(user, code);
-  const device = await createDevice(user.id, { name: t.dn, client: t.cl, ip });
+  const info = { name: t.dn, client: t.cl, ip };
+  let result;
+  try {
+    result = await checkSecondFactor(user, code);
+  } catch (err) {
+    await recordLogin({ userId: user.id, email: user.email, result: "2fa_failed", twoFactor: true, info });
+    throw err;
+  }
+  const device = await createDevice(user.id, info);
+  await recordLogin({ userId: user.id, email: user.email, result: "ok", twoFactor: true, info });
   const tokens = await issueTokens(user, undefined, device.id);
   return { tokens, backupCodesLeft: result.method === "backup" ? result.remaining : undefined };
 };

@@ -59,7 +59,7 @@ export function useLocalApiBridge(enabled: boolean) {
             }));
         }
         case "start":
-          return openForAutomation(String(args.profileId), args.force === true);
+          return openForAutomation(String(args.profileId), args.force === true, typeof args.pin === "string" ? args.pin : undefined);
         default:
           throw Object.assign(new Error(`Unknown operation ${op}`), { status: 404, code: "NOT_FOUND" });
       }

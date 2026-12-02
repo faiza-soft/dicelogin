@@ -144,7 +144,7 @@ const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
       if (isProfileRunning(id)) {
         throw new ApiError(409, "OPEN_WITHOUT_AUTOMATION", "This profile is open in DiceLogin without automation. Stop it first.");
       }
-      const result = (await askApp("start", { profileId: id, force: body.force === true })) as { wsEndpoint: string; debugPort: number };
+      const result = (await askApp("start", { profileId: id, force: body.force === true, ...(typeof body.pin === "string" ? { pin: body.pin.slice(0, 20) } : {}) })) as { wsEndpoint: string; debugPort: number };
       return send(res, 200, { success: true, data: { profile_id: id, ws_endpoint: result.wsEndpoint, debug_port: result.debugPort } });
     }
 

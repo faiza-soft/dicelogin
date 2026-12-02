@@ -36,6 +36,9 @@ Responses are `{ "success": true, "data": ... }` or `{ "success": false, "error"
 | 403 | `FORBIDDEN` | called from a web page, or with a host other than 127.0.0.1 / localhost |
 | 409 | `OPEN_ON_ANOTHER_COMPUTER` | someone has this profile open; retry with `"force": true` to take it over |
 | 409 | `OPEN_WITHOUT_AUTOMATION` | the profile was opened by hand in DiceLogin; stop it first |
+| 423 | `PIN_REQUIRED` | the profile has a PIN; send it as `"pin": "1234"` in the start request |
+| 403 | `WRONG_PIN` | the PIN isn't right |
+| 429 | `PIN_LOCKED` | 5 wrong PINs; wait 15 minutes |
 | 422 | `LAUNCH_FAILED` | the browser could not start (e.g. proxy down, DiceFox profile) |
 | 503 | `APP_NOT_READY` | DiceLogin isn't open or signed in |
 

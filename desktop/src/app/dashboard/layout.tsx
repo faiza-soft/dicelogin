@@ -3,10 +3,12 @@
 import Header from "@/features/dashboard/components/Header";
 import Sidebar from "@/features/dashboard/components/Sidebar";
 import RunConflictDialog from "@/features/dashboard/components/RunConflictDialog";
+import PinPromptDialog from "@/features/pin/PinPromptDialog";
 import UpdateBanner from "@/features/update/UpdateBanner";
 import ServiceNotice from "@/features/update/ServiceNotice";
 import { useLocalApiBridge } from "@/features/localApi/useLocalApiBridge";
 import { useWorkspace } from "@/store/workspaceStore";
+import { flushAppErrors } from "@/lib/errorReports";
 import Logo from "@/components/brand/Logo";
 import { useAuth } from "@/provider/authProvider";
 import { useRouter } from "next/navigation";
@@ -30,6 +32,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     if (user) void loadWorkspace();
   }, [user, loadWorkspace]);
+  // app crashes saved by the desktop app — sent only if error reports are on
+  useEffect(() => {
+    if (!user) return;
+    void flushAppErrors();
+    const t = setInterval(() => void flushAppErrors(), 10 * 60_000);
+    return () => clearInterval(t);
+  }, [user]);
 
   if (!loading && unreachable) {
     return (
@@ -66,6 +75,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <main className="custom-scrollbar min-h-0 flex-1 overflow-auto p-4">{children}</main>
       </div>
       <RunConflictDialog />
+      <PinPromptDialog />
     </div>
   );
 }

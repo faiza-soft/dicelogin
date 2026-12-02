@@ -9,6 +9,7 @@ import { audit, auditProfiles } from "../audit/audit.service.js";
 import { bulkEditProfiles, getProfile } from "./profile.service.js";
 import { listRevisions, restoreRevision } from "./history.service.js";
 import { profileToDto } from "./copy.service.js";
+import { assertUnlocked } from "./pin.service.js";
 import { bulkCreate, cloneProfile, createTemplate, deleteTemplate, listTemplates, renameTemplate } from "./copy.service.js";
 import type { CreateProfileDto } from "./profile.types.js";
 import prisma from "../../database/prisma.js";
@@ -30,6 +31,7 @@ export const cloneHandler: RequestHandler[] = [
   validateBody(cloneSchema),
   asyncHandler(async (req, res) => {
     await assertProfilesVisible(req.ws!, [pid(req)]);
+    await assertUnlocked(req, req.ws!.ownerId, [pid(req)]);
     const created = await cloneProfile(req.ws!, pid(req), req.body);
     audit(req, "profile.clone", { type: "profile", id: pid(req), name: created[0]?.name ?? "" }, {
       count: created.length,
@@ -188,6 +190,7 @@ export const exportHandler: RequestHandler[] = [
   validateBody(z.object({ ids: z.array(z.string().max(40)).min(1).max(500), withCookies: z.boolean().default(false) })),
   asyncHandler(async (req, res) => {
     await assertProfilesVisible(req.ws!, req.body.ids);
+    await assertUnlocked(req, req.ws!.ownerId, req.body.ids);
     const profiles = [];
     for (const id of req.body.ids as string[]) {
       const p = await getProfile(req.ws!.ownerId, id);

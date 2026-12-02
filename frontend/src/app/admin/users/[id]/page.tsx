@@ -1,5 +1,6 @@
 "use client";
 
+import { LoginEventsTable, type LoginEvent } from "@/features/account/LoginHistoryPanel";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -36,6 +37,7 @@ type Detail = {
     plan: { name: string };
   } | null;
   devices: { id: string; name: string; client: "desktop" | "web"; lastSeenAt: string; lastIp: string | null }[];
+  loginEvents?: LoginEvent[];
   usage: { profiles: number; groups: number; proxies: number; extensions: number };
   team: { id: string; email: string; role: WorkspaceRole; status: string; joinedAt: string | null }[];
   memberOf: { ownerId: string; ownerEmail: string; role: WorkspaceRole; joinedAt: string | null }[];
@@ -183,6 +185,10 @@ export default function AdminUserPage() {
               ))}
             </ul>
           )}
+        </Panel>
+
+        <Panel title="Sign-in history" description="Last 100 sign-ins and failed attempts" className="xl:col-span-2">
+          <LoginEventsTable items={u.loginEvents ?? []} />
         </Panel>
 
         <Panel title="Team" description="People in this account's team" bodyClassName="p-0">

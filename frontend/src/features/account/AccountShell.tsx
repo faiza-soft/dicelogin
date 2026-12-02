@@ -12,6 +12,7 @@ import {
   MonitorSmartphone,
   Shield,
   Users,
+  BarChart3,
 } from "lucide-react";
 import AppShell, { type NavGroup, type NavItem } from "@/components/layout/AppShell";
 import { useAuth } from "@/provider/authProvider";
@@ -31,6 +32,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
     ...(manages
       ? [
           { href: "/account/team", label: "Team", icon: Users },
+          { href: "/account/usage", label: "Usage", icon: BarChart3 },
           { href: "/account/audit", label: "Audit log", icon: History },
         ]
       : []),

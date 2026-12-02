@@ -4,6 +4,8 @@ import toast from "react-hot-toast";
 import api from "@/lib/api";
 import { syncAfterClose, syncBeforeOpen } from "@/lib/cloudSync";
 import { showIpChanged } from "@/lib/ipChangedToast";
+import { PinCancelled, rememberUnlock } from "@/store/pinStore";
+import { reportClientError } from "@/lib/errorReports";
 
 export type RunState = "idle" | "starting" | "running" | "stopping";
 
@@ -27,10 +29,12 @@ type RunStore = {
   run: Record<string, RunState>;
   /** bytes through each open profile's proxy (desktop app) */
   traffic: Record<string, number>;
+  /** CPU % and memory of each open profile (desktop app) */
+  resources: Record<string, { cpu: number | null; memory: number; processes: number }>;
   conflict: RunConflict | null;
-  open: (id: string, opts?: { force?: boolean }) => Promise<void>;
+  open: (id: string, opts?: { force?: boolean; name?: string }) => Promise<void>;
   /** Local API: toast / dialog ছাড়া; automation ঠিকানা ফেরত দেয়, ব্যর্থ হলে LaunchError */
-  openForAutomation: (id: string, force: boolean) => Promise<{ wsEndpoint: string; debugPort: number }>;
+  openForAutomation: (id: string, force: boolean, pin?: string) => Promise<{ wsEndpoint: string; debugPort: number }>;
   stop: (id: string) => Promise<void>;
   clearConflict: () => void;
 };
@@ -40,6 +44,16 @@ const message = (err: unknown, fallback: string) =>
 
 const HEARTBEAT_MS = 30_000;
 const TRAFFIC_MS = 5_000;
+const RESOURCES_MS = 5_000;
+/** below this much free memory, opening another profile shows a warning */
+const LOW_MEMORY = 1.5 * 1024 ** 3;
+
+const warnIfLowMemory = async () => {
+  const r = await window.dicelogin?.resources?.system().catch(() => null);
+  if (!r?.ok || r.data.freeMemory >= LOW_MEMORY) return;
+  const free = (r.data.freeMemory / 1024 ** 3).toFixed(1);
+  toast(`This computer has only ${free} GB of memory free. Close some profiles or apps if it gets slow.`, { icon: "⚠️", duration: 8000 });
+};
 const EXIT_IP_MS = 120_000;
 
 // open profiles: name (for messages) and the IP their proxy exited from when they opened
@@ -109,6 +123,20 @@ export const useRunStore = create<RunStore>((set, get) => {
       }
     }, HEARTBEAT_MS);
 
+    const resourcesApi = window.dicelogin?.resources;
+    if (resourcesApi) {
+      // CPU / memory while profiles are open (only when the app window is visible)
+      setInterval(async () => {
+        if (!Object.values(get().run).includes("running")) {
+          if (Object.keys(get().resources).length) set({ resources: {} });
+          return;
+        }
+        if (document.visibilityState !== "visible") return;
+        const r = await resourcesApi.sample().catch(() => null);
+        if (r?.ok) set({ resources: r.data.profiles });
+      }, RESOURCES_MS);
+    }
+
     const proxyApi = window.dicelogin?.proxy;
     if (proxyApi) {
       // data used through each open profile's proxy
@@ -143,10 +171,11 @@ export const useRunStore = create<RunStore>((set, get) => {
   return {
     run: {},
     traffic: {},
+    resources: {},
     conflict: null,
     clearConflict: () => set({ conflict: null }),
 
-    openForAutomation: async (id, force) => {
+    openForAutomation: async (id, force, pin) => {
       const local = desktop();
       if (!local) throw new LaunchError(400, "DESKTOP_ONLY", "Profiles open only in the desktop app.");
       const device = await getDevice();
@@ -174,7 +203,12 @@ export const useRunStore = create<RunStore>((set, get) => {
         }
         let automation: { wsEndpoint: string; debugPort: number } | null = null;
         try {
-          const { data } = await api.get(`/profiles/${id}`);
+          // a profile with a PIN: the caller sends it (nobody may be at the computer to type it)
+          if (pin) {
+            const { data: unlocked } = await api.post(`/profiles/${id}/pin/verify`, { pin }, { pinPrompt: false });
+            if (unlocked.token) rememberUnlock(id, unlocked.token);
+          }
+          const { data } = await api.get(`/profiles/${id}`, { pinPrompt: false });
           openNames.set(id, data.profile?.name ?? "");
           await syncBeforeOpen(data.profile);
           const result = await local.open(data.profile, { automation: true });
@@ -182,8 +216,15 @@ export const useRunStore = create<RunStore>((set, get) => {
           automation = result.data.automation;
         } catch (err) {
           void unlock(id);
-          const e = err as AxiosError<{ message?: string }>;
+          const e = err as AxiosError<{ message?: string; error?: { code?: string } }>;
+          if (e.response?.status === 423) {
+            throw new LaunchError(423, "PIN_REQUIRED", 'This profile is protected with a PIN. Send "pin" in the request body.');
+          }
+          if (e.response?.data?.error?.code === "WRONG_PIN" || e.response?.data?.error?.code === "PIN_LOCKED") {
+            throw new LaunchError(e.response.status, e.response.data.error.code, e.response.data.message ?? "Wrong PIN.");
+          }
           if (e.response) throw new LaunchError(e.response.status, "API_ERROR", e.response.data?.message ?? "Request failed.");
+          if (err instanceof Error && !(err instanceof LaunchError)) reportClientError("launch", err.message, { via: "local-api" });
           throw err;
         }
         if (!automation) throw new LaunchError(500, "NO_AUTOMATION", "Chrome did not open its automation port.");
@@ -222,12 +263,16 @@ export const useRunStore = create<RunStore>((set, get) => {
             }
           }
           // ২) secret সহ profile backend থেকে, launch এই PC-তে
+          void warnIfLowMemory();
           try {
-            const { data } = await api.get(`/profiles/${id}`);
+            const { data } = await api.get(`/profiles/${id}`, { pinNames: { [id]: opts?.name ?? "" } });
             openNames.set(id, data.profile?.name ?? "");
             await syncBeforeOpen(data.profile);
             const result = await local.open(data.profile);
-            if (!result.ok) throw new Error(result.error);
+            if (!result.ok) {
+              reportClientError("launch", result.error, { engine: data.profile?.browserType ?? "" });
+              throw new Error(result.error);
+            }
             // কিছু extension বসানো না গেলে বা proxy-র location না পেলেও profile খোলে — জানানো
             if (result.data.warnings.length) {
               toast(result.data.warnings.join(" · "), { icon: "⚠️", duration: 9000 });
@@ -245,6 +290,10 @@ export const useRunStore = create<RunStore>((set, get) => {
         toast("Open profiles in the DiceLogin desktop app.", { icon: "🖥️" });
         return;
       } catch (err) {
+        if (err instanceof PinCancelled) {
+          setState(id, "idle");
+          return;
+        }
         if ((err as AxiosError).response?.status === 409) {
           setState(id, "running"); // already open
           return;

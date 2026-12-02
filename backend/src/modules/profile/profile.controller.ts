@@ -7,6 +7,7 @@ import { audit, auditProfiles, profileName } from "../audit/audit.service.js";
 import { extensionsForProfile } from "../extension/extension.service.js";
 import { recordRevision } from "./history.service.js";
 import { backupConnections } from "../proxy/savedProxy.service.js";
+import { assertUnlocked } from "./pin.service.js";
 import {
   createProfile,
   getProfiles,
@@ -48,6 +49,7 @@ export const getProfilesController = async (req: Request, res: Response, next: N
 export const getProfileController = async (req: Request, res: Response, next: NextFunction) => {
   try {
     await assertProfilesVisible(req.ws!, [String(req.params.id)]);
+    await assertUnlocked(req, req.ws!.ownerId, [String(req.params.id)]);
     const profile = await getProfile(req.ws!.ownerId, String(req.params.id));
     // খোলার সময় যে extension-গুলো বসবে (চালু, এই browser-এর, এই group-এর বা সব group-এর)
     const extensions = profile

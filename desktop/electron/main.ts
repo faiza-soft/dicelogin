@@ -7,6 +7,8 @@ import { registerCookieIpc } from "./profileCookies";
 import { registerSyncIpc } from "./sync";
 import { registerEnginesIpc } from "./engines";
 import { registerProxyIpc } from "./proxyIpc";
+import { registerResourcesIpc } from "./resources";
+import { registerErrorLog } from "./errorLog";
 import { registerUpdater } from "./updater";
 import { registerLocalApi } from "./localApi";
 import { registerSettingsIpc } from "./appSettings";
@@ -24,6 +26,7 @@ const rendererRoot = () =>
 let mainWindow: BrowserWindow | null = null;
 
 app.setName("DiceLogin");
+registerErrorLog();
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -65,6 +68,7 @@ app.whenReady().then(async () => {
   registerSyncIpc();
   registerEnginesIpc(path.join(app.getPath("userData"), "engines"));
   registerProxyIpc();
+  registerResourcesIpc();
   registerUpdater();
   registerLocalApi();
   if (!useDevServer) {

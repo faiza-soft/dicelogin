@@ -14,6 +14,7 @@ import DevicesSection from "@/features/settings/DevicesSection";
 import UpdatesRow from "@/features/update/UpdatesRow";
 import LocalApiSection from "@/features/localApi/LocalApiSection";
 import EnginesSection from "@/features/settings/EnginesSection";
+import ErrorReportsToggle from "@/features/settings/ErrorReportsToggle";
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
 
@@ -243,6 +244,12 @@ export default function SettingsPage() {
       <Section title="About" description="Version and updates.">
         <Row label="Updates" hint="New versions download in the background and install when you restart.">
           <UpdatesRow />
+        </Row>
+        <Row
+          label="Error reports"
+          hint="When a profile fails to open or part of the app stops, send the error message and the app and Windows versions. No profile data, cookies or page addresses."
+        >
+          <ErrorReportsToggle />
         </Row>
       </Section>
     </div>

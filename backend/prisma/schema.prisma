@@ -43,6 +43,8 @@ model User {
   /// Suspended by staff — cannot sign in
   suspendedAt    DateTime?
   suspendReason  String?
+  /// email on new-device sign-in, password change, 2FA off, many failed sign-ins
+  securityAlerts Boolean        @default(true)
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
   devices        Device[]
@@ -99,6 +101,8 @@ model Profile {
   cloudSync      Boolean      @default(true)
   /// saved proxies tried in order when the profile’s own proxy doesn’t answer
   backupProxyIds String[]     @default([])
+  /// optional PIN asked before the profile opens or its cookies are read (bcrypt hash; a team guard, not encryption)
+  pinHash        String?
   deletedAt      DateTime?
   groupId        String?
   group          ProfileGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
@@ -618,4 +622,55 @@ model ProfileRevision {
   createdAt DateTime @default(now())
 
   @@index([profileId, createdAt])
+}
+
+/// Every sign-in attempt (Account → Security, admin user page). Kept 180 days.
+model LoginEvent {
+  id        String   @id @default(cuid())
+  /// null when the email has no account
+  userId    String?
+  email     String
+  /// ok | wrong_password | 2fa_required | 2fa_failed | blocked
+  result    String
+  twoFactor Boolean  @default(false)
+  ip        String?
+  device    String   @default("")
+  client    String   @default("web")
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([email, createdAt])
+}
+
+/// One stretch of a profile being open on a computer (from its lock) — usage statistics
+model ProfileSession {
+  id          String    @id @default(cuid())
+  ownerId     String
+  profileId   String
+  profileName String    @default("")
+  userEmail   String    @default("")
+  deviceId    String
+  deviceName  String    @default("")
+  startedAt   DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  endedAt     DateTime?
+
+  @@index([ownerId, startedAt])
+  @@index([profileId, endedAt])
+}
+
+/// Desktop app problems sent by users who allow it: a profile that failed to open, or an app crash
+model ClientError {
+  id         String   @id @default(cuid())
+  userId     String?
+  /// launch | crash
+  kind       String
+  message    String   @db.Text
+  details    Json?
+  appVersion String   @default("")
+  os         String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([kind, createdAt])
 }

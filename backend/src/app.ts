@@ -22,6 +22,8 @@ import auditRoutes from "./modules/audit/audit.routes.js";
 import extensionRoutes from "./modules/extension/extension.routes.js";
 import morgan from "morgan";
 import helmet from "helmet";
+import usageRoutes from "./modules/usage/usage.routes.js";
+import { adminErrorRouter, clientErrorRouter } from "./modules/clientError/clientError.routes.js";
 const app:Express= express();
 
 // Behind a reverse proxy (nginx, Cloudflare): TRUST_PROXY=1 so req.ip is the visitor, not the proxy
@@ -61,6 +63,7 @@ app.use("/api/billing", billingRouter);
 app.use("/api/admin/billing", adminBillingRouter);
 app.use("/api/admin/tickets", adminTicketsRouter);
 app.use("/api/admin/system", adminSystemRouter);
+app.use("/api/admin/errors", adminErrorRouter);
 app.use("/api/admin", adminRoutes);
 // Maintenance mode stops the customer features below (sign-in, account, support and admin keep working)
 app.use(["/api/proxy", "/api/proxies", "/api/groups", "/api/team", "/api/audit", "/api/extensions", "/api/profiles"], maintenanceGate);
@@ -72,6 +75,8 @@ app.use("/api/audit", auditRoutes);
 app.use("/api/extensions", extensionRoutes);
 app.use("/api/profiles", profileRoutes);
 app.use("/api/templates", templatesRouter);
+app.use("/api/usage", usageRoutes);
+app.use("/api/client-errors", clientErrorRouter);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Not found" });

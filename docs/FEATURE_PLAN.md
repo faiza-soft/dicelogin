@@ -41,7 +41,7 @@
 | **P4** ✅ | Proxy and network | SOCKS4, Change IP, latency/city/ISP, IP-change alerts, failover, DNS/IPv6, bandwidth | 8–10 d |
 | **P5** | Automation platform | Cloud API keys + REST v1, Local API CRUD, headless, DiceFox BiDi, logs, webhooks, remote launch | 16–20 d |
 | **P6** | Automation workloads | Task queue, bulk runs, scheduling (open/close + tasks), simple RPA builder | 15–25 d |
-| **P7** | Security and monitoring | Profile PIN, login history, security alerts, CPU/RAM per profile, launch error reports, usage stats | 8–10 d |
+| **P7** ✅ | Security and monitoring | Profile PIN, login history, security alerts, CPU/RAM per profile, launch error reports, usage stats | 8–10 d |
 | **P8** | Browser customization | Bookmarks, homepage, theme, downloads, per-profile Chrome settings | 5–7 d |
 | **P9** | Extra protection (experimental) | Canvas / WebGL / audio / ClientRects noise, WebGL vendor, device memory, battery, media devices, network info | 10–14 d |
 | **P10** | Platforms | macOS and Linux desktop builds | 10–15 d |
@@ -433,7 +433,21 @@ Done: SOCKS4/4a (tunnel, checker, import, forms), Change IP button (called from 
 
 ---
 
-## P7 — Security and monitoring (8–10 d)
+## P7 — Security and monitoring (8–10 d) — ✅ done 2026-12-02
+
+Done:
+- **Profile PIN**: bcrypt hash; the server answers 423 until a per-person 8-hour unlock token is sent. Covers open, export, clone, cookies and the sync download. Five wrong PINs lock that person out for 15 minutes; Owner and Admin can reset; the Local API takes a `pin`.
+- **Login history and security emails**: new device, password changed or reset, 2FA off, five or more failed sign-ins in 15 minutes. Users can turn the emails off.
+- **CPU / RAM per open profile**: Windows process tree; warns when free memory is under 1.5 GB.
+- **Usage**: `ProfileSession` built from locks; Account → Usage with chart, tables and CSV.
+- **Opt-in error reports**: failed launches, plus renderer, child and main-process crashes; Admin → App errors.
+- **Backups runbook**: docs/BACKUPS.md.
+
+Not done:
+- "Resources" panel
+- native minidumps (Electron `crashReporter`)
+- the API-key email (comes with P5)
+- logging activity per profile
 
 | # | Feature | Plan | Effort |
 |---|---|---|---|
@@ -605,9 +619,9 @@ Every item from the comparison list, where it lands:
 | | Profile ownership | 🟡 | P1 (createdBy shown + "assigned to" field) |
 | | Cloud sync | ❌ | P2 |
 | Security | Encryption, 2FA, devices, data isolation | ✅ | — |
-| | Profile password | ❌ | P7.1 |
-| | Login history | 🟡 | P7.2 |
-| | Security logs / alerts | 🟡 | P7.3 |
+| | Profile password | ✅ | P7.1 |
+| | Login history | ✅ | P7.2 |
+| | Security logs / alerts | ✅ | P7.3 |
 | | Backup & recovery | ❌ | P2 + P7.7 |
 | Customization | Chromium-based, custom UA, start page, extensions | ✅ | — |
 | | Custom engine | ❌ | P3.1 (versions), P11 (patched) |
@@ -620,10 +634,10 @@ Every item from the comparison list, where it lands:
 | Monitoring | Session status, proxy status | ✅ | — |
 | | IP change detection | ❌ | P4.4 |
 | | Fingerprint inspection | ❌ | P3.10 |
-| | Usage statistics | 🟡 | P7.5 |
-| | CPU / RAM | ❌ | P7.4 |
+| | Usage statistics | ✅ | P7.5 |
+| | CPU / RAM | ✅ | P7.4 |
 | | Bandwidth | ❌ | P4.8 |
-| | Error reports | ❌ | P5.5 / P7.6 |
+| | Error reports | 🟡 | P5.5 / P7.6 |
 | Advanced | Local storage | ✅ | — |
 | | Cloud storage / sync | ❌ | P2 |
 | | Migration | ❌ | P2.6 |

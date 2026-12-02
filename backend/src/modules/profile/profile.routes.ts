@@ -19,6 +19,7 @@ import {
   unlockProfileController,
   heartbeatController,
 } from "./profile.controller.js";
+import { pinHandler, unlockPinHandler } from "./pin.routes.js";
 import {
   bulkCreateHandler,
   bulkEditHandler,
@@ -58,6 +59,8 @@ router.post("/:id/clone", edit, ...cloneHandler); // POST   /api/profiles/:id/cl
 router.delete("/:id", edit, deleteProfileController); // DELETE /api/profiles/:id (soft)
 router.post("/:id/lock", lockProfileController); // POST   /api/profiles/:id/lock { deviceId, deviceName, force? } — 409 অন্য PC-তে খোলা
 router.post("/:id/unlock", unlockProfileController); // POST   /api/profiles/:id/unlock { deviceId }
-router.post("/:id/opened", markOpenedController); // POST   /api/profiles/:id/opened (desktop launch হলে সময় লেখা)
+router.post("/:id/opened", markOpenedController);
+router.put("/:id/pin", edit, ...pinHandler); // PUT    /api/profiles/:id/pin { pin: "1234" | null, currentPin? }
+router.post("/:id/pin/verify", ...unlockPinHandler); // POST   /api/profiles/:id/pin/verify { pin } → { token } for X-Profile-Unlock // POST   /api/profiles/:id/opened (desktop launch হলে সময় লেখা)
 
 export default router;

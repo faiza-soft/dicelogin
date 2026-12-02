@@ -9,8 +9,9 @@ import { Select } from "@/features/dashboard/components/newProfile/fields";
 import { FORMAT_EXT, FORMAT_LABEL, bySite, cookieKey, formatCookies, type Cookie, type CookieFormat } from "@/lib/cookieFormats";
 import { logCookiesEvent } from "@/services/template.service";
 import { cn } from "@/lib/utils";
+import { askPin } from "@/store/pinStore";
 
-type Target = { id: string; name: string; browserType: string } | null;
+type Target = { id: string; name: string; browserType: string; hasPin?: boolean } | null;
 
 const fieldCls = "h-8 w-full rounded-md border border-input bg-card px-2 text-xs outline-none focus:border-foreground/40";
 
@@ -38,7 +39,15 @@ export default function CookiesDialog({ profile, running, onClose }: { profile: 
     setCookies(null);
     setError(null);
     setDirty(false);
-    void desktop.getCookies(profile.id, profile.browserType).then((r) => {
+    // a profile with a PIN: the PIN first (the cookies are on this computer, the check is on the server)
+    const unlocked = profile.hasPin ? askPin(profile.id, profile.name).then(() => true, () => false) : Promise.resolve(true);
+    void unlocked.then(async (ok) => {
+      if (!alive) return;
+      if (!ok) {
+        setError("The PIN wasn't entered.");
+        return;
+      }
+      const r = await desktop.getCookies(profile.id, profile.browserType);
       if (!alive) return;
       if (r.ok) setCookies(r.data);
       else setError(r.error);

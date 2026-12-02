@@ -139,8 +139,15 @@ export const getUser = async (id: string) => {
   });
   if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
   const { _count, twoFactorEnabledAt, teamMembers, memberships, ...rest } = user;
+  const loginEvents = await prisma.loginEvent.findMany({
+    where: { userId: id },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: { id: true, result: true, twoFactor: true, ip: true, device: true, client: true, createdAt: true },
+  });
   return {
     ...rest,
+    loginEvents,
     twoFactor: !!twoFactorEnabledAt,
     twoFactorEnabledAt,
     usage: { profiles: _count.profiles, groups: _count.profileGroups, proxies: _count.savedProxies, extensions: _count.extensions },

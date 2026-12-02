@@ -6,6 +6,8 @@ import { validateBody } from "../../middlewares/validate.js";
 import { loginLimiter } from "../../middlewares/rateLimiter.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { accountOverview, changePassword } from "./account.service.js";
+import { alertSettings, loginHistory, securityAlert, setAlertSettings } from "./security.service.js";
+import { clientInfo } from "../../shared/utils/clientInfo.js";
 import {
   confirmTwoFactorSetup,
   disableTwoFactor,
@@ -40,6 +42,8 @@ router.post(
   validateBody(passwordSchema),
   asyncHandler(async (req, res) => {
     const result = await changePassword(req.user!.id, req.body.currentPassword, req.body.newPassword, req.sessionDeviceId);
+    const from = clientInfo(req);
+    securityAlert(req.user!.id, "password_changed", { Device: from.name, "IP address": from.ip });
     res.json({ success: true, message: "Password changed.", ...result });
   }),
 );
@@ -71,6 +75,8 @@ router.post(
   validateBody(disableSchema),
   asyncHandler(async (req, res) => {
     await disableTwoFactor(req.user!.id, req.body.password, req.body.code, { staff: req.user!.role !== "USER" });
+    const from = clientInfo(req);
+    securityAlert(req.user!.id, "2fa_off", { Device: from.name, "IP address": from.ip });
     res.json({ success: true });
   }),
 );
@@ -80,6 +86,27 @@ router.post(
   validateBody(codeSchema),
   asyncHandler(async (req, res) => {
     res.json({ success: true, ...(await regenerateBackupCodes(req.user!.id, req.body.code)) });
+  }),
+);
+
+// Sign-in history and security emails
+router.get(
+  "/login-history",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, items: await loginHistory(req.user!.id) });
+  }),
+);
+router.get(
+  "/security-alerts",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, enabled: await alertSettings(req.user!.id) });
+  }),
+);
+router.put(
+  "/security-alerts",
+  validateBody(z.object({ enabled: z.boolean() })),
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, enabled: (await setAlertSettings(req.user!.id, req.body.enabled)).securityAlerts });
   }),
 );
 
