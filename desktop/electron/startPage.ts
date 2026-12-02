@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { readPrefs } from "./browserPrefs";
 
 // Profile খুললে প্রথম tab-এ যে local page দেখায় — DiceLogin brand, inline CSS
 // (external CDN নেই, তাই proxy ধীর হলেও সাথে সাথে খোলে), light/dark নিজে থেকেই।
@@ -40,9 +41,12 @@ type StartPageProfile = {
   userAgent: string;
   proxy?: { type: string; host: string | null; port: number | null } | null;
   platforms?: { platformKey: string }[];
+  /** profile colour (browserPrefs.themeColor) — a bar on the card so people see which profile window this is */
+  browserPrefs?: unknown;
 };
 
 export const getStartPageHtml = (profile: StartPageProfile): string => {
+  const color = readPrefs(profile.browserPrefs)?.themeColor ?? null; // #rrggbb, checked
   const rows: [string, string][] = [
     ["Profile", profile.name || "Untitled profile"],
     ["Profile ID", profile.id],
@@ -67,6 +71,7 @@ export const getStartPageHtml = (profile: StartPageProfile): string => {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${color ? `<meta name="theme-color" content="${color}">` : ""}
 <title>${esc(profile.name || "DiceLogin")} · DiceLogin</title>
 <style>
   :root { --bg:#f6f6f7; --card:#fff; --fg:#18181b; --muted:#71717a; --border:#e4e4e7; --primary:#e5000f; --soft:#fdeced; --pip:#d4d4d8; color-scheme: light dark; }
@@ -92,6 +97,7 @@ export const getStartPageHtml = (profile: StartPageProfile): string => {
   .checks a { color:var(--fg); text-decoration:none; border:1px solid var(--border); background:var(--card); padding:6px 12px; border-radius:8px; }
   .checks a:hover { border-color:var(--primary); color:var(--primary); }
   .ua { padding:16px 28px; border-top:1px solid var(--border); }
+  ${color ? `.card { border-top:6px solid ${color}; } .badge { background:${color}22; color:${color}; }` : ""}
 </style>
 </head>
 <body>

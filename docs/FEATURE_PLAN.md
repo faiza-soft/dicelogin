@@ -42,7 +42,7 @@
 | **P5** ✅ | Automation platform | Cloud API keys + REST v1, Local API CRUD, headless, DiceFox BiDi, logs, webhooks, remote launch | 16–20 d |
 | **P6** | Automation workloads | Task queue, bulk runs, scheduling (open/close + tasks), simple RPA builder | 15–25 d |
 | **P7** ✅ | Security and monitoring | Profile PIN, login history, security alerts, CPU/RAM per profile, launch error reports, usage stats | 8–10 d |
-| **P8** | Browser customization | Bookmarks, homepage, theme, downloads, per-profile Chrome settings | 5–7 d |
+| **P8** ✅ | Browser customization | Bookmarks, homepage, theme, downloads, per-profile Chrome settings | 5–7 d |
 | **P9** | Extra protection (experimental) | Canvas / WebGL / audio / ClientRects noise, WebGL vendor, device memory, battery, media devices, network info | 10–14 d |
 | **P10** | Platforms | macOS and Linux desktop builds | 10–15 d |
 | **P11** | Long-term | Custom DiceCore (patched Chromium), cloud phones | months — separate project |
@@ -475,17 +475,26 @@ Not done:
 
 ---
 
-## P8 — Browser customization (5–7 d)
+## P8 — Browser customization (5–7 d) — ✅ done 2026-12-02
+
+Done:
+- `Profile.browserPrefs` (validated JSON), carried by templates, export and duplicate. Edited in New profile → Customize.
+- **Chrome**: Preferences keys and the Bookmarks file. DiceLogin's own nodes are tracked in `dicelogin-bookmarks.json` and replaced on every open; the checksum is dropped. Startup uses `--restore-last-session`. The home page opens as the first tab, because `homepage` is a MAC-protected pref.
+- **Firefox**: user.js prefs. Bookmarks go into places.sqlite while Firefox is closed, with our own url_hash (checked against Firefox's) and moz_origins. A brand-new profile uses a bookmarks.html import instead, and those bookmarks are replaced on the next open.
+- **Start page**: a colour bar.
+- **E2E**: Chrome keeps the bookmarks, download folder and cookie setting after it closes; Firefox imports, then updates, its bookmarks.
+
+Not done: theme colour for Firefox (no simple pref).
 
 All of these write files into the profile folder before launch. They are genuine browser settings, so nothing is detectable.
 
 | # | Feature | How |
 |---|---|---|
-| 8.1 | **Bookmarks** ❌ | Per profile and per template: a list (name, URL, folder). Written to `Default/Bookmarks` (Chrome JSON) / `places.sqlite` (Firefox, via node:sqlite when closed). Synced with P2. |
-| 8.2 | **Homepage and startup** 🟡 | We have start pages. Add "Continue where I left off" vs "Open start pages" (`session.restore_on_startup`) and a homepage button URL. |
-| 8.3 | **Theme / colour per profile** ❌ | Chrome theme colour (`browser.theme.user_color`) + a coloured profile name badge on the start page, so people see which profile window they are in. |
-| 8.4 | **Downloads** ❌ | Per profile download folder (`download.default_directory`), "Ask where to save" toggle. |
-| 8.5 | **Chrome settings** ❌ | Small list of safe toggles: block third-party cookies, save passwords on/off, translate on/off, notifications default, pop-ups. Written to Preferences. |
+| 8.1 | **Bookmarks** ✅ | Per profile and per template: a list (name, URL, folder). Written to `Default/Bookmarks` (Chrome JSON) / `places.sqlite` (Firefox, via node:sqlite when closed). Synced with P2. |
+| 8.2 | **Homepage and startup** ✅ | We have start pages. Add "Continue where I left off" vs "Open start pages" (`session.restore_on_startup`) and a homepage button URL. |
+| 8.3 | **Theme / colour per profile** ✅ | Chrome theme colour (`browser.theme.user_color`) + a coloured profile name badge on the start page, so people see which profile window they are in. |
+| 8.4 | **Downloads** ✅ | Per profile download folder (`download.default_directory`), "Ask where to save" toggle. |
+| 8.5 | **Chrome settings** ✅ | Small list of safe toggles: block third-party cookies, save passwords on/off, translate on/off, notifications default, pop-ups. Written to Preferences. |
 | 8.6 | **Multiple engine versions** | Covered by 3.1. |
 
 ---
@@ -639,11 +648,11 @@ Every item from the comparison list, where it lands:
 | | Backup & recovery | ❌ | P2 + P7.7 |
 | Customization | Chromium-based, custom UA, start page, extensions | ✅ | — |
 | | Custom engine | ❌ | P3.1 (versions), P11 (patched) |
-| | Homepage | 🟡 | P8.2 |
-| | Bookmarks | ❌ | P8.1 |
-| | Theme | ❌ | P8.3 |
-| | Download settings | ❌ | P8.4 |
-| | Browser settings | ❌ | P8.5 |
+| | Homepage | ✅ | P8.2 |
+| | Bookmarks | ✅ | P8.1 |
+| | Theme | ✅ | P8.3 |
+| | Download settings | ✅ | P8.4 |
+| | Browser settings | ✅ | P8.5 |
 | | Multiple versions | ❌ | P3.1 |
 | Monitoring | Session status, proxy status | ✅ | — |
 | | IP change detection | ❌ | P4.4 |

@@ -296,6 +296,36 @@ app.whenReady().then(async () => {
       check("headless keeps the profile's user-agent", hua.includes("DiceLoginE2E") && !hua.includes("Headless"), hua);
       await launcher.stopProfile(hp.id);
       await until(() => !launcher.isProfileRunning(hp.id), 15000);
+
+      // browser customization: Chrome keeps what DiceLogin wrote (it rewrites both files when it closes)
+      console.log("DiceCore browser settings");
+      const dlDir = path.join(userData, "downloads-e2e");
+      const cp = {
+        ...profile("e2echromeprefs01", "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort),
+        browserPrefs: {
+          bookmarks: [
+            { name: "E2E shop", url: "https://shop.dicelogin.test/", folder: "" },
+            { name: "E2E mail", url: "https://mail.dicelogin.test/", folder: "E2E folder" },
+          ],
+          downloadDir: dlDir,
+          themeColor: "#1a73e8",
+          thirdPartyCookies: "block",
+          popups: "block",
+        },
+      };
+      await launcher.launchProfile(cp, { automation: true, headless: true });
+      await wait(1500);
+      await launcher.stopProfile(cp.id);
+      await until(() => !launcher.isProfileRunning(cp.id), 15000);
+      await wait(1000);
+      const { profilesRoot } = await import("../electron/appSettings");
+      const cdir = path.join(profilesRoot(), cp.id, "Default");
+      const bm = fs.readFileSync(path.join(cdir, "Bookmarks"), "utf8");
+      check("Chrome kept DiceLogin's bookmarks (and the folder)", bm.includes("shop.dicelogin.test") && bm.includes("E2E folder") && bm.includes("mail.dicelogin.test"));
+      const cprefs = JSON.parse(fs.readFileSync(path.join(cdir, "Preferences"), "utf8"));
+      check("Chrome kept the download folder", cprefs.download?.default_directory === dlDir, cprefs.download);
+      check("Chrome kept 'block third-party cookies'", cprefs.profile?.cookie_controls_mode === 1, cprefs.profile?.cookie_controls_mode);
+      check("the download folder was created", fs.existsSync(dlDir));
     } else {
       console.log("DiceCore (Chrome) — skipped, Chrome not installed");
     }
@@ -351,6 +381,41 @@ app.whenReady().then(async () => {
       check("a BiDi session starts and sees the open tabs", bidi.startsWith("contexts:") && bidi !== "contexts:0", bidi);
       await launcher.stopProfile(fp.id);
       await until(() => !launcher.isProfileRunning(fp.id), 15000);
+
+      // bookmarks: imported on the first open, then updated in places.sqlite while Firefox is closed
+      console.log("DiceFox bookmarks");
+      const { sqlite } = await import("../electron/firefox");
+      const { profilesRoot } = await import("../electron/appSettings");
+      const { firefoxUrlHash } = await import("../electron/browserPrefs");
+      const bp = profile("e2efirefoxprefs1", "firefox", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0 DiceLoginE2E", proxyPort);
+      const places = () => {
+        const db = new (sqlite().DatabaseSync)(path.join(profilesRoot(), `${bp.id}-firefox`, "places.sqlite"));
+        try {
+          const marks = db
+            .prepare("SELECT b.title AS title, p.url AS url FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk WHERE b.type = 1")
+            .all() as { title: string; url: string }[];
+          const hashes = db.prepare("SELECT url, url_hash FROM moz_places").all() as { url: string; url_hash: number | bigint }[];
+          return { marks, hashes };
+        } finally {
+          db.close();
+        }
+      };
+      const openClose = async (prefs: unknown) => {
+        await launcher.launchProfile({ ...bp, browserPrefs: prefs }, { automation: true, headless: true });
+        await wait(4000);
+        await launcher.stopProfile(bp.id);
+        await until(() => !launcher.isProfileRunning(bp.id), 20000);
+        await wait(1500);
+      };
+      await openClose({ bookmarks: [{ name: "FX first", url: "https://first.dicelogin.test/", folder: "" }] });
+      const first = places();
+      check("first open imports the bookmarks", first.marks.some((m) => m.url === "https://first.dicelogin.test/"), first.marks);
+      await openClose({ bookmarks: [{ name: "FX second", url: "https://second.dicelogin.test/", folder: "FX folder" }] });
+      const second = places();
+      check("the first-open bookmarks were replaced, not left behind", !second.marks.some((m) => m.url === "https://first.dicelogin.test/"), second.marks);
+      check("later opens add DiceLogin's new bookmarks", second.marks.some((m) => m.url === "https://second.dicelogin.test/" && m.title === "FX second"), second.marks);
+      const wrong = second.hashes.filter((h) => BigInt(h.url_hash) !== firefoxUrlHash(h.url));
+      check("URL hashes match Firefox's own", second.hashes.length > 1 && !wrong.length, wrong.slice(0, 3));
     } else {
       console.log("DiceFox (Firefox) — skipped, Firefox not installed");
     }

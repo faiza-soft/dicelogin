@@ -126,6 +126,8 @@ interface DiceLoginAppApi {
   openProfilesFolder: () => Promise<boolean | null>;
   /** পুরনো (server-এ চলা) browser data এই PC-তে copy — folder dialog খোলে */
   importBrowserData: (ids: string[]) => Promise<DiceLoginImportResult | null>;
+  /** pick a folder on this computer (null if cancelled) */
+  chooseFolder?: (title?: string) => Promise<string | null>;
   /** app problems saved since last time (the list is cleared) */
   takeErrors?: () => Promise<
     IpcResult<{

@@ -39,6 +39,17 @@ Check any profile with the [fingerprint check](/check) — open it inside the pr
 - **Start pages and accounts** — sites that open when the profile starts.
 - **Group, tags and note** — for finding the profile later.
 
+## Customize
+
+The **Customize** part of a profile sets up the browser the way a person would by hand. These are the browser's own settings, so sites see nothing unusual.
+
+- **Bookmarks.** Shown on the bookmarks bar, optionally in folders. DiceLogin updates them every time the profile opens. Bookmarks you add in the browser yourself are kept. In DiceFox, bookmarks you add inside a DiceLogin folder are replaced the next time the profile opens.
+- **When it opens.** *Start pages* opens the DiceLogin start page and the profile's pages. *Continue where I left off* reopens the tabs from last time.
+- **Home page.** DiceFox uses it for the Home button. In DiceCore it opens as the first start page, because Chrome locks its Home button setting.
+- **Colour.** Colours the DiceCore browser and the start page, so you can tell profile windows apart.
+- **Downloads.** A download folder for the profile, and whether to ask where to save each file. The folder is created when the profile opens. If its drive doesn't exist on a computer, that computer uses the usual Downloads folder.
+- **Third-party cookies, notifications, pop-ups, saving passwords, translation.**
+
 ## Opening and closing
 
 Choose **Open** to start a profile, and **Stop** (or close its window) to end it. While a profile is open, it is locked to you: teammates see that it's in use and can't open it at the same time.

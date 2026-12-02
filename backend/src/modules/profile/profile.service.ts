@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../database/prisma.js";
+import { browserPrefsData } from "./browserPrefs.js";
 import { assertProfileRoom } from "../billing/billing.service.js";
 import { deleteProfileSnapshots } from "../sync/sync.service.js";
 import AppError from "../../shared/errors/AppError.js";
@@ -222,6 +223,7 @@ export const createProfile = async (userId: string, dto: CreateProfileDto) => {
     data: {
       userId,
       ...scalarData(dto),
+      ...browserPrefsData(dto.browserPrefs),
       backupProxyIds: (await ownedBackupIds(userId, dto.backupProxyIds)) ?? [],
       groupId,
       tags,
@@ -282,6 +284,7 @@ export const updateProfile = async (userId: string, profileId: string, dto: Crea
       where: { id: profileId },
       data: {
         ...scalarData(dto),
+        ...browserPrefsData(dto.browserPrefs),
         groupId,
         tags,
         ...(cookie === undefined ? {} : { cookie }),

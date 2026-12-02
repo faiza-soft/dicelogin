@@ -84,5 +84,6 @@ export const newProfileMenuItems = [
   { id: "accounts", label: "Accounts & pages", description: "Sites, pages and cookies for when the profile starts." },
   { id: "privacy", label: "Privacy", description: "Protect your IP address and choose the browser language." },
   { id: "device", label: "Device", description: "The screen, processor and other details sites can read. “Real” keeps this computer’s values." },
+  { id: "customize", label: "Customize", description: "Bookmarks, what opens at start, colour, downloads and browser settings." },
 ];
 

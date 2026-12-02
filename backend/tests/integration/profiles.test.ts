@@ -73,6 +73,51 @@ describe.skipIf(!hasTestDb)("profiles: secrets, locks, saved proxies, audit", ()
     expect((await as(s).post("/api/profiles", { ...baseProfile, fingerprint: { cpuMode: "custom", cpuCore: "7" } })).body.error.code).toBe("INVALID_CPU");
   });
 
+  it("browser settings: saved, checked, kept when not sent, cleared with null, carried by templates", async () => {
+    const prefs = {
+      bookmarks: [
+        { name: "Shop", url: "https://shop.example.com" },
+        { name: "Mail", url: "https://mail.example.com", folder: "Work" },
+      ],
+      startup: "continue",
+      homepage: "https://example.com",
+      themeColor: "#1a73e8",
+      downloadDir: "D:\\Downloads\\Shop",
+      askWhereToSave: true,
+      thirdPartyCookies: "block",
+      savePasswords: false,
+      translate: false,
+      notifications: "block",
+      popups: "block",
+    };
+    const res = await as(s).post("/api/profiles", { ...baseProfile, name: "Custom", browserPrefs: prefs });
+    expect(res.status).toBe(201);
+    const id = res.body.profile.id;
+    expect((await as(s).get(`/api/profiles/${id}`)).body.profile.browserPrefs).toMatchObject({ ...prefs, bookmarks: [{ folder: "" }, { folder: "Work" }] });
+
+    for (const bad of [
+      { bookmarks: [{ name: "x", url: "javascript:alert(1)" }] },
+      { themeColor: "red" },
+      { downloadDir: "..\\..\\Windows" },
+      { startup: "sometimes" },
+      { unknownSetting: true },
+    ]) {
+      const r = await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "Custom", browserPrefs: bad });
+      expect(r.status, JSON.stringify(bad)).toBe(400);
+      expect(r.body.error.code).toBe("INVALID_BROWSER_PREFS");
+    }
+
+    await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "Custom" });
+    expect((await as(s).get(`/api/profiles/${id}`)).body.profile.browserPrefs.homepage).toBe("https://example.com");
+
+    const tpl = await as(s).post("/api/templates", { name: "Custom tpl", profileId: id });
+    expect(tpl.status).toBe(201);
+    expect(JSON.stringify(tpl.body)).toContain("mail.example.com");
+
+    await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "Custom", browserPrefs: null });
+    expect((await as(s).get(`/api/profiles/${id}`)).body.profile.browserPrefs).toBeNull();
+  });
+
   it("refuses junk cookies instead of silently dropping them", async () => {
     const res = await as(s).patch(`/api/profiles/${P}`, { ...baseProfile, name: "shop", cookie: "not cookies" });
     expect(res.status).toBe(400);

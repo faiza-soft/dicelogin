@@ -101,6 +101,8 @@ model Profile {
   cloudSync      Boolean      @default(true)
   /// saved proxies tried in order when the profile’s own proxy doesn’t answer
   backupProxyIds String[]     @default([])
+  /// bookmarks, startup, home page, colour, downloads, privacy toggles (browserPrefs.ts) — written into the browser's own settings
+  browserPrefs   Json?
   /// optional PIN asked before the profile opens or its cookies are read (bcrypt hash; a team guard, not encryption)
   pinHash        String?
   deletedAt      DateTime?

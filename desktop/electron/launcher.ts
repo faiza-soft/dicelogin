@@ -1,6 +1,7 @@
 // Profile browser launcher — user-এর নিজের PC-তে Chrome চালায় (আগে backend server-এ চলত)।
 // Renderer profile-এর তথ্য (GET /api/profiles/:id) পাঠায়; এখানে সব মান যাচাই করে spawn করা হয়।
 import net from "net";
+import { applyChromePrefs, applyFirefoxPrefs, readPrefs } from "./browserPrefs";
 import { app, ipcMain, BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { isTrustedSender } from "./origins";
 import { execFileSync, spawn, type ChildProcess } from "child_process";
@@ -59,6 +60,8 @@ type LaunchProfile = {
   cookie?: string | null;
   /** none | cookies | cache | all — cleared after the browser closes */
   clearOnClose?: string;
+  /** bookmarks, startup, home page, colour, downloads, privacy toggles (browserPrefs.ts) */
+  browserPrefs?: unknown;
   /** Extension center — এই profile-এ যা বসবে (backend ঠিক করে দেয়) */
   extensions?: { storeId: string; name?: string }[];
 };
@@ -308,7 +311,17 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
 
   const startPage = path.join(dir, "start_page.html");
   fs.writeFileSync(startPage, getStartPageHtml(profile), "utf-8");
-  const urls = [`file:///${startPage.replace(/\\/g, "/")}`, ...tabsOf(profile)];
+  const userPrefs = readPrefs(profile.browserPrefs);
+  // "Continue where I left off": Firefox reopens the last tabs by itself
+  const urls = userPrefs?.startup === "continue" ? [] : [`file:///${startPage.replace(/\\/g, "/")}`, ...tabsOf(profile)];
+  // bookmarks and settings (Firefox is closed now, so its database can be written)
+  const prefWarnings: string[] = [];
+  let customPrefs: [string, string | number | boolean][] = [];
+  try {
+    customPrefs = applyFirefoxPrefs(dir, profile.browserPrefs);
+  } catch (err) {
+    prefWarnings.push(`Bookmarks weren't updated: ${(err as Error).message}`);
+  }
 
   // Extension center — signed .xpi profile-এর extensions/ folder-এ; বাদ গেলে মুছে
   const ext = await prepareExtensions("firefox", profile.extensions ?? []);
@@ -337,6 +350,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
     proc = await launchFirefox(firefox, dir, fxProfile, fxProxy, urls, [
       ...firefoxIdentityPrefs(profile.os, profile.osVersion, hw),
       ...firefoxEnvironmentPrefs(env),
+      ...customPrefs,
       ...bidiPrefs,
     ], extraArgs);
   } catch (err) {
@@ -369,7 +383,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   return {
     automation,
     headless: !!opts.headless,
-    warnings: [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings],
+    warnings: [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings],
   } satisfies LaunchResult;
 };
 
@@ -435,10 +449,21 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
 
   // Start page দিয়ে খোলে; account site ও start pages (শুধু http/https) cookie বসানোর পরে
   writeChromeDnt(profileDir, hw.dnt);
+  // bookmarks, downloads, colour and privacy settings — into Chrome's own files while it's closed
+  const prefWarnings: string[] = [];
+  try {
+    args.push(...applyChromePrefs(profileDir, profile.browserPrefs));
+  } catch (err) {
+    prefWarnings.push(`Browser settings weren't applied: ${(err as Error).message}`);
+  }
+  const userPrefs = readPrefs(profile.browserPrefs);
+  const continueSession = userPrefs?.startup === "continue";
   const startPage = path.join(profileDir, "start_page.html");
   fs.writeFileSync(startPage, getStartPageHtml(profile), "utf-8");
-  args.push(`file:///${startPage.replace(/\\/g, "/")}`);
-  const tabs = tabsOf(profile);
+  // "Continue where I left off": Chrome restores the last tabs (--restore-last-session) and nothing else opens
+  if (!continueSession) args.push(`file:///${startPage.replace(/\\/g, "/")}`);
+  // Chrome keeps the home page setting protected — it opens as the first start page instead
+  const tabs = continueSession ? [] : [...(userPrefs?.homepage ? [userPrefs.homepage] : []), ...tabsOf(profile)];
 
   const proc = await new Promise<ChildProcess>((resolve, reject) => {
     // fd 3/4 = DevTools pipe
@@ -484,7 +509,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     cdp = undefined; // pipe না পেলে cookie ছাড়া সাধারণভাবে চলবে
   }
 
-  const warnings = [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings];
+  const warnings = [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings];
 
   // Time zone / location / language in every tab — before any site opens
   try {

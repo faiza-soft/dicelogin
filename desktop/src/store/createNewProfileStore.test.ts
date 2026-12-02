@@ -61,3 +61,13 @@ describe("normalizeSite", () => {
     expect(normalizeSite(input)).toBe(want);
   });
 });
+
+describe("browser customization in the payload", () => {
+  it("sends null when nothing was changed, the settings when something was", async () => {
+    const { buildPayload, defaultFormState, DEFAULT_BROWSER_PREFS } = await import("./createNewProfileStore");
+    const base = { ...defaultFormState(), userAgent: "Mozilla/5.0 Chrome/146.0.0.0" };
+    expect(buildPayload(base).browserPrefs).toBeNull();
+    const changed = { ...base, browserPrefs: { ...DEFAULT_BROWSER_PREFS, popups: "allow" as const } };
+    expect(buildPayload(changed).browserPrefs).toMatchObject({ popups: "allow", startup: "pages" });
+  });
+});

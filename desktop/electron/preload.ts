@@ -67,6 +67,7 @@ contextBridge.exposeInMainWorld("dicelogin", {
     openProfilesFolder: () => ipcRenderer.invoke("app:open-profiles-folder"),
     importBrowserData: (ids: string[]) => ipcRenderer.invoke("app:import-browser-data", ids),
     takeErrors: () => ipcRenderer.invoke("app:take-errors"),
+    chooseFolder: (title?: string) => ipcRenderer.invoke("app:choose-folder", title),
   },
   // CPU / memory of open profiles
   resources: {

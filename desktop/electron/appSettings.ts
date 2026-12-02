@@ -85,6 +85,16 @@ const chooseExe = async (event: IpcMainInvokeEvent, key: "chromePath" | "firefox
   return info();
 };
 
+/** A folder on this computer (e.g. a profile's download folder) — null if cancelled */
+const chooseFolder = async (event: IpcMainInvokeEvent, title: unknown) => {
+  const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
+  const result = await dialog.showOpenDialog(win!, {
+    title: typeof title === "string" ? title.slice(0, 100) : "Choose a folder",
+    properties: ["openDirectory", "createDirectory"],
+  });
+  return result.canceled ? null : (result.filePaths[0] ?? null);
+};
+
 const resetExe = (key: "chromePath" | "firefoxPath") => {
   const next = { ...readSettings() };
   delete next[key];
@@ -105,6 +115,7 @@ export function registerSettingsIpc() {
   ipcMain.handle("app:reset-chrome", guard(() => resetExe("chromePath")));
   ipcMain.handle("app:choose-firefox", guard((event) => chooseExe(event, "firefoxPath", "firefox.exe", "Firefox")));
   ipcMain.handle("app:reset-firefox", guard(() => resetExe("firefoxPath")));
+  ipcMain.handle("app:choose-folder", (event, title: unknown) => (isTrustedSender(event) ? chooseFolder(event, title) : null));
 
   ipcMain.handle(
     "app:open-profiles-folder",

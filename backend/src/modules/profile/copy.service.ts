@@ -30,6 +30,7 @@ export const profileToDto = (p: FullProfile, opts: { withCookies?: boolean; with
     clearOnClose: p.clearOnClose,
     cloudSync: p.cloudSync,
     backupProxyIds: p.backupProxyIds,
+    browserPrefs: (p.browserPrefs as Record<string, unknown> | null) ?? undefined,
     cookie: opts.withCookies && p.cookie ? p.cookie : undefined,
     proxy: !proxy
       ? null

@@ -50,6 +50,8 @@ type FormState = {
   cloudSync: boolean;
   /** saved proxies tried in order if the profile's proxy doesn't answer */
   backupProxyIds: string[];
+  /** bookmarks, startup, colour, downloads, privacy toggles (Customize) */
+  browserPrefs: BrowserPrefsForm;
   screenMode: "real" | "custom";
   screenSize: string; // "1920x1080"
   screenDpr: string; // "1", "1.25" …
@@ -108,6 +110,7 @@ export type ApiProfile = {
   clearOnClose?: string;
   cloudSync?: boolean;
   backupProxyIds?: string[];
+  browserPrefs?: Partial<BrowserPrefsForm> | null;
 };
 
 /** Template settings — the same shape the form sends to the backend (no cookies or passwords) */
@@ -117,6 +120,7 @@ export type ProfileSettings = {
   tags?: string[];
   clearOnClose?: string;
   cloudSync?: boolean;
+  browserPrefs?: Partial<BrowserPrefsForm> | null;
   os: { type: string; version: string | number };
   browser: { type: string; version: number; versionMode: string };
   userAgent: string;
@@ -181,6 +185,35 @@ const DEFAULT_OS_VERSION: Record<OS, string> = {
   linux: "ubuntu-24.04",
   android: "14",
   ios: "17",
+};
+
+// ─── Browser customization ───────────────────────────────────
+export type BrowserPrefsForm = {
+  bookmarks: { name: string; url: string; folder: string }[];
+  startup: "pages" | "continue";
+  homepage: string | null;
+  themeColor: string | null;
+  downloadDir: string | null;
+  askWhereToSave: boolean;
+  thirdPartyCookies: "default" | "block";
+  savePasswords: boolean;
+  translate: boolean;
+  notifications: "ask" | "allow" | "block";
+  popups: "block" | "allow";
+};
+
+export const DEFAULT_BROWSER_PREFS: BrowserPrefsForm = {
+  bookmarks: [],
+  startup: "pages",
+  homepage: null,
+  themeColor: null,
+  downloadDir: null,
+  askWhereToSave: false,
+  thirdPartyCookies: "default",
+  savePasswords: true,
+  translate: true,
+  notifications: "ask",
+  popups: "block",
 };
 
 // ─── Proxy string parser ─────────────────────────────────────
@@ -261,6 +294,7 @@ const initialState: FormState = {
   clearOnClose: "none",
   cloudSync: true,
   backupProxyIds: [],
+  browserPrefs: DEFAULT_BROWSER_PREFS,
   screenMode: "real",
   screenSize: "1920x1080",
   screenDpr: "1",
@@ -321,6 +355,7 @@ export const useProfileStore = create<Store>((set, get) => ({
       clearOnClose: CLEAR_VALUES.includes(p.clearOnClose as ClearMode) ? (p.clearOnClose as ClearMode) : "none",
       cloudSync: p.cloudSync !== false,
       backupProxyIds: p.backupProxyIds ?? [],
+      browserPrefs: { ...DEFAULT_BROWSER_PREFS, ...(p.browserPrefs ?? {}) },
       // old profiles store "Predefined" / "Custom" (never applied) — they mean the real values
       screenMode: fp?.screenResolution === "custom" ? "custom" : "real",
       screenSize: (fp?.customResolutionValue ?? "1920x1080").split("@")[0],
@@ -361,6 +396,7 @@ export const useProfileStore = create<Store>((set, get) => ({
       fingerprint: t.fingerprint ?? null,
       clearOnClose: t.clearOnClose,
       cloudSync: t.cloudSync,
+      browserPrefs: t.browserPrefs,
     });
     // a template starts a new profile — keep the name the user may have typed
     set({ editingId: null, name: state.name });
@@ -461,6 +497,8 @@ export const buildPayload = (s: FormState) => {
       clearOnClose: s.clearOnClose,
       cloudSync: s.cloudSync,
       backupProxyIds: s.proxyMode === "none" ? [] : s.backupProxyIds,
+      // nothing changed from the defaults → nothing to write into the browser
+      browserPrefs: JSON.stringify(s.browserPrefs) === JSON.stringify(DEFAULT_BROWSER_PREFS) ? null : s.browserPrefs,
     };
     return payload;
 };
