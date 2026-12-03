@@ -589,28 +589,33 @@ ws.onmessage = (m) => {
           db.close();
         }
       };
-      const openClose = async (prefs: unknown) => {
-        await launcher.launchProfile({ ...bp, browserPrefs: prefs }, { automation: true, headless: true });
-        // a first start sets up Firefox's databases — wait until the bookmarks table is there (slow CI machines)
-        const placesFile = path.join(profilesRoot(), `${bp.id}-firefox`, "places.sqlite");
-        const hasTable = () => {
-          if (!fs.existsSync(placesFile)) return false;
+      // Firefox keeps places.sqlite locked while it runs, so the table is checked after it closes
+      const placesFile = path.join(profilesRoot(), `${bp.id}-firefox`, "places.sqlite");
+      const hasTable = () => {
+        if (!fs.existsSync(placesFile)) return false;
+        try {
+          const db = new (sqlite().DatabaseSync)(placesFile);
           try {
-            const db = new (sqlite().DatabaseSync)(placesFile);
-            try {
-              return !!db.prepare("SELECT 1 FROM moz_bookmarks LIMIT 1").get() || true;
-            } finally {
-              db.close();
-            }
-          } catch {
-            return false;
+            return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'moz_bookmarks'").get();
+          } finally {
+            db.close();
           }
-        };
-        await until(hasTable, 60000);
-        await wait(2000);
-        await launcher.stopProfile(bp.id);
-        await until(() => !launcher.isProfileRunning(bp.id), 20000);
-        await wait(1500);
+        } catch {
+          return false;
+        }
+      };
+      const openClose = async (prefs: unknown) => {
+        // a first start sets up Firefox's databases; a slow machine (CI) can close it before that is done —
+        // DiceLogin then treats the profile as new on the next open, so open it again with more time
+        for (const ms of [8000, 20000, 40000]) {
+          await launcher.launchProfile({ ...bp, browserPrefs: prefs }, { automation: true, headless: true });
+          await wait(ms);
+          await launcher.stopProfile(bp.id);
+          await until(() => !launcher.isProfileRunning(bp.id), 20000);
+          await wait(1500);
+          if (hasTable()) return;
+          console.log(`    (Firefox closed before its bookmarks database was ready — opening again)`);
+        }
       };
       await openClose({ bookmarks: [{ name: "FX first", url: "https://first.dicelogin.test/", folder: "" }] });
       const first = places();
