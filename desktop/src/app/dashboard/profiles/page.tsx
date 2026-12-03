@@ -451,7 +451,7 @@ function ProfilesPage() {
         ) : profiles.length === 0 ? (
           <EmptyState
             icon={AppWindow}
-            title="No profiles yet"
+            image="/assets/image/empty-profiles.jpg" title="No profiles yet"
             description="Each profile is a separate browser with its own cookies, storage and proxy."
             action={
               can.edit && (

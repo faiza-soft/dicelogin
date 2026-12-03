@@ -148,7 +148,7 @@ export default function OverviewPage() {
               ) : stats.recent.length === 0 ? (
                 <EmptyState
                   icon={AppWindow}
-                  title="No profiles yet"
+                  image="/assets/image/empty-profiles.jpg" title="No profiles yet"
                   description="Create a profile to get a separate browser with its own cookies and proxy."
                   action={
                     can.edit && (

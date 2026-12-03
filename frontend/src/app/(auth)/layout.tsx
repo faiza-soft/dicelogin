@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 
@@ -15,7 +16,18 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </Link>
         <ThemeToggle showLabels={false} className="border border-border bg-card/80 backdrop-blur" />
       </header>
-      <main className="relative flex flex-1 items-center justify-center px-4 py-8">{children}</main>
+      <main className="relative flex flex-1 items-center justify-center gap-12 px-4 py-8">
+        <Image
+          src="/images/auth-side.jpg"
+          alt=""
+          width={864}
+          height={1216}
+          sizes="360px"
+          priority
+          className="hidden w-[360px] rounded-2xl border border-border shadow-xl shadow-black/10 lg:block"
+        />
+        {children}
+      </main>
       <footer className="relative flex justify-center gap-4 px-6 py-5 text-xs text-subtle-foreground">
         <span>© {new Date().getFullYear()} DiceLogin</span>
         <Link href="/terms" className="hover:text-foreground">Terms</Link>

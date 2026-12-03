@@ -155,7 +155,7 @@ export default function TrashPage() {
             }
           />
         ) : items.length === 0 ? (
-          <EmptyState icon={Trash2} title="Trash is empty" description="Profiles you delete will appear here." />
+          <EmptyState icon={Trash2} image="/assets/image/empty-trash.jpg" title="Trash is empty" description="Profiles you delete will appear here." />
         ) : (
           <div className="custom-scrollbar overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">

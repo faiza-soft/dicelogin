@@ -45,7 +45,15 @@ export default function AuthLayout() {
         <ThemeToggle showLabels={false} className="border border-border bg-card/80 backdrop-blur" />
       </header>
 
-      <main className="relative flex flex-1 items-center justify-center px-4 py-8">
+      <main className="relative flex flex-1 items-center justify-center gap-12 px-4 py-8">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/assets/image/auth-side.jpg"
+          alt=""
+          width={340}
+          height={479}
+          className="hidden w-[340px] rounded-2xl border border-border shadow-xl shadow-black/10 lg:block"
+        />
         <div className="w-full max-w-[420px]">
           <div className="rounded-xl border border-border bg-card p-7 shadow-xl shadow-black/[0.04] sm:p-8">
             <Logo height={30} priority className="mb-7" />

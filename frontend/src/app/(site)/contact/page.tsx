@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen, LifeBuoy, Mail } from "lucide-react";
 import { PageHero } from "@/components/site/Section";
+import Picture from "@/components/site/Picture";
 import { CONTACT_EMAIL } from "@/content/site";
 
 export const metadata: Metadata = { title: "Contact", description: "Get help or talk to the DiceLogin team." };
@@ -10,6 +11,9 @@ export default function ContactPage() {
   return (
     <>
       <PageHero eyebrow="Contact" title="We're here to help" text="Questions about DiceLogin, your plan or your team — get in touch." />
+      <section className="site-container pt-16">
+        <Picture src="/images/support.jpg" alt="" width={1568} height={672} priority className="mx-auto max-w-5xl" />
+      </section>
       <section className="site-container grid gap-5 py-16 md:grid-cols-3">
         <a href={`mailto:${CONTACT_EMAIL}`} className="rounded-xl border border-border bg-card p-6 hover:border-primary/40">
           <Mail size={20} className="text-primary" />

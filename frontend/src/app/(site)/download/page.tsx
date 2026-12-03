@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, Monitor, RefreshCw, ShieldCheck } from "lucide-react";
 import { PageHero } from "@/components/site/Section";
+import Picture from "@/components/site/Picture";
 import { getLatestRelease } from "@/lib/release";
 
 export const metadata: Metadata = {
@@ -35,6 +36,10 @@ export default async function DownloadPage() {
           <span className="text-xs text-muted-foreground">Version {latest.version} · Windows 10 / 11 (64-bit)</span>
         </div>
       </PageHero>
+
+      <section className="site-container pt-16">
+        <Picture src="/images/download.jpg" alt="DiceLogin on a laptop and a desktop computer" width={1568} height={672} priority className="mx-auto max-w-5xl" />
+      </section>
 
       <section className="site-container grid gap-5 py-16 md:grid-cols-3">
         {[

@@ -301,7 +301,7 @@ export default function ProxiesPage() {
         ) : items.length === 0 ? (
           <EmptyState
             icon={Globe}
-            title="No proxies yet"
+            image="/assets/image/empty-proxies.jpg" title="No proxies yet"
             description="Add a proxy, or import a list from a TXT or CSV file. Then pick it when you create a profile."
             action={
               <div className="flex gap-2">
