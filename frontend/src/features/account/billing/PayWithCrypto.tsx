@@ -9,6 +9,7 @@ import { api, errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { Invoice, Payment, PaymentMethod } from "./types";
+import { COIN_ICONS } from "@/content/images";
 
 const MAX_BYTES = 3 * 1024 * 1024;
 /** coins worth one US dollar: the amount is shown in the coin itself */
@@ -153,8 +154,12 @@ export default function PayWithCrypto({ invoice, methods, fallback, onSent }: Pr
                 const only = methods.filter((m) => m.coin === c);
                 setMethodId(only.length === 1 ? only[0].id : null);
               }}
-              className={chip(coin === c)}
+              className={cn(chip(coin === c), "inline-flex items-center gap-2")}
             >
+              {COIN_ICONS[c] && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={COIN_ICONS[c]} alt="" width={18} height={18} className="size-[18px]" />
+              )}
               {c}
             </button>
           ))}

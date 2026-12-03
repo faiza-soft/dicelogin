@@ -5,7 +5,8 @@ import { ArrowRight } from "lucide-react";
 import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, PageHero } from "@/components/site/Section";
 import Picture from "@/components/site/Picture";
-import { FEATURE_IMAGES } from "@/content/images";
+import AppShot from "@/components/site/AppShot";
+import { FEATURE_IMAGES, FEATURE_SHOTS } from "@/content/images";
 import { FEATURES } from "@/content/site";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -50,6 +51,12 @@ export default async function FeaturePage({ params }: Props) {
           ))}
         </div>
       </section>
+      {FEATURE_SHOTS[feature.slug] && (
+        <section className="site-container pb-16">
+          <h2 className="text-center text-2xl font-semibold text-foreground">In the app</h2>
+          <AppShot name={FEATURE_SHOTS[feature.slug]} alt={`${feature.title} in the DiceLogin app`} className="mx-auto mt-8 max-w-5xl" />
+        </section>
+      )}
       <section className="border-t border-border bg-card py-16">
         <div className="site-container">
           <h2 className="text-xl font-semibold text-foreground">More features</h2>

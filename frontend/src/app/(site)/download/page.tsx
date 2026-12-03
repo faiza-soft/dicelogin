@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, Monitor, RefreshCw, ShieldCheck } from "lucide-react";
+import { Monitor, RefreshCw, ShieldCheck } from "lucide-react";
 import { PageHero } from "@/components/site/Section";
 import Picture from "@/components/site/Picture";
 import { getLatestRelease } from "@/lib/release";
@@ -28,7 +28,10 @@ export default async function DownloadPage() {
         <div className="flex flex-col items-center gap-3">
           {latest.downloadUrl ? (
             <a href={latest.downloadUrl} className="btn-primary btn-lg">
-              <Download size={18} /> Download for Windows
+              <svg viewBox="0 0 24 24" width={17} height={17} fill="currentColor" aria-hidden>
+                <path d="M0 0h11.4v11.4H0zM12.6 0H24v11.4H12.6zM0 12.6h11.4V24H0zM12.6 12.6H24V24H12.6z" />
+              </svg>{" "}
+              Download for Windows
             </a>
           ) : (
             <span className="btn-secondary btn-lg pointer-events-none opacity-70">Download available soon</span>
