@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { sidebarSections } from "@/constants/data";
 import Logo from "@/components/brand/Logo";
@@ -36,6 +37,24 @@ export default function Sidebar() {
               {section.items.filter((item) => !item.need || can[item.need]).map((item) => {
                 const Icon = item.icon;
                 const active = item.exact ? pathname === item.path : pathname === item.path || pathname.startsWith(item.path + "/");
+
+                if (item.external) {
+                  return (
+                    <li key={item.id}>
+                      <a
+                        href={item.path}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Opens in your browser"
+                        className="flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors hover:bg-accent hover:text-foreground"
+                      >
+                        <Icon size={18} strokeWidth={1.75} />
+                        <span className="flex-1">{item.label}</span>
+                        <ExternalLink size={13} className="text-subtle-foreground" />
+                      </a>
+                    </li>
+                  );
+                }
 
                 if (item.soon) {
                   return (

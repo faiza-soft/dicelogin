@@ -13,6 +13,11 @@ import {
   LucideIcon,
 } from "lucide-react";
 
+/** the website (plans, billing, account) */
+export const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL || (process.env.NODE_ENV === "production" ? "https://dicelogin.com" : "http://localhost:3000")
+).replace(/\/$/, "");
+
 export type SidebarItem = {
   id: string;
   label: string;
@@ -22,6 +27,8 @@ export type SidebarItem = {
   exact?: boolean;
   /** page এখনো তৈরি হয়নি — disabled + "Soon" badge (dead link নয়) */
   soon?: boolean;
+  /** website-এ থাকা page — user-এর browser-এ খোলে */
+  external?: boolean;
   /** Team role অনুযায়ী লুকানো: edit = Owner/Admin/Manager, manage = Owner/Admin */
   need?: "edit" | "manage";
 };
@@ -58,7 +65,7 @@ export const sidebarSections: SidebarSection[] = [
     id: "account",
     label: "Account",
     items: [
-      { id: "billing", label: "Billing", icon: CreditCard, path: "/dashboard/billing", soon: true },
+      { id: "billing", label: "Billing", icon: CreditCard, path: `${SITE_URL}/account/billing`, external: true },
       { id: "settings", label: "Settings", icon: Settings, path: "/dashboard/settings" },
       { id: "trash", label: "Trash", icon: Trash2, path: "/dashboard/trash", need: "manage" },
     ],

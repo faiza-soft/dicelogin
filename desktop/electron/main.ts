@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, dialog, nativeTheme } from "electron";
+import { app, BrowserWindow, Menu, dialog, nativeTheme, shell } from "electron";
 import path from "path";
 import { registerSavedLoginIpc } from "./savedLogin";
 import { isProfileRunning, registerLauncherIpc } from "./launcher";
@@ -51,6 +51,12 @@ function createWindow() {
 
   // Production-এ menu পুরোপুরি বাদ; dev-এ রাখা হয় যাতে Ctrl+R / DevTools shortcut কাজ করে
   if (!useDevServer) Menu.setApplicationMenu(null);
+
+  // links that open a new window (billing, downloads, help) go to the user's own browser, never an app window
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
 
   mainWindow.loadURL(useDevServer ? DEV_ORIGIN : `${PROD_ORIGIN}/`);
 
