@@ -16,8 +16,9 @@ import type { CreateProfileDto } from "./profile.types.js";
 import prisma from "../../database/prisma.js";
 
 const pid = (req: Request) => String(req.params.id);
-const settings = z.custom<CreateProfileDto>((v) => !!v && typeof v === "object" && "os" in (v as object) && "browser" in (v as object), {
-  message: "Settings are incomplete",
+// OS, browser and user agent may be left out: each new profile then gets its own
+const settings = z.custom<CreateProfileDto>((v) => !!v && typeof v === "object" && !Array.isArray(v), {
+  message: "Settings must be an object",
 });
 
 // ─── Used inside /api/profiles ───────────────────────────────

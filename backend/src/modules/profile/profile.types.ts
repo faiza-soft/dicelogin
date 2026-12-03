@@ -16,9 +16,10 @@ export type CreateProfileDto = {
   /** extra protection (experimental) — absent: unchanged, null: off */
   protection?: Record<string, unknown> | null;
 
-  os: { type: string; version: string | number };
-  browser: { type: string; version: number; versionMode: string };
-  userAgent: string;
+  /** left out: Windows 11, DiceCore (newest versions) and a matching user agent */
+  os?: { type: string; version?: string | number };
+  browser?: { type: string; version?: number; versionMode?: string };
+  userAgent?: string;
 
   proxy?: {
     setting: string;

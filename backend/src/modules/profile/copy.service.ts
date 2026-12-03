@@ -196,7 +196,7 @@ export const bulkCreate = async (ws: Workspace, input: BulkCreateInput) => {
   if (!(count >= 1 && count <= MAX_BATCH)) throw new AppError(`Create between 1 and ${MAX_BATCH} profiles at a time.`, 400, "INVALID_COUNT");
 
   const base = input.templateId ? await templateDto(ws.ownerId, input.templateId) : input.settings;
-  if (!base?.os || !base.browser) throw new AppError("Choose a template or settings.", 400, "INVALID_TEMPLATE");
+  if (!base) throw new AppError("Choose a template or settings.", 400, "INVALID_TEMPLATE");
   const groupId = input.groupId !== undefined ? input.groupId : (base.groupId ?? null);
   assertGroupAllowed(ws, groupId);
 

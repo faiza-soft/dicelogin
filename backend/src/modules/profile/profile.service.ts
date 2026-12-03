@@ -10,6 +10,7 @@ import { decryptSecret, encryptSecret } from "../../shared/utils/secretBox.js";
 import { ownedBackupIds, savedProxyForProfile } from "../proxy/savedProxy.service.js";
 import { findOwnedGroup } from "../group/group.service.js";
 import { parseCookies } from "./cookies.js";
+import { DEFAULT_OS_VERSION, asEngine, asOs, buildUserAgent, engineVersion } from "./userAgent.js";
 import { LOCK_TTL_MS, activeLock } from "./lock.service.js";
 
 // ─── Groups & Tags ───────────────────────────────────────────
@@ -58,15 +59,28 @@ const cookieData = (dto: CreateProfileDto): string | null | undefined => {
 
 // ─── DTO → Prisma data (create ও update দুটোতেই ব্যবহার) ──────────────
 
+/** OS, browser and user agent — what the caller leaves out (an API call may send only a name) is filled in */
+const identityData = (dto: CreateProfileDto) => {
+  const engine = asEngine(dto.browser?.type);
+  const os = asOs(dto.os?.type);
+  const ua = dto.userAgent?.trim();
+  const fromUa = Number(ua?.match(/(?:Chrome|CriOS|Firefox|FxiOS)\/(\d+)/)?.[1]) || 0;
+  // a version sent (even an older one) or the one in the sent user agent is kept; otherwise one the app ships
+  const version = Number(dto.browser?.version) || fromUa || engineVersion(engine);
+  return {
+    browserType: engine,
+    browserVersion: version,
+    versionMode: dto.browser?.versionMode === "manual" ? "manual" : "auto",
+    os,
+    osVersion: String(dto.os?.version ?? DEFAULT_OS_VERSION[os]),
+    userAgent: ua || buildUserAgent(engine, os, version),
+  };
+};
+
 const scalarData = (dto: CreateProfileDto) => ({
   name: dto.name ?? "",
   remark: dto.remark ?? "",
-  browserType: dto.browser?.type ?? "chromium",
-  browserVersion: dto.browser?.version ?? 146,
-  versionMode: dto.browser?.versionMode ?? "auto",
-  os: dto.os?.type ?? "windows",
-  osVersion: String(dto.os?.version ?? "11"),
-  userAgent: dto.userAgent ?? "",
+  ...identityData(dto),
   clearOnClose: ["none", "cookies", "cache", "all"].includes(dto.clearOnClose ?? "") ? dto.clearOnClose! : "none",
   cloudSync: dto.cloudSync !== false,
 });

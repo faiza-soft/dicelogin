@@ -45,15 +45,24 @@ export const openApiSpec = (serverUrl: string) => ({
       },
       ProfileInput: {
         type: "object",
-        required: ["os", "browser", "userAgent"],
+        description:
+          "Every field is optional. Left out: Windows 11, DiceCore (a version the app ships) and a matching user agent — " +
+          "so `{ \"name\": \"Shop 1\" }` is enough.",
         properties: {
           name: { type: "string" },
           remark: { type: "string" },
           groupId: { type: ["string", "null"] },
           tags: { type: "array", items: { type: "string" } },
           os: { type: "object", properties: { type: { enum: ["windows", "mac", "linux", "android", "ios"] }, version: { type: "string" } } },
-          browser: { type: "object", properties: { type: { enum: ["chromium", "firefox"] }, version: { type: "integer" }, versionMode: { enum: ["auto", "manual"] } } },
-          userAgent: { type: "string" },
+          browser: {
+            type: "object",
+            properties: {
+              type: { enum: ["chromium", "firefox"], description: "chromium = DiceCore, firefox = DiceFox" },
+              version: { type: "integer", description: "DiceCore 155–158, DiceFox 159–161; left out: one of them" },
+              versionMode: { enum: ["auto", "manual"] },
+            },
+          },
+          userAgent: { type: "string", description: "Left out: built to match the OS and browser" },
           proxy: {
             type: ["object", "null"],
             properties: {
@@ -113,7 +122,31 @@ export const openApiSpec = (serverUrl: string) => ({
       delete: op("Move a profile to the trash", "profiles:write"),
     },
     "/profiles/{id}/clone": { parameters: [idParam], post: op("Duplicate a profile", "profiles:write", body({ type: "object", properties: { count: { type: "integer" }, withCookies: { type: "boolean" }, namePattern: { type: "string" } } })) },
-    "/profiles/bulk-create": { post: op("Create many profiles from a template or settings", "profiles:write") },
+    "/profiles/bulk-create": {
+      post: op("Create up to 500 profiles from a template or settings — each gets its own user agent unless the settings give one", "profiles:write", {
+        ...body({
+          type: "object",
+          required: ["count", "namePattern", "proxies"],
+          properties: {
+            settings: ref("ProfileInput"),
+            templateId: { type: "string", description: "Instead of settings" },
+            count: { type: "integer", minimum: 1, maximum: 500 },
+            namePattern: { type: "string", description: "{n} becomes 1, 2, 3 … e.g. \"Shop {n}\"" },
+            groupId: { type: ["string", "null"] },
+            proxies: {
+              type: "object",
+              required: ["mode"],
+              properties: {
+                mode: { enum: ["none", "base", "saved", "list"], description: "none, the settings' proxy, saved proxies in turn, or a pasted list in turn" },
+                savedProxyIds: { type: "array", items: { type: "string" } },
+                list: { type: "string", description: "One per line: host:port, host:port:user:pass or type://user:pass@host:port" },
+              },
+            },
+          },
+        }),
+        responses: { "201": ok({ type: "object", properties: { created: { type: "array" }, failed: { type: "array" } } }, "Created"), ...errors },
+      }),
+    },
     "/profiles/bulk-edit": { post: op("Change some settings of many profiles", "profiles:write") },
     "/profiles/bulk-delete": { post: op("Move many profiles to the trash", "profiles:write", body({ type: "object", properties: { ids: { type: "array", items: { type: "string" } } } })) },
     "/profiles/tags": { get: op("All tags in use", "profiles:read") },

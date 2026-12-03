@@ -144,6 +144,29 @@ describe.skipIf(!hasTestDb)("automation platform (P5)", () => {
     expect(other.status).toBe(200);
   });
 
+  it("creates profiles from only a name; many at once each get their own user agent", async () => {
+    const one = await v1(fullKey).post("/profiles", { name: "Only a name" });
+    expect(one.status).toBe(201);
+    expect(one.body.profile).toMatchObject({ name: "Only a name", os: "windows", osVersion: "11", browserType: "chromium" });
+    expect(one.body.profile.userAgent).toMatch(new RegExp(`Windows NT 10\\.0.*Chrome/${one.body.profile.browserVersion}\\.`));
+
+    const fox = await v1(fullKey).post("/profiles", { name: "Fox", os: { type: "mac" }, browser: { type: "firefox", version: 160 } });
+    expect(fox.body.profile).toMatchObject({ os: "mac", osVersion: "15", browserType: "firefox", browserVersion: 160 });
+    expect(fox.body.profile.userAgent).toContain("Firefox/160.0");
+
+    const many = await v1(fullKey).post("/profiles/bulk-create", {
+      settings: { tags: ["api"] },
+      count: 3,
+      namePattern: "API {n}",
+      proxies: { mode: "list", list: "1.1.1.1:8080:u:p" },
+    });
+    expect(many.status).toBe(201);
+    expect(many.body.created.map((c: { name: string }) => c.name)).toEqual(["API 1", "API 2", "API 3"]);
+    const rows = await prisma.profile.findMany({ where: { name: { startsWith: "API " } }, select: { userAgent: true, tags: true } });
+    expect(new Set(rows.map((r) => r.userAgent)).size).toBe(3);
+    expect(rows.every((r) => r.tags.includes("api"))).toBe(true);
+  });
+
   it("rate limit per key from the plan", async () => {
     await prisma.plan.update({ where: { id: "business" }, data: { apiRpm: 3 } });
     try {

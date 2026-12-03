@@ -9,7 +9,62 @@ The cloud API is for programs that run anywhere: your server, a scheduled job, a
 
 The [Local API](/docs/local-api) runs only on the computer where DiceLogin is open, and is what you use to drive the browser itself (Puppeteer, Playwright, Selenium).
 
-The API is part of the Solo, Team and Business plans.
+The API is in every paid plan. During the launch offer every account has it, free.
+
+## Quick start
+
+1. Create a key in **Account → API and webhooks** with the permissions `profiles:read` and `profiles:write`.
+2. Create 50 profiles, each with its own fingerprint and a proxy from your list:
+
+```bash
+curl https://api.dicelogin.com/api/v1/profiles/bulk-create \
+  -H "Authorization: Bearer $DICELOGIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "count": 50,
+    "namePattern": "Shop {n}",
+    "settings": { "tags": ["shop"] },
+    "proxies": { "mode": "list", "list": "203.0.113.10:1080:user:pass\n203.0.113.11:1080:user:pass" }
+  }'
+```
+
+3. List them with `GET /profiles`.
+
+The same in Python:
+
+```python
+import os, requests
+
+API = "https://api.dicelogin.com/api/v1"
+H = {"Authorization": f"Bearer {os.environ['DICELOGIN_KEY']}"}
+
+r = requests.post(f"{API}/profiles/bulk-create", headers=H, json={
+    "count": 50,
+    "namePattern": "Shop {n}",
+    "settings": {"os": {"type": "windows"}},
+    "proxies": {"mode": "none"},
+})
+r.raise_for_status()
+for p in r.json()["created"]:
+    print(p["id"], p["name"])
+```
+
+And one profile in Node:
+
+```js
+const API = "https://api.dicelogin.com/api/v1";
+const headers = { Authorization: `Bearer ${process.env.DICELOGIN_KEY}`, "Content-Type": "application/json" };
+
+const res = await fetch(`${API}/profiles`, {
+  method: "POST",
+  headers,
+  body: JSON.stringify({ name: "Shop 1", os: { type: "mac" }, browser: { type: "chromium" } }),
+});
+const { profile } = await res.json();
+console.log(profile.id, profile.userAgent);
+```
+
+To open the profiles and drive them with Puppeteer, Playwright or Selenium, use the [Local API](/docs/local-api) on the computer where DiceLogin runs.
 
 ## API keys
 
@@ -32,7 +87,7 @@ A key works in its team, with the owner's access, and only within its permission
 
 Delete a key and it stops working at once. Every change made with a key shows in the audit log as `owner@example.com (API key "name")`.
 
-**Limits:** Solo 30, Team 120, Business 300 requests a minute per key. Every response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. Over the limit you get `429` with `Retry-After`.
+**Limits:** Starter 60, Pro 120, Team 300, Business 600 requests a minute per key (600 during the launch offer). Every response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. Over the limit you get `429` with `Retry-After`.
 
 ## Endpoints
 
@@ -46,7 +101,7 @@ Base URL: `https://api.dicelogin.com/api/v1`. The full description, for Postman,
 | PATCH | `/profiles/{id}` | replace its settings |
 | DELETE | `/profiles/{id}` | move to the trash |
 | POST | `/profiles/{id}/clone` | duplicate |
-| POST | `/profiles/bulk-create` | create many from a template |
+| POST | `/profiles/bulk-create` | create up to 500 at once, from settings or a template |
 | POST | `/profiles/bulk-edit` | change some settings of many |
 | GET | `/profiles/{id}/activity` | opens, closes and failed opens |
 | POST | `/profiles/{id}/launch` | open it on a computer |
@@ -64,7 +119,19 @@ Base URL: `https://api.dicelogin.com/api/v1`. The full description, for Postman,
 | GET, POST, PATCH, DELETE | `/flows` | flows |
 | GET, POST, PUT, DELETE | `/schedules` | schedules |
 
-Create a profile:
+## Creating profiles
+
+Send only what you want to choose — the rest is filled in. `{ "name": "Shop 12" }` makes a Windows 11 profile with DiceCore and a matching user agent.
+
+| Field | When left out |
+|---|---|
+| `os.type` | `windows` (or `mac`, `linux`, `android`, `ios`) |
+| `os.version` | the usual one for that system (Windows 11, macOS 15 …) |
+| `browser.type` | `chromium` (DiceCore); `firefox` is DiceFox |
+| `browser.version` | a version the app ships: DiceCore 155–158, DiceFox 159–161 |
+| `userAgent` | built to match the system and browser |
+| `proxy` | no proxy |
+| `groupId`, `tags`, `remark`, `tabs`, `cookie`, `fingerprint` | none, or the app's defaults |
 
 ```bash
 curl https://api.dicelogin.com/api/v1/profiles \
@@ -72,12 +139,24 @@ curl https://api.dicelogin.com/api/v1/profiles \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Shop 12",
-    "os": { "type": "windows", "version": "11" },
-    "browser": { "type": "chromium", "version": 146, "versionMode": "auto" },
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+    "os": { "type": "windows" },
+    "browser": { "type": "chromium" },
+    "tags": ["shop"],
+    "tabs": ["https://example.com"],
     "proxy": { "setting": "custom", "type": "socks5", "host": "203.0.113.10", "port": 1080, "username": "u", "password": "p" }
   }'
 ```
+
+**Many at once:** `POST /profiles/bulk-create` with `count` (1–500), `namePattern` (`{n}` becomes 1, 2, 3 …), `settings` (the same fields as above) or a `templateId`, and `proxies`:
+
+| `proxies.mode` | Each profile gets |
+|---|---|
+| `none` | no proxy |
+| `base` | the proxy in `settings` |
+| `saved` | the saved proxies in `savedProxyIds`, in turn |
+| `list` | the proxies in `list`, in turn — one per line: `host:port`, `host:port:user:pass` or `socks5://user:pass@host:port` |
+
+When `settings` has no `userAgent`, every new profile gets its own. The answer lists `created` and `failed` (with the reason), and stops at the plan's profile limit.
 
 **Profiles with a PIN** answer `423 PIN_REQUIRED`. Unlock one with `POST /profiles/{id}/pin/verify { "pin": "1234" }`, then send the returned token as `X-Profile-Unlock` for the next 8 hours.
 
@@ -142,6 +221,7 @@ Answer with any `2xx` within 10 seconds. If you don't, DiceLogin tries again aft
 |---|---|---|
 | 401 | `API_KEY_REQUIRED`, `INVALID_API_KEY`, `API_KEY_EXPIRED` | no key, wrong key, or a deleted or expired key |
 | 403 | `MISSING_SCOPE` | the key lacks that permission |
+| 402 | `PLAN_REQUIRED` | no paid plan — opening profiles needs one |
 | 403 | `PLAN_NO_API` | the team's plan doesn't include the API |
 | 403 | `PLAN_LIMIT_PROFILES` | the plan's profile limit is reached |
 | 404 | `PROFILE_NOT_FOUND` | no such profile in this team |
