@@ -1,5 +1,11 @@
 import nodemailer from "nodemailer";
 
+/** The top of every email: the website's banner and logo (served by the website; dark fallback when images are off) */
+const emailHeader = () => {
+  const site = process.env.CLIENT_URL || "https://dicelogin.com";
+  return `<tr><td bgcolor="#0b0b0e" background="${site}/images/email-header.jpg" style="background:#0b0b0e url('${site}/images/email-header.jpg') center / cover no-repeat;border-radius:12px 12px 0 0;padding:26px 32px;"><img src="${site}/brand/dicelogin-logo-dark.png" width="152" height="36" alt="DiceLogin" style="display:block;border:0;width:152px;height:36px;color:#f4f4f5;font-size:18px;font-weight:600;"></td></tr>`;
+};
+
 // DiceLogin verification-code email (table layout + inline style — email client-এ নিরাপদ)
 type OtpEmailPurpose = "signup" | "reset";
 
@@ -24,7 +30,7 @@ const otpEmailHtml = (otp: string, purpose: OtpEmailPurpose) => `<!DOCTYPE html>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f6f7;padding:32px 12px;">
       <tr><td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;">
-          <tr><td style="padding:28px 32px 0;font-size:18px;font-weight:600;">Dice<span style="color:#e5000f;">Login</span></td></tr>
+          ${emailHeader()}
           <tr><td style="padding:20px 32px 0;">
             <h1 style="margin:0;font-size:20px;font-weight:600;">${COPY[purpose].title}</h1>
             <p style="margin:8px 0 0;color:#71717a;font-size:14px;line-height:1.5;">${COPY[purpose].body}</p>
@@ -90,7 +96,7 @@ export const sendInviteEmail = async (to: string, ownerEmail: string, role: stri
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f6f7;padding:32px 12px;">
       <tr><td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;">
-          <tr><td style="padding:28px 32px 0;font-size:18px;font-weight:600;">Dice<span style="color:#e5000f;">Login</span></td></tr>
+          ${emailHeader()}
           <tr><td style="padding:20px 32px 0;">
             <h1 style="margin:0;font-size:20px;font-weight:600;">You're invited to a team</h1>
             <p style="margin:8px 0 0;color:#52525b;font-size:14px;line-height:1.6;"><strong>${owner}</strong> invited you to join their DiceLogin team as ${escapeHtml(roleText)}.</p>
@@ -131,7 +137,7 @@ export const sendSecurityEmail = async (to: string, subject: string, title: stri
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f6f7;padding:32px 12px;">
       <tr><td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;">
-          <tr><td style="padding:28px 32px 0;font-size:18px;font-weight:600;">Dice<span style="color:#e5000f;">Login</span></td></tr>
+          ${emailHeader()}
           <tr><td style="padding:20px 32px 0;">
             <h1 style="margin:0;font-size:20px;font-weight:600;">${escapeHtml(title)}</h1>
             <p style="margin:8px 0 0;color:#52525b;font-size:14px;line-height:1.6;">${escapeHtml(body)}</p>
@@ -180,7 +186,7 @@ export const sendNoticeEmail = async (
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f6f7;padding:32px 12px;">
       <tr><td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;">
-          <tr><td style="padding:28px 32px 0;font-size:18px;font-weight:600;">Dice<span style="color:#e5000f;">Login</span></td></tr>
+          ${emailHeader()}
           <tr><td style="padding:20px 32px 0;">
             <h1 style="margin:0;font-size:20px;font-weight:600;">${escapeHtml(title)}</h1>
             <p style="margin:8px 0 0;color:#52525b;font-size:14px;line-height:1.6;">${escapeHtml(body)}</p>

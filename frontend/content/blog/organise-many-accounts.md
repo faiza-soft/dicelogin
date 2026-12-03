@@ -1,6 +1,7 @@
 ---
 title: How to keep 100+ accounts organised
 date: 2026-11-30
+cover: /images/blog-organise.jpg
 description: A simple system of groups, tags and names that still works when your team grows.
 ---
 

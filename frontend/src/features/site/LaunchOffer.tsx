@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { lastFreeDay } from "@/lib/launchOffer";
 
@@ -12,7 +13,8 @@ const INCLUDED = [
 export default function LaunchOffer({ until, startingPrice }: { until: string; startingPrice?: number }) {
   return (
     <div className="relative mx-auto max-w-3xl overflow-hidden rounded-2xl border-2 border-primary bg-card px-6 py-10 text-center sm:px-12">
-      <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 size-80 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
+      <Image src="/images/launch-offer.jpg" alt="" fill sizes="768px" className="pointer-events-none object-cover opacity-60" aria-hidden />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-card/80" />
       <p className="relative text-sm font-semibold uppercase tracking-wide text-primary">Launch offer</p>
       <h2 className="relative mt-2 text-3xl font-semibold text-foreground sm:text-4xl">Everything free until {lastFreeDay(until)}</h2>
       <ul className="relative mx-auto mt-6 grid max-w-xl gap-2 text-left text-sm text-foreground sm:grid-cols-2">

@@ -14,6 +14,8 @@ export type Entry = {
   date?: string;
   /** docs: section name in the sidebar */
   section?: string;
+  /** a picture in public/, e.g. /images/blog-share.jpg */
+  cover?: string;
   order: number;
   html: string;
   headings: Heading[];
@@ -31,6 +33,7 @@ const read = (kind: ContentKind, file: string): Entry => {
     description: meta.description ?? "",
     date: meta.date,
     section: meta.section,
+    cover: meta.cover,
     order: Number(meta.order ?? 100),
     html,
     headings,

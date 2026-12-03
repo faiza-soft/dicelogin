@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Prose } from "@/components/site/Prose";
+import Picture from "@/components/site/Picture";
 import { CtaBand } from "@/components/site/Section";
 import { formatDate, getEntry, listEntries } from "@/lib/content";
 
@@ -14,7 +15,11 @@ export const generateStaticParams = () => listEntries("blog").map((p) => ({ slug
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = getEntry("blog", (await params).slug);
   return post
-    ? { title: post.title, description: post.description, openGraph: { type: "article", publishedTime: post.date } }
+    ? {
+        title: post.title,
+        description: post.description,
+        openGraph: { type: "article", publishedTime: post.date, ...(post.cover ? { images: [post.cover] } : {}) },
+      }
     : {};
 }
 
@@ -30,6 +35,7 @@ export default async function BlogPost({ params }: Props) {
         <time className="mt-8 block text-sm text-subtle-foreground">{formatDate(post.date)}</time>
         <h1 className="mt-2 text-4xl font-semibold text-foreground">{post.title}</h1>
         {post.description && <p className="mt-4 text-lg text-muted-foreground">{post.description}</p>}
+        {post.cover && <Picture src={post.cover} alt="" width={1424} height={752} priority className="mt-8" />}
         <div className="mt-10">
           <Prose html={post.html} />
         </div>

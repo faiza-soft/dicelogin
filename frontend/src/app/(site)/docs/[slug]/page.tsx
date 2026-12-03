@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { OnThisPage, Prose } from "@/components/site/Prose";
+import Picture from "@/components/site/Picture";
 import { getEntry, listEntries } from "@/lib/content";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -30,6 +31,7 @@ export default async function DocPage({ params }: Props) {
         <p className="text-sm font-medium text-primary">{doc.section ?? "Guides"}</p>
         <h1 className="mt-1 text-3xl font-semibold text-foreground">{doc.title}</h1>
         {doc.description && <p className="mt-3 text-lg text-muted-foreground">{doc.description}</p>}
+        {doc.cover && <Picture src={doc.cover} alt="" width={1424} height={752} priority className="mt-8" />}
         <div className="mt-8">
           <Prose html={doc.html} />
         </div>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
-import AppPreview from "@/components/site/AppPreview";
+import Picture from "@/components/site/Picture";
 import Faq from "@/components/site/Faq";
 import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, SectionTitle } from "@/components/site/Section";
@@ -89,10 +89,16 @@ export default async function HomePage() {
             </Link>
           </div>
           <p className="mt-4 text-xs text-subtle-foreground">
-            5 profiles free · no card needed
+            {launchPromoUntil ? `Free until ${lastFreeDay(launchPromoUntil)} · no card needed` : "No card needed"}
           </p>
           <div className="mx-auto mt-14 max-w-5xl">
-            <AppPreview />
+            <Picture
+              src="/images/hero.jpg"
+              alt="DiceLogin: a list of browser profiles, each opening as its own browser"
+              width={1312}
+              height={816}
+              priority
+            />
           </div>
         </div>
       </section>

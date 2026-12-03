@@ -3,6 +3,7 @@ title: Cloud API and webhooks
 description: Manage profiles from your own servers, open them on your computers, and get told when things happen.
 section: Automation
 order: 9
+cover: /images/docs-api.jpg
 ---
 
 The cloud API is for programs that run anywhere: your server, a scheduled job, an n8n or Zapier flow. With it you can create and change profiles, proxies and groups, read usage, and open or close profiles on computers that run DiceLogin.

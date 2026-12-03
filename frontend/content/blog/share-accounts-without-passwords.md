@@ -1,6 +1,7 @@
 ---
 title: Share accounts with your team without sharing passwords
 date: 2026-11-28
+cover: /images/blog-share.jpg
 description: Why passing passwords around goes wrong, and a safer way to hand over access.
 ---
 

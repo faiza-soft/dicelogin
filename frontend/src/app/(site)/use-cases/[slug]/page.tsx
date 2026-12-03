@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check } from "lucide-react";
 import { CtaBand, PageHero } from "@/components/site/Section";
+import Picture from "@/components/site/Picture";
+import { USE_CASE_IMAGES } from "@/content/images";
 import { FEATURES, USE_CASES } from "@/content/site";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -28,6 +30,11 @@ export default async function UseCasePage({ params }: Props) {
           Start free
         </Link>
       </PageHero>
+      {USE_CASE_IMAGES[useCase.slug] && (
+        <section className="site-container pt-16">
+          <Picture src={USE_CASE_IMAGES[useCase.slug]} alt={useCase.title} priority className="mx-auto max-w-5xl" />
+        </section>
+      )}
       <section className="site-container grid gap-12 py-16 lg:grid-cols-[1fr_1.2fr]">
         <div>
           <h2 className="text-2xl font-semibold text-foreground">How it helps</h2>

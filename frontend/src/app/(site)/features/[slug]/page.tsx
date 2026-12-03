@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, PageHero } from "@/components/site/Section";
+import Picture from "@/components/site/Picture";
+import { FEATURE_IMAGES } from "@/content/images";
 import { FEATURES } from "@/content/site";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -30,6 +32,11 @@ export default async function FeaturePage({ params }: Props) {
           Try it free
         </Link>
       </PageHero>
+      {FEATURE_IMAGES[feature.slug] && (
+        <section className="site-container pt-16">
+          <Picture src={FEATURE_IMAGES[feature.slug]} alt={feature.title} priority className="mx-auto max-w-5xl" />
+        </section>
+      )}
       <section className="site-container py-16">
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {feature.points.map((p) => (
