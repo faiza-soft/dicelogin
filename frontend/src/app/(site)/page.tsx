@@ -261,7 +261,6 @@ export default async function HomePage() {
         {launchPromoUntil ? (
           <LaunchOffer
             until={launchPromoUntil}
-            startingPrice={Math.min(...plans.map((p) => p.monthly))}
           />
         ) : (
           <>

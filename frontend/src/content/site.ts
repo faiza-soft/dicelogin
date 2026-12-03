@@ -209,10 +209,10 @@ export type Plan = {
 };
 
 export const PLANS: Plan[] = [
-  { id: "solo", name: "Starter", monthly: 7, yearly: 50, description: "For one person with many accounts.", profiles: 50, members: 0, features: ["50 profiles", "Every feature, API and automation included", "Cloud sync (5 GB)", "Email support"] },
-  { id: "pro", name: "Pro", monthly: 25, yearly: 180, description: "For people who run many accounts every day.", profiles: 300, members: 3, highlight: true, features: ["300 profiles", "3 team members", "Every feature, API and automation included", "Cloud sync (20 GB)", "Email support"] },
-  { id: "team", name: "Team", monthly: 59, yearly: 425, description: "For teams that share profiles.", profiles: 1000, members: 10, features: ["1,000 profiles", "10 team members", "Every feature, API and automation included", "Cloud sync (100 GB)", "Priority support"] },
-  { id: "business", name: "Business", monthly: 149, yearly: 1070, description: "For agencies and large teams.", profiles: 5000, members: 30, features: ["5,000 profiles", "30 team members", "Every feature, API and automation included", "Cloud sync (500 GB)", "Priority support"] },
+  { id: "solo", name: "Starter", monthly: 5, yearly: 50, description: "For one person with many accounts.", profiles: 50, members: 0, features: ["50 profiles", "Every feature, API and automation included", "Cloud sync (5 GB)", "Email support"] },
+  { id: "pro", name: "Pro", monthly: 15, yearly: 150, description: "For people who run many accounts every day.", profiles: 300, members: 3, highlight: true, features: ["300 profiles", "3 team members", "Every feature, API and automation included", "Cloud sync (20 GB)", "Email support"] },
+  { id: "team", name: "Team", monthly: 39, yearly: 390, description: "For teams that share profiles.", profiles: 1000, members: 10, features: ["1,000 profiles", "10 team members", "Every feature, API and automation included", "Cloud sync (100 GB)", "Priority support"] },
+  { id: "business", name: "Business", monthly: 99, yearly: 990, description: "For agencies and large teams.", profiles: 5000, members: 30, features: ["5,000 profiles", "30 team members", "Every feature, API and automation included", "Cloud sync (500 GB)", "Priority support"] },
 ];
 
 export const FAQ: { q: string; a: string }[] = [

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Faq from "@/components/site/Faq";
 import { CtaBand, PageHero } from "@/components/site/Section";
+import LaunchOffer from "@/features/site/LaunchOffer";
 import PricingTable from "@/features/site/PricingTable";
-import { firstPaidDay, lastFreeDay } from "@/lib/launchOffer";
+import { lastFreeDay } from "@/lib/launchOffer";
 import { getPricing } from "@/lib/plans";
 
 export const metadata: Metadata = {
@@ -55,106 +56,99 @@ const faq = [
 
 export default async function PricingPage() {
   const { plans, launchPromoUntil } = await getPricing();
-  const launch = launchPromoUntil ? 1 : 0;
-  const columns = [
-    ...(launch ? ["Launch offer"] : []),
-    ...plans.map((p) => p.name),
-  ];
   const rows: { label: string; values: string[] }[] = [
     {
       label: "Price",
-      values: [
-        ...(launch ? ["$0"] : []),
-        ...plans.map((p) => `${p.monthly} / mo`),
-      ],
+      values: plans.map((p) => `$${p.monthly} / mo`),
     },
     {
       label: "Profiles",
-      values: [
-        ...(launch ? ["Unlimited"] : []),
-        ...plans.map((p) => p.profiles.toLocaleString("en-US")),
-      ],
+      values: plans.map((p) => p.profiles.toLocaleString("en-US")),
     },
     {
       label: "Team members",
-      values: [
-        ...(launch ? ["Unlimited"] : []),
-        ...plans.map((p) =>
-          p.members === 0 ? "Just you" : `You + ${p.members}`,
-        ),
-      ],
+      values: plans.map((p) =>
+        p.members === 0 ? "Just you" : `You + ${p.members}`,
+      ),
     },
     {
       label: "Support",
-      values: [
-        ...(launch ? ["Email support"] : []),
-        ...plans.map(
-          (p) => p.features.find((f) => /support|help/i.test(f)) ?? "—",
-        ),
-      ],
+      values: plans.map(
+        (p) => p.features.find((f) => /support|help/i.test(f)) ?? "—",
+      ),
     },
   ];
 
   return (
     <>
+      {/* during the launch offer only the free offer is shown; the plans come back by themselves when it ends */}
       {launchPromoUntil ? (
-        <PageHero
-          eyebrow="Pricing"
-          title={`Everything free until ${lastFreeDay(launchPromoUntil)}`}
-          text={`Unlimited profiles and every feature, no payment details. Paid plans start on ${firstPaidDay(launchPromoUntil)} — your profiles stay.`}
-        />
+        <>
+          <PageHero
+            eyebrow="Pricing"
+            title={`Everything free until ${lastFreeDay(launchPromoUntil)}`}
+            text="Unlimited profiles and every feature, no payment details."
+          />
+          <section className="site-container py-16">
+            <LaunchOffer until={launchPromoUntil} />
+          </section>
+        </>
       ) : (
-        <PageHero
-          eyebrow="Pricing"
-          title="Every feature in every plan, for less"
-          text="Pick the plan with enough profiles and seats for your work — nothing is locked behind a bigger one."
-        />
+        <>
+          <PageHero
+            eyebrow="Pricing"
+            title="Every feature in every plan, for less"
+            text="Pick the plan with enough profiles and seats for your work — nothing is locked behind a bigger one."
+          />
+          <section className="site-container py-16">
+            <PricingTable plans={plans} />
+          </section>
+        </>
       )}
-      <section className="site-container py-16">
-        <PricingTable plans={plans} freeUntil={launchPromoUntil} />
-      </section>
 
       <section className="site-container grid gap-10 pb-16 lg:grid-cols-[1.3fr_1fr]">
-        <div>
-          <h2 className="text-2xl font-semibold text-foreground">
-            Compare plans
-          </h2>
-          <div className="mt-6 overflow-x-auto rounded-xl border border-border bg-card">
-            <table className="w-full min-w-[560px] text-left text-sm">
-              <thead>
-                <tr className="bg-muted">
-                  <th className="px-4 py-3 font-medium text-muted-foreground" />
-                  {columns.map((name) => (
-                    <th
-                      key={name}
-                      className="px-4 py-3 text-center font-semibold text-foreground"
-                    >
-                      {name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.label} className="border-t border-border">
-                    <td className="px-4 py-3 text-foreground">{r.label}</td>
-                    {r.values.map((v, i) => (
-                      <td
-                        key={i}
-                        className="px-4 py-3 text-center text-foreground"
+        {!launchPromoUntil && (
+          <div>
+            <h2 className="text-2xl font-semibold text-foreground">
+              Compare plans
+            </h2>
+            <div className="mt-6 overflow-x-auto rounded-xl border border-border bg-card">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead>
+                  <tr className="bg-muted">
+                    <th className="px-4 py-3 font-medium text-muted-foreground" />
+                    {plans.map((p) => (
+                      <th
+                        key={p.id}
+                        className="px-4 py-3 text-center font-semibold text-foreground"
                       >
-                        {v}
-                      </td>
+                        {p.name}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.label} className="border-t border-border">
+                      <td className="px-4 py-3 text-foreground">{r.label}</td>
+                      {r.values.map((v, i) => (
+                        <td
+                          key={i}
+                          className="px-4 py-3 text-center text-foreground"
+                        >
+                          {v}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-        <div>
+        )}
+        <div className={launchPromoUntil ? "lg:col-span-2" : undefined}>
           <h2 className="text-2xl font-semibold text-foreground">
-            Included in every plan
+            {launchPromoUntil ? "Everything included" : "Included in every plan"}
           </h2>
           <ul className="mt-6 space-y-3 rounded-xl border border-border bg-card p-6 text-sm text-foreground">
             {EVERY_PLAN.map((f) => (

@@ -38,7 +38,7 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     const res = await request(app).get("/api/public/plans");
     expect(res.status).toBe(200);
     expect(res.body.plans.map((p: { id: string }) => p.id)).toEqual(["solo", "pro", "team", "business"]);
-    expect(res.body.plans.map((p: { priceMonthly: number }) => p.priceMonthly)).toEqual([700, 2500, 5900, 14900]);
+    expect(res.body.plans.map((p: { priceMonthly: number }) => p.priceMonthly)).toEqual([500, 1500, 3900, 9900]);
     expect(res.body.launchPromoUntil).toBe("2099-01-01T00:00:00.000Z");
   });
 
@@ -88,14 +88,14 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     const bad = await as(buyer).post("/api/billing/coupon", { planId: "team", interval: "month", coupon: "WRONG" });
     expect(bad.status).toBe(400);
     const ok = await as(buyer).post("/api/billing/coupon", { planId: "team", interval: "month", coupon: "launch20" });
-    expect(ok.body).toMatchObject({ subtotal: 5900, discount: 1180, total: 4720 });
+    expect(ok.body).toMatchObject({ subtotal: 3900, discount: 780, total: 3120 });
   });
 
   it("checkout makes one open invoice; paying it starts the plan", async () => {
     const first = await as(buyer).post("/api/billing/checkout", { planId: "solo", interval: "month" });
     expect(first.status).toBe(201);
     const second = await as(buyer).post("/api/billing/checkout", { planId: "team", interval: "month", coupon: "LAUNCH20" });
-    expect(second.body.invoice.total).toBe(4720);
+    expect(second.body.invoice.total).toBe(3120);
     // the earlier open invoice was voided
     expect((await prisma.invoice.findUniqueOrThrow({ where: { id: first.body.invoice.id } })).status).toBe("void");
 
