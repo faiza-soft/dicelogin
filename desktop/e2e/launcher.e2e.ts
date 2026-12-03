@@ -121,6 +121,31 @@ const cdp = (ws: string, method: string) =>
     sock.onerror = () => reject(new Error("CDP connection failed"));
   });
 
+/** Close the first page whose URL contains `urlPart` */
+const closeTab = (ws: string, urlPart: string) =>
+  new Promise<void>((resolve, reject) => {
+    const sock = new WebSocket(ws);
+    const timer = setTimeout(() => reject(new Error("CDP timeout")), 15000);
+    sock.onopen = () => sock.send(JSON.stringify({ id: 1, method: "Target.getTargets" }));
+    sock.onmessage = (m) => {
+      const msg = JSON.parse(String(m.data));
+      if (msg.id === 1) {
+        const t = (msg.result?.targetInfos ?? []).find((x: { type: string; url: string }) => x.type === "page" && x.url.includes(urlPart));
+        if (!t) {
+          clearTimeout(timer);
+          sock.close();
+          return reject(new Error(`no tab with ${urlPart}`));
+        }
+        sock.send(JSON.stringify({ id: 2, method: "Target.closeTarget", params: { targetId: t.targetId } }));
+      } else if (msg.id === 2) {
+        clearTimeout(timer);
+        sock.close();
+        resolve();
+      }
+    };
+    sock.onerror = () => reject(new Error("CDP connection failed"));
+  });
+
 /** Evaluate JS in the first page whose URL contains `urlPart`, or in a new tab opened at `openUrl` */
 const cdpEval = (ws: string, expression: string, opts: { urlPart?: string; openUrl?: string }) =>
   new Promise<unknown>((resolve, reject) => {
@@ -200,10 +225,24 @@ app.whenReady().then(async () => {
       if (a) {
         const v = await cdp(a.wsEndpoint, "Browser.getVersion");
         check("DevTools answers like it does for Puppeteer", /Chrome\//.test(String(v.product ?? "")), v);
+        // read the page once it has loaded: the proxy sees the request while the tab is still switching
+        // from its first blank page to the site, and a read in between can land on the blank page
+        const loadedBy = Date.now() + 10000;
+        while (Date.now() < loadedBy) {
+          const state = await cdpEval(a.wsEndpoint, "location.href + ' ' + document.readyState", { urlPart: SITE }).catch(() => "");
+          if (String(state).endsWith("complete")) break;
+          await wait(200);
+        }
         const tz = await cdpEval(a.wsEndpoint, TZ_EXPR, { urlPart: SITE });
         check("time zone matches the proxy (Asia/Tokyo)", tz === "Asia/Tokyo -540", tz);
         const tz2 = await cdpEval(a.wsEndpoint, TZ_EXPR, { openUrl: `http://${SITE}/new-tab` });
         check("a tab opened later gets it too", tz2 === "Asia/Tokyo -540", tz2);
+        // tabs of one site share a renderer, and Chrome keeps one time zone per renderer: closing the tab
+        // that set it first must not give the other tab this computer's time zone back
+        await closeTab(a.wsEndpoint, `${SITE}/check`);
+        await wait(1000);
+        const tz3 = await cdpEval(a.wsEndpoint, TZ_EXPR, { urlPart: "/new-tab" });
+        check("closing another tab of the site keeps the time zone", tz3 === "Asia/Tokyo -540", tz3);
         const loc = await cdpEval(a.wsEndpoint, "Intl.DateTimeFormat().resolvedOptions().locale", { urlPart: SITE });
         check("Intl locale follows the profile language (de-DE)", loc === "de-DE", loc);
         const ident = (await cdpEval(

@@ -78,7 +78,8 @@ export type ScriptRun = {
 export const runScript = (r: ScriptRun) =>
   new Promise<{ ok: boolean; log: string; result: Record<string, unknown> | null; error: string | null }>((resolve) => {
     if (!NAME_RE.test(r.name)) return resolve({ ok: false, log: "", result: null, error: "Not a script name." });
-    const dir = ensureScriptsDir();
+    // the real path: Node's permission check follows symlinks (macOS temp folders live under /var → /private/var)
+    const dir = fs.realpathSync(ensureScriptsDir());
     const file = path.join(dir, r.name);
     if (!fs.existsSync(file)) return resolve({ ok: false, log: "", result: null, error: `${r.name} isn't in the scripts folder on this computer.` });
     const outDir = path.join(dir, "output");

@@ -286,6 +286,27 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
   const existing = targetInfos.filter((x) => x.type === "page");
   const existingIds = new Set(existing.map((t) => t.targetId));
 
+  // a page that was already loading when DiceLogin attached: set it up, then show it again with the values,
+  // and wait until the new page has loaded, so nothing reads the old one (without the values / protection)
+  const applyAndReload = async (sessionId: string, targetId: string) => {
+    await applyTo(sessionId, "page", targetId);
+    await cdp.send("Page.enable", {}, 5000, sessionId).catch(() => undefined);
+    const loaded = new Promise<void>((resolve) => {
+      const timer = setTimeout(done, 8000);
+      const off = cdp.onEvent((e) => {
+        if (e.sessionId === sessionId && e.method === "Page.loadEventFired") done();
+      });
+      function done() {
+        clearTimeout(timer);
+        off();
+        resolve();
+      }
+    });
+    await cdp.send("Page.reload", {}, 5000, sessionId).catch(() => undefined);
+    await loaded;
+  };
+
+  const late: Promise<void>[] = [];
   cdp.onEvent((e) => {
     if (e.method !== "Target.attachedToTarget") return;
     const sessionId = e.params.sessionId as string | undefined;
@@ -296,6 +317,11 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
       void cdp.send("Runtime.runIfWaitingForDebugger", {}, 5000, sessionId).catch(() => undefined);
       return;
     }
+    // opened between the list above and auto-attach: it wasn't paused, so it may have loaded without the values
+    if (info?.type === "page" && info.targetId && e.params.waitingForDebugger === false) {
+      late.push(applyAndReload(sessionId, info.targetId).catch(() => undefined));
+      return;
+    }
     void applyTo(sessionId, info?.type ?? "", info?.targetId);
   });
 
@@ -303,27 +329,12 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
   for (const t of existing) {
     try {
       const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId: t.targetId, flatten: true });
-      await applyTo(sessionId, "page", t.targetId);
-      // the start page loaded before the values were set — show it again with them, and wait until the
-      // new page has loaded, so nothing reads the old one (without the values / protection) meanwhile
-      await cdp.send("Page.enable", {}, 5000, sessionId).catch(() => undefined);
-      const loaded = new Promise<void>((resolve) => {
-        const timer = setTimeout(done, 8000);
-        const off = cdp.onEvent((e) => {
-          if (e.sessionId === sessionId && e.method === "Page.loadEventFired") done();
-        });
-        function done() {
-          clearTimeout(timer);
-          off();
-          resolve();
-        }
-      });
-      await cdp.send("Page.reload", {}, 5000, sessionId).catch(() => undefined);
-      await loaded;
+      await applyAndReload(sessionId, t.targetId);
     } catch {
       /* closed */
     }
   }
+  await Promise.all(late); // the launcher returns only when every open tab has the values
 };
 
 // ─── DiceFox (Firefox) ───────────────────────────────────────
