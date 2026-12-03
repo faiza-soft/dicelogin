@@ -3,6 +3,7 @@ import { Prisma, type Plan } from "@prisma/client";
 import { emitEvent } from "../automation/webhook.service.js";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
+import { networkLabel } from "./paymentNetworks.js";
 
 // Billing — provider-neutral. Today: the customer picks a plan → an open invoice with payment
 // instructions → staff mark it paid → the subscription starts / extends. A payment provider's
@@ -124,25 +125,62 @@ const invoiceSelect = {
   currency: true,
   couponCode: true,
   status: true,
+  amountPaid: true,
   paidAt: true,
   refundedAt: true,
   voidedAt: true,
   createdAt: true,
 } as const;
 
+/** What the customer sees of a payment they sent (never the screenshot itself) */
+export const paymentSelect = {
+  id: true,
+  coin: true,
+  network: true,
+  address: true,
+  txId: true,
+  status: true,
+  rejectReason: true,
+  createdAt: true,
+  reviewedAt: true,
+} as const;
+
+const withLabel = <T extends { network: string }>(row: T) => ({ ...row, networkLabel: networkLabel(row.network) });
+
+/** Wallets the customer can pay to */
+export const activePaymentMethods = async () =>
+  (
+    await prisma.paymentMethod.findMany({
+      where: { active: true },
+      select: { id: true, coin: true, network: true, address: true, note: true },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    })
+  ).map(withLabel);
+
+/** A payment for this invoice is waiting for staff */
+const assertNoPendingPayment = async (where: Prisma.PaymentSubmissionWhereInput, message: string) => {
+  const pending = await prisma.paymentSubmission.findFirst({ where: { ...where, status: "pending" }, select: { id: true } });
+  if (pending) throw new AppError(message, 409, "PAYMENT_PENDING");
+};
+
 export const paymentInstructions = () =>
   process.env.BILLING_INSTRUCTIONS?.trim() ||
   "We'll email you how to pay. Questions? Write to support@dicelogin.com and include your invoice number.";
 
 export const billingOverview = async (ownerId: string) => {
-  const [{ plan, subscription }, profiles, members, invoices, plans] = await Promise.all([
+  const [{ plan, subscription }, profiles, members, invoices, plans, paymentMethods] = await Promise.all([
     effectivePlan(ownerId),
     prisma.profile.count({ where: { userId: ownerId, deletedAt: null } }),
     prisma.teamMember.count({ where: { ownerId, status: { in: ["active", "pending"] } } }),
     prisma.invoice.findMany({ where: { userId: ownerId }, select: invoiceSelect, orderBy: { createdAt: "desc" }, take: 24 }),
     publicPlans(),
+    activePaymentMethods(),
   ]);
   const active = subscription && plan.id === subscription.planId ? subscription : null;
+  const open = invoices.find((i) => i.status === "open") ?? null;
+  const lastPayment = open
+    ? await prisma.paymentSubmission.findFirst({ where: { invoiceId: open.id }, select: paymentSelect, orderBy: { createdAt: "desc" } })
+    : null;
   return {
     plan: { id: plan.id, name: plan.name, profileLimit: plan.profileLimit, memberLimit: plan.memberLimit },
     subscription: active
@@ -155,8 +193,9 @@ export const billingOverview = async (ownerId: string) => {
       : null,
     usage: { profiles, members },
     invoices,
-    openInvoice: invoices.find((i) => i.status === "open") ?? null,
+    openInvoice: open ? { ...open, payment: lastPayment ? withLabel(lastPayment) : null } : null,
     plans,
+    paymentMethods,
     paymentInstructions: paymentInstructions(),
   };
 };
@@ -168,6 +207,10 @@ export const checkout = async (ownerId: string, planId: string, interval: Interv
   const subtotal = priceOf(plan, interval);
   if (subtotal <= 0) throw new AppError("The Free plan doesn't need an invoice — cancel your subscription instead.", 400, "FREE_PLAN");
 
+  await assertNoPendingPayment(
+    { userId: ownerId, invoice: { status: "open" } },
+    "We're still checking the payment you sent. You can choose a new plan once it's approved or rejected.",
+  );
   const coupon = couponCode ? await couponDiscount(couponCode, plan.id, subtotal) : null;
   const discount = coupon?.discount ?? 0;
 
@@ -194,13 +237,19 @@ export const checkout = async (ownerId: string, planId: string, interval: Interv
 export const getInvoice = async (ownerId: string, id: string) => {
   const invoice = await prisma.invoice.findFirst({
     where: { id, userId: ownerId },
-    select: { ...invoiceSelect, providerRef: true, user: { select: { email: true } } },
+    select: {
+      ...invoiceSelect,
+      providerRef: true,
+      user: { select: { email: true } },
+      payments: { select: paymentSelect, orderBy: { createdAt: "desc" } },
+    },
   });
   if (!invoice) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");
-  return invoice;
+  return { ...invoice, payments: invoice.payments.map(withLabel) };
 };
 
 export const voidOwnInvoice = async (ownerId: string, id: string) => {
+  await assertNoPendingPayment({ invoiceId: id }, "We're checking the payment you sent for this invoice, so it can't be cancelled now.");
   const { count } = await prisma.invoice.updateMany({
     where: { id, userId: ownerId, status: "open" },
     data: { status: "void", voidedAt: new Date() },
@@ -219,65 +268,89 @@ export const setCancelAtPeriodEnd = async (ownerId: string, cancel: boolean) => 
 
 // ─── Staff ───────────────────────────────────────────────────
 
-/** Payment received: the invoice is paid and the plan starts or extends */
-export const markInvoicePaid = async (id: string, reference: string | null, provider = "manual") => {
-  const result = await markInvoicePaidTx(id, reference, provider);
+type Db = Prisma.TransactionClient | typeof prisma;
+
+/**
+ * The paid period if this invoice were paid now: the same plan still running → the new period is added
+ * to its end; otherwise it starts today.
+ */
+export const periodFor = async (db: Db, invoice: { userId: string; planId: string; interval: string }, now = new Date()) => {
+  const current = await db.subscription.findUnique({ where: { userId: invoice.userId } });
+  const continues = !!current && current.status === "active" && current.planId === invoice.planId && current.currentPeriodEnd > now;
+  return {
+    start: continues ? current!.currentPeriodStart : now,
+    end: addInterval(continues ? current!.currentPeriodEnd : now, invoice.interval as Interval),
+  };
+};
+
+export type PayOptions = {
+  /** staff chose another end date (default: periodFor) */
+  periodEnd?: Date;
+  /** what actually arrived, in cents (default: the invoice total) */
+  amountPaid?: number;
+};
+
+/** Inside a transaction: the invoice is paid and the plan starts or extends */
+export const payInvoiceTx = async (tx: Prisma.TransactionClient, id: string, reference: string | null, provider: string, opts: PayOptions = {}) => {
+  const invoice = await tx.invoice.findUnique({ where: { id } });
+  if (!invoice) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");
+  if (invoice.status !== "open") throw new AppError(`This invoice is ${invoice.status}.`, 400, "INVOICE_NOT_OPEN");
+  const now = new Date();
+  if (opts.periodEnd && opts.periodEnd <= now) throw new AppError("The end date must be in the future.", 400, "INVALID_DATE");
+  const interval = invoice.interval as Interval;
+
+  const paid = await tx.invoice.update({
+    where: { id },
+    data: { status: "paid", paidAt: now, providerRef: reference, provider, amountPaid: opts.amountPaid ?? invoice.total },
+  });
+  if (invoice.couponCode) {
+    await tx.coupon.updateMany({ where: { code: invoice.couponCode }, data: { redemptions: { increment: 1 } } });
+  }
+
+  const period = await periodFor(tx, invoice, now);
+  const end = opts.periodEnd ?? period.end;
+  const subscription = await tx.subscription.upsert({
+    where: { userId: invoice.userId },
+    create: {
+      userId: invoice.userId,
+      planId: invoice.planId,
+      interval,
+      currentPeriodStart: period.start,
+      currentPeriodEnd: end,
+      provider,
+      providerRef: reference,
+    },
+    update: {
+      planId: invoice.planId,
+      interval,
+      status: "active",
+      currentPeriodStart: period.start,
+      currentPeriodEnd: end,
+      cancelAtPeriodEnd: false,
+      provider,
+      providerRef: reference,
+    },
+  });
+  return { invoice: paid, subscription };
+};
+
+/** The "invoice.paid" webhook, after the transaction */
+export const emitInvoicePaid = (result: Awaited<ReturnType<typeof payInvoiceTx>>) =>
   emitEvent(result.invoice.userId, "invoice.paid", {
     invoiceId: result.invoice.id,
-    number: (result.invoice as { number?: string }).number ?? null,
+    number: result.invoice.number,
     amount: result.invoice.total,
     currency: result.invoice.currency,
     planId: result.invoice.planId,
     paidUntil: result.subscription.currentPeriodEnd,
   });
+
+/** Payment received: the invoice is paid and the plan starts or extends */
+export const markInvoicePaid = async (id: string, reference: string | null, provider = "manual") => {
+  const result = await prisma.$transaction((tx) => payInvoiceTx(tx, id, reference, provider));
+  emitInvoicePaid(result);
   return result;
 };
-
-const markInvoicePaidTx = async (id: string, reference: string | null, provider: string) =>
-  prisma.$transaction(async (tx) => {
-    const invoice = await tx.invoice.findUnique({ where: { id } });
-    if (!invoice) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");
-    if (invoice.status !== "open") throw new AppError(`This invoice is ${invoice.status}.`, 400, "INVOICE_NOT_OPEN");
-    const now = new Date();
-    const interval = invoice.interval as Interval;
-
-    const paid = await tx.invoice.update({
-      where: { id },
-      data: { status: "paid", paidAt: now, providerRef: reference, provider },
-    });
-    if (invoice.couponCode) {
-      await tx.coupon.updateMany({ where: { code: invoice.couponCode }, data: { redemptions: { increment: 1 } } });
-    }
-
-    // Same plan still running → add the new period to its end; otherwise start today
-    const current = await tx.subscription.findUnique({ where: { userId: invoice.userId } });
-    const continues = current && current.status === "active" && current.planId === invoice.planId && current.currentPeriodEnd > now;
-    const start = continues ? current.currentPeriodStart : now;
-    const end = addInterval(continues ? current.currentPeriodEnd : now, interval);
-    const subscription = await tx.subscription.upsert({
-      where: { userId: invoice.userId },
-      create: {
-        userId: invoice.userId,
-        planId: invoice.planId,
-        interval,
-        currentPeriodStart: start,
-        currentPeriodEnd: end,
-        provider,
-        providerRef: reference,
-      },
-      update: {
-        planId: invoice.planId,
-        interval,
-        status: "active",
-        currentPeriodStart: start,
-        currentPeriodEnd: end,
-        cancelAtPeriodEnd: false,
-        provider,
-        providerRef: reference,
-      },
-    });
-    return { invoice: paid, subscription };
-  });
 
 export const refundInvoice = async (id: string, endSubscription: boolean) =>
   prisma.$transaction(async (tx) => {
@@ -294,10 +367,16 @@ export const refundInvoice = async (id: string, endSubscription: boolean) =>
     return refunded;
   });
 
-export const voidInvoice = async (id: string) => {
-  const { count } = await prisma.invoice.updateMany({ where: { id, status: "open" }, data: { status: "void", voidedAt: new Date() } });
-  if (!count) throw new AppError("Only an open invoice can be voided.", 400, "INVOICE_NOT_OPEN");
-};
+export const voidInvoice = async (id: string, staffEmail?: string) =>
+  prisma.$transaction(async (tx) => {
+    const { count } = await tx.invoice.updateMany({ where: { id, status: "open" }, data: { status: "void", voidedAt: new Date() } });
+    if (!count) throw new AppError("Only an open invoice can be voided.", 400, "INVOICE_NOT_OPEN");
+    // a payment still waiting for this invoice can't be approved any more
+    await tx.paymentSubmission.updateMany({
+      where: { invoiceId: id, status: "pending" },
+      data: { status: "rejected", rejectReason: "The invoice was cancelled.", reviewedAt: new Date(), reviewedBy: staffEmail ?? null },
+    });
+  });
 
 /** Set a plan by hand (complimentary, corrections). "free" removes the subscription. */
 export const setSubscription = async (userId: string, input: { planId: string; interval: Interval; periodEnd: Date; note: string }) => {
@@ -362,11 +441,18 @@ export const listSubscriptions = async (opts: { q?: string; cursor?: string }) =
 export const billingSummary = async () => {
   const now = new Date();
   const d30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  const [active, paid30, refunded30, open] = await Promise.all([
+  // what actually arrived (amountPaid); invoices from before it was recorded count their total
+  const received = (where: Prisma.InvoiceWhereInput) =>
+    Promise.all([
+      prisma.invoice.aggregate({ where: { ...where, amountPaid: { not: null } }, _sum: { amountPaid: true } }),
+      prisma.invoice.aggregate({ where: { ...where, amountPaid: null }, _sum: { total: true } }),
+    ]).then(([a, b]) => (a._sum.amountPaid ?? 0) + (b._sum.total ?? 0));
+  const [active, paid30, refunded30, open, pendingPayments] = await Promise.all([
     prisma.subscription.findMany({ where: { status: "active", currentPeriodEnd: { gt: now } }, include: { plan: true } }),
-    prisma.invoice.aggregate({ where: { status: { in: ["paid", "refunded"] }, paidAt: { gte: d30 } }, _sum: { total: true } }),
-    prisma.invoice.aggregate({ where: { status: "refunded", refundedAt: { gte: d30 } }, _sum: { total: true } }),
+    received({ status: { in: ["paid", "refunded"] }, paidAt: { gte: d30 } }),
+    received({ status: "refunded", refundedAt: { gte: d30 } }),
     prisma.invoice.count({ where: { status: "open" } }),
+    prisma.paymentSubmission.count({ where: { status: "pending" } }),
   ]);
   // monthly recurring revenue: yearly plans count as 1/12 a month
   const mrr = active.reduce((s, sub) => s + (sub.interval === "year" ? Math.round(sub.plan.priceYearly / 12) : sub.plan.priceMonthly), 0);
@@ -374,9 +460,10 @@ export const billingSummary = async () => {
   for (const sub of active) byPlan[sub.plan.name] = (byPlan[sub.plan.name] ?? 0) + 1;
   return {
     mrr,
-    revenue30: (paid30._sum.total ?? 0) - (refunded30._sum.total ?? 0),
+    revenue30: paid30 - refunded30,
     activeSubscriptions: active.length,
     openInvoices: open,
+    pendingPayments,
     byPlan,
   };
 };

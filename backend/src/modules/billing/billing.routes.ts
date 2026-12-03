@@ -28,6 +28,20 @@ import {
   voidOwnInvoice,
 } from "./billing.service.js";
 import prisma from "../../database/prisma.js";
+import { paymentLimiter } from "../../middlewares/rateLimiter.js";
+import {
+  approvePayment,
+  createMethod,
+  deleteMethod,
+  listMethods,
+  listPayments,
+  ownScreenshot,
+  paymentScreenshot,
+  rejectPayment,
+  submitPayment,
+  updateMethod,
+} from "./payment.service.js";
+import { NETWORK_IDS } from "./paymentNetworks.js";
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
 const pid = (req: Request) => String(req.params.id);
@@ -96,6 +110,31 @@ billingRouter.post(
   asyncHandler(async (req, res) => {
     await voidOwnInvoice(req.user!.id, pid(req));
     res.json({ success: true });
+  }),
+);
+
+// "I paid": transaction ID + screenshot (the 5 MB body limit for this path is set in app.ts)
+const submitSchema = z.object({
+  methodId: z.string().min(1).max(40),
+  txId: z.string().trim().min(10, "Enter the transaction ID (TxID).").max(300),
+  screenshot: z.string().min(20, "Attach a screenshot of the payment.").max(4_500_000, "The screenshot is too big (3 MB at most)."),
+});
+
+billingRouter.post(
+  "/invoices/:id/payment",
+  paymentLimiter,
+  validateBody(submitSchema),
+  asyncHandler(async (req, res) => {
+    const payment = await submitPayment(req.user!.id, pid(req), req.body);
+    res.status(201).json({ success: true, payment });
+  }),
+);
+
+billingRouter.get(
+  "/payments/:id/screenshot",
+  asyncHandler(async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    res.json({ success: true, ...(await ownScreenshot(req.user!.id, pid(req))) });
   }),
 );
 
@@ -208,7 +247,7 @@ adminBillingRouter.post(
   "/invoices/:id/void",
   write,
   asyncHandler(async (req, res) => {
-    await voidInvoice(pid(req));
+    await voidInvoice(pid(req), req.user!.email);
     await adminAudit(req, "invoice.void", { type: "system", id: pid(req), label: pid(req) });
     res.json({ success: true });
   }),
@@ -286,5 +325,121 @@ adminBillingRouter.patch(
     const coupon = await setCouponActive(pid(req), req.body.active);
     await adminAudit(req, req.body.active ? "coupon.enable" : "coupon.disable", { type: "system", id: coupon.id, label: coupon.code });
     res.json({ success: true, coupon });
+  }),
+);
+
+// ─── Crypto payments (staff) ─────────────────────────────────
+const methodSchema = z
+  .object({
+    coin: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,10}$/, "Coin: 2–10 letters, e.g. USDT"),
+    network: z.enum(NETWORK_IDS as [string, ...string[]]),
+    address: z.string().trim().min(20).max(120),
+    note: z.string().trim().max(200).default(""),
+    active: z.boolean().default(true),
+    sortOrder: z.number().int().min(0).max(1000).default(0),
+  })
+  .strict();
+const approveSchema = z
+  .object({
+    amountReceived: z.number().int().min(0).max(100_000_00),
+    periodEnd: z.coerce.date().optional(),
+    note: z.string().trim().max(300).default(""),
+  })
+  .strict();
+const rejectSchema = z.object({ reason: z.string().trim().min(3, "Tell the customer why.").max(300) }).strict();
+
+adminBillingRouter.get(
+  "/payment-methods",
+  read,
+  asyncHandler(async (_req, res) => {
+    res.json({ success: true, methods: await listMethods() });
+  }),
+);
+
+adminBillingRouter.post(
+  "/payment-methods",
+  write,
+  validateBody(methodSchema),
+  asyncHandler(async (req, res) => {
+    const method = await createMethod(req.body);
+    await adminAudit(req, "payment_method.create", { type: "system", id: method.id, label: `${method.coin} ${method.network}` }, {
+      address: method.address,
+    });
+    res.status(201).json({ success: true, method });
+  }),
+);
+
+adminBillingRouter.patch(
+  "/payment-methods/:id",
+  write,
+  validateBody(methodSchema.partial()),
+  asyncHandler(async (req, res) => {
+    const method = await updateMethod(pid(req), req.body);
+    await adminAudit(req, "payment_method.update", { type: "system", id: method.id, label: `${method.coin} ${method.network}` }, req.body);
+    res.json({ success: true, method });
+  }),
+);
+
+adminBillingRouter.delete(
+  "/payment-methods/:id",
+  write,
+  asyncHandler(async (req, res) => {
+    const { method, removed } = await deleteMethod(pid(req));
+    await adminAudit(req, removed ? "payment_method.delete" : "payment_method.disable", {
+      type: "system",
+      id: method.id,
+      label: `${method.coin} ${method.network}`,
+    });
+    res.json({ success: true, removed });
+  }),
+);
+
+adminBillingRouter.get(
+  "/payments",
+  read,
+  asyncHandler(async (req, res) => {
+    res.json({
+      success: true,
+      ...(await listPayments({ status: str(req.query.status, 20), q: str(req.query.q, 254), cursor: str(req.query.cursor, 40) })),
+    });
+  }),
+);
+
+adminBillingRouter.get(
+  "/payments/:id/screenshot",
+  read,
+  asyncHandler(async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    res.json({ success: true, ...(await paymentScreenshot(pid(req))) });
+  }),
+);
+
+adminBillingRouter.post(
+  "/payments/:id/approve",
+  write,
+  validateBody(approveSchema),
+  asyncHandler(async (req, res) => {
+    const result = await approvePayment(pid(req), req.body, req.user!.email);
+    await adminAudit(req, "payment.approve", { type: "user", id: result.invoice.userId, label: result.invoice.number }, {
+      amountReceived: req.body.amountReceived,
+      invoiceTotal: result.invoice.total,
+      until: result.subscription.currentPeriodEnd,
+      txId: result.payment.txId,
+    });
+    res.json({ success: true, invoice: result.invoice, subscription: result.subscription });
+  }),
+);
+
+adminBillingRouter.post(
+  "/payments/:id/reject",
+  write,
+  validateBody(rejectSchema),
+  asyncHandler(async (req, res) => {
+    const { payment, invoice } = await rejectPayment(pid(req), req.body.reason, req.user!.email);
+    await adminAudit(req, "payment.reject", { type: "system", id: payment.id, label: invoice?.number ?? payment.id }, {
+      reason: req.body.reason,
+      txId: payment.txId,
+    });
+    res.json({ success: true });
   }),
 );

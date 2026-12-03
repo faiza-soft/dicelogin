@@ -27,3 +27,15 @@ export const loginLimiter = rateLimit({
       "Too many attempts. Try again after 15 minutes.",
   },
 });
+/** Sending a payment (screenshot upload) — a few per hour is plenty */
+export const paymentLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  skip: () => process.env.NODE_ENV === "test",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many payment sends. Try again in an hour or contact support.",
+  },
+});

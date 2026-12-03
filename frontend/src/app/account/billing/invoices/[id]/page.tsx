@@ -6,12 +6,12 @@ import { ArrowLeft, Printer } from "lucide-react";
 import Logo from "@/components/brand/Logo";
 import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, formatDay } from "@/components/common/Panel";
-import { STATUS_LABEL, STATUS_TONE, type Invoice } from "@/features/account/billing/types";
+import { PAYMENT_LABEL, PAYMENT_TONE, STATUS_LABEL, STATUS_TONE, type Invoice, type Payment } from "@/features/account/billing/types";
 import { formatMoney } from "@/lib/money";
 import { useApiData } from "@/lib/useApiData";
 import { CONTACT_EMAIL } from "@/content/site";
 
-type Full = Invoice & { providerRef: string | null; user: { email: string } };
+type Full = Invoice & { providerRef: string | null; user: { email: string }; payments: Payment[] };
 
 export default function InvoicePage() {
   const { id } = useParams<{ id: string }>();
@@ -86,10 +86,32 @@ export default function InvoicePage() {
               {i.providerRef ? ` · reference ${i.providerRef}` : ""}
             </p>
           )}
+          {i.amountPaid !== null && i.amountPaid !== i.total && <p>Received {formatMoney(i.amountPaid, i.currency)}</p>}
           {i.refundedAt && <p>Refunded {formatDay(i.refundedAt)}</p>}
           {i.voidedAt && <p>Cancelled {formatDay(i.voidedAt)}</p>}
         </footer>
       </article>
+
+      {i.payments.length > 0 && (
+        <section className="mx-auto max-w-3xl rounded-lg border border-border bg-card print:hidden">
+          <h2 className="border-b border-border px-5 py-3 text-sm font-semibold text-foreground">Payments you sent</h2>
+          <ul>
+            {i.payments.map((p) => (
+              <li key={p.id} className="space-y-1 border-b border-border px-5 py-3 text-sm last:border-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Pill tone={PAYMENT_TONE[p.status]}>{PAYMENT_LABEL[p.status]}</Pill>
+                  <span className="text-foreground">
+                    {p.coin} on {p.networkLabel}
+                  </span>
+                  <span className="text-muted-foreground">· {formatDay(p.createdAt)}</span>
+                </div>
+                <p className="break-all font-mono text-xs text-muted-foreground">TxID {p.txId}</p>
+                {p.status === "rejected" && p.rejectReason && <p className="text-xs text-destructive">{p.rejectReason}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

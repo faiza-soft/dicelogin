@@ -26,7 +26,10 @@ const faq = [
   { q: "Can I change plans later?", a: "Yes, any time from your account. Your new plan starts as soon as its invoice is paid." },
   { q: "What happens if I go over my profile limit?", a: "Your existing profiles keep working. You just can't create new ones until you remove some or move to a bigger plan." },
   { q: "Do team members need their own plan?", a: "No. Members work inside your team and use your plan's profiles. They only need a free DiceLogin account to sign in." },
-  { q: "How do I pay?", a: "Choose a plan in your account and you'll get an invoice with the ways to pay. Your plan starts when the payment arrives." },
+  {
+    q: "How do I pay?",
+    a: "In crypto: USDT (Tron, BNB Smart Chain or Ethereum), LTC or TRX. Choose a plan in your account, pay to the address or QR code on your invoice, then send us the transaction ID and a screenshot. Your plan starts as soon as we confirm the payment.",
+  },
   { q: "Can I get a refund?", a: "See our Refund Policy. If something isn't working for you, contact us first — we'd like to help." },
 ];
 

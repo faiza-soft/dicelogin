@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import PageHeader from "@/components/common/PageHeader";
 import NoAccess from "@/components/common/RoleGate";
-import { Stat } from "@/components/common/Panel";
+import { Loading, Stat } from "@/components/common/Panel";
 import CouponsTab from "@/features/admin/billing/CouponsTab";
 import InvoicesTab from "@/features/admin/billing/InvoicesTab";
+import PaymentMethodsTab from "@/features/admin/billing/PaymentMethodsTab";
+import PaymentsTab from "@/features/admin/billing/PaymentsTab";
 import SubscriptionsTab from "@/features/admin/billing/SubscriptionsTab";
 import { useAuth } from "@/provider/authProvider";
 import { canOpen } from "@/lib/roles";
@@ -13,19 +16,30 @@ import { formatMoney } from "@/lib/money";
 import { useApiData } from "@/lib/useApiData";
 import { cn } from "@/lib/utils";
 
-type Summary = { mrr: number; revenue30: number; activeSubscriptions: number; openInvoices: number; byPlan: Record<string, number> };
+type Summary = {
+  mrr: number;
+  revenue30: number;
+  activeSubscriptions: number;
+  openInvoices: number;
+  pendingPayments: number;
+  byPlan: Record<string, number>;
+};
 const TABS = [
+  { id: "payments", label: "Payments to check" },
   { id: "invoices", label: "Invoices" },
   { id: "subscriptions", label: "Subscriptions" },
   { id: "coupons", label: "Coupons" },
+  { id: "methods", label: "Payment methods" },
 ] as const;
+type Tab = (typeof TABS)[number]["id"];
 
-export default function AdminBillingPage() {
+function AdminBillingPage() {
+  const params = useSearchParams();
   const { user } = useAuth();
   const allowed = canOpen(user?.role, "billing");
   const canWrite = user?.role === "SUPER_ADMIN" || user?.role === "FINANCE";
   const summary = useApiData<Summary>(allowed ? "/admin/billing/summary" : null);
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("invoices");
+  const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t.id === params.get("tab"))?.id ?? "payments");
 
   if (!allowed) return <NoAccess text="Only super admins, admins and finance can see billing." />;
   const s = summary.data;
@@ -41,7 +55,7 @@ export default function AdminBillingPage() {
           value={s?.activeSubscriptions ?? "—"}
           hint={s ? Object.entries(s.byPlan).map(([k, v]) => `${k} ${v}`).join(" · ") || "none yet" : undefined}
         />
-        <Stat label="Waiting for payment" value={s?.openInvoices ?? "—"} hint="unpaid invoices" />
+        <Stat label="Payments to check" value={s?.pendingPayments ?? "—"} hint={s ? `${s.openInvoices} unpaid invoices` : undefined} />
       </div>
 
       <div role="tablist" className="flex gap-1 border-b border-border">
@@ -57,13 +71,26 @@ export default function AdminBillingPage() {
             )}
           >
             {t.label}
+            {t.id === "payments" && !!s?.pendingPayments && (
+              <span className="ml-1.5 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground">{s.pendingPayments}</span>
+            )}
           </button>
         ))}
       </div>
 
+      {tab === "payments" && <PaymentsTab canWrite={canWrite} onChange={() => void summary.reload()} />}
       {tab === "invoices" && <InvoicesTab canWrite={canWrite} onChange={() => void summary.reload()} />}
       {tab === "subscriptions" && <SubscriptionsTab canWrite={canWrite} />}
       {tab === "coupons" && <CouponsTab canWrite={canWrite} />}
+      {tab === "methods" && <PaymentMethodsTab canWrite={canWrite} />}
     </div>
+  );
+}
+
+export default function AdminBillingPageWrapper() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <AdminBillingPage />
+    </Suspense>
   );
 }

@@ -47,6 +47,8 @@ app.use(
 
 // Security headers (API শুধু JSON দেয়, তাই default helmet নিয়ম যথেষ্ট)
 app.use(helmet());
+// a payment sent by a customer carries its screenshot (up to 3 MB, base64 in JSON)
+app.post("/api/billing/invoices/:id/payment", express.json({ limit: "5mb" }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(express.urlencoded({extended : true}))

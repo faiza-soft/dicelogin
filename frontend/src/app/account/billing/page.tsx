@@ -11,6 +11,7 @@ import Meter from "@/components/common/Meter";
 import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, Panel, formatDay } from "@/components/common/Panel";
 import ChoosePlan from "@/features/account/billing/ChoosePlan";
+import PayWithCrypto from "@/features/account/billing/PayWithCrypto";
 import { STATUS_LABEL, STATUS_TONE, type Billing, type Interval } from "@/features/account/billing/types";
 import { api, errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
@@ -85,17 +86,23 @@ function BillingPage() {
           <Panel title="Waiting for payment" description={`Invoice ${openInvoice.number}`}>
             <p className="text-3xl font-semibold text-foreground">{formatMoney(openInvoice.total, openInvoice.currency)}</p>
             <p className="mt-1 text-sm text-muted-foreground">{openInvoice.description}</p>
-            <div className="mt-4 whitespace-pre-line rounded-md border border-border bg-muted/60 p-3 text-sm text-foreground">
-              {data.paymentInstructions}
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">Your plan starts as soon as we receive the payment.</p>
+            <p className="mt-4 text-sm text-muted-foreground">
+              {openInvoice.payment?.status === "pending"
+                ? "We're checking the payment you sent."
+                : data.paymentMethods.length
+                  ? "Pay in crypto below, then send us the transaction ID and a screenshot."
+                  : "See how to pay below."}
+            </p>
+            <p className="mt-2 text-xs text-muted-foreground">Your plan starts as soon as we confirm the payment.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Link href={`/account/billing/invoices/${openInvoice.id}`} className="btn-secondary">
                 <FileText size={14} /> View invoice
               </Link>
-              <button onClick={() => setConfirm("void")} className="btn-ghost">
-                Cancel invoice
-              </button>
+              {openInvoice.payment?.status !== "pending" && (
+                <button onClick={() => setConfirm("void")} className="btn-ghost">
+                  Cancel invoice
+                </button>
+              )}
             </div>
           </Panel>
         ) : (
@@ -109,6 +116,12 @@ function BillingPage() {
           </Panel>
         )}
       </div>
+
+      {openInvoice && (
+        <Panel title={`Pay invoice ${openInvoice.number}`} description={openInvoice.description}>
+          <PayWithCrypto invoice={openInvoice} methods={data.paymentMethods} fallback={data.paymentInstructions} onSent={() => void reload()} />
+        </Panel>
+      )}
 
       <Panel title={plan.id === "free" ? "Upgrade" : "Change or renew your plan"}>
         <ChoosePlan

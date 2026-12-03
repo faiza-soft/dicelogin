@@ -14,19 +14,42 @@ export type Invoice = {
   currency: string;
   couponCode: string | null;
   status: "open" | "paid" | "void" | "refunded";
+  /** what actually arrived (cents), set when paid */
+  amountPaid: number | null;
   paidAt: string | null;
   refundedAt: string | null;
   voidedAt: string | null;
   createdAt: string;
 };
 
+/** A wallet the customer can pay to */
+export type PaymentMethod = { id: string; coin: string; network: string; networkLabel: string; address: string; note: string };
+
+/** A payment the customer sent (TxID + screenshot), checked by staff */
+export type Payment = {
+  id: string;
+  coin: string;
+  network: string;
+  networkLabel: string;
+  address: string;
+  txId: string;
+  status: "pending" | "approved" | "rejected";
+  rejectReason: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+};
+
+export const PAYMENT_TONE = { pending: "warning", approved: "success", rejected: "danger" } as const;
+export const PAYMENT_LABEL = { pending: "Being checked", approved: "Approved", rejected: "Not confirmed" } as const;
+
 export type Billing = {
   plan: { id: string; name: string; profileLimit: number; memberLimit: number };
   subscription: { planId: string; interval: Interval; currentPeriodEnd: string; cancelAtPeriodEnd: boolean } | null;
   usage: { profiles: number; members: number };
   invoices: Invoice[];
-  openInvoice: Invoice | null;
+  openInvoice: (Invoice & { payment: Payment | null }) | null;
   plans: ApiPlan[];
+  paymentMethods: PaymentMethod[];
   paymentInstructions: string;
 };
 

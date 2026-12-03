@@ -24,42 +24,43 @@ enum TeamRole {
 }
 
 model User {
-  id             String         @id @default(cuid())
-  email          String         @unique
-  password       String
-  role           Role           @default(USER)
-  isVerified     Boolean        @default(false)
-  otp            String?
-  otpPurpose     String?
-  otpExpiresAt   DateTime?
-  otpAttempts    Int            @default(0)
-  otpLockedUntil DateTime?
+  id                     String              @id @default(cuid())
+  email                  String              @unique
+  password               String
+  role                   Role                @default(USER)
+  isVerified             Boolean             @default(false)
+  otp                    String?
+  otpPurpose             String?
+  otpExpiresAt           DateTime?
+  otpAttempts            Int                 @default(0)
+  otpLockedUntil         DateTime?
   /// Two-step sign-in (TOTP). Secrets are encrypted (secretBox); backup codes are sha256 hashes.
   twoFactorSecret        String?
   twoFactorPendingSecret String?
   twoFactorEnabledAt     DateTime?
   twoFactorLastStep      Int?
-  twoFactorBackupCodes   String[]  @default([])
+  twoFactorBackupCodes   String[]            @default([])
   /// Suspended by staff — cannot sign in
-  suspendedAt    DateTime?
-  suspendReason  String?
+  suspendedAt            DateTime?
+  suspendReason          String?
   /// email on new-device sign-in, password change, 2FA off, many failed sign-ins
-  securityAlerts Boolean        @default(true)
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-  devices        Device[]
-  refreshTokens  RefreshToken[]
-  profiles       Profile[]
-  savedProxies   SavedProxy[]
-  profileGroups  ProfileGroup[]
-  teamMembers    TeamMember[]   @relation("TeamOwner")
-  memberships    TeamMember[]   @relation("TeamMembership")
-  auditLogs      AuditLog[]     @relation("AuditWorkspace")
-  extensions     Extension[]
-  subscription   Subscription?
-  invoices       Invoice[]
-  tickets        SupportTicket[] @relation("TicketOwner")
-  assignedTickets SupportTicket[] @relation("TicketAssignee")
+  securityAlerts         Boolean             @default(true)
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+  devices                Device[]
+  refreshTokens          RefreshToken[]
+  profiles               Profile[]
+  savedProxies           SavedProxy[]
+  profileGroups          ProfileGroup[]
+  teamMembers            TeamMember[]        @relation("TeamOwner")
+  memberships            TeamMember[]        @relation("TeamMembership")
+  auditLogs              AuditLog[]          @relation("AuditWorkspace")
+  extensions             Extension[]
+  subscription           Subscription?
+  invoices               Invoice[]
+  paymentSubmissions     PaymentSubmission[]
+  tickets                SupportTicket[]     @relation("TicketOwner")
+  assignedTickets        SupportTicket[]     @relation("TicketAssignee")
 }
 
 model Device {
@@ -79,28 +80,28 @@ model Device {
 }
 
 model Profile {
-  id             String       @id @default(cuid())
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  userId         String
-  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  name           String       @default("")
-  remark         String       @default("")
-  cookie         String?      @db.Text
-  browserType    String       @default("chromium") // chromium, firefox
-  browserVersion Int          @default(146)
-  versionMode    String       @default("auto")
-  os             String       @default("windows")  // windows, mac, linux, etc.
-  osVersion      String       @default("11")
-  userAgent      String       @default("") @db.Text
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name           String        @default("")
+  remark         String        @default("")
+  cookie         String?       @db.Text
+  browserType    String        @default("chromium") // chromium, firefox
+  browserVersion Int           @default(146)
+  versionMode    String        @default("auto")
+  os             String        @default("windows") // windows, mac, linux, etc.
+  osVersion      String        @default("11")
+  userAgent      String        @default("") @db.Text
   lastOpenedAt   DateTime?
   /// none | cookies | cache | all — the desktop app clears this after the browser closes
-  clearOnClose   String       @default("none")
+  clearOnClose   String        @default("none")
   /// keep this profile’s browser data in the cloud (cookies, site storage, history)
-  cloudSync      Boolean      @default(true)
+  cloudSync      Boolean       @default(true)
   /// saved proxies tried in order when the profile’s own proxy doesn’t answer
-  backupProxyIds String[]     @default([])
+  backupProxyIds String[]      @default([])
   /// bookmarks, startup, home page, colour, downloads, privacy toggles (browserPrefs.ts) — written into the browser's own settings
   browserPrefs   Json?
   /// extra protection (canvas / WebGL / audio … with a per-profile seed) — experimental, off unless set (protection.ts)
@@ -110,13 +111,13 @@ model Profile {
   deletedAt      DateTime?
   groupId        String?
   group          ProfileGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
-  tags           String[]     @default([])
+  tags           String[]      @default([])
   lock           ProfileLock?
 
-  proxy          Proxy?
-  platforms      Platform[]
-  tabs           ProfileTab[]
-  fingerprint    Fingerprint?
+  proxy       Proxy?
+  platforms   Platform[]
+  tabs        ProfileTab[]
+  fingerprint Fingerprint?
 
   @@index([userId, deletedAt])
   @@index([groupId])
@@ -124,15 +125,15 @@ model Profile {
 
 /// Groups page — profile সাজানো (পরে team-এ group অনুযায়ী access)
 model ProfileGroup {
-  id        String    @id @default(cuid())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  color     String    @default("slate")
-  remark    String    @default("")
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  profiles  Profile[]
+  id           String            @id @default(cuid())
+  userId       String
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  color        String            @default("slate")
+  remark       String            @default("")
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  profiles     Profile[]
   memberAccess TeamMemberGroup[]
   extensions   ExtensionGroup[]
 
@@ -183,17 +184,17 @@ model ProfileLock {
 }
 
 model Proxy {
-  id          String   @id @default(cuid())
-  profileId   String   @unique
-  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  setting     String   @default("custom")
-  type        String   @default("no_proxy") // http, socks5, no_proxy
-  host        String?
-  port        Int?
-  username    String?
-  password    String?
-  changeIpUrl String?
-  ipChecker   String   @default("IP2Location")
+  id           String      @id @default(cuid())
+  profileId    String      @unique
+  profile      Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  setting      String      @default("custom")
+  type         String      @default("no_proxy") // http, socks5, no_proxy
+  host         String?
+  port         Int?
+  username     String?
+  password     String?
+  changeIpUrl  String?
+  ipChecker    String      @default("IP2Location")
   // Proxies page-এর saved proxy থেকে এলে — saved proxy বদলালে এখানকার copy-ও বদলায়
   savedProxyId String?
   savedProxy   SavedProxy? @relation(fields: [savedProxyId], references: [id], onDelete: SetNull)
@@ -203,106 +204,106 @@ model Proxy {
 
 /// Proxies page — user-এর নিজের proxy list (password AES-GCM encrypted)
 model SavedProxy {
-  id            String    @id @default(cuid())
-  userId        String
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name          String    @default("")
-  type          String    @default("http") // http, https, socks5
-  host          String
-  port          Int
-  username      String?
-  password      String?
-  changeIpUrl   String?
-  remark        String    @default("")
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String    @default("")
+  type           String    @default("http") // http, https, socks5
+  host           String
+  port           Int
+  username       String?
+  password       String?
+  changeIpUrl    String?
+  remark         String    @default("")
   // শেষ check-এর ফল
-  checkedAt     DateTime?
-  checkStatus   String?   // ok, failed
-  checkIp       String?
-  checkCountry  String?
-  checkCity     String?
-  checkError    String?
+  checkedAt      DateTime?
+  checkStatus    String? // ok, failed
+  checkIp        String?
+  checkCountry   String?
+  checkCity      String?
+  checkError     String?
   /// round trip through the proxy, ms
   checkLatencyMs Int?
-  checkIsp      String?
+  checkIsp       String?
   /// residential | datacenter | mobile (from the IP’s network)
-  checkKind     String?
-  checkTimezone String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  checkKind      String?
+  checkTimezone  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
   profileProxies Proxy[]
 
   @@index([userId])
 }
 
 model Platform {
-  id            String   @id @default(cuid())
+  id            String  @id @default(cuid())
   profileId     String
-  profile       Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  platformKey   String   @default("") // ফ্রন্টএন্ড ও প্লে-রাইটের সাথে ম্যাচ করে 'platformKey' করা হলো
-  username      String   @default("")
-  password      String   @default("")
-  twoFAKey      String   @default("")
-  checkUsername Boolean  @default(false)
-  checkCookie   Boolean  @default(false)
-  checkCUser    Boolean  @default(false)
-  order         Int      @default(0)
+  profile       Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  platformKey   String  @default("") // ফ্রন্টএন্ড ও প্লে-রাইটের সাথে ম্যাচ করে 'platformKey' করা হলো
+  username      String  @default("")
+  password      String  @default("")
+  twoFAKey      String  @default("")
+  checkUsername Boolean @default(false)
+  checkCookie   Boolean @default(false)
+  checkCUser    Boolean @default(false)
+  order         Int     @default(0)
 }
 
 model ProfileTab {
-  id        String   @id @default(cuid())
+  id        String  @id @default(cuid())
   profileId String
-  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
   url       String
-  order     Int      @default(0)
+  order     Int     @default(0)
 }
 
 model Fingerprint {
-  id                         String   @id @default(cuid())
-  profileId                  String   @unique
-  profile                    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  webrtc                     String   @default("protect") // protect | public_only | default
-  timezone                   String   @default("BasedOnIP")
+  id                         String  @id @default(cuid())
+  profileId                  String  @unique
+  profile                    Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  webrtc                     String  @default("protect") // protect | public_only | default
+  timezone                   String  @default("BasedOnIP")
   timezoneCustom             String?
-  location                   String   @default("BasedOnIP")
-  locationPermission         String   @default("Ask")
-  language                   String   @default("system") // system | custom
-  displayLanguage            String   @default("BasedOnLanguage")
-  customLanguage             String   @default("") // BCP-47, e.g. en-US
-  screenResolution           String   @default("Predefined")
-  predefinedScreenResolution String   @default("Based on User-Agent")
-  customResolutionValue      String   @default("1280x800") // আগের প্লেরাইটে ব্যবহৃত রেজোলিউশন স্ট্রিং
-  fonts                      String   @default("Default")
-  canvasEnabled              Boolean  @default(false)
-  canvasNoiseId              String   @default("")
-  webglImageEnabled          Boolean  @default(false)
-  webglImageNoiseId          String   @default("")
-  audioContextEnabled        Boolean  @default(true)
-  audioContextNoiseId        String   @default("")
-  mediaDeviceEnabled         Boolean  @default(true)
-  mediaDeviceAuto            Boolean  @default(true)
-  mediaDeviceMic             Int      @default(1)
-  mediaDeviceSpeaker         Int      @default(1)
-  mediaDeviceCamera          Int      @default(1)
-  clientRectsEnabled         Boolean  @default(true)
-  clientRectsNoiseId         String   @default("")
-  speechVoicesEnabled        Boolean  @default(true)
-  webglMetadata              String   @default("Custom")
-  webglVendor                String   @default("")
-  webglRenderer              String   @default("")
-  webglRendererFull          String   @default("")
-  webgpu                     String   @default("BasedOnWebGL")
-  cpuMode                    String   @default("Custom")
-  cpuCore                    String   @default("12 cores") // ডাটাবেজ কলাম ম্যাচড
-  ramMode                    String   @default("Custom")
-  ramSize                    String   @default("16 GB")    // ডাটাবেজ কলাম ম্যাচড
-  deviceNameMode             String   @default("Custom")
-  deviceNameValue            String   @default("")
-  macAddressMode             String   @default("Custom")
-  macAddressValue            String   @default("")
-  doNotTrack                 String   @default("Default")
-  portScanProtection         String   @default("Enable")
-  hardwareAcceleration       String   @default("Default")
-  disableTLS                 String   @default("Close")
+  location                   String  @default("BasedOnIP")
+  locationPermission         String  @default("Ask")
+  language                   String  @default("system") // system | custom
+  displayLanguage            String  @default("BasedOnLanguage")
+  customLanguage             String  @default("") // BCP-47, e.g. en-US
+  screenResolution           String  @default("Predefined")
+  predefinedScreenResolution String  @default("Based on User-Agent")
+  customResolutionValue      String  @default("1280x800") // আগের প্লেরাইটে ব্যবহৃত রেজোলিউশন স্ট্রিং
+  fonts                      String  @default("Default")
+  canvasEnabled              Boolean @default(false)
+  canvasNoiseId              String  @default("")
+  webglImageEnabled          Boolean @default(false)
+  webglImageNoiseId          String  @default("")
+  audioContextEnabled        Boolean @default(true)
+  audioContextNoiseId        String  @default("")
+  mediaDeviceEnabled         Boolean @default(true)
+  mediaDeviceAuto            Boolean @default(true)
+  mediaDeviceMic             Int     @default(1)
+  mediaDeviceSpeaker         Int     @default(1)
+  mediaDeviceCamera          Int     @default(1)
+  clientRectsEnabled         Boolean @default(true)
+  clientRectsNoiseId         String  @default("")
+  speechVoicesEnabled        Boolean @default(true)
+  webglMetadata              String  @default("Custom")
+  webglVendor                String  @default("")
+  webglRenderer              String  @default("")
+  webglRendererFull          String  @default("")
+  webgpu                     String  @default("BasedOnWebGL")
+  cpuMode                    String  @default("Custom")
+  cpuCore                    String  @default("12 cores") // ডাটাবেজ কলাম ম্যাচড
+  ramMode                    String  @default("Custom")
+  ramSize                    String  @default("16 GB") // ডাটাবেজ কলাম ম্যাচড
+  deviceNameMode             String  @default("Custom")
+  deviceNameValue            String  @default("")
+  macAddressMode             String  @default("Custom")
+  macAddressValue            String  @default("")
+  doNotTrack                 String  @default("Default")
+  portScanProtection         String  @default("Enable")
+  hardwareAcceleration       String  @default("Default")
+  disableTLS                 String  @default("Close")
 }
 
 model RefreshToken {
@@ -320,6 +321,7 @@ model RefreshToken {
   @@index([userId, deviceId])
   @@index([familyId])
 }
+
 /// Audit log — workspace-এ কে কখন কী করেছে (secret কখনো লেখা হয় না)
 model AuditLog {
   id         String   @id @default(cuid())
@@ -421,21 +423,21 @@ model Plan {
 }
 
 model Subscription {
-  id                 String    @id @default(cuid())
-  userId             String    @unique // the workspace owner
-  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                 String   @id @default(cuid())
+  userId             String   @unique // the workspace owner
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   planId             String
-  plan               Plan      @relation(fields: [planId], references: [id])
-  interval           String    @default("month") // month | year
-  status             String    @default("active") // active | canceled
+  plan               Plan     @relation(fields: [planId], references: [id])
+  interval           String   @default("month") // month | year
+  status             String   @default("active") // active | canceled
   currentPeriodStart DateTime
   currentPeriodEnd   DateTime
-  cancelAtPeriodEnd  Boolean   @default(false)
-  provider           String    @default("manual")
+  cancelAtPeriodEnd  Boolean  @default(false)
+  provider           String   @default("manual")
   providerRef        String?
-  note               String    @default("")
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  note               String   @default("")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   @@index([currentPeriodEnd])
 }
@@ -457,14 +459,65 @@ model Invoice {
   status      String    @default("open") // open | paid | void | refunded
   provider    String    @default("manual")
   providerRef String? // payment reference (bank / mobile transaction id)
+  /// what actually arrived, in cents (set when a payment is approved; may differ from total)
+  amountPaid  Int?
   paidAt      DateTime?
   refundedAt  DateTime?
   voidedAt    DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  payments PaymentSubmission[]
+
   @@index([userId, createdAt])
   @@index([status, createdAt])
+}
+
+/// A crypto wallet customers pay to (Admin → Billing → Payment methods)
+model PaymentMethod {
+  id        String   @id @default(cuid())
+  coin      String // "USDT", "LTC", "TRX"
+  network   String // TRC20 | BEP20 | ERC20 | LTC (billing/paymentNetworks.ts)
+  address   String
+  /// shown to the customer under the address (e.g. "send only USDT on Tron")
+  note      String   @default("")
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  submissions PaymentSubmission[]
+}
+
+/// A customer's "I paid": transaction ID + screenshot, checked by staff
+model PaymentSubmission {
+  id             String         @id @default(cuid())
+  invoiceId      String
+  invoice        Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  methodId       String?
+  method         PaymentMethod? @relation(fields: [methodId], references: [id], onDelete: SetNull)
+  /// copied from the method when sent, so later changes to the method don't change history
+  coin           String
+  network        String
+  address        String
+  txId           String
+  screenshot     Bytes
+  screenshotType String // image/png | image/jpeg | image/webp
+  status         String         @default("pending") // pending | approved | rejected
+  /// in cents, set by staff on approval
+  amountReceived Int?
+  rejectReason   String?
+  /// staff-only note
+  reviewNote     String         @default("")
+  reviewedBy     String? // staff email
+  reviewedAt     DateTime?
+  createdAt      DateTime       @default(now())
+
+  @@index([status, createdAt])
+  @@index([invoiceId])
+  @@index([txId])
 }
 
 model Coupon {
@@ -520,17 +573,17 @@ model TicketMessage {
 }
 
 model Announcement {
-  id          String    @id @default(cuid())
-  title       String
-  body        String    @db.Text
-  level       String    @default("info") // info | warning | critical
-  audience    String    @default("all") // all | desktop | web
-  startsAt    DateTime  @default(now())
-  endsAt      DateTime?
-  active      Boolean   @default(true)
-  createdBy   String    @default("")
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id        String    @id @default(cuid())
+  title     String
+  body      String    @db.Text
+  level     String    @default("info") // info | warning | critical
+  audience  String    @default("all") // all | desktop | web
+  startsAt  DateTime  @default(now())
+  endsAt    DateTime?
+  active    Boolean   @default(true)
+  createdBy String    @default("")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@index([active, startsAt])
 }
@@ -546,19 +599,19 @@ model AppRelease {
 }
 
 model AbuseReport {
-  id            String    @id @default(cuid())
+  id            String   @id @default(cuid())
   reporterEmail String
   reporterId    String?
   targetEmail   String?
   targetUserId  String?
-  category      String    @default("other") // fraud | spam | account-takeover | other
-  details       String    @db.Text
-  status        String    @default("new") // new | investigating | resolved | dismissed
-  resolution    String    @default("")
-  handledBy     String    @default("")
+  category      String   @default("other") // fraud | spam | account-takeover | other
+  details       String   @db.Text
+  status        String   @default("new") // new | investigating | resolved | dismissed
+  resolution    String   @default("")
+  handledBy     String   @default("")
   ip            String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@index([status, createdAt])
 }
@@ -725,18 +778,18 @@ model LaunchEvent {
 
 /// Outgoing webhook — POSTs signed JSON to the customer's URL when events happen
 model Webhook {
-  id        String   @id @default(cuid())
-  ownerId   String
-  url       String
+  id         String            @id @default(cuid())
+  ownerId    String
+  url        String
   /// encrypted (secretBox); the receiver checks X-DiceLogin-Signature with it
-  secret    String
-  events    String[]
-  active    Boolean  @default(true)
-  createdBy String   @default("")
+  secret     String
+  events     String[]
+  active     Boolean           @default(true)
+  createdBy  String            @default("")
   /// turned off by itself after many failures in a row
-  failCount Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  failCount  Int               @default(0)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
   deliveries WebhookDelivery[]
 
   @@index([ownerId])
@@ -826,34 +879,34 @@ model Task {
 
 /// "Open every weekday at 09:00 and close after 20 minutes", "run flow X every 6 hours"
 model Schedule {
-  id          String    @id @default(cuid())
-  ownerId     String
-  name        String
+  id         String    @id @default(cuid())
+  ownerId    String
+  name       String
   /// the profiles, or every profile of a group
-  profileIds  String[]  @default([])
-  groupId     String?
+  profileIds String[]  @default([])
+  groupId    String?
   /// open | flow | script
-  action      String
-  flowId      String?
-  scriptName  String?
+  action     String
+  flowId     String?
+  scriptName String?
   /// { closeAfterMin?, headless?, closeWhenDone? }
-  params      Json?
+  params     Json?
   /// times: at these local times on these days · interval: every N hours
-  mode        String    @default("times")
-  times       String[]  @default([])
+  mode       String    @default("times")
+  times      String[]  @default([])
   /// 0 = Sunday … 6 = Saturday
-  days        Int[]     @default([])
-  everyHours  Int?
-  timezone    String    @default("UTC")
+  days       Int[]     @default([])
+  everyHours Int?
+  timezone   String    @default("UTC")
   /// the computer that runs it
-  deviceId    String
-  deviceName  String    @default("")
-  active      Boolean   @default(true)
-  lastRunAt   DateTime?
-  nextRunAt   DateTime?
-  createdBy   String    @default("")
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  deviceId   String
+  deviceName String    @default("")
+  active     Boolean   @default(true)
+  lastRunAt  DateTime?
+  nextRunAt  DateTime?
+  createdBy  String    @default("")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   @@index([active, nextRunAt])
   @@index([ownerId])

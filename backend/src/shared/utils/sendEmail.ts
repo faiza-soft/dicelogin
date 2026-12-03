@@ -154,3 +154,48 @@ export const sendSecurityEmail = async (to: string, subject: string, title: stri
 </html>`,
   });
 };
+
+/** A plain notice (billing and the like): a title, a sentence, a few detail lines and one link */
+export const sendNoticeEmail = async (
+  to: string,
+  subject: string,
+  title: string,
+  body: string,
+  lines: string[],
+  link: { path: string; label: string },
+) => {
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
+  });
+  const url = `${process.env.CLIENT_URL || "https://dicelogin.com"}${link.path}`;
+  await transporter.sendMail({
+    from: process.env.EMAIL_FROM,
+    to,
+    subject,
+    text: `${body}\n\n${lines.join("\n")}\n\n${link.label}: ${url}`,
+    html: `<!DOCTYPE html>
+<html>
+  <body style="margin:0;padding:0;background:#f6f6f7;font-family:'Segoe UI',Arial,sans-serif;color:#18181b;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f6f7;padding:32px 12px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;">
+          <tr><td style="padding:28px 32px 0;font-size:18px;font-weight:600;">Dice<span style="color:#e5000f;">Login</span></td></tr>
+          <tr><td style="padding:20px 32px 0;">
+            <h1 style="margin:0;font-size:20px;font-weight:600;">${escapeHtml(title)}</h1>
+            <p style="margin:8px 0 0;color:#52525b;font-size:14px;line-height:1.6;">${escapeHtml(body)}</p>
+          </td></tr>
+          <tr><td style="padding:16px 32px 0;">
+            ${lines.map((l) => `<p style="margin:0 0 4px;color:#52525b;font-size:13px;font-family:Consolas,monospace;word-break:break-all;">${escapeHtml(l)}</p>`).join("")}
+          </td></tr>
+          <tr><td style="padding:20px 32px 28px;">
+            <a href="${escapeHtml(url)}" style="color:#e5000f;font-weight:600;font-size:14px;">${escapeHtml(link.label)}</a>
+          </td></tr>
+        </table>
+        <p style="color:#a1a1aa;font-size:12px;margin:16px 0 0;">© ${new Date().getFullYear()} DiceLogin</p>
+      </td></tr>
+    </table>
+  </body>
+</html>`,
+  });
+};
