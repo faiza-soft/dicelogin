@@ -12,6 +12,7 @@ import { api, errorMessage } from "@/lib/api";
 import { canOpen } from "@/lib/roles";
 import { formatMoney } from "@/lib/money";
 import { useApiData } from "@/lib/useApiData";
+import { lastFreeDay } from "@/lib/plans";
 
 type Plan = {
   id: string;
@@ -106,7 +107,7 @@ function PlanEditor({ plan, editable, onSaved }: { plan: Plan; editable: boolean
         </label>
         <label className="space-y-1">
           <span className="text-xs font-medium text-muted-foreground">Profiles</span>
-          <input type="number" min={1} value={form.profileLimit} onChange={(e) => set("profileLimit", e.target.value)} className={field} />
+          <input type="number" min={0} value={form.profileLimit} onChange={(e) => set("profileLimit", e.target.value)} className={field} />
         </label>
         <label className="space-y-1">
           <span className="text-xs font-medium text-muted-foreground">Team members (besides owner)</span>
@@ -151,6 +152,64 @@ function PlanEditor({ plan, editable, onSaved }: { plan: Plan; editable: boolean
   );
 }
 
+/** "until" is the first paid moment (00:00 UTC); the date input shows the last free day */
+const dayBefore = (iso: string) => new Date(new Date(iso).getTime() - 86_400_000).toISOString().slice(0, 10);
+const dayAfter = (day: string) => new Date(new Date(`${day}T00:00:00.000Z`).getTime() + 86_400_000).toISOString();
+
+function LaunchOfferEditor({ editable }: { editable: boolean }) {
+  const { data, error, reload } = useApiData<{ until: string | null; active: boolean }>("/admin/billing/launch-promo");
+  const [day, setDay] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (error) return <ErrorNote message={error} onRetry={reload} />;
+  if (!data) return null;
+  const value = day ?? (data.until ? dayBefore(data.until) : "");
+
+  const save = async (until: string | null) => {
+    if (until === null && !confirm("End the launch offer now? Accounts without a paid plan can no longer open profiles.")) return;
+    setBusy(true);
+    try {
+      await api("/admin/billing/launch-promo", { method: "PUT", body: { until } });
+      toast.success(until ? "Launch offer saved." : "Launch offer ended.");
+      setDay(null);
+      reload();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-lg border border-primary/40 bg-card p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-[15px] font-semibold text-foreground">Launch offer</h3>
+        {data.active ? <Pill tone="primary">On</Pill> : <Pill>Off</Pill>}
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {data.active && data.until
+          ? `Everyone gets unlimited profiles and every feature until ${lastFreeDay(data.until)} (UTC). Buying a plan is paused until then.`
+          : "Off — accounts need a paid plan to open profiles."}
+      </p>
+      {editable && (
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="space-y-1">
+            <span className="text-xs font-medium text-muted-foreground">Last free day</span>
+            <input type="date" value={value} onChange={(e) => setDay(e.target.value)} className={field} />
+          </label>
+          <button type="button" disabled={busy || !value} onClick={() => void save(dayAfter(value))} className="btn-primary">
+            {busy && <Loader2 size={14} className="animate-spin" />} Save
+          </button>
+          {data.active && (
+            <button type="button" disabled={busy} onClick={() => void save(null)} className="btn-secondary">
+              End offer now
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AdminPlansPage() {
   const { user } = useAuth();
   const allowed = canOpen(user?.role, "plans");
@@ -171,6 +230,7 @@ export default function AdminPlansPage() {
             : "Only a super admin can change plans."
         }
       />
+      <LaunchOfferEditor editable={editable} />
       <div className="space-y-4">
         {(data?.plans ?? []).map((p) => (
           <PlanEditor key={`${p.id}-${p.priceMonthly}-${p.profileLimit}`} plan={p} editable={editable} onSaved={() => void reload()} />

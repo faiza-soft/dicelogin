@@ -15,7 +15,7 @@ type Overview = {
     ownerId: string;
     ownerEmail: string;
     role: WorkspaceRole;
-    plan: { id: string; name: string; profileLimit: number; memberLimit: number; renewsAt: string | null };
+    plan: { id: string; name: string; profileLimit: number; memberLimit: number; renewsAt: string | null; freeUntil: string | null };
     totalProfiles?: number;
     profiles: number;
     groups?: number;
@@ -70,7 +70,15 @@ export default function AccountOverviewPage() {
       {workspace.totalProfiles !== undefined && workspace.members !== undefined && (
         <Panel
           title={`${workspace.plan.name} plan`}
-          description={workspace.plan.renewsAt ? `Paid until ${formatDay(workspace.plan.renewsAt)}` : own ? "Free forever" : undefined}
+          description={
+            workspace.plan.freeUntil
+              ? `Everything free until ${formatDay(workspace.plan.freeUntil)}`
+              : workspace.plan.renewsAt
+                ? `Paid until ${formatDay(workspace.plan.renewsAt)}`
+                : own
+                  ? "No plan — choose one to open profiles"
+                  : undefined
+          }
           actions={
             own && (
               <Link href="/account/billing" className="btn-secondary">

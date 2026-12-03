@@ -1,4 +1,5 @@
 import prisma from "../../database/prisma.js";
+import { assertCanOpenProfiles } from "../billing/billing.service.js";
 import AppError from "../../shared/errors/AppError.js";
 
 // Running state — কোন profile কোন PC-তে খোলা।
@@ -57,6 +58,8 @@ export const acquireLock = async (
   userEmail = "",
 ) => {
   const { lock, name } = await ownedProfile(userId, profileId);
+  // every open goes through here (app, local API, remote launch): the workspace needs a plan with profiles
+  await assertCanOpenProfiles(userId);
   if (lock && lock.deviceId !== device.deviceId && isFresh(lock.heartbeatAt) && !force) {
     throw new AppError(`This profile is open on ${lock.deviceName}.`, 409, "PROFILE_LOCKED", {
       deviceName: lock.deviceName,

@@ -26,7 +26,7 @@ function BillingPage() {
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorNote message={error ?? "Could not load billing."} onRetry={reload} />;
 
-  const { plan, subscription, usage, openInvoice, invoices } = data;
+  const { plan, subscription, usage, openInvoice, invoices, launchPromoUntil } = data;
 
   const act = async (path: string, done: string) => {
     setBusy(true);
@@ -54,8 +54,10 @@ function BillingPage() {
               <p className="text-sm text-muted-foreground">
                 {subscription.cancelAtPeriodEnd ? "Ends" : "Paid until"} {formatDay(subscription.currentPeriodEnd)} · {subscription.interval === "year" ? "yearly" : "monthly"}
               </p>
+            ) : launchPromoUntil ? (
+              <p className="text-sm text-muted-foreground">Free until {formatDay(launchPromoUntil)}</p>
             ) : (
-              <p className="text-sm text-muted-foreground">Free forever</p>
+              <p className="text-sm text-muted-foreground">Choose a plan to open profiles</p>
             )}
           </div>
           {subscription?.cancelAtPeriodEnd && (
@@ -82,7 +84,15 @@ function BillingPage() {
           )}
         </Panel>
 
-        {openInvoice ? (
+        {launchPromoUntil ? (
+          <Panel title="Launch offer">
+            <p className="text-2xl font-semibold text-foreground">Everything is free</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Until {formatDay(launchPromoUntil)}: unlimited profiles, team members and every feature — no payment needed. Paid plans start after that; you&apos;ll
+              choose one here. Your profiles stay either way.
+            </p>
+          </Panel>
+        ) : openInvoice ? (
           <Panel title="Waiting for payment" description={`Invoice ${openInvoice.number}`}>
             <p className="text-3xl font-semibold text-foreground">{formatMoney(openInvoice.total, openInvoice.currency)}</p>
             <p className="mt-1 text-sm text-muted-foreground">{openInvoice.description}</p>
@@ -123,15 +133,17 @@ function BillingPage() {
         </Panel>
       )}
 
-      <Panel title={plan.id === "free" ? "Upgrade" : "Change or renew your plan"}>
-        <ChoosePlan
-          plans={data.plans}
-          currentPlanId={plan.id}
-          initialPlan={params.get("plan")}
-          initialInterval={(params.get("interval") as Interval) || undefined}
-          onInvoice={() => void reload()}
-        />
-      </Panel>
+      {!launchPromoUntil && (
+        <Panel title={plan.id === "free" ? "Choose a plan" : "Change or renew your plan"}>
+          <ChoosePlan
+            plans={data.plans}
+            currentPlanId={plan.id}
+            initialPlan={params.get("plan")}
+            initialInterval={(params.get("interval") as Interval) || undefined}
+            onInvoice={() => void reload()}
+          />
+        </Panel>
+      )}
 
       <Panel title="Invoices" bodyClassName="p-0">
         {invoices.length === 0 ? (

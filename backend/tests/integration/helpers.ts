@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import request from "supertest";
 import app from "../../src/app.js";
 import prisma from "../../src/database/prisma.js";
+import { clearSettingsCache } from "../../src/modules/system/settings.js";
 
 // Integration test-এর সাহায্যকারী — শুধু TEST_DATABASE_URL-এর database-এ (tests/setup.ts নিশ্চিত করে)
 
@@ -9,7 +10,10 @@ export const hasTestDb = !!process.env.TEST_DATABASE_URL;
 
 /** সব data মুছে শুরু — User মুছলে cascade-এ বাকি সব */
 export const resetDb = async () => {
-  await prisma.$executeRawUnsafe('TRUNCATE TABLE "User", "LoginEvent", "ProfileSession", "ClientError", "ApiKey", "LaunchEvent", "Webhook", "ProfileTemplate", "ProfileRevision", "ProfileSnapshot", "WorkspaceKey", "Flow", "Run", "Schedule", "PaymentMethod" CASCADE');
+  await prisma.$executeRawUnsafe('TRUNCATE TABLE "User", "LoginEvent", "ProfileSession", "ClientError", "ApiKey", "LaunchEvent", "Webhook", "ProfileTemplate", "ProfileRevision", "ProfileSnapshot", "WorkspaceKey", "Flow", "Run", "Schedule", "PaymentMethod", "SystemSetting" CASCADE');
+  // like production during the launch offer: every workspace unlimited (billing tests end it themselves)
+  await prisma.systemSetting.create({ data: { key: "launchPromo", value: { until: "2099-01-01T00:00:00.000Z" }, updatedBy: "test" } });
+  clearSettingsCache();
 };
 
 export const createUser = async (email: string, password = "Passw0rd!") => {
@@ -26,6 +30,13 @@ export const givePlan = async (email: string, planId = "business") => {
     create: { userId: user.id, planId, interval: "year", currentPeriodStart: new Date(), currentPeriodEnd: end },
     update: { planId, status: "active", currentPeriodEnd: end },
   });
+};
+
+/** Turn the launch offer on (a far-off end date) or off, for tests that check paid-plan limits */
+export const setLaunchPromo = async (on: boolean) => {
+  const value = { until: on ? "2099-01-01T00:00:00.000Z" : null };
+  await prisma.systemSetting.upsert({ where: { key: "launchPromo" }, create: { key: "launchPromo", value }, update: { value } });
+  clearSettingsCache();
 };
 
 export type Session = { accessToken: string; refreshToken: string; email: string };

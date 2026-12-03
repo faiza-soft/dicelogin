@@ -34,7 +34,7 @@ describe.skipIf(!hasTestDb)("support, announcements, releases, abuse and mainten
 
   beforeAll(async () => {
     await resetDb();
-    await prisma.systemSetting.deleteMany();
+    await prisma.systemSetting.deleteMany({ where: { key: { not: "launchPromo" } } });
     await prisma.announcement.deleteMany();
     await prisma.appRelease.deleteMany();
     await prisma.abuseReport.deleteMany();

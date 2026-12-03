@@ -5,15 +5,19 @@ import prisma from "../../database/prisma.js";
 // System settings (key → JSON) with a short in-memory cache, so reading them on every request is cheap.
 
 export type Maintenance = { enabled: boolean; message: string };
+/** Launch offer: until this moment (ISO) every workspace gets every feature, unlimited and free; null = off */
+export type LaunchPromo = { until: string | null };
 export type SettingValues = {
   maintenance: Maintenance;
   /** desktop apps older than this must update before they can be used */
   minimumDesktopVersion: string;
+  launchPromo: LaunchPromo;
 };
 
 const DEFAULTS: SettingValues = {
   maintenance: { enabled: false, message: "" },
   minimumDesktopVersion: "0.0.0",
+  launchPromo: { until: null },
 };
 
 const TTL_MS = 10_000;
@@ -35,6 +39,14 @@ export const setSetting = async <K extends keyof SettingValues>(key: K, value: S
     update: { value: value as Prisma.InputJsonValue, updatedBy: by },
   });
   cache.set(key, { value, at: Date.now() });
+};
+
+/** The launch offer's end, if it's running now */
+export const activePromoUntil = async (now = new Date()) => {
+  const { until } = await getSetting("launchPromo");
+  if (!until) return null;
+  const end = new Date(until);
+  return Number.isFinite(end.getTime()) && end > now ? end : null;
 };
 
 /** Clear the cache (tests) */

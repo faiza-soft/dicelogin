@@ -44,6 +44,8 @@ export const PAYMENT_LABEL = { pending: "Being checked", approved: "Approved", r
 
 export type Billing = {
   plan: { id: string; name: string; profileLimit: number; memberLimit: number };
+  /** the launch offer: everything free (and nothing to buy) until then */
+  launchPromoUntil: string | null;
   subscription: { planId: string; interval: Interval; currentPeriodEnd: string; cancelAtPeriodEnd: boolean } | null;
   usage: { profiles: number; members: number };
   invoices: Invoice[];

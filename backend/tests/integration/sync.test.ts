@@ -3,7 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { app, as, baseProfile, createUser, givePlan, hasTestDb, login, prisma, request, resetDb, type Session } from "./helpers.js";
+import { app, as, baseProfile, createUser, givePlan, hasTestDb, login, prisma, request, resetDb, setLaunchPromo, type Session } from "./helpers.js";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dl-sync-test-"));
 process.env.STORAGE_DIR = dir;
@@ -85,15 +85,18 @@ describe.skipIf(!hasTestDb)("cloud sync", () => {
   });
 
   it("keeps only the plan's number of automatic backups; manual ones stay", async () => {
+    // a small plan, without the launch offer's unlimited one
+    await setLaunchPromo(false);
+    await prisma.plan.update({ where: { id: "free" }, data: { snapshotsKept: 2, syncStorageMb: 100 } });
     await backup(owner, blob(100), "manual");
     for (let i = 0; i < 3; i++) await backup(owner, blob(100));
     const list = (await as(owner).get(`/api/sync/profiles/${profileId}/snapshots`)).body.snapshots as { kind: string }[];
-    // Free plan keeps 2 automatic ones
+    // this plan keeps 2 automatic ones
     expect(list.filter((s) => s.kind === "auto")).toHaveLength(2);
     expect(list.filter((s) => s.kind === "manual")).toHaveLength(1);
   });
 
-  it("enforces the plan's storage (Free = 100 MB)", async () => {
+  it("enforces the plan's storage (100 MB here)", async () => {
     const res = await as(owner).post(`/api/sync/profiles/${profileId}/snapshots`, {
       sizeBytes: 200 * 1024 * 1024,
       sha256: "b".repeat(64),
@@ -101,9 +104,11 @@ describe.skipIf(!hasTestDb)("cloud sync", () => {
     });
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("SYNC_QUOTA");
+    await prisma.plan.update({ where: { id: "free" }, data: { snapshotsKept: 0, syncStorageMb: 0 } });
+    await setLaunchPromo(true);
     await givePlan("sync@test.dev", "team");
     const usage = await as(owner).get("/api/sync/usage");
-    expect(usage.body.limitBytes).toBe(20480 * 1024 * 1024);
+    expect(usage.body.limitBytes).toBe(512000 * 1024 * 1024); // the launch offer gives the biggest plan's storage
   });
 
   it("restore makes an older backup the newest; delete removes the file when unused", async () => {

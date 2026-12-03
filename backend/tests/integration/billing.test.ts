@@ -31,25 +31,52 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     root = await staff("root@test.dev", "SUPER_ADMIN");
   });
 
-  it("lists public plans without signing in", async () => {
+  const pc = { deviceId: "pc1-aaaaaaaaaaaa", deviceName: "OFFICE-PC" };
+  let firstProfile: string;
+
+  it("lists public plans without signing in (Free isn't sold)", async () => {
     const res = await request(app).get("/api/public/plans");
     expect(res.status).toBe(200);
-    expect(res.body.plans.map((p: { id: string }) => p.id)).toEqual(["free", "solo", "team", "business"]);
+    expect(res.body.plans.map((p: { id: string }) => p.id)).toEqual(["solo", "pro", "team", "business"]);
+    expect(res.body.plans.map((p: { priceMonthly: number }) => p.priceMonthly)).toEqual([700, 2500, 5900, 14900]);
+    expect(res.body.launchPromoUntil).toBe("2099-01-01T00:00:00.000Z");
   });
 
-  it("the Free plan stops at 5 profiles and no team members", async () => {
-    for (let i = 0; i < 5; i++) expect((await as(buyer).post("/api/profiles", { ...baseProfile, name: `P${i}` })).status).toBe(201);
-    const sixth = await as(buyer).post("/api/profiles", { ...baseProfile, name: "P6" });
-    expect(sixth.status).toBe(403);
-    expect(sixth.body.error.code).toBe("PLAN_LIMIT_PROFILES");
+  it("during the launch offer: unlimited, every feature, nothing to buy", async () => {
+    for (let i = 0; i < 6; i++) {
+      const made = await as(buyer).post("/api/profiles", { ...baseProfile, name: `P${i}` });
+      expect(made.status).toBe(201);
+      firstProfile ??= made.body.profile.id;
+    }
+    expect((await as(buyer).post(`/api/profiles/${firstProfile}/lock`, pc)).status).toBe(200);
+    const b = await as(buyer).get("/api/billing");
+    expect(b.body.plan).toMatchObject({ id: "launch", profileLimit: 1_000_000 });
+    expect(b.body.launchPromoUntil).toBe("2099-01-01T00:00:00.000Z");
+    const buy = await as(buyer).post("/api/billing/checkout", { planId: "pro", interval: "month" });
+    expect(buy.body.error.code).toBe("LAUNCH_PROMO");
+    // the API is on during the offer
+    expect((await as(buyer).post("/api/api-keys", { name: "k", scopes: ["profiles:read"] })).status).toBe(201);
+  });
 
+  it("only a super admin ends the offer; then a plan is needed to create or open profiles", async () => {
+    expect((await as(finance).put("/api/admin/billing/launch-promo", { until: null })).status).toBe(403);
+    expect((await as(root).get("/api/admin/billing/launch-promo")).body).toMatchObject({ active: true });
+    const end = await as(root).put("/api/admin/billing/launch-promo", { until: null });
+    expect(end.body).toMatchObject({ until: null, active: false });
+
+    const seventh = await as(buyer).post("/api/profiles", { ...baseProfile, name: "P7" });
+    expect(seventh.status).toBe(403);
+    expect(seventh.body.error.code).toBe("PLAN_LIMIT_PROFILES");
+    const open = await as(buyer).post(`/api/profiles/${firstProfile}/lock`, pc);
+    expect(open.status).toBe(402);
+    expect(open.body.error.code).toBe("PLAN_REQUIRED");
     const invite = await as(buyer).post("/api/team/members", { email: "friend@test.dev", role: "MEMBER", groupIds: [] });
-    expect(invite.status).toBe(403);
     expect(invite.body.error.code).toBe("PLAN_LIMIT_MEMBERS");
 
     const overview = await as(buyer).get("/api/billing");
     expect(overview.body.plan.id).toBe("free");
-    expect(overview.body.usage.profiles).toBe(5);
+    expect(overview.body.launchPromoUntil).toBeNull();
+    expect(overview.body.usage.profiles).toBe(6);
   });
 
   it("coupons: checked, applied, and counted only when paid", async () => {
@@ -61,14 +88,14 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     const bad = await as(buyer).post("/api/billing/coupon", { planId: "team", interval: "month", coupon: "WRONG" });
     expect(bad.status).toBe(400);
     const ok = await as(buyer).post("/api/billing/coupon", { planId: "team", interval: "month", coupon: "launch20" });
-    expect(ok.body).toMatchObject({ subtotal: 2900, discount: 580, total: 2320 });
+    expect(ok.body).toMatchObject({ subtotal: 5900, discount: 1180, total: 4720 });
   });
 
   it("checkout makes one open invoice; paying it starts the plan", async () => {
     const first = await as(buyer).post("/api/billing/checkout", { planId: "solo", interval: "month" });
     expect(first.status).toBe(201);
     const second = await as(buyer).post("/api/billing/checkout", { planId: "team", interval: "month", coupon: "LAUNCH20" });
-    expect(second.body.invoice.total).toBe(2320);
+    expect(second.body.invoice.total).toBe(4720);
     // the earlier open invoice was voided
     expect((await prisma.invoice.findUniqueOrThrow({ where: { id: first.body.invoice.id } })).status).toBe("void");
 
@@ -83,11 +110,12 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     // paying twice is refused
     expect((await as(finance).post(`/api/admin/billing/invoices/${second.body.invoice.id}/paid`, { reference: "TRX-123" })).status).toBe(400);
 
-    // limits went up
+    // limits went up, and profiles open again
     expect((await as(buyer).post("/api/profiles", { ...baseProfile, name: "P6" })).status).toBe(201);
+    expect((await as(buyer).post(`/api/profiles/${firstProfile}/lock`, pc)).status).toBe(200);
     expect((await as(buyer).post("/api/team/members", { email: "friend@test.dev", role: "MEMBER", groupIds: [] })).status).toBe(201);
     const overview = await as(buyer).get("/api/account/overview");
-    expect(overview.body.workspace.plan).toMatchObject({ id: "team", profileLimit: 300, memberLimit: 5 });
+    expect(overview.body.workspace.plan).toMatchObject({ id: "team", profileLimit: 1000, memberLimit: 10 });
 
     // the coupon is used up
     const used = await as(buyer).post("/api/billing/coupon", { planId: "team", interval: "month", coupon: "LAUNCH20" });
@@ -116,8 +144,9 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     await prisma.subscription.updateMany({ where: { user: { email: "buyer@test.dev" } }, data: { currentPeriodEnd: new Date(Date.now() - 1000) } });
     const b = await as(buyer).get("/api/billing");
     expect(b.body.plan.id).toBe("free");
-    expect(b.body.usage.profiles).toBe(6);
+    expect(b.body.usage.profiles).toBe(7);
     expect((await as(buyer).post("/api/profiles", { ...baseProfile, name: "P7" })).status).toBe(403);
+    expect((await as(buyer).post(`/api/profiles/${firstProfile}/lock`, pc)).body.error.code).toBe("PLAN_REQUIRED");
   });
 
   it("refund marks the invoice and can end the plan; everything is in the admin log", async () => {

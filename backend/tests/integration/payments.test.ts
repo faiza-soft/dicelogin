@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { app, as, createUser, hasTestDb, login, prisma, request, resetDb, type Session } from "./helpers.js";
 import { encryptSecret } from "../../src/shared/utils/secretBox.js";
 import { currentStep, generateTotpSecret, totpAt } from "../../src/shared/utils/totp.js";
+import { clearSettingsCache } from "../../src/modules/system/settings.js";
 
 // Crypto payments checked by hand: payment methods, "I paid" (TxID + screenshot), approve / reject.
 // Addresses and transaction IDs below are made up.
@@ -33,6 +34,9 @@ describe.skipIf(!hasTestDb)("crypto payments", () => {
 
   beforeAll(async () => {
     await resetDb();
+    // plans are sold only after the launch offer
+    await prisma.systemSetting.update({ where: { key: "launchPromo" }, data: { value: { until: null } } });
+    clearSettingsCache();
     await createUser("payer@test.dev");
     await createUser("other@test.dev");
     buyer = await login("payer@test.dev");

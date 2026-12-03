@@ -2,6 +2,7 @@ import http from "http";
 import type { AddressInfo } from "net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { app, as, baseProfile, createUser, givePlan, hasTestDb, login, prisma, request, resetDb, type Session } from "./helpers.js";
+import { clearSettingsCache } from "../../src/modules/system/settings.js";
 import { isPrivateAddress, sign } from "../../src/modules/automation/webhook.service.js";
 
 const v1 = (key: string) => {
@@ -78,10 +79,17 @@ describe.skipIf(!hasTestDb)("automation platform (P5)", () => {
   });
 
   // ─── API keys ───
-  it("the Free plan has no API", async () => {
-    const res = await as(free).post("/api/api-keys", { name: "x", scopes: ["profiles:read"] });
-    expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe("PLAN_NO_API");
+  it("the Free plan has no API (after the launch offer)", async () => {
+    await prisma.systemSetting.update({ where: { key: "launchPromo" }, data: { value: { until: null } } });
+    clearSettingsCache();
+    try {
+      const res = await as(free).post("/api/api-keys", { name: "x", scopes: ["profiles:read"] });
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe("PLAN_NO_API");
+    } finally {
+      await prisma.systemSetting.update({ where: { key: "launchPromo" }, data: { value: { until: "2099-01-01T00:00:00.000Z" } } });
+      clearSettingsCache();
+    }
   });
 
   it("creates keys, shows the full key only once and stores only a hash", async () => {

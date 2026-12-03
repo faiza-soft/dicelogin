@@ -40,7 +40,7 @@ export function SectionTitle({ eyebrow, title, text, className }: { eyebrow?: st
 
 /** "Start free" band at the bottom of pages */
 export function CtaBand({
-  title = "Start with five free profiles",
+  title = "Start running your profiles today",
   text = "Download DiceLogin for Windows and create your first profiles in minutes.",
 }: {
   title?: string;

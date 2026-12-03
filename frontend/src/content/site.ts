@@ -209,10 +209,10 @@ export type Plan = {
 };
 
 export const PLANS: Plan[] = [
-  { id: "free", name: "Free", monthly: 0, yearly: 0, description: "Try DiceLogin on your own.", profiles: 5, members: 0, features: ["5 profiles", "Every feature included", "Community help"] },
-  { id: "solo", name: "Solo", monthly: 9, yearly: 90, description: "For one person with many accounts.", profiles: 50, members: 0, features: ["50 profiles", "Every feature included", "Email support"] },
-  { id: "team", name: "Team", monthly: 29, yearly: 290, description: "For small teams that share work.", profiles: 300, members: 5, highlight: true, features: ["300 profiles", "5 team members", "Every feature included", "Email support"] },
-  { id: "business", name: "Business", monthly: 79, yearly: 790, description: "For agencies and larger teams.", profiles: 1500, members: 25, features: ["1,500 profiles", "25 team members", "Every feature included", "Priority support"] },
+  { id: "solo", name: "Starter", monthly: 7, yearly: 50, description: "For one person with many accounts.", profiles: 50, members: 0, features: ["50 profiles", "Every feature, API and automation included", "Cloud sync (5 GB)", "Email support"] },
+  { id: "pro", name: "Pro", monthly: 25, yearly: 180, description: "For people who run many accounts every day.", profiles: 300, members: 3, highlight: true, features: ["300 profiles", "3 team members", "Every feature, API and automation included", "Cloud sync (20 GB)", "Email support"] },
+  { id: "team", name: "Team", monthly: 59, yearly: 425, description: "For teams that share profiles.", profiles: 1000, members: 10, features: ["1,000 profiles", "10 team members", "Every feature, API and automation included", "Cloud sync (100 GB)", "Priority support"] },
+  { id: "business", name: "Business", monthly: 149, yearly: 1070, description: "For agencies and large teams.", profiles: 5000, members: 30, features: ["5,000 profiles", "30 team members", "Every feature, API and automation included", "Cloud sync (500 GB)", "Priority support"] },
 ];
 
 export const FAQ: { q: string; a: string }[] = [

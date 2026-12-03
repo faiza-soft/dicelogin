@@ -4,6 +4,7 @@ import { emitEvent } from "../automation/webhook.service.js";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 import { networkLabel } from "./paymentNetworks.js";
+import { activePromoUntil } from "../system/settings.js";
 
 // Billing — provider-neutral. Today: the customer picks a plan → an open invoice with payment
 // instructions → staff mark it paid → the subscription starts / extends. A payment provider's
@@ -13,7 +14,7 @@ import { networkLabel } from "./paymentNetworks.js";
 export type Interval = "month" | "year";
 
 /** Used only if the "free" row is missing */
-const FALLBACK_FREE = { id: "free", name: "Free", profileLimit: 5, memberLimit: 0, priceMonthly: 0, priceYearly: 0 };
+const FALLBACK_FREE = { id: "free", name: "Free", profileLimit: 0, memberLimit: 0, priceMonthly: 0, priceYearly: 0, syncStorageMb: 0, snapshotsKept: 0, apiRpm: 0 };
 
 const planSelect = {
   id: true,
@@ -34,12 +35,53 @@ const planSelect = {
 export const publicPlans = () =>
   prisma.plan.findMany({ where: { isPublic: true, active: true }, select: planSelect, orderBy: { sortOrder: "asc" } });
 
-/** The plan the workspace is on right now */
+/** "Unlimited" in numbers: shown as Unlimited wherever it appears */
+export const UNLIMITED = 1_000_000;
+
+/**
+ * The launch offer as a plan: every feature, unlimited profiles, the biggest plan's storage and API.
+ * Not a row in the database — it exists only while the offer runs.
+ */
+const launchPlan = async (until: Date): Promise<Plan> => {
+  const top = await prisma.plan.findFirst({ where: { active: true }, orderBy: [{ priceMonthly: "desc" }] });
+  return {
+    id: "launch",
+    name: "Launch offer",
+    description: `Everything free until ${until.toISOString().slice(0, 10)}`,
+    priceMonthly: 0,
+    priceYearly: 0,
+    currency: "USD",
+    profileLimit: UNLIMITED,
+    memberLimit: Math.max(top?.memberLimit ?? 0, 100),
+    syncStorageMb: top?.syncStorageMb ?? 102400,
+    snapshotsKept: top?.snapshotsKept ?? 20,
+    apiRpm: top?.apiRpm ?? 300,
+    features: [],
+    highlight: false,
+    isPublic: false,
+    active: true,
+    sortOrder: -1,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+  };
+};
+
+/** The plan the workspace is on right now (the launch offer, while it runs, is better than any plan) */
 export const effectivePlan = async (ownerId: string) => {
   const sub = await prisma.subscription.findUnique({ where: { userId: ownerId }, include: { plan: true } });
-  if (sub && sub.status === "active" && sub.currentPeriodEnd > new Date()) return { plan: sub.plan, subscription: sub };
+  const promo = await activePromoUntil();
+  if (promo) return { plan: await launchPlan(promo), subscription: sub, promoUntil: promo };
+  if (sub && sub.status === "active" && sub.currentPeriodEnd > new Date()) return { plan: sub.plan, subscription: sub, promoUntil: null };
   const free = await prisma.plan.findUnique({ where: { id: "free" } });
-  return { plan: free ?? (FALLBACK_FREE as unknown as Plan), subscription: sub };
+  return { plan: free ?? (FALLBACK_FREE as unknown as Plan), subscription: sub, promoUntil: null };
+};
+
+/** Opening a profile needs a plan with profiles (after the launch offer, the Free plan has none) */
+export const assertCanOpenProfiles = async (ownerId: string) => {
+  const { plan } = await effectivePlan(ownerId);
+  if (plan.profileLimit <= 0) {
+    throw new AppError("Your free launch period has ended. Choose a plan in your account to keep opening profiles — your profiles are all still here.", 402, "PLAN_REQUIRED");
+  }
 };
 
 // ─── Limits ──────────────────────────────────────────────────
@@ -168,7 +210,7 @@ export const paymentInstructions = () =>
   "We'll email you how to pay. Questions? Write to support@dicelogin.com and include your invoice number.";
 
 export const billingOverview = async (ownerId: string) => {
-  const [{ plan, subscription }, profiles, members, invoices, plans, paymentMethods] = await Promise.all([
+  const [{ plan, subscription, promoUntil }, profiles, members, invoices, plans, paymentMethods] = await Promise.all([
     effectivePlan(ownerId),
     prisma.profile.count({ where: { userId: ownerId, deletedAt: null } }),
     prisma.teamMember.count({ where: { ownerId, status: { in: ["active", "pending"] } } }),
@@ -183,6 +225,8 @@ export const billingOverview = async (ownerId: string) => {
     : null;
   return {
     plan: { id: plan.id, name: plan.name, profileLimit: plan.profileLimit, memberLimit: plan.memberLimit },
+    /** while the launch offer runs everything is free and no plan can be bought */
+    launchPromoUntil: promoUntil,
     subscription: active
       ? {
           planId: active.planId,
@@ -202,6 +246,10 @@ export const billingOverview = async (ownerId: string) => {
 
 /** Pick a paid plan → an open invoice (any earlier open invoice is voided) */
 export const checkout = async (ownerId: string, planId: string, interval: Interval, couponCode?: string) => {
+  const promo = await activePromoUntil();
+  if (promo) {
+    throw new AppError(`Everything is free until ${promo.toISOString().slice(0, 10)} — there's nothing to buy yet.`, 400, "LAUNCH_PROMO");
+  }
   const plan = await prisma.plan.findFirst({ where: { id: planId, active: true, isPublic: true } });
   if (!plan) throw new AppError("That plan isn't available.", 400, "PLAN_NOT_FOUND");
   const subtotal = priceOf(plan, interval);

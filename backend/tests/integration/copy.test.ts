@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { as, baseProfile, createUser, givePlan, hasTestDb, login, prisma, resetDb, type Session } from "./helpers.js";
+import { as, baseProfile, createUser, givePlan, hasTestDb, login, prisma, resetDb, setLaunchPromo, type Session } from "./helpers.js";
 import { nameFor } from "../../src/modules/profile/copy.service.js";
 
 describe("name patterns", () => {
@@ -79,14 +79,21 @@ describe.skipIf(!hasTestDb)("duplicate, templates, create many, edit many", () =
   });
 
   it("refuses a batch over the plan limit", async () => {
-    const res = await as(owner).post("/api/profiles/bulk-create", {
-      settings: { ...baseProfile },
-      count: 400,
-      namePattern: "Too many {n}",
-      proxies: { mode: "none" },
-    });
-    expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe("PLAN_LIMIT_PROFILES");
+    await setLaunchPromo(false);
+    await givePlan("copy@test.dev", "solo");
+    try {
+      const res = await as(owner).post("/api/profiles/bulk-create", {
+        settings: { ...baseProfile },
+        count: 400,
+        namePattern: "Too many {n}",
+        proxies: { mode: "none" },
+      });
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe("PLAN_LIMIT_PROFILES");
+    } finally {
+      await givePlan("copy@test.dev", "team");
+      await setLaunchPromo(true);
+    }
   });
 
   it("edits many at once — only the fields sent", async () => {

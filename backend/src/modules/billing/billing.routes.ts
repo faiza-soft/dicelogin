@@ -42,6 +42,7 @@ import {
   updateMethod,
 } from "./payment.service.js";
 import { NETWORK_IDS } from "./paymentNetworks.js";
+import { activePromoUntil, getSetting, setSetting } from "../system/settings.js";
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
 const pid = (req: Request) => String(req.params.id);
@@ -53,7 +54,7 @@ publicRouter.get(
   "/plans",
   asyncHandler(async (_req, res) => {
     res.set("Cache-Control", "public, max-age=300");
-    res.json({ success: true, plans: await publicPlans() });
+    res.json({ success: true, plans: await publicPlans(), launchPromoUntil: await activePromoUntil() });
   }),
 );
 
@@ -183,7 +184,7 @@ const planSchema = z
     description: z.string().trim().max(200),
     priceMonthly: z.number().int().min(0).max(1_000_000),
     priceYearly: z.number().int().min(0).max(10_000_000),
-    profileLimit: z.number().int().min(1).max(1_000_000),
+    profileLimit: z.number().int().min(0).max(1_000_000),
     memberLimit: z.number().int().min(0).max(10_000),
     features: z.array(z.string().trim().min(1).max(80)).max(12),
     highlight: z.boolean(),
@@ -441,5 +442,27 @@ adminBillingRouter.post(
       txId: payment.txId,
     });
     res.json({ success: true });
+  }),
+);
+
+// ─── Launch offer (staff) ────────────────────────────────────
+adminBillingRouter.get(
+  "/launch-promo",
+  read,
+  asyncHandler(async (_req, res) => {
+    const { until } = await getSetting("launchPromo");
+    res.json({ success: true, until, active: !!(await activePromoUntil()) });
+  }),
+);
+
+adminBillingRouter.put(
+  "/launch-promo",
+  allow("SUPER_ADMIN"),
+  validateBody(z.object({ until: z.coerce.date().nullable() }).strict()),
+  asyncHandler(async (req, res) => {
+    const until = req.body.until ? (req.body.until as Date).toISOString() : null;
+    await setSetting("launchPromo", { until }, req.user!.email);
+    await adminAudit(req, until ? "launch_promo.set" : "launch_promo.end", { type: "system", label: "Launch offer" }, { until });
+    res.json({ success: true, until, active: !!(await activePromoUntil()) });
   }),
 );

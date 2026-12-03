@@ -5,12 +5,25 @@ import Faq from "@/components/site/Faq";
 import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, SectionTitle } from "@/components/site/Section";
 import { FAQ, FEATURES, USE_CASES } from "@/content/site";
-import { getPlans } from "@/lib/plans";
+import LaunchOffer from "@/features/site/LaunchOffer";
+import { getPricing, lastFreeDay } from "@/lib/plans";
 
 const steps = [
-  { n: "1", title: "Create profiles", text: "Name a profile, pick DiceCore or DiceFox, and set its user agent and language." },
-  { n: "2", title: "Add a proxy", text: "Type one in or pick from your saved proxies. Check it before you go." },
-  { n: "3", title: "Open and work", text: "Each profile opens as its own browser — signed in where you left it." },
+  {
+    n: "1",
+    title: "Create profiles",
+    text: "Name a profile, pick DiceCore or DiceFox, and set its user agent and language.",
+  },
+  {
+    n: "2",
+    title: "Add a proxy",
+    text: "Type one in or pick from your saved proxies. Check it before you go.",
+  },
+  {
+    n: "3",
+    title: "Open and work",
+    text: "Each profile opens as its own browser — signed in where you left it.",
+  },
 ];
 
 const roles = [
@@ -31,27 +44,40 @@ const browser = await puppeteer.connect({ browserWSEndpoint: data.ws_endpoint })
 export const revalidate = 300;
 
 export default async function HomePage() {
-  const plans = await getPlans();
+  const { plans, launchPromoUntil } = await getPricing();
   return (
     <>
       {/* Hero */}
       <section className="relative overflow-hidden">
-        <div aria-hidden className="bg-pips mask-fade pointer-events-none absolute inset-0" />
-        <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 size-[640px] -translate-x-1/2 rounded-full bg-primary/[0.08] blur-3xl" />
+        <div
+          aria-hidden
+          className="bg-pips mask-fade pointer-events-none absolute inset-0"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-40 left-1/2 size-[640px] -translate-x-1/2 rounded-full bg-primary/[0.08] blur-3xl"
+        />
         <div className="site-container relative pb-16 pt-16 text-center sm:pt-24">
           <Link
             href="/features/automation"
             className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
           >
-            <span className="rounded-full bg-primary-soft px-2 py-0.5 text-primary">New</span>
-            Automate profiles with the Local API <ArrowRight size={12} />
+            <span className="rounded-full bg-primary-soft px-2 py-0.5 text-primary">
+              New
+            </span>
+            {launchPromoUntil
+              ? `Everything free until ${lastFreeDay(launchPromoUntil)}`
+              : "Automate profiles with the Local API"}{" "}
+            <ArrowRight size={12} />
           </Link>
           <h1 className="mx-auto mt-6 max-w-4xl text-4xl font-semibold leading-[1.1] text-foreground sm:text-6xl">
-            Many accounts. <span className="text-primary">One clean browser</span> for each.
+            Many accounts.{" "}
+            <span className="text-primary">One clean browser</span> for each.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
-            DiceLogin runs separate browser profiles — each with its own cookies, sign-ins, proxy and settings — and lets
-            your team share them without sharing passwords.
+            DiceLogin runs separate browser profiles — each with its own
+            cookies, sign-ins, proxy and settings — and lets your team share
+            them without sharing passwords.
           </p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
             <Link href="/signup" className="btn-primary btn-lg">
@@ -61,7 +87,9 @@ export default async function HomePage() {
               Download for Windows
             </Link>
           </div>
-          <p className="mt-4 text-xs text-subtle-foreground">5 profiles free · no card needed</p>
+          <p className="mt-4 text-xs text-subtle-foreground">
+            5 profiles free · no card needed
+          </p>
           <div className="mx-auto mt-14 max-w-5xl">
             <AppPreview />
           </div>
@@ -74,12 +102,19 @@ export default async function HomePage() {
           <SectionTitle eyebrow="How it works" title="Ready in three steps" />
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {steps.map((s) => (
-              <div key={s.n} className="rounded-xl border border-border bg-background p-6">
+              <div
+                key={s.n}
+                className="rounded-xl border border-border bg-background p-6"
+              >
                 <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
                   {s.n}
                 </span>
-                <h3 className="mt-5 text-lg font-semibold text-foreground">{s.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">{s.text}</p>
+                <h3 className="mt-5 text-lg font-semibold text-foreground">
+                  {s.title}
+                </h3>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  {s.text}
+                </p>
               </div>
             ))}
           </div>
@@ -103,10 +138,18 @@ export default async function HomePage() {
               <span className="flex size-10 items-center justify-center rounded-lg bg-primary-soft text-primary">
                 <SiteIcon name={f.icon} />
               </span>
-              <h3 className="mt-5 text-base font-semibold text-foreground">{f.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{f.summary}</p>
+              <h3 className="mt-5 text-base font-semibold text-foreground">
+                {f.title}
+              </h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                {f.summary}
+              </p>
               <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">
-                Learn more <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
+                Learn more{" "}
+                <ArrowRight
+                  size={14}
+                  className="transition-transform group-hover:translate-x-0.5"
+                />
               </span>
             </Link>
           ))}
@@ -118,13 +161,21 @@ export default async function HomePage() {
         <div className="site-container grid items-center gap-12 lg:grid-cols-2">
           <div>
             <p className="text-sm font-semibold text-primary">For teams</p>
-            <h2 className="mt-2 text-3xl font-semibold text-foreground sm:text-4xl">Share profiles, not passwords</h2>
+            <h2 className="mt-2 text-3xl font-semibold text-foreground sm:text-4xl">
+              Share profiles, not passwords
+            </h2>
             <p className="mt-4 text-muted-foreground">
-              Invite people by email. Each person signs in with their own account and sees only the profile groups you
-              give them. An open profile is locked to whoever is using it.
+              Invite people by email. Each person signs in with their own
+              account and sees only the profile groups you give them. An open
+              profile is locked to whoever is using it.
             </p>
             <ul className="mt-6 space-y-3 text-sm text-foreground">
-              {["Roles and group access", "One person per profile at a time", "Audit log of every change", "Sign out lost devices"].map((t) => (
+              {[
+                "Roles and group access",
+                "One person per profile at a time",
+                "Audit log of every change",
+                "Sign out lost devices",
+              ].map((t) => (
                 <li key={t} className="flex items-center gap-2.5">
                   <Check size={16} className="text-primary" /> {t}
                 </li>
@@ -136,8 +187,15 @@ export default async function HomePage() {
           </div>
           <div className="overflow-hidden rounded-xl border border-border bg-background">
             {roles.map((r, i) => (
-              <div key={r.role} className={i ? "flex gap-4 border-t border-border p-5" : "flex gap-4 p-5"}>
-                <span className="w-20 shrink-0 text-sm font-semibold text-foreground">{r.role}</span>
+              <div
+                key={r.role}
+                className={
+                  i ? "flex gap-4 border-t border-border p-5" : "flex gap-4 p-5"
+                }
+              >
+                <span className="w-20 shrink-0 text-sm font-semibold text-foreground">
+                  {r.role}
+                </span>
                 <span className="text-sm text-muted-foreground">{r.text}</span>
               </div>
             ))}
@@ -154,10 +212,13 @@ export default async function HomePage() {
         </div>
         <div className="order-1 lg:order-2">
           <p className="text-sm font-semibold text-primary">Automation</p>
-          <h2 className="mt-2 text-3xl font-semibold text-foreground sm:text-4xl">Your scripts, your profiles</h2>
+          <h2 className="mt-2 text-3xl font-semibold text-foreground sm:text-4xl">
+            Your scripts, your profiles
+          </h2>
           <p className="mt-4 text-muted-foreground">
-            Start a profile from code and connect Puppeteer, Playwright or Selenium. The Local API runs only on your
-            computer and needs your API key.
+            Start a profile from code and connect Puppeteer, Playwright or
+            Selenium. The Local API runs only on your computer and needs your
+            API key.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/docs/local-api" className="btn-secondary">
@@ -170,7 +231,10 @@ export default async function HomePage() {
       {/* Use cases */}
       <section className="border-y border-border bg-card py-20">
         <div className="site-container">
-          <SectionTitle eyebrow="Use cases" title="Made for people who juggle accounts" />
+          <SectionTitle
+            eyebrow="Use cases"
+            title="Made for people who juggle accounts"
+          />
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
             {USE_CASES.map((u) => (
               <Link
@@ -179,8 +243,12 @@ export default async function HomePage() {
                 className="rounded-xl border border-border bg-background p-5 transition-colors hover:border-primary/40"
               >
                 <SiteIcon name={u.icon} className="text-primary" />
-                <h3 className="mt-4 text-sm font-semibold text-foreground">{u.title}</h3>
-                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{u.summary}</p>
+                <h3 className="mt-4 text-sm font-semibold text-foreground">
+                  {u.title}
+                </h3>
+                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+                  {u.summary}
+                </p>
               </Link>
             ))}
           </div>
@@ -189,31 +257,49 @@ export default async function HomePage() {
 
       {/* Pricing teaser */}
       <section className="site-container py-20">
-        <SectionTitle eyebrow="Pricing" title="Start free, grow when you need to" />
-        <div className="mx-auto mt-12 grid max-w-4xl gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {plans.map((p) => (
-            <div
-              key={p.id}
-              className={
-                p.highlight
-                  ? "rounded-xl border-2 border-primary bg-card p-5 text-center"
-                  : "rounded-xl border border-border bg-card p-5 text-center"
-              }
-            >
-              <p className="text-sm font-semibold text-foreground">{p.name}</p>
-              <p className="mt-2 text-3xl font-semibold text-foreground">
-                ${p.monthly}
-                <span className="text-sm font-normal text-muted-foreground">/mo</span>
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">{p.profiles.toLocaleString("en-US")} profiles</p>
+        {launchPromoUntil ? (
+          <LaunchOffer
+            until={launchPromoUntil}
+            startingPrice={Math.min(...plans.map((p) => p.monthly))}
+          />
+        ) : (
+          <>
+            <SectionTitle
+              eyebrow="Pricing"
+              title="Every feature in every plan, for less"
+            />
+            <div className="mx-auto mt-12 grid max-w-4xl gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {plans.map((p) => (
+                <div
+                  key={p.id}
+                  className={
+                    p.highlight
+                      ? "rounded-xl border-2 border-primary bg-card p-5 text-center"
+                      : "rounded-xl border border-border bg-card p-5 text-center"
+                  }
+                >
+                  <p className="text-sm font-semibold text-foreground">
+                    {p.name}
+                  </p>
+                  <p className="mt-2 text-3xl font-semibold text-foreground">
+                    ${p.monthly}
+                    <span className="text-sm font-normal text-muted-foreground">
+                      /mo
+                    </span>
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {p.profiles.toLocaleString("en-US")} profiles
+                  </p>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="mt-8 text-center">
-          <Link href="/pricing" className="btn-secondary">
-            Compare plans
-          </Link>
-        </div>
+            <div className="mt-8 text-center">
+              <Link href="/pricing" className="btn-secondary">
+                Compare plans
+              </Link>
+            </div>
+          </>
+        )}
       </section>
 
       {/* FAQ */}
