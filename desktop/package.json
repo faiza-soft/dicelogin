@@ -3,7 +3,8 @@
   "productName": "DiceLogin",
   "version": "0.1.0",
   "description": "DiceLogin — multi-profile browser management",
-  "author": "DiceLogin",
+  "author": "DiceLogin <support@dicelogin.com>",
+  "homepage": "https://dicelogin.com",
   "private": true,
   "main": "dist/electron/main.js",
   "scripts": {

@@ -10,6 +10,12 @@
 // APPLE_TEAM_ID. Without them the Mac app is unsigned (fine for testing, not for customers).
 import { spawnSync } from "node:child_process";
 
+// CI passes secrets that aren't set as empty strings; electron-builder would read an empty CSC_LINK as
+// "this folder" and fail with "not a file", so empty values are removed
+for (const name of ["CSC_LINK", "CSC_KEY_PASSWORD", "CSC_NAME", "WIN_CSC_LINK", "WIN_CSC_KEY_PASSWORD", "APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID"]) {
+  if (process.env[name] !== undefined && !process.env[name].trim()) delete process.env[name];
+}
+
 const url = (process.env.DICELOGIN_UPDATE_URL ?? "").trim();
 const target =
   process.platform === "win32" ? ["--win", "nsis"] : process.platform === "darwin" ? ["--mac", "dmg", "zip"] : ["--linux", "AppImage", "deb"];
