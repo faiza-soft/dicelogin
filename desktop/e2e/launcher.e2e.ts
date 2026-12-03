@@ -426,19 +426,25 @@ ws.onmessage = (m) => {
         [p1.renderer, plain.renderer],
       );
       check("no globals left behind", p1.globals.length === 0, p1.globals);
-      // the start page itself (it loads before DiceLogin attaches, then is reloaded with everything set)
-      for (let i = 0; i < 3; i++) {
-        const sp = { ...profile(`e2estartpage000${i}`, "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort), protection: { ...shield, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" } };
-        const sr2 = await launcher.launchProfile(sp, { automation: true, headless: true });
-        const onStart = JSON.parse((await cdpEval(sr2.automation!.wsEndpoint, PROBE, { urlPart: "start_page.html" })) as string);
+      // the start page itself (it loads before DiceLogin attaches, then is reloaded with everything set).
+      // Compared with the start page of a profile without protection: on Linux the first tab draws text a
+      // little differently from later tabs, so comparing it with a new tab would test Chrome, not DiceLogin.
+      const startProbe = async (id: string, protection: unknown) => {
+        const sp = { ...profile(id, "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort), protection };
+        const r = await launcher.launchProfile(sp, { automation: true, headless: true });
+        const out = JSON.parse((await cdpEval(r.automation!.wsEndpoint, PROBE, { urlPart: "start_page.html" })) as string);
         await launcher.stopProfile(sp.id);
         await until(() => !launcher.isProfileRunning(sp.id), 15000);
-        check(`the start page is protected too (run ${i + 1})`, onStart.mem === 2 && onStart.a === p1.a, {
-          memory: onStart.mem,
-          sameAsNewTab: onStart.a === p1.a,
-          sameAsNoProtection: onStart.a === plain.a,
-          sameDrawingTwice: onStart.a === onStart.b,
-        });
+        return out;
+      };
+      const plainStart = await startProbe("e2estartplain001", null);
+      for (let i = 0; i < 3; i++) {
+        const onStart = await startProbe(`e2estartpage000${i}`, { ...shield, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" });
+        check(
+          `the start page is protected too (run ${i + 1})`,
+          onStart.mem === 2 && onStart.a === onStart.b && onStart.a !== plainStart.a && plainStart.a === plainStart.b,
+          { memory: onStart.mem, sameDrawingTwice: onStart.a === onStart.b, differsFromNoProtection: onStart.a !== plainStart.a },
+        );
       }
 
       // browser customization: Chrome keeps what DiceLogin wrote (it rewrites both files when it closes)
