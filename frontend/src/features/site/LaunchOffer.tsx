@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { lastFreeDay } from "@/lib/plans";
+import { lastFreeDay } from "@/lib/launchOffer";
 
 const INCLUDED = [
   "Unlimited profiles",

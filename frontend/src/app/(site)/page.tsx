@@ -6,7 +6,8 @@ import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, SectionTitle } from "@/components/site/Section";
 import { FAQ, FEATURES, USE_CASES } from "@/content/site";
 import LaunchOffer from "@/features/site/LaunchOffer";
-import { getPricing, lastFreeDay } from "@/lib/plans";
+import { lastFreeDay } from "@/lib/launchOffer";
+import { getPricing } from "@/lib/plans";
 
 const steps = [
   {

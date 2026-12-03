@@ -12,7 +12,7 @@ import { api, errorMessage } from "@/lib/api";
 import { canOpen } from "@/lib/roles";
 import { formatMoney } from "@/lib/money";
 import { useApiData } from "@/lib/useApiData";
-import { lastFreeDay } from "@/lib/plans";
+import { lastFreeDay } from "@/lib/launchOffer";
 
 type Plan = {
   id: string;
