@@ -5,13 +5,14 @@ Production runs two containers from [docker-compose.yml](../docker-compose.yml):
 ## Coolify
 
 1. **New resource → Docker Compose**, pick this repository and branch `main`, compose file `docker-compose.yml`.
-2. **Environment variables**: every variable in [.env.docker.example](../.env.docker.example).
+2. **Environment variables**: the variables in [.env.docker.example](../.env.docker.example), without quotes.
    - `JWT_SECRET`, `REFRESH_SECRET`: two different values, `openssl rand -base64 48`.
    - `DATA_ENCRYPTION_KEY`: the **same** key the database was written with. A new key cannot read saved proxy passwords, 2FA secrets or cookies.
-   - `CLIENT_URL`: the website address plus the desktop app's address, comma-separated (`https://dicelogin.com,http://localhost:17800`).
-   - `NEXT_PUBLIC_*` are built into the website. After changing one, redeploy.
-3. **Domains**: `backend` → `https://api.dicelogin.com` (port 5000), `frontend` → `https://dicelogin.com` (port 3000).
-4. **Deploy.**
+   - `SITE_URL` and `API_URL` (`https://dicelogin.com`, `https://api.dicelogin.com/api`). The API also allows the desktop app's address; the website is built with both, so after changing one, redeploy.
+   - Only secrets the API reads at run time: in Coolify, untick **Buildtime** on `DATABASE_URL`, `JWT_SECRET`, `REFRESH_SECRET`, `DATA_ENCRYPTION_KEY` and `EMAIL_PASS`, so they are not passed to the image builds.
+3. **Domains**: `backend` → `https://api.dicelogin.com:5000`, `frontend` → `https://dicelogin.com:3000` (the port tells Coolify which container port to use).
+4. If the database is another Coolify resource on the same server, turn on **Advanced → Connect To Predefined Network** and use its internal host name in `DATABASE_URL`.
+5. **Deploy.**
 
 ## What happens on deploy
 
@@ -29,7 +30,7 @@ Production runs two containers from [docker-compose.yml](../docker-compose.yml):
 
 ## Files
 
-With `STORAGE_DRIVER=local`, cloud-sync files are kept in the `api-storage` Docker volume — back it up, or use `STORAGE_DRIVER=s3` with Cloudflare R2.
+Cloud-sync files are kept in the `api-storage` Docker volume — back it up. To use Cloudflare R2 instead, add `STORAGE_DRIVER: s3` and the `S3_*` variables to the backend in `docker-compose.yml` (listed at the end of `.env.docker.example`).
 
 ## Test locally
 
