@@ -15,7 +15,7 @@ import Logo from "@/components/brand/Logo";
 import { useAuth } from "@/provider/authProvider";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { CloudOff, RefreshCw } from "lucide-react";
 import { btn } from "@/components/common/buttons";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -76,8 +76,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return (
       <div className="flex h-screen items-center justify-center bg-background p-6">
         <div className="max-w-sm text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/image/offline.jpg" alt="" width={256} height={192} className="mx-auto w-64 rounded-xl border border-border" />
+          <span className="mx-auto flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+            <CloudOff size={22} />
+          </span>
           <h1 className="mt-4 text-base font-semibold text-foreground">Can&apos;t reach DiceLogin</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Check your internet connection. If it&apos;s working, the DiceLogin server may be busy — try again in a moment.

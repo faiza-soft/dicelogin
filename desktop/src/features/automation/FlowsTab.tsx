@@ -49,7 +49,7 @@ export default function FlowsTab() {
         )}
       </div>
       {!flows.length ? (
-        <EmptyState icon={Workflow} image="/assets/image/empty-automation.jpg" title="No flows yet" description="Make one step by step, or record what you do in a profile." />
+        <EmptyState icon={Workflow} title="No flows yet" description="Make one step by step, or record what you do in a profile." />
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
           {flows.map((f) => (

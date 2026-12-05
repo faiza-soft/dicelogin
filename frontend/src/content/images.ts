@@ -25,12 +25,3 @@ export const FEATURE_SHOTS: Record<string, string> = {
   automation: "automation",
   extensions: "extensions",
 };
-
-/** Coin icons in public/icons/coins */
-export const COIN_ICONS: Record<string, string> = {
-  USDT: "/icons/coins/usdt.svg",
-  LTC: "/icons/coins/ltc.svg",
-  TRX: "/icons/coins/trx.svg",
-  BNB: "/icons/coins/bnb.svg",
-  ETH: "/icons/coins/eth.svg",
-};

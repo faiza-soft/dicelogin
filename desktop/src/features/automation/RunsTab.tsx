@@ -67,7 +67,7 @@ export default function RunsTab({ workerOn }: { workerOn: boolean }) {
         </p>
       )}
       {!runs.length ? (
-        <EmptyState icon={Play} image="/assets/image/empty-automation.jpg" title="Nothing has run yet" description="Select profiles on the Profiles page and choose Run, or add a schedule." />
+        <EmptyState icon={Play} title="Nothing has run yet" description="Select profiles on the Profiles page and choose Run, or add a schedule." />
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
           {runs.map((r) => (

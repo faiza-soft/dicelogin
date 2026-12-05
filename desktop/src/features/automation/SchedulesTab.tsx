@@ -70,7 +70,7 @@ export default function SchedulesTab() {
         )}
       </div>
       {!schedules.length ? (
-        <EmptyState icon={CalendarClock} image="/assets/image/empty-automation.jpg" title="No schedules" description="Open profiles at set times, or run a flow every few hours." />
+        <EmptyState icon={CalendarClock} title="No schedules" description="Open profiles at set times, or run a flow every few hours." />
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
           {schedules.map((s) => (

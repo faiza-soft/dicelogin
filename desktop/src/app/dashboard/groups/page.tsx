@@ -113,7 +113,7 @@ export default function GroupsPage() {
         <div className="rounded-lg border border-border bg-card">
           <EmptyState
             icon={Folder}
-            image="/assets/image/empty-groups.jpg" title="No groups yet"
+            title="No groups yet"
             description="Create a group for each client, shop or project, then move profiles into it."
             action={
               can.manage && (

@@ -112,7 +112,7 @@ export default function ExtensionsPage() {
         ) : items.length === 0 ? (
           <EmptyState
             icon={Puzzle}
-            image="/assets/image/empty-extensions.jpg" title="No extensions yet"
+            title="No extensions yet"
             description="Add password managers, ad blockers or your own tools from the Chrome Web Store or Firefox Add-ons — for every profile or only some groups."
             action={
               can.manage && (
