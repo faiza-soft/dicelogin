@@ -1,0 +1,57 @@
+# DiceLogin production: the API and the website. The database is remote (DATABASE_URL).
+# Coolify: New resource → Docker Compose → this file. Set the variables below in Coolify,
+# then give each service its domain (backend: api.example.com → port 5000, frontend: example.com → port 3000).
+# Local test: copy .env.docker.example to .env next to this file, then `docker compose up --build`.
+
+services:
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    expose:
+      - "5000"
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      REFRESH_SECRET: ${REFRESH_SECRET:?set REFRESH_SECRET}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY}
+      # every address a browser or the desktop app sends requests from, comma-separated
+      CLIENT_URL: ${CLIENT_URL:?set CLIENT_URL}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:?set PUBLIC_API_URL}
+      # Coolify's proxy (Traefik) is in front: 1
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      EMAIL_USER: ${EMAIL_USER:-}
+      EMAIL_PASS: ${EMAIL_PASS:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      BILLING_ALERT_EMAIL: ${BILLING_ALERT_EMAIL:-}
+      BILLING_INSTRUCTIONS: ${BILLING_INSTRUCTIONS:-}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_PATH_STYLE: ${S3_PATH_STYLE:-}
+    volumes:
+      # cloud-sync files when STORAGE_DRIVER=local (not needed with s3 / R2)
+      - api-storage:/app/storage
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?set NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?set NEXT_PUBLIC_SITE_URL}
+        NEXT_PUBLIC_DOWNLOAD_URL: ${NEXT_PUBLIC_DOWNLOAD_URL:-}
+        NEXT_PUBLIC_APP_VERSION: ${NEXT_PUBLIC_APP_VERSION:-}
+    restart: unless-stopped
+    expose:
+      - "3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  api-storage:

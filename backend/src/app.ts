@@ -21,6 +21,7 @@ import teamRoutes from "./modules/team/team.routes.js";
 import auditRoutes from "./modules/audit/audit.routes.js";
 import extensionRoutes from "./modules/extension/extension.routes.js";
 import morgan from "morgan";
+import prisma from "./database/prisma.js";
 import helmet from "helmet";
 import usageRoutes from "./modules/usage/usage.routes.js";
 import { apiKeysRouter, buildV1Router, devicesRouter, webhooksRouter } from "./modules/automation/automation.routes.js";
@@ -45,6 +46,16 @@ app.use(
   }),
 );
 
+// Health check for Docker / Coolify / uptime monitors: 200 while the API and the database answer
+app.get("/api/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ ok: true });
+  } catch {
+    res.status(503).json({ ok: false });
+  }
+});
+
 // Security headers (API শুধু JSON দেয়, তাই default helmet নিয়ম যথেষ্ট)
 app.use(helmet());
 // a payment sent by a customer carries its screenshot (up to 3 MB, base64 in JSON)
@@ -52,7 +63,8 @@ app.post("/api/billing/invoices/:id/payment", express.json({ limit: "5mb" }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(express.urlencoded({extended : true}))
-app.use(morgan('dev'))
+// dev: short coloured lines; production: one standard line per request (with the visitor IP)
+app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 // 🔥 global security
 app.use(globalLimiter);
 
