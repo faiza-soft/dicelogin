@@ -15,9 +15,17 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     <div className="grid min-h-screen bg-background lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {/* Left: picture and what DiceLogin is (large screens only) */}
       <aside className="relative hidden p-3 lg:block">
-        <div className="relative flex h-full flex-col overflow-hidden rounded-2xl bg-card">
-          <ThemedImage src="/images/sign-in.jpg" alt="" fill sizes="50vw" priority className="object-cover" />
-          <div aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-card via-card/90 to-transparent" />
+        {/* same colour as the picture background, so the picture has no visible edge */}
+        <div className="relative flex h-full flex-col overflow-hidden rounded-2xl bg-[#ebecee] dark:bg-[#0e0f11]">
+          <ThemedImage
+            src="/images/sign-in.jpg"
+            alt=""
+            fill
+            sizes="50vw"
+            priority
+            className="object-cover [mask-image:radial-gradient(ellipse_at_center,black_55%,transparent_100%)]"
+          />
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#ebecee] via-[#ebecee]/90 to-transparent dark:from-[#0e0f11] dark:via-[#0e0f11]/90" />
           <Link href="/" aria-label="DiceLogin home" className="relative m-8 inline-flex self-start">
             <Logo height={30} priority />
           </Link>
