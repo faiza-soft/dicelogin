@@ -24,7 +24,10 @@ Production runs two containers from [docker-compose.yml](../docker-compose.yml):
 
 ## After the first deploy
 
-- Make yourself the first admin: sign up on the website, then in Coolify's terminal for the API container run `node dist/scripts/grant-role.js you@example.com SUPER_ADMIN`.
+- Make yourself the first admin, in Coolify's terminal for the API container:
+  - an address with an inbox: sign up on the website, then `node dist/scripts/grant-role.js you@example.com SUPER_ADMIN`;
+  - or without the sign-up email: `ADMIN_PASSWORD='…' node dist/scripts/create-admin.js admin@example.com` (at least 12 characters).
+  Then sign in and turn on two-step sign-in at /account/security — the admin area requires it.
 - Admin → Billing → Payment methods.
 - Build the desktop installer with `NEXT_PUBLIC_API_URL=https://api.dicelogin.com/api` (see [RELEASING.md](RELEASING.md)).
 
