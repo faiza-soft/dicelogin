@@ -7,6 +7,7 @@ import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, SectionTitle } from "@/components/site/Section";
 import { FAQ, FEATURES, USE_CASES } from "@/content/site";
 import LaunchOffer from "@/features/site/LaunchOffer";
+import { highlight } from "@/lib/highlight";
 import { firstPaidDay, lastFreeDay } from "@/lib/launchOffer";
 import { getPricing } from "@/lib/plans";
 
@@ -227,9 +228,18 @@ export default async function HomePage() {
       {/* Automation */}
       <section className="site-container grid items-center gap-12 py-20 lg:grid-cols-2">
         <div className="order-2 lg:order-1">
-          <pre className="overflow-x-auto rounded-xl border border-border bg-card p-5 font-mono text-[12.5px] leading-6 text-foreground">
-            <code>{snippet}</code>
-          </pre>
+          <div className="overflow-hidden rounded-xl border border-border bg-[var(--code-bg)]">
+            <div className="flex items-center gap-1.5 border-b border-border bg-[var(--code-head)] px-4 py-2.5">
+              <span className="size-2.5 rounded-full bg-border" />
+              <span className="size-2.5 rounded-full bg-border" />
+              <span className="size-2.5 rounded-full bg-border" />
+              <span className="ml-2 font-mono text-xs text-muted-foreground">start-profile.js</span>
+            </div>
+            <div
+              className="overflow-x-auto p-5 font-mono text-[12.5px] leading-6"
+              dangerouslySetInnerHTML={{ __html: highlight(snippet, "js") }}
+            />
+          </div>
         </div>
         <div className="order-1 lg:order-2">
           <p className="text-sm font-semibold text-primary">Automation</p>

@@ -93,6 +93,8 @@
 
   --destructive: #b91c1c;
   --success: #16a34a;
+  --code-bg: #fbfbfc;             /* code blocks in docs */
+  --code-head: #f4f4f5;
   --warning: #d97706;
   --info: #2563eb;
 
@@ -145,6 +147,8 @@
 
   --destructive: #f87171;
   --success: #4ade80;
+  --code-bg: #0f0f12;
+  --code-head: #17171b;
   --warning: #fbbf24;
   --info: #60a5fa;
 
@@ -264,6 +268,59 @@
   }
   .prose-dl pre code {
     @apply bg-transparent p-0;
+  }
+
+  /* Code blocks: a header with the language (or a tab per language) and a copy button */
+  .prose-dl .code-block {
+    @apply relative overflow-hidden rounded-xl border border-border bg-[var(--code-bg)];
+  }
+  .prose-dl .code-block pre {
+    @apply rounded-none border-0 bg-transparent px-4 py-3.5 text-[13px] leading-[1.7];
+  }
+  .prose-dl .code-head {
+    @apply flex items-center justify-between gap-2 border-b border-border bg-[var(--code-head)] pl-4 pr-2;
+  }
+  .prose-dl .code-title {
+    @apply py-2 text-xs font-medium text-muted-foreground;
+  }
+  .prose-dl .code-tabs {
+    @apply -mb-px flex min-w-0 gap-4 overflow-x-auto;
+    scrollbar-width: none;
+  }
+  .prose-dl .code-tabs [role="tab"] {
+    @apply shrink-0 cursor-pointer border-b-2 border-transparent py-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring;
+  }
+  .prose-dl .code-tabs [role="tab"][aria-selected="true"] {
+    @apply border-primary text-foreground;
+  }
+  .prose-dl .code-copy {
+    @apply flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring;
+  }
+  .prose-dl .code-plain .code-copy {
+    @apply absolute top-2 right-2 bg-[var(--code-bg)] opacity-0;
+  }
+  .prose-dl .code-plain:hover .code-copy,
+  .prose-dl .code-plain .code-copy:focus-visible {
+    @apply opacity-100;
+  }
+  .prose-dl .code-copy .icon-done,
+  .prose-dl .code-copy.copied .icon-copy {
+    @apply hidden;
+  }
+  .prose-dl .code-copy.copied .icon-done {
+    @apply block text-success;
+  }
+
+  /* Shiki writes both colours into each token; the site theme picks one */
+  .shiki span {
+    color: var(--shiki-light);
+    font-style: var(--shiki-light-font-style);
+    font-weight: var(--shiki-light-font-weight);
+  }
+  .dark .shiki span {
+    color: var(--shiki-dark);
+    font-style: var(--shiki-dark-font-style);
+    font-weight: var(--shiki-dark-font-weight);
   }
   .prose-dl blockquote {
     @apply rounded-r-md border-l-4 border-primary bg-primary-soft px-4 py-3 text-foreground/85;

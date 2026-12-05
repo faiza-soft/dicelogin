@@ -13,7 +13,7 @@ DiceLogin desktop app → **Settings → Automation → Local API**. It is off b
 
 Every request needs the API key from that page:
 
-```
+```http
 Authorization: Bearer <API key>
 ```
 
@@ -58,45 +58,122 @@ Responses are `{ "success": true, "data": ... }` or `{ "success": false, "error"
 | 422 | `LAUNCH_FAILED` | the browser could not start (e.g. the proxy is down) |
 | 503 | `APP_NOT_READY` | DiceLogin isn't open or signed in |
 
-## Puppeteer
+## Start a profile
 
-```js
-import puppeteer from "puppeteer-core";
+Starting a profile gives you `ws_endpoint` (and `debug_port`) to connect your script to:
 
+::: code-group
+
+```bash [cURL]
+curl -X POST http://127.0.0.1:17900/api/v1/browser/start \
+  -H "Authorization: Bearer $DICELOGIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "profile_id": "PROFILE_ID" }'
+```
+
+```js [Node.js]
 const api = "http://127.0.0.1:17900/api/v1";
-const headers = { "Content-Type": "application/json", Authorization: `Bearer ${process.env.DICELOGIN_KEY}` };
+const headers = { Authorization: `Bearer ${process.env.DICELOGIN_KEY}`, "Content-Type": "application/json" };
 
-const { data } = await (await fetch(`${api}/browser/start`, {
-  method: "POST", headers, body: JSON.stringify({ profile_id: "PROFILE_ID" }),
-})).json();
+const res = await fetch(`${api}/browser/start`, {
+  method: "POST",
+  headers,
+  body: JSON.stringify({ profile_id: "PROFILE_ID" }),
+});
+const { data } = await res.json();
+console.log(data.ws_endpoint, data.debug_port);
+```
+
+```python [Python]
+import os, requests
+
+API = "http://127.0.0.1:17900/api/v1"
+H = {"Authorization": f"Bearer {os.environ['DICELOGIN_KEY']}"}
+
+r = requests.post(f"{API}/browser/start", headers=H, json={"profile_id": "PROFILE_ID"})
+r.raise_for_status()
+data = r.json()["data"]
+print(data["ws_endpoint"], data["debug_port"])
+```
+
+:::
+
+## Drive it with your script
+
+Connect to the profile that is already running — don't launch a new browser. Its cookies, sign-ins, proxy and fingerprint are already in place.
+
+::: code-group
+
+```js [Puppeteer]
+import puppeteer from "puppeteer-core";
 
 const browser = await puppeteer.connect({ browserWSEndpoint: data.ws_endpoint, defaultViewport: null });
 const page = await browser.newPage();
 await page.goto("https://example.com");
 
-await browser.disconnect(); // leave the profile running, or:
-await fetch(`${api}/browser/stop`, { method: "POST", headers, body: JSON.stringify({ profile_id: "PROFILE_ID" }) });
+await browser.disconnect(); // the profile keeps running
 ```
 
-## Playwright
-
-```js
+```js [Playwright]
 import { chromium } from "playwright";
 
 const browser = await chromium.connectOverCDP(data.ws_endpoint);
 const context = browser.contexts()[0]; // the profile's own cookies and storage
 const page = await context.newPage();
+await page.goto("https://example.com");
 ```
 
-## Selenium
+```python [Playwright (Python)]
+from playwright.sync_api import sync_playwright
 
-Use `debug_port` with `options.add_experimental_option("debuggerAddress", f"127.0.0.1:{debug_port}")`.
+with sync_playwright() as p:
+    browser = p.chromium.connect_over_cdp(data["ws_endpoint"])
+    context = browser.contexts[0]  # the profile's own cookies and storage
+    page = context.new_page()
+    page.goto("https://example.com")
+```
+
+```python [Selenium]
+from selenium import webdriver
+
+options = webdriver.ChromeOptions()
+options.add_experimental_option("debuggerAddress", f"127.0.0.1:{data['debug_port']}")
+driver = webdriver.Chrome(options=options)
+driver.get("https://example.com")
+```
+
+:::
+
+## Stop a profile
+
+::: code-group
+
+```bash [cURL]
+curl -X POST http://127.0.0.1:17900/api/v1/browser/stop \
+  -H "Authorization: Bearer $DICELOGIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "profile_id": "PROFILE_ID" }'
+```
+
+```js [Node.js]
+await fetch(`${api}/browser/stop`, {
+  method: "POST",
+  headers,
+  body: JSON.stringify({ profile_id: "PROFILE_ID" }),
+});
+```
+
+```python [Python]
+requests.post(f"{API}/browser/stop", headers=H, json={"profile_id": "PROFILE_ID"})
+```
+
+:::
 
 ## DiceFox (Firefox) profiles
 
 DiceFox is driven with **WebDriver BiDi**: `protocol` is `webDriverBiDi` and `ws_endpoint` looks like `ws://127.0.0.1:PORT/session`.
 
-```js
+```js [Puppeteer]
 import puppeteer from "puppeteer-core";
 
 const browser = await puppeteer.connect({ browserWSEndpoint: data.ws_endpoint, protocol: "webDriverBiDi" });

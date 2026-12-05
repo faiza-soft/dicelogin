@@ -1,8 +1,14 @@
 import type { Heading } from "@/lib/markdown";
+import CodeBlocks from "./CodeBlocks";
 
 /** Rendered Markdown from our own content files (escaped by lib/markdown) */
 export function Prose({ html }: { html: string }) {
-  return <div className="prose-dl" dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <>
+      <div className="prose-dl" dangerouslySetInnerHTML={{ __html: html }} />
+      {html.includes('class="code-block') && <CodeBlocks />}
+    </>
+  );
 }
 
 export function OnThisPage({ headings }: { headings: Heading[] }) {

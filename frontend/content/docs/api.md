@@ -17,7 +17,9 @@ The API is in every paid plan. During the launch offer every account has it, fre
 1. Create a key in **Account → API and webhooks** with the permissions `profiles:read` and `profiles:write`.
 2. Create 50 profiles, each with its own fingerprint and a proxy from your list:
 
-```bash
+::: code-group
+
+```bash [cURL]
 curl https://api.dicelogin.com/api/v1/profiles/bulk-create \
   -H "Authorization: Bearer $DICELOGIN_KEY" \
   -H "Content-Type: application/json" \
@@ -29,41 +31,70 @@ curl https://api.dicelogin.com/api/v1/profiles/bulk-create \
   }'
 ```
 
-3. List them with `GET /profiles`.
+```js [Node.js]
+const res = await fetch("https://api.dicelogin.com/api/v1/profiles/bulk-create", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.DICELOGIN_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    count: 50,
+    namePattern: "Shop {n}",
+    settings: { tags: ["shop"] },
+    proxies: { mode: "list", list: "203.0.113.10:1080:user:pass\n203.0.113.11:1080:user:pass" },
+  }),
+});
+const { created, failed } = await res.json();
+for (const p of created) console.log(p.id, p.name);
+```
 
-The same in Python:
-
-```python
+```python [Python]
 import os, requests
 
-API = "https://api.dicelogin.com/api/v1"
-H = {"Authorization": f"Bearer {os.environ['DICELOGIN_KEY']}"}
-
-r = requests.post(f"{API}/profiles/bulk-create", headers=H, json={
-    "count": 50,
-    "namePattern": "Shop {n}",
-    "settings": {"os": {"type": "windows"}},
-    "proxies": {"mode": "none"},
-})
+r = requests.post(
+    "https://api.dicelogin.com/api/v1/profiles/bulk-create",
+    headers={"Authorization": f"Bearer {os.environ['DICELOGIN_KEY']}"},
+    json={
+        "count": 50,
+        "namePattern": "Shop {n}",
+        "settings": {"tags": ["shop"]},
+        "proxies": {"mode": "list", "list": "203.0.113.10:1080:user:pass\n203.0.113.11:1080:user:pass"},
+    },
+)
 r.raise_for_status()
 for p in r.json()["created"]:
     print(p["id"], p["name"])
 ```
 
-And one profile in Node:
-
-```js
-const API = "https://api.dicelogin.com/api/v1";
-const headers = { Authorization: `Bearer ${process.env.DICELOGIN_KEY}`, "Content-Type": "application/json" };
-
-const res = await fetch(`${API}/profiles`, {
-  method: "POST",
-  headers,
-  body: JSON.stringify({ name: "Shop 1", os: { type: "mac" }, browser: { type: "chromium" } }),
-});
-const { profile } = await res.json();
-console.log(profile.id, profile.userAgent);
+```php [PHP]
+<?php
+$ch = curl_init("https://api.dicelogin.com/api/v1/profiles/bulk-create");
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        "Authorization: Bearer " . getenv("DICELOGIN_KEY"),
+        "Content-Type: application/json",
+    ],
+    CURLOPT_POSTFIELDS => json_encode([
+        "count" => 50,
+        "namePattern" => "Shop {n}",
+        "settings" => ["tags" => ["shop"]],
+        "proxies" => ["mode" => "list", "list" => "203.0.113.10:1080:user:pass\n203.0.113.11:1080:user:pass"],
+    ]),
+]);
+$result = json_decode(curl_exec($ch), true);
+foreach ($result["created"] as $p) {
+    echo $p["id"], " ", $p["name"], "\n";
+}
 ```
+
+:::
+
+3. List them with `GET /profiles`.
+
+Pick a language once and every example on the page switches to it.
 
 To open the profiles and drive them with Puppeteer, Playwright or Selenium, use the [Local API](/docs/local-api) on the computer where DiceLogin runs.
 
@@ -71,7 +102,7 @@ To open the profiles and drive them with Puppeteer, Playwright or Selenium, use 
 
 In **Account → API and webhooks**, the team owner or an admin creates a key and picks its permissions. The key is shown once. Send it with every request:
 
-```
+```http
 Authorization: Bearer dl_live_…
 ```
 
@@ -134,7 +165,9 @@ Send only what you want to choose — the rest is filled in. `{ "name": "Shop 12
 | `proxy` | no proxy |
 | `groupId`, `tags`, `remark`, `tabs`, `cookie`, `fingerprint` | none, or the app's defaults |
 
-```bash
+::: code-group
+
+```bash [cURL]
 curl https://api.dicelogin.com/api/v1/profiles \
   -H "Authorization: Bearer $DICELOGIN_KEY" \
   -H "Content-Type: application/json" \
@@ -147,6 +180,71 @@ curl https://api.dicelogin.com/api/v1/profiles \
     "proxy": { "setting": "custom", "type": "socks5", "host": "203.0.113.10", "port": 1080, "username": "u", "password": "p" }
   }'
 ```
+
+```js [Node.js]
+const res = await fetch("https://api.dicelogin.com/api/v1/profiles", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.DICELOGIN_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    name: "Shop 12",
+    os: { type: "windows" },
+    browser: { type: "chromium" },
+    tags: ["shop"],
+    tabs: ["https://example.com"],
+    proxy: { setting: "custom", type: "socks5", host: "203.0.113.10", port: 1080, username: "u", password: "p" },
+  }),
+});
+const { profile } = await res.json();
+console.log(profile.id, profile.userAgent);
+```
+
+```python [Python]
+import os, requests
+
+r = requests.post(
+    "https://api.dicelogin.com/api/v1/profiles",
+    headers={"Authorization": f"Bearer {os.environ['DICELOGIN_KEY']}"},
+    json={
+        "name": "Shop 12",
+        "os": {"type": "windows"},
+        "browser": {"type": "chromium"},
+        "tags": ["shop"],
+        "tabs": ["https://example.com"],
+        "proxy": {"setting": "custom", "type": "socks5", "host": "203.0.113.10", "port": 1080, "username": "u", "password": "p"},
+    },
+)
+r.raise_for_status()
+profile = r.json()["profile"]
+print(profile["id"], profile["userAgent"])
+```
+
+```php [PHP]
+<?php
+$ch = curl_init("https://api.dicelogin.com/api/v1/profiles");
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        "Authorization: Bearer " . getenv("DICELOGIN_KEY"),
+        "Content-Type: application/json",
+    ],
+    CURLOPT_POSTFIELDS => json_encode([
+        "name" => "Shop 12",
+        "os" => ["type" => "windows"],
+        "browser" => ["type" => "chromium"],
+        "tags" => ["shop"],
+        "tabs" => ["https://example.com"],
+        "proxy" => ["setting" => "custom", "type" => "socks5", "host" => "203.0.113.10", "port" => 1080, "username" => "u", "password" => "p"],
+    ]),
+]);
+$profile = json_decode(curl_exec($ch), true)["profile"];
+echo $profile["id"], " ", $profile["userAgent"], "\n";
+```
+
+:::
 
 **Many at once:** `POST /profiles/bulk-create` with `count` (1–500), `namePattern` (`{n}` becomes 1, 2, 3 …), `settings` (the same fields as above) or a `templateId`, and `proxies`:
 
@@ -165,11 +263,55 @@ When `settings` has no `userAgent`, every new profile gets its own. The answer l
 
 The browser runs on a computer with DiceLogin, never on our servers. To let the API open profiles on a computer, turn on **Settings → Automation → Allow remote control** in the DiceLogin app there. While the app is open and signed in, it appears in `GET /devices`.
 
-```bash
+::: code-group
+
+```bash [cURL]
 curl -X POST https://api.dicelogin.com/api/v1/profiles/$ID/launch \
-  -H "Authorization: Bearer $DICELOGIN_KEY" -H "Content-Type: application/json" \
-  -d '{ "device_id": "…", "headless": false }'
+  -H "Authorization: Bearer $DICELOGIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "device_id": "DEVICE_ID", "headless": false }'
 ```
+
+```js [Node.js]
+const res = await fetch(`https://api.dicelogin.com/api/v1/profiles/${profileId}/launch`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.DICELOGIN_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ device_id: "DEVICE_ID", headless: false }),
+});
+console.log(res.status); // 202: the command was sent
+```
+
+```python [Python]
+import os, requests
+
+r = requests.post(
+    f"https://api.dicelogin.com/api/v1/profiles/{profile_id}/launch",
+    headers={"Authorization": f"Bearer {os.environ['DICELOGIN_KEY']}"},
+    json={"device_id": "DEVICE_ID", "headless": False},
+)
+print(r.status_code)  # 202: the command was sent
+```
+
+```php [PHP]
+<?php
+$ch = curl_init("https://api.dicelogin.com/api/v1/profiles/$profileId/launch");
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        "Authorization: Bearer " . getenv("DICELOGIN_KEY"),
+        "Content-Type: application/json",
+    ],
+    CURLOPT_POSTFIELDS => json_encode(["device_id" => "DEVICE_ID", "headless" => false]),
+]);
+curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), "\n"; // 202: the command was sent
+```
+
+:::
 
 - Without `device_id`, DiceLogin picks the computer the profile is open on or was last opened on. If no such computer is connected and only one computer is, it uses that one. Otherwise you get `409 CHOOSE_DEVICE` with the list.
 - The answer is `202`: the command was sent. Whether the profile opened shows in its activity, and in the `profile.opened` or `launch.failed` webhooks.
@@ -203,16 +345,46 @@ Each delivery is a `POST` with JSON:
 
 **Check the signature.** The `X-DiceLogin-Signature` header looks like `t=1764670500,v1=5f2c…`. It is an HMAC-SHA256 of `<t>.<raw body>`, keyed with the webhook's secret:
 
-```js
-import crypto from "crypto";
+::: code-group
+
+```js [Node.js]
+import crypto from "node:crypto";
 
 function verify(rawBody, header, secret) {
   const { t, v1 } = Object.fromEntries(header.split(",").map((p) => p.split("=")));
   if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false; // older than 5 minutes
   const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`).digest("hex");
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(v1));
+  return v1?.length === expected.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(v1));
 }
 ```
+
+```python [Python]
+import hashlib, hmac, time
+
+def verify(raw_body: bytes, header: str, secret: str) -> bool:
+    parts = dict(p.split("=", 1) for p in header.split(","))
+    t, v1 = parts.get("t", "0"), parts.get("v1", "")
+    if abs(time.time() - int(t)) > 300:  # older than 5 minutes
+        return False
+    expected = hmac.new(secret.encode(), f"{t}.".encode() + raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, v1)
+```
+
+```php [PHP]
+<?php
+function verify(string $rawBody, string $header, string $secret): bool {
+    parse_str(str_replace(",", "&", $header), $parts);
+    $t = $parts["t"] ?? "0";
+    $v1 = $parts["v1"] ?? "";
+    if (abs(time() - (int) $t) > 300) return false; // older than 5 minutes
+    $expected = hash_hmac("sha256", "$t.$rawBody", $secret);
+    return hash_equals($expected, $v1);
+}
+```
+
+:::
+
+Check the raw body exactly as it arrived — not JSON you parsed and wrote out again.
 
 Answer with any `2xx` within 10 seconds. If you don't, DiceLogin tries again after 30 seconds and again after 5 minutes. A webhook that fails 20 times in a row is turned off; turn it back on when your server is fixed. The last 50 deliveries of each webhook are listed in the portal.
 

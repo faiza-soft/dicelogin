@@ -136,10 +136,16 @@ function SideCard({ side, onPick }: { side: "product" | "usecases" | "resources"
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-primary">For developers</p>
         <p className="mt-2 text-sm font-semibold text-foreground">Create 500 profiles with one request</p>
-        <pre className="mt-3 overflow-hidden rounded-lg border border-border bg-background p-3 text-[11px] leading-5 text-muted-foreground">
-          {`POST /api/v1/profiles/bulk-create
-{ "count": 500,
-  "namePattern": "Shop {n}" }`}
+        {/* coloured by hand like the docs (GitHub light / dark colours) — too small to send a highlighter for */}
+        <pre className="mt-3 overflow-hidden rounded-lg border border-border bg-[var(--code-bg)] p-3 font-mono text-[11px] leading-5 text-foreground">
+          <span className="font-semibold text-[#cf222e] dark:text-[#ff7b72]">POST</span>{" "}
+          <span className="text-[#0a3069] dark:text-[#a5d6ff]">/api/v1/profiles/bulk-create</span>
+          {"\n{ "}
+          <span className="text-[#0550ae] dark:text-[#79c0ff]">&quot;count&quot;</span>:{" "}
+          <span className="text-[#0550ae] dark:text-[#79c0ff]">500</span>,{"\n  "}
+          <span className="text-[#0550ae] dark:text-[#79c0ff]">&quot;namePattern&quot;</span>:{" "}
+          <span className="text-[#0a3069] dark:text-[#a5d6ff]">&quot;Shop {"{n}"}&quot;</span>
+          {" }"}
         </pre>
       </div>
       <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary">

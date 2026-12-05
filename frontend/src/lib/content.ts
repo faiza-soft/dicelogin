@@ -1,6 +1,7 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
+import { highlight } from "./highlight";
 import { parseMarkdown, type Heading } from "./markdown";
 
 // Markdown files in frontend/content/<kind>/<slug>.md — read at build time.
@@ -26,7 +27,7 @@ const SLUG_RE = /^[a-z0-9-]+$/;
 
 const read = (kind: ContentKind, file: string): Entry => {
   const slug = file.replace(/\.md$/, "");
-  const { meta, html, headings } = parseMarkdown(fs.readFileSync(path.join(ROOT, kind, file), "utf8"));
+  const { meta, html, headings } = parseMarkdown(fs.readFileSync(path.join(ROOT, kind, file), "utf8"), { highlight });
   return {
     slug,
     title: meta.title ?? slug,

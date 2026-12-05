@@ -32,9 +32,40 @@ describe("markdown", () => {
     );
     expect(html).toContain("<ul><li>one</li><li><strong>two</strong></li></ul>");
     expect(html).toContain("<ol><li>a</li><li>b</li></ol>");
-    expect(html).toContain('<pre data-lang="js"><code>const a = 1 &lt; 2;</code></pre>');
+    expect(html).toContain('<pre data-lang="js"><code>const a = 1 &lt; 2;</code></pre></div>');
     expect(html).toContain("<td><code>x</code></td>");
     expect(html).toContain("<blockquote>Note here</blockquote>");
+  });
+
+  it("gives a code block a header with its language, or a label, and a copy button", () => {
+    const { html } = parseMarkdown("```python [Selenium]\nx = 1\n```\n\n```js\ny\n```\n\n```\nplain\n```");
+    expect(html).toContain('<span class="code-title">Selenium</span>');
+    expect(html).toContain('<span class="code-title">JavaScript</span>');
+    expect(html).toContain('<div class="code-block code-plain"><button type="button" class="code-copy" data-copy');
+    expect(html.match(/data-copy/g)).toHaveLength(3);
+  });
+
+  it("turns a code group into tabs with the first one shown", () => {
+    const { html } = parseMarkdown(
+      "Text\n\n::: code-group\n\n```bash [cURL]\ncurl x\n```\n\n```js [Node.js]\nfetch(x)\n```\n\n:::\n\nAfter",
+    );
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain('aria-selected="true" tabindex="0" data-key="curl">cURL</button>');
+    expect(html).toContain('aria-selected="false" tabindex="-1" data-key="nodejs">Node.js</button>');
+    expect(html).toContain('role="tabpanel" id="code-1-1" aria-labelledby="code-1-1-tab" data-key="nodejs" hidden>');
+    expect(html).toContain("<p>After</p>");
+  });
+
+  it("keeps a list's numbers when it goes on after a code block", () => {
+    const { html } = parseMarkdown("1. a\n2. b\n\n```\nx\n```\n\n3. c");
+    expect(html).toContain("<ol><li>a</li><li>b</li></ol>");
+    expect(html).toContain('<ol start="3"><li>c</li></ol>');
+  });
+
+  it("uses the highlighter it is given, and escapes a label", () => {
+    const { html } = parseMarkdown("```js [<b>]\nconst a\n```", { highlight: (c, l) => `<pre class="hl">${l}:${c}</pre>` });
+    expect(html).toContain('<pre class="hl">js:const a</pre>');
+    expect(html).toContain("&lt;b&gt;");
   });
 
   it("keeps markdown inside inline code literal", () => {
