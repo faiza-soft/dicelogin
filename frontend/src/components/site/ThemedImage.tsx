@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /** Pictures in public/images that also have a "<name>-light.jpg" for the light theme */
 const HAS_LIGHT = new Set([
-  "about", "auth-side", "blog-organise", "blog-share", "changelog", "check", "download", "hero", "launch-offer",
+  "about", "sign-in", "blog-organise", "blog-share", "changelog", "check", "download", "hero", "launch-offer",
   "legal", "not-found", "report-abuse", "support", "how-create", "how-install", "how-open",
   "feature-automation", "feature-extensions", "feature-organize", "feature-profiles", "feature-proxies", "feature-team",
   "usecase-ads", "usecase-affiliate", "usecase-agencies", "usecase-ecommerce", "usecase-social",

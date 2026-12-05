@@ -16,11 +16,14 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </Link>
         <ThemeToggle showLabels={false} className="border border-border bg-card/80 backdrop-blur" />
       </header>
-      <main className="relative flex flex-1 items-center justify-center gap-12 px-4 py-8">
-        <div className="hidden w-[360px] shrink-0 overflow-hidden rounded-2xl border border-border shadow-xl shadow-black/10 lg:block">
-          <ThemedImage src="/images/auth-side.jpg" alt="" width={864} height={1216} sizes="360px" priority className="h-auto w-full" />
+      <main className="relative flex flex-1 items-center justify-center px-4 py-8">
+        {/* the picture is as tall as the card next to it */}
+        <div className="flex w-full max-w-[804px] items-stretch justify-center gap-6">
+          <div className="relative hidden w-[360px] shrink-0 overflow-hidden rounded-xl border border-border bg-card shadow-xl shadow-black/[0.04] lg:block">
+            <ThemedImage src="/images/sign-in.jpg" alt="" fill sizes="360px" priority className="object-cover" />
+          </div>
+          {children}
         </div>
-        {children}
       </main>
       <footer className="relative flex justify-center gap-4 px-6 py-5 text-xs text-subtle-foreground">
         <span>© {new Date().getFullYear()} DiceLogin</span>

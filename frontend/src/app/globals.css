@@ -303,3 +303,12 @@
     @apply h-11 px-6 text-[15px];
   }
 }
+
+/* Browser autofill: keep our own field colours instead of the browser's blue or yellow */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  caret-color: var(--foreground);
+  transition: background-color 600000s 0s, color 600000s 0s;
+}
