@@ -3,6 +3,7 @@ title: Proxies
 description: Give each profile its own network route.
 section: Basics
 order: 3
+cover: /images/docs-proxies.jpg
 ---
 
 DiceLogin works with the proxies you already have. It supports **HTTP**, **HTTPS**, **SOCKS5** and **SOCKS4**, with or without a username and password (SOCKS4 has no passwords — only a user id).

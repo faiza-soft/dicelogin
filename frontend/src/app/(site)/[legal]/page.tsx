@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Picture from "@/components/site/Picture";
 import { Prose } from "@/components/site/Prose";
 import { formatDate, getEntry, listEntries } from "@/lib/content";
 
@@ -22,6 +23,7 @@ export default async function LegalPage({ params }: Props) {
     <article className="site-container max-w-3xl py-14">
       <h1 className="text-4xl font-semibold text-foreground">{page.title}</h1>
       {page.date && <p className="mt-3 text-sm text-subtle-foreground">Last updated {formatDate(page.date)}</p>}
+      <Picture src="/images/legal.jpg" alt="" width={1568} height={672} priority className="mt-8" />
       <div className="mt-10">
         <Prose html={page.html} />
       </div>

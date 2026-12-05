@@ -3,6 +3,7 @@ title: Import cookies and browser data
 description: Move existing sign-ins into a profile.
 section: Basics
 order: 4
+cover: /images/docs-import.jpg
 ---
 
 ## Cookies

@@ -3,6 +3,7 @@ title: Getting started
 description: Install DiceLogin, sign in and open your first profile.
 section: Basics
 order: 1
+cover: /images/docs-getting-started.jpg
 ---
 
 ## Install

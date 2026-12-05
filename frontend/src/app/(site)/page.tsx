@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import Picture from "@/components/site/Picture";
+import ThemedImage from "@/components/site/ThemedImage";
 import Faq from "@/components/site/Faq";
 import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, SectionTitle } from "@/components/site/Section";
@@ -12,18 +13,21 @@ import { getPricing } from "@/lib/plans";
 const steps = [
   {
     n: "1",
-    title: "Create profiles",
-    text: "Name a profile, pick DiceCore or DiceFox, and set its user agent and language.",
+    title: "Install DiceLogin",
+    text: "Download the app for Windows and sign in with your free account.",
+    image: "/images/how-install.jpg",
   },
   {
     n: "2",
-    title: "Add a proxy",
-    text: "Type one in or pick from your saved proxies. Check it before you go.",
+    title: "Create profiles",
+    text: "Make one or hundreds at once, each with its own fingerprint and proxy.",
+    image: "/images/how-create.jpg",
   },
   {
     n: "3",
     title: "Open and work",
     text: "Each profile opens as its own browser — signed in where you left it.",
+    image: "/images/how-open.jpg",
   },
 ];
 
@@ -111,17 +115,27 @@ export default async function HomePage() {
             {steps.map((s) => (
               <div
                 key={s.n}
-                className="rounded-xl border border-border bg-background p-6"
+                className="overflow-hidden rounded-xl border border-border bg-background"
               >
-                <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
-                  {s.n}
-                </span>
-                <h3 className="mt-5 text-lg font-semibold text-foreground">
-                  {s.title}
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  {s.text}
-                </p>
+                <ThemedImage
+                  src={s.image}
+                  alt=""
+                  width={1200}
+                  height={896}
+                  sizes="(min-width: 768px) 33vw, 100vw"
+                  className="h-auto w-full border-b border-border"
+                />
+                <div className="p-6">
+                  <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
+                    {s.n}
+                  </span>
+                  <h3 className="mt-5 text-lg font-semibold text-foreground">
+                    {s.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    {s.text}
+                  </p>
+                </div>
               </div>
             ))}
           </div>

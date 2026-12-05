@@ -3,6 +3,7 @@ title: Account security
 description: Devices, passwords and how your data is protected.
 section: Account
 order: 9
+cover: /images/docs-security.jpg
 ---
 
 ## Signed-in devices

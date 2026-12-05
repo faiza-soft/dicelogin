@@ -3,6 +3,7 @@ title: Local API
 description: Start and stop profiles from your own scripts with Puppeteer, Playwright or Selenium.
 section: Automation
 order: 8
+cover: /images/docs-local-api.jpg
 ---
 
 

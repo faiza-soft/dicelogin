@@ -1,4 +1,4 @@
-import Image from "next/image";
+import ThemedImage from "@/components/site/ThemedImage";
 import Link from "next/link";
 import Logo from "@/components/brand/Logo";
 
@@ -9,7 +9,7 @@ export default function NotFound() {
       <Link href="/" className="relative">
         <Logo height={30} />
       </Link>
-      <Image src="/images/not-found.jpg" alt="" width={1264} height={848} sizes="420px" className="relative mt-10 w-full max-w-[420px] rounded-2xl border border-border" />
+      <ThemedImage src="/images/not-found.jpg" alt="" width={1264} height={848} sizes="420px" className="relative mt-10 w-full max-w-[420px] rounded-2xl border border-border" />
       <p className="relative mt-8 text-sm font-semibold text-primary">404</p>
       <h1 className="relative mt-2 text-3xl font-semibold text-foreground">Page not found</h1>
       <p className="relative mt-3 max-w-md text-muted-foreground">The page you&apos;re looking for doesn&apos;t exist or has moved.</p>

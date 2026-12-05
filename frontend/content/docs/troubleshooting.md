@@ -3,6 +3,7 @@ title: Troubleshooting
 description: Fixes for the most common problems.
 section: Account
 order: 10
+cover: /images/docs-troubleshooting.jpg
 ---
 
 ## A profile won't open

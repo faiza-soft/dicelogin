@@ -3,6 +3,7 @@ title: Extensions
 description: Add browser extensions once and load them into the profiles you choose.
 section: Organise
 order: 7
+cover: /images/docs-extensions.jpg
 ---
 
 The **Extensions** page holds the extensions your team uses.

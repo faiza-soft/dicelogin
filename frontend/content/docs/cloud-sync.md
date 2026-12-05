@@ -3,6 +3,7 @@ title: Cloud sync and backups
 description: Open a profile on any of your team's computers and still be signed in.
 section: Teams
 order: 6.5
+cover: /images/docs-cloud-sync.jpg
 ---
 
 When a profile closes, DiceLogin saves its sign-ins and site data to the cloud. When anyone in your team opens it on another computer, that copy comes down first — so the profile opens signed in, wherever it opens.

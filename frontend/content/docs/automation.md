@@ -3,6 +3,7 @@ title: Runs, flows, schedules and scripts
 description: Let DiceLogin open profiles and do the same steps in many of them, now or on a schedule.
 section: Automation
 order: 7
+cover: /images/docs-automation.jpg
 ---
 
 The **Automation** page in the desktop app runs work on many profiles: open them for a while, run a *flow* (steps you build without code), or run your own *script*. You can start a run now, or set up a schedule.

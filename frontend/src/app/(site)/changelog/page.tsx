@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Prose } from "@/components/site/Prose";
+import Picture from "@/components/site/Picture";
 import { PageHero } from "@/components/site/Section";
 import { formatDate, listEntries } from "@/lib/content";
 
@@ -10,6 +11,9 @@ export default function ChangelogPage() {
   return (
     <>
       <PageHero eyebrow="Changelog" title="What's new" text="Every DiceLogin release, newest first." />
+      <section className="site-container pt-12">
+        <Picture src="/images/changelog.jpg" alt="" width={1568} height={672} priority className="mx-auto max-w-4xl" />
+      </section>
       <section className="site-container max-w-4xl py-16">
         <ol className="space-y-14">
           {releases.map((r) => (

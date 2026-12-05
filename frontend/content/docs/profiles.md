@@ -3,6 +3,7 @@ title: Browser profiles
 description: What a profile keeps separate, and the settings you can change.
 section: Basics
 order: 2
+cover: /images/docs-profiles.jpg
 ---
 
 A profile is a separate browser. It has its own cookies, local storage, cache, history, saved sites and extensions. Nothing is shared between two profiles.

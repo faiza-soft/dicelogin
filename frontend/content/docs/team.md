@@ -3,6 +3,7 @@ title: Team and roles
 description: Invite people and decide what each person can do.
 section: Teams
 order: 6
+cover: /images/docs-team.jpg
 ---
 
 Your account is your team. Invite people by email; they sign in with their own DiceLogin account and accept the invitation.

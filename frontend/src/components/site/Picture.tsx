@@ -1,7 +1,7 @@
-import Image from "next/image";
+import ThemedImage from "@/components/site/ThemedImage";
 import { cn } from "@/lib/utils";
 
-/** A framed illustration (the generated pictures are 3:2 or wider, dark) */
+/** A framed illustration; a <name>-light picture next to it is shown in the light theme */
 export default function Picture({
   src,
   alt,
@@ -18,8 +18,8 @@ export default function Picture({
   className?: string;
 }) {
   return (
-    <div className={cn("overflow-hidden rounded-2xl border border-border bg-[#0b0b0e] shadow-lg shadow-black/10", className)}>
-      <Image src={src} alt={alt} width={width} height={height} priority={priority} sizes="(min-width: 1024px) 960px, 100vw" className="h-auto w-full" />
+    <div className={cn("overflow-hidden rounded-2xl border border-border bg-card shadow-lg shadow-black/10", className)}>
+      <ThemedImage src={src} alt={alt} width={width} height={height} priority={priority} sizes="(min-width: 1024px) 960px, 100vw" className="h-auto w-full" />
     </div>
   );
 }
