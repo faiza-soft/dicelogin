@@ -86,8 +86,8 @@ export default async function PricingPage() {
         <>
           <PageHero
             eyebrow="Pricing"
-            title={`Everything free until ${lastFreeDay(launchPromoUntil)}`}
-            text="Unlimited profiles and every feature, no payment details."
+            title="Every feature in every plan, for less"
+            text={`Free for everyone until ${lastFreeDay(launchPromoUntil)} — then pick the plan that fits your size.`}
           />
           <section className="site-container pt-16">
             <LaunchOffer until={launchPromoUntil} />
