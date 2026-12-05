@@ -14,7 +14,7 @@ export default function AuthCard({
   footer?: React.ReactNode;
 }) {
   return (
-    <div className="w-full max-w-[420px]">
+    <div className="w-full max-w-[420px] lg:max-w-[400px]">
       <div className="rounded-xl border border-border bg-card p-7 shadow-xl shadow-black/[0.04] sm:p-8 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
         <Link href="/" aria-label="DiceLogin home" className="mb-7 inline-flex lg:hidden">
           <Logo height={30} priority />
