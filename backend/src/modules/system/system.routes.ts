@@ -11,7 +11,7 @@ import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { readAccessToken } from "../../shared/utils/authTransport.js";
 import { verifyAccessToken } from "../../shared/utils/jwt.js";
 import { adminAudit } from "../admin/adminAudit.js";
-import { compareVersions, getSetting, setSetting } from "./settings.js";
+import { compareVersions, getSetting, getSiteSettings, setSetting, type SiteSettings } from "./settings.js";
 
 // Announcements, desktop releases, abuse reports and system health.
 
@@ -66,6 +66,16 @@ systemPublicRouter.get(
       // desktop sends its version: must it update before it can be used?
       ...(version ? { updateRequired: compareVersions(version, minimumDesktopVersion) < 0 } : {}),
     });
+  }),
+);
+
+// Contact address and social links for the website (staff change them in Admin → Settings)
+systemPublicRouter.get(
+  "/site",
+  asyncHandler(async (_req, res) => {
+    const { contactEmail, social } = await getSiteSettings();
+    res.set("Cache-Control", "public, max-age=60");
+    res.json({ success: true, contactEmail, social });
   }),
 );
 
@@ -269,6 +279,50 @@ adminSystemRouter.patch(
   }),
 );
 
+// Site settings
+// a link must be http(s): javascript: and other schemes never reach the footer
+const link = z
+  .string()
+  .trim()
+  .max(300)
+  .regex(/^https?:\/\/[^\s]+$/i, "Enter a full link, starting with https://")
+  .or(z.literal(""));
+const siteSchema = z.object({
+  contactEmail: z.string().trim().toLowerCase().email("Enter the contact email").max(254),
+  alertEmail: z.string().trim().toLowerCase().email("Enter a valid alert email").max(254).or(z.literal("")),
+  billingInstructions: z.string().trim().max(3000),
+  social: z.object({ x: link, facebook: link, linkedin: link, youtube: link, github: link, discord: link, telegram: link }),
+}) satisfies z.ZodType<SiteSettings>;
+
+adminSystemRouter.get(
+  "/site",
+  ADMINS,
+  asyncHandler(async (_req, res) => {
+    res.json({
+      success: true,
+      site: await getSiteSettings(),
+      // what applies while a field is empty
+      fallbacks: {
+        alertEmail: process.env.BILLING_ALERT_EMAIL?.trim() || null,
+        billingInstructions: process.env.BILLING_INSTRUCTIONS?.trim() || null,
+      },
+    });
+  }),
+);
+adminSystemRouter.put(
+  "/site",
+  ADMINS,
+  validateBody(siteSchema),
+  asyncHandler(async (req, res) => {
+    const before = await getSiteSettings();
+    const next = req.body as SiteSettings;
+    await setSetting("site", next, req.user!.email);
+    const changed = (Object.keys(next) as (keyof SiteSettings)[]).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(next[k]));
+    await adminAudit(req, "settings.site", { type: "system", label: "Site settings" }, { changed });
+    res.json({ success: true, site: await getSiteSettings() });
+  }),
+);
+
 // Health and maintenance
 const startedAt = Date.now();
 
@@ -302,7 +356,7 @@ adminSystemRouter.get(
       },
       email: { configured: !!(process.env.EMAIL_USER && process.env.EMAIL_PASS) },
       encryption: { configured: !!process.env.DATA_ENCRYPTION_KEY },
-      billingInstructions: !!process.env.BILLING_INSTRUCTIONS?.trim(),
+      billingInstructions: !!((await getSiteSettings()).billingInstructions || process.env.BILLING_INSTRUCTIONS?.trim()),
       maintenance,
       queues: { openTickets, newReports, openInvoices },
     });

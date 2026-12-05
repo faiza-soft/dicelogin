@@ -87,7 +87,7 @@ export default function AdminSystemPage() {
             <Check ok={data.database.ok} label="Database reachable" />
             <Check ok={data.encryption.configured} label="Encryption key set" hint="DATA_ENCRYPTION_KEY is missing." />
             <Check ok={data.email.configured} label="Email sending configured" hint="Set EMAIL_USER and EMAIL_PASS — sign-up codes need it." />
-            <Check ok={data.billingInstructions} label="Payment instructions set" hint="Set BILLING_INSTRUCTIONS so customers know how to pay." />
+            <Check ok={data.billingInstructions} label="Payment instructions set" hint="Add them in Admin → Settings so customers know how to pay." />
           </ul>
           <div className="mt-4 flex flex-wrap gap-3 text-sm">
             <Link href="/admin/tickets" className="text-primary hover:underline">

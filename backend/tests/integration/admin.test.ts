@@ -115,4 +115,28 @@ describe.skipIf(!hasTestDb)("admin area", () => {
     expect(mine.body.items.every((i: { actorEmail: string }) => i.actorEmail === "admin@test.dev")).toBe(true);
     expect((await as(support).get("/api/admin/log")).status).toBe(403);
   });
+  it("site settings: admins change them, the website reads the public part", async () => {
+    const empty = { x: "", facebook: "", linkedin: "", youtube: "", github: "", discord: "", telegram: "" };
+    const body = {
+      contactEmail: "Help@Example.com",
+      alertEmail: "alerts@example.com",
+      billingInstructions: "Pay in USDT, then send the TxID.",
+      social: { ...empty, x: "https://x.com/dicelogin" },
+    };
+    expect((await as(support).put("/api/admin/system/site", body)).status).toBe(403);
+    expect((await as(admin).put("/api/admin/system/site", { ...body, social: { ...empty, x: "javascript:alert(1)" } })).status).toBe(400);
+    const saved = await as(admin).put("/api/admin/system/site", body);
+    expect(saved.status).toBe(200);
+    expect(saved.body.site.contactEmail).toBe("help@example.com");
+
+    const pub = await request(app).get("/api/public/site");
+    expect(pub.status).toBe(200);
+    expect(pub.body).toMatchObject({ contactEmail: "help@example.com", social: { x: "https://x.com/dicelogin" } });
+    // staff-only fields stay private
+    expect(pub.body.alertEmail).toBeUndefined();
+    expect(pub.body.billingInstructions).toBeUndefined();
+
+    const billing = await as(customer).get("/api/billing");
+    expect(billing.body.paymentInstructions).toBe("Pay in USDT, then send the TxID.");
+  });
 });

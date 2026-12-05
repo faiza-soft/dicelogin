@@ -7,17 +7,39 @@ import prisma from "../../database/prisma.js";
 export type Maintenance = { enabled: boolean; message: string };
 /** Launch offer: until this moment (ISO) every workspace gets every feature, unlimited and free; null = off */
 export type LaunchPromo = { until: string | null };
+export const SOCIAL_NETWORKS = ["x", "facebook", "linkedin", "youtube", "github", "discord", "telegram"] as const;
+export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
+/** Website and business details staff can change in Admin → Settings, without a redeploy */
+export type SiteSettings = {
+  /** shown on the website, invoices and in emails */
+  contactEmail: string;
+  /** staff alerts (new tickets, abuse reports, payments); empty = BILLING_ALERT_EMAIL */
+  alertEmail: string;
+  /** how to pay, shown with every open invoice; empty = BILLING_INSTRUCTIONS */
+  billingInstructions: string;
+  /** links in the website footer; empty = hidden */
+  social: Record<SocialNetwork, string>;
+};
 export type SettingValues = {
   maintenance: Maintenance;
   /** desktop apps older than this must update before they can be used */
   minimumDesktopVersion: string;
   launchPromo: LaunchPromo;
+  site: SiteSettings;
 };
+
+export const DEFAULT_CONTACT_EMAIL = "support@dicelogin.com";
 
 const DEFAULTS: SettingValues = {
   maintenance: { enabled: false, message: "" },
   minimumDesktopVersion: "0.0.0",
   launchPromo: { until: null },
+  site: {
+    contactEmail: DEFAULT_CONTACT_EMAIL,
+    alertEmail: "",
+    billingInstructions: "",
+    social: Object.fromEntries(SOCIAL_NETWORKS.map((n) => [n, ""])) as Record<SocialNetwork, string>,
+  },
 };
 
 const TTL_MS = 10_000;
@@ -40,6 +62,21 @@ export const setSetting = async <K extends keyof SettingValues>(key: K, value: S
   });
   cache.set(key, { value, at: Date.now() });
 };
+
+/** Site settings with every field present (older saved values may lack newer fields) */
+export const getSiteSettings = async (): Promise<SiteSettings> => {
+  const saved = await getSetting("site");
+  const d = DEFAULTS.site;
+  return {
+    contactEmail: saved.contactEmail?.trim() || d.contactEmail,
+    alertEmail: saved.alertEmail?.trim() ?? "",
+    billingInstructions: saved.billingInstructions?.trim() ?? "",
+    social: { ...d.social, ...saved.social },
+  };
+};
+
+/** Where staff alerts go: Admin → Settings, else BILLING_ALERT_EMAIL; null = nowhere */
+export const staffAlertEmail = async () => (await getSiteSettings()).alertEmail || process.env.BILLING_ALERT_EMAIL?.trim() || null;
 
 /** The launch offer's end, if it's running now */
 export const activePromoUntil = async (now = new Date()) => {

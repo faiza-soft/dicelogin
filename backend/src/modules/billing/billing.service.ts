@@ -4,7 +4,7 @@ import { emitEvent } from "../automation/webhook.service.js";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 import { networkLabel } from "./paymentNetworks.js";
-import { activePromoUntil } from "../system/settings.js";
+import { activePromoUntil, getSiteSettings } from "../system/settings.js";
 
 // Billing — provider-neutral. Today: the customer picks a plan → an open invoice with payment
 // instructions → staff mark it paid → the subscription starts / extends. A payment provider's
@@ -205,9 +205,15 @@ const assertNoPendingPayment = async (where: Prisma.PaymentSubmissionWhereInput,
   if (pending) throw new AppError(message, 409, "PAYMENT_PENDING");
 };
 
-export const paymentInstructions = () =>
-  process.env.BILLING_INSTRUCTIONS?.trim() ||
-  "We'll email you how to pay. Questions? Write to support@dicelogin.com and include your invoice number.";
+/** Admin → Settings, else BILLING_INSTRUCTIONS, else a default with the contact address */
+export const paymentInstructions = async () => {
+  const site = await getSiteSettings();
+  return (
+    site.billingInstructions ||
+    process.env.BILLING_INSTRUCTIONS?.trim() ||
+    `We'll email you how to pay. Questions? Write to ${site.contactEmail} and include your invoice number.`
+  );
+};
 
 export const billingOverview = async (ownerId: string) => {
   const [{ plan, subscription, promoUntil }, profiles, members, invoices, plans, paymentMethods] = await Promise.all([
@@ -240,7 +246,7 @@ export const billingOverview = async (ownerId: string) => {
     openInvoice: open ? { ...open, payment: lastPayment ? withLabel(lastPayment) : null } : null,
     plans,
     paymentMethods,
-    paymentInstructions: paymentInstructions(),
+    paymentInstructions: await paymentInstructions(),
   };
 };
 

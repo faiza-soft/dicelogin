@@ -10,12 +10,14 @@ import { PAYMENT_LABEL, PAYMENT_TONE, STATUS_LABEL, STATUS_TONE, type Invoice, t
 import { formatMoney } from "@/lib/money";
 import { useApiData } from "@/lib/useApiData";
 import { CONTACT_EMAIL } from "@/content/site";
+import type { PublicSiteSettings } from "@/lib/siteSettings";
 
 type Full = Invoice & { providerRef: string | null; user: { email: string }; payments: Payment[] };
 
 export default function InvoicePage() {
   const { id } = useParams<{ id: string }>();
   const { data, error, loading, reload } = useApiData<{ invoice: Full }>(`/billing/invoices/${id}`);
+  const site = useApiData<PublicSiteSettings>("/public/site");
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorNote message={error ?? "Invoice not found."} onRetry={reload} />;
   const i = data.invoice;
@@ -35,7 +37,7 @@ export default function InvoicePage() {
         <header className="flex flex-wrap items-start justify-between gap-6">
           <div>
             <Logo height={28} />
-            <p className="mt-3 text-sm text-muted-foreground">{CONTACT_EMAIL}</p>
+            <p className="mt-3 text-sm text-muted-foreground">{site.data?.contactEmail ?? CONTACT_EMAIL}</p>
           </div>
           <div className="text-right">
             <h1 className="text-2xl font-semibold text-foreground">Invoice</h1>

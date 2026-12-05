@@ -3,6 +3,7 @@ import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 import { sendNoticeEmail } from "../../shared/utils/sendEmail.js";
 import { emitInvoicePaid, payInvoiceTx, paymentSelect, periodFor } from "./billing.service.js";
+import { staffAlertEmail } from "../system/settings.js";
 import { explorerUrl, isNetwork, NETWORKS, networkLabel, normalizeTxId, readScreenshot, validAddress, type NetworkId } from "./paymentNetworks.js";
 
 // Crypto payments, checked by hand: the customer pays to one of our wallets and sends the transaction
@@ -120,7 +121,7 @@ export const submitPayment = async (userId: string, invoiceId: string, input: Su
     });
   });
 
-  const alert = process.env.BILLING_ALERT_EMAIL?.trim();
+  const alert = await staffAlertEmail();
   if (alert) {
     notify(
       alert,

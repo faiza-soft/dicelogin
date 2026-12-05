@@ -1,7 +1,8 @@
 import Link from "next/link";
 import Logo from "@/components/brand/Logo";
 import ThemeToggle from "@/components/theme/ThemeToggle";
-import { CONTACT_EMAIL, FEATURES, USE_CASES } from "@/content/site";
+import { FEATURES, USE_CASES } from "@/content/site";
+import { getSiteSettings, socialLinks } from "@/lib/siteSettings";
 
 const columns = [
   {
@@ -41,7 +42,9 @@ const columns = [
   },
 ];
 
-export default function SiteFooter() {
+export default async function SiteFooter() {
+  const { contactEmail, social } = await getSiteSettings();
+  const links = socialLinks(social);
   return (
     <footer className="border-t border-border bg-card">
       <div className="site-container grid gap-10 py-14 md:grid-cols-[1.2fr_repeat(4,1fr)]">
@@ -50,9 +53,20 @@ export default function SiteFooter() {
           <p className="max-w-xs text-sm text-muted-foreground">
             Separate browser profiles for people and teams who manage many accounts.
           </p>
-          <a href={`mailto:${CONTACT_EMAIL}`} className="block text-sm text-muted-foreground hover:text-foreground">
-            {CONTACT_EMAIL}
+          <a href={`mailto:${contactEmail}`} className="block text-sm text-muted-foreground hover:text-foreground">
+            {contactEmail}
           </a>
+          {links.length > 0 && (
+            <ul className="flex flex-wrap gap-x-4 gap-y-2">
+              {links.map((l) => (
+                <li key={l.network}>
+                  <a href={l.href} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground">
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         {columns.map((col) => (
           <div key={col.title}>
