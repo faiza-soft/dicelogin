@@ -1,8 +1,9 @@
 import nodemailer from "nodemailer";
+import { siteUrl } from "./siteUrl.js";
 
 /** The top of every email: the website's banner and logo (served by the website; dark fallback when images are off) */
 const emailHeader = () => {
-  const site = process.env.CLIENT_URL || "https://dicelogin.com";
+  const site = siteUrl();
   return `<tr><td bgcolor="#0b0b0e" background="${site}/images/email-header.jpg" style="background:#0b0b0e url('${site}/images/email-header.jpg') center / cover no-repeat;border-radius:12px 12px 0 0;padding:26px 32px;"><img src="${site}/brand/dicelogin-logo-dark.png" width="152" height="36" alt="DiceLogin" style="display:block;border:0;width:152px;height:36px;color:#f4f4f5;font-size:18px;font-weight:600;"></td></tr>`;
 };
 
@@ -124,7 +125,7 @@ export const sendSecurityEmail = async (to: string, subject: string, title: stri
     service: "gmail",
     auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
   });
-  const site = process.env.CLIENT_URL || "https://dicelogin.com";
+  const site = siteUrl();
   const advice = "If this wasn't you, change your password now and sign out other devices in Account → Security.";
   await transporter.sendMail({
     from: process.env.EMAIL_FROM,
@@ -174,7 +175,7 @@ export const sendNoticeEmail = async (
     service: "gmail",
     auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
   });
-  const url = `${process.env.CLIENT_URL || "https://dicelogin.com"}${link.path}`;
+  const url = `${siteUrl()}${link.path}`;
   await transporter.sendMail({
     from: process.env.EMAIL_FROM,
     to,

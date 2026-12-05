@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { siteUrl } from "../../shared/utils/siteUrl.js";
 import AppError from "../../shared/errors/AppError.js";
 import { verificationEmailTemplate } from "./templates.js";
 
@@ -16,7 +17,7 @@ export const sendVerificationEmail = async (
   userName?: string
 ) => {
   try {
-    const verificationLink = `${process.env.CLIENT_URL}/verify-email?token=${token}`;
+    const verificationLink = `${siteUrl()}/verify-email?token=${token}`;
 
     await transporter.sendMail({
       from: process.env.EMAIL_FROM,

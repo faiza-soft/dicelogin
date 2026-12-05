@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { browserName } from "./clientInfo.js";
+import { siteUrl } from "./siteUrl.js";
 import { decryptSecret, encryptSecret, isEncrypted } from "./secretBox.js";
 import { assertGroupAllowed, canSeeGroup, type Workspace } from "../../middlewares/workspace.js";
 import { normalizeTags } from "../../modules/profile/profile.service.js";
@@ -82,5 +83,16 @@ describe("workspace group access", () => {
     expect(() => assertGroupAllowed(member, "g1")).not.toThrow();
     expect(() => assertGroupAllowed(member, "g2")).toThrow(/groups you have access to/);
     expect(() => assertGroupAllowed(member, null)).toThrow();
+  });
+});
+
+describe("siteUrl", () => {
+  it("uses the first CLIENT_URL entry for links, without a trailing slash", () => {
+    const before = process.env.CLIENT_URL;
+    process.env.CLIENT_URL = " https://dicelogin.com/ , http://localhost:17800";
+    expect(siteUrl()).toBe("https://dicelogin.com");
+    process.env.CLIENT_URL = "";
+    expect(siteUrl()).toBe("https://dicelogin.com");
+    process.env.CLIENT_URL = before;
   });
 });
