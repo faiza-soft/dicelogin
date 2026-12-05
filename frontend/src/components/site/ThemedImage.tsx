@@ -6,7 +6,7 @@ const HAS_LIGHT = new Set([
   "about", "auth-side", "blog-organise", "blog-share", "changelog", "check", "download", "hero", "launch-offer",
   "legal", "not-found", "report-abuse", "support", "how-create", "how-install", "how-open",
   "feature-automation", "feature-extensions", "feature-organize", "feature-profiles", "feature-proxies", "feature-team",
-  "usecase-ads", "usecase-affiliate", "usecase-agencies", "usecase-social",
+  "usecase-ads", "usecase-affiliate", "usecase-agencies", "usecase-ecommerce", "usecase-social",
   "docs-api", "docs-automation", "docs-cloud-sync", "docs-extensions", "docs-getting-started", "docs-groups",
   "docs-import", "docs-local-api", "docs-profiles", "docs-proxies", "docs-security", "docs-team", "docs-troubleshooting",
 ]);
