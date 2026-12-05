@@ -6,12 +6,16 @@ import { Check } from "lucide-react";
 import type { Plan } from "@/content/site";
 import { cn } from "@/lib/utils";
 
-export default function PricingTable({ plans }: { plans: Plan[] }) {
+/**
+ * `paidFrom` (e.g. "1 January 2027") is set during the launch offer: the prices are shown as
+ * the prices after the offer, and every button starts a free account instead of a payment.
+ */
+export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidFrom?: string }) {
   const [yearly, setYearly] = useState(true);
 
   return (
     <div>
-      <div className="flex justify-center">
+      <div className="flex flex-col items-center gap-3">
         <div role="radiogroup" aria-label="Billing period" className="inline-flex rounded-lg bg-muted p-1">
           {[
             { v: false, label: "Monthly" },
@@ -31,6 +35,11 @@ export default function PricingTable({ plans }: { plans: Plan[] }) {
             </button>
           ))}
         </div>
+        {paidFrom && (
+          <p className="text-sm text-muted-foreground">
+            Until then, every plan is free — these prices start on {paidFrom}.
+          </p>
+        )}
       </div>
 
       <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
@@ -59,10 +68,14 @@ export default function PricingTable({ plans }: { plans: Plan[] }) {
                 {p.monthly > 0 && yearly ? `$${p.yearly} billed yearly` : p.monthly > 0 ? "billed monthly" : "free forever"}
               </p>
               <Link
-                href={p.monthly === 0 ? "/signup" : `/account/billing?plan=${p.id}&interval=${yearly ? "year" : "month"}`}
+                href={
+                  p.monthly === 0 || paidFrom
+                    ? "/signup"
+                    : `/account/billing?plan=${p.id}&interval=${yearly ? "year" : "month"}`
+                }
                 className={cn("mt-6 w-full", p.highlight ? "btn-primary" : "btn-secondary")}
               >
-                {p.monthly === 0 ? "Start free" : `Choose ${p.name}`}
+                {p.monthly === 0 || paidFrom ? "Start free" : `Choose ${p.name}`}
               </Link>
               <ul className="mt-6 space-y-2.5 text-sm">
                 {p.features.map((f) => (

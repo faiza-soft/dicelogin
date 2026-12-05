@@ -7,7 +7,7 @@ import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, SectionTitle } from "@/components/site/Section";
 import { FAQ, FEATURES, USE_CASES } from "@/content/site";
 import LaunchOffer from "@/features/site/LaunchOffer";
-import { lastFreeDay } from "@/lib/launchOffer";
+import { firstPaidDay, lastFreeDay } from "@/lib/launchOffer";
 import { getPricing } from "@/lib/plans";
 
 const steps = [
@@ -278,15 +278,21 @@ export default async function HomePage() {
 
       {/* Pricing teaser */}
       <section className="site-container py-20">
-        {launchPromoUntil ? (
-          <LaunchOffer
-            until={launchPromoUntil}
-          />
-        ) : (
+        {/* during the launch offer: the free offer, then the plans with their prices after it */}
+        {launchPromoUntil && (
+          <div className="mb-20">
+            <LaunchOffer until={launchPromoUntil} />
+          </div>
+        )}
+        {
           <>
             <SectionTitle
               eyebrow="Pricing"
-              title="Every feature in every plan, for less"
+              title={
+                launchPromoUntil
+                  ? `Plans from ${firstPaidDay(launchPromoUntil)}`
+                  : "Every feature in every plan, for less"
+              }
             />
             <div className="mx-auto mt-12 grid max-w-4xl gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {plans.map((p) => (
@@ -319,7 +325,7 @@ export default async function HomePage() {
               </Link>
             </div>
           </>
-        )}
+        }
       </section>
 
       {/* FAQ */}
