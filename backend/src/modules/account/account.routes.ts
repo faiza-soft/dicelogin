@@ -8,6 +8,7 @@ import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { accountOverview, changePassword } from "./account.service.js";
 import { alertSettings, loginHistory, securityAlert, setAlertSettings } from "./security.service.js";
 import { clientInfo } from "../../shared/utils/clientInfo.js";
+import { staffTwoFactorRequired } from "../../middlewares/staff.js";
 import {
   confirmTwoFactorSetup,
   disableTwoFactor,
@@ -74,7 +75,7 @@ router.post(
   loginLimiter,
   validateBody(disableSchema),
   asyncHandler(async (req, res) => {
-    await disableTwoFactor(req.user!.id, req.body.password, req.body.code, { staff: req.user!.role !== "USER" });
+    await disableTwoFactor(req.user!.id, req.body.password, req.body.code, { staff: req.user!.role !== "USER" && (await staffTwoFactorRequired()) });
     const from = clientInfo(req);
     securityAlert(req.user!.id, "2fa_off", { Device: from.name, "IP address": from.ip });
     res.json({ success: true });

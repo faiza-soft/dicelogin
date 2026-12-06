@@ -1,7 +1,7 @@
 import { Router, type Router as ExpressRouter, Request } from "express";
 import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
-import { allow, requireStaff } from "../../middlewares/staff.js";
+import { allow, requireStaff, staffTwoFactorRequired } from "../../middlewares/staff.js";
 import { validateBody } from "../../middlewares/validate.js";
 import AppError from "../../shared/errors/AppError.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
@@ -50,7 +50,7 @@ router.use(isAuth, requireStaff);
 router.get(
   "/me",
   asyncHandler(async (req, res) => {
-    res.json({ success: true, role: req.user!.role });
+    res.json({ success: true, role: req.user!.role, twoFactorRequired: await staffTwoFactorRequired() });
   }),
 );
 

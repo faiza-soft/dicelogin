@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import AppShell, { type NavGroup, type NavItem } from "@/components/layout/AppShell";
 import { useAuth } from "@/provider/authProvider";
+import { useApiData } from "@/lib/useApiData";
+import { Loading } from "@/components/common/Panel";
 import { canOpen, PLATFORM_ROLE_LABEL, type AdminSection } from "@/lib/roles";
 
 // Each page shows only to the staff roles that can open it (the backend checks again)
@@ -51,7 +53,7 @@ function TwoFactorGate() {
       </span>
       <h1 className="mt-4 text-lg font-semibold text-foreground">Turn on two-step sign-in first</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Staff accounts must use two-step sign-in before they can open the admin area.
+        Two-step sign-in is required for staff accounts (Admin → Settings). Turn it on to open the admin area.
       </p>
       <Link href="/account/security" className="btn-primary mt-6">
         Set it up
@@ -62,6 +64,8 @@ function TwoFactorGate() {
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  // two-step sign-in is required only when Admin → Settings says so
+  const staffRule = useApiData<{ twoFactorRequired: boolean }>(user && !user.twoFactorEnabled ? "/admin/me" : null);
   const visible = items.filter((i) => canOpen(user?.role, i.section));
   const groups = [...new Set(visible.map((i) => i.group))];
   const nav: NavGroup[] = groups.map((g) => ({ title: g, items: visible.filter((i) => i.group === g) }));
@@ -83,7 +87,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </>
       }
     >
-      {user?.twoFactorEnabled ? children : <TwoFactorGate />}
+      {user?.twoFactorEnabled || staffRule.data?.twoFactorRequired === false ? children : staffRule.data || staffRule.error ? <TwoFactorGate /> : <Loading />}
     </AppShell>
   );
 }

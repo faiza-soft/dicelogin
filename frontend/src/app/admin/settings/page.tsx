@@ -10,6 +10,7 @@ import { useAuth } from "@/provider/authProvider";
 import { api, errorMessage } from "@/lib/api";
 import { canOpen } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
+import StaffSecurityPanel from "@/features/admin/StaffSecurityPanel";
 
 const NETWORKS = [
   ["x", "X (Twitter)", "https://x.com/dicelogin"],
@@ -118,6 +119,8 @@ export default function AdminSettingsPage() {
           </p>
         </Panel>
       </div>
+
+      <StaffSecurityPanel />
 
       <Panel title="Social links" description="Shown in the website footer. Leave a field empty to hide that network.">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

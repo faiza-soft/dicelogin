@@ -26,6 +26,8 @@ export type SettingValues = {
   minimumDesktopVersion: string;
   launchPromo: LaunchPromo;
   site: SiteSettings;
+  /** staffTwoFactor: staff must turn on two-step sign-in before they can open the admin area */
+  security: { staffTwoFactor: boolean };
 };
 
 export const DEFAULT_CONTACT_EMAIL = "support@dicelogin.com";
@@ -40,6 +42,7 @@ const DEFAULTS: SettingValues = {
     billingInstructions: "",
     social: Object.fromEntries(SOCIAL_NETWORKS.map((n) => [n, ""])) as Record<SocialNetwork, string>,
   },
+  security: { staffTwoFactor: false },
 };
 
 const TTL_MS = 10_000;

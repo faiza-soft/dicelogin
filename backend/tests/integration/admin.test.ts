@@ -43,16 +43,26 @@ describe.skipIf(!hasTestDb)("admin area", () => {
     expect((await as(customer).get("/api/admin/stats")).status).toBe(404);
   });
 
-  it("requires staff to have two-step sign-in on", async () => {
+  it("staff two-step sign-in is optional until a super admin requires it", async () => {
     await createUser("no2fa@test.dev");
     await prisma.user.update({ where: { email: "no2fa@test.dev" }, data: { role: "SUPPORT" } });
     const s = await login("no2fa@test.dev");
+    expect((await as(s).get("/api/admin/stats")).status).toBe(200);
+    expect((await as(s).get("/api/admin/me")).body.twoFactorRequired).toBe(false);
+
+    // only a super admin, who has it on, can require it
+    expect((await as(admin).put("/api/admin/system/security", { staffTwoFactor: true })).status).toBe(403);
+    expect((await as(root).put("/api/admin/system/security", { staffTwoFactor: true })).status).toBe(200);
+
     const res = await as(s).get("/api/admin/stats");
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("STAFF_2FA_REQUIRED");
-    // and staff can't turn it off
+    // while it's required, staff can't turn theirs off
     const off = await as(admin).post("/api/account/2fa/disable", { password: "Passw0rd!", code: "123456" });
     expect(off.status).toBe(403);
+
+    expect((await as(root).put("/api/admin/system/security", { staffTwoFactor: false })).status).toBe(200);
+    expect((await as(s).get("/api/admin/stats")).status).toBe(200);
   });
 
   it("dashboard and user list never include secrets", async () => {

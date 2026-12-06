@@ -287,6 +287,29 @@ adminSystemRouter.patch(
   }),
 );
 
+// Security: must staff use two-step sign-in?
+adminSystemRouter.get(
+  "/security",
+  ADMINS,
+  asyncHandler(async (_req, res) => {
+    res.json({ success: true, security: await getSetting("security") });
+  }),
+);
+adminSystemRouter.put(
+  "/security",
+  allow("SUPER_ADMIN"),
+  validateBody(z.object({ staffTwoFactor: z.boolean() })),
+  asyncHandler(async (req, res) => {
+    // turning it on without 2FA would lock this super admin out of the page that turns it off
+    if (req.body.staffTwoFactor && !req.user!.twoFactor) {
+      throw new AppError("Turn on two-step sign-in for your own account first (Account → Security).", 400, "OWN_2FA_FIRST");
+    }
+    await setSetting("security", { staffTwoFactor: req.body.staffTwoFactor }, req.user!.email);
+    await adminAudit(req, req.body.staffTwoFactor ? "security.staff-2fa.on" : "security.staff-2fa.off", { type: "system", label: "Staff two-step sign-in" });
+    res.json({ success: true, security: { staffTwoFactor: req.body.staffTwoFactor } });
+  }),
+);
+
 // Site settings
 // a link must be http(s): javascript: and other schemes never reach the footer
 const link = z

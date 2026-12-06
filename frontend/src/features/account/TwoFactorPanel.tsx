@@ -9,6 +9,7 @@ import { Panel } from "@/components/common/Panel";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/provider/authProvider";
 import { isStaff } from "@/lib/roles";
+import { useApiData } from "@/lib/useApiData";
 
 type Status = { enabled: boolean; enabledAt: string | null; backupCodesLeft: number };
 type Setup = { secret: string; otpauthUrl: string; qr: string };
@@ -60,6 +61,7 @@ function BackupCodes({ codes, onClose }: { codes: string[]; onClose: () => void 
 
 export default function TwoFactorPanel() {
   const { user, reload: reloadUser } = useAuth();
+  const staffRule = useApiData<{ twoFactorRequired: boolean }>(isStaff(user?.role) ? "/admin/me" : null);
   const [status, setStatus] = useState<Status | null>(null);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [code, setCode] = useState("");
@@ -130,7 +132,8 @@ export default function TwoFactorPanel() {
     });
   };
 
-  const staff = isStaff(user?.role);
+  // staff keep it on only when Admin → Settings requires it
+  const staff = isStaff(user?.role) && !!staffRule.data?.twoFactorRequired;
 
   return (
     <Panel
@@ -156,7 +159,7 @@ export default function TwoFactorPanel() {
               )}
             </div>
           )}
-          {staff && <p className="text-xs text-muted-foreground">DiceLogin staff accounts must keep two-step sign-in on.</p>}
+          {staff && <p className="text-xs text-muted-foreground">DiceLogin staff accounts must keep two-step sign-in on (Admin → Settings).</p>}
           {mode === "regenerate" && (
             <form onSubmit={regenerate} className="max-w-sm space-y-3">
               <input className={input} placeholder="Code from your app" value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
