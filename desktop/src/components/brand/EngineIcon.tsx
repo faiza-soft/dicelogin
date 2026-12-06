@@ -1,12 +1,9 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import chromiumLogo from "../../../public/assets/image/chromium-128.png";
-import firefoxLogo from "../../../public/assets/image/firefox-128.png";
+import diceCoreLogo from "../../../public/assets/image/dicecore.png";
+import diceFoxLogo from "../../../public/assets/image/dicefox.png";
 
-/**
- * Profile কোন engine-এ চলে তা বোঝাতে আসল Chromium / Firefox logo।
- * Logo অপরিবর্তিত রাখতে হবে (রং/আকার বদলানো নিষেধ — Google ও Mozilla-র brand guideline)।
- */
+/** DiceCore (Chromium engine) / DiceFox (Firefox engine) logo, so a profile's browser is clear at a glance */
 export default function EngineIcon({
   engine,
   size = 20,
@@ -19,8 +16,8 @@ export default function EngineIcon({
   const fox = engine === "firefox";
   return (
     <Image
-      src={fox ? firefoxLogo : chromiumLogo}
-      alt={fox ? "Firefox engine" : "Chromium engine"}
+      src={fox ? diceFoxLogo : diceCoreLogo}
+      alt={fox ? "DiceFox" : "DiceCore"}
       width={size}
       height={size}
       className={cn("shrink-0 select-none", className)}

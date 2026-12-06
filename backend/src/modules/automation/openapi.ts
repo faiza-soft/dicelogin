@@ -58,7 +58,7 @@ export const openApiSpec = (serverUrl: string) => ({
             type: "object",
             properties: {
               type: { enum: ["chromium", "firefox"], description: "chromium = DiceCore, firefox = DiceFox" },
-              version: { type: "integer", description: "DiceCore 155–158, DiceFox 159–161; left out: one of them" },
+              version: { type: "integer", description: "A recent major version (the 10 newest of each browser are offered); left out: one of the 3 newest" },
               versionMode: { enum: ["auto", "manual"] },
             },
           },

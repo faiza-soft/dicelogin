@@ -1,8 +1,25 @@
 // Fills what an API caller may leave out when creating a profile: OS, browser and a matching user agent.
 // Keep the versions in step with desktop/src/constants/engines.ts (the browsers the app ships).
 
-export const ENGINE_VERSIONS = { chromium: [158, 157, 156, 155], firefox: [161, 160, 159] } as const;
-export type Engine = keyof typeof ENGINE_VERSIONS;
+export type Engine = "chromium" | "firefox";
+
+// Chrome and Firefox ship a new major version every 4 weeks; counting forward from one known
+// release keeps the list current by itself.
+const RELEASE_DAYS = 28;
+const ANCHOR: Record<Engine, { major: number; date: number }> = {
+  chromium: { major: 158, date: Date.UTC(2026, 11, 1) },
+  firefox: { major: 161, date: Date.UTC(2026, 11, 1) },
+};
+const VERSION_COUNT = 10;
+/** a random version is one of the newest few, like real up-to-date browsers */
+const AUTO_POOL = 3;
+
+/** the versions offered for this browser today, newest first */
+export const engineVersions = (engine: Engine, now = Date.now()): number[] => {
+  const a = ANCHOR[engine];
+  const stable = a.major + Math.max(0, Math.floor((now - a.date) / (RELEASE_DAYS * 86_400_000)));
+  return Array.from({ length: VERSION_COUNT }, (_, i) => stable - i);
+};
 export const OS_TYPES = ["windows", "mac", "linux", "android", "ios"] as const;
 export type OsType = (typeof OS_TYPES)[number];
 
@@ -31,7 +48,8 @@ export const asOs = (v: unknown): OsType => (OS_TYPES.includes(v as OsType) ? (v
 /** a browser version the app ships: the one asked for if it is one, else a random one */
 export const engineVersion = (engine: Engine, asked?: unknown): number => {
   const n = Number(asked);
-  return (ENGINE_VERSIONS[engine] as readonly number[]).includes(n) ? n : pick(ENGINE_VERSIONS[engine]);
+  const list = engineVersions(engine);
+  return list.includes(n) ? n : pick(list.slice(0, AUTO_POOL));
 };
 
 /** a user agent for this browser, OS and major version — same shapes as the desktop app builds */

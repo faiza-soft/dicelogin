@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import api from "@/lib/api";
-import { ENGINES, type Engine } from "@/constants/engines";
+import { AUTO_POOL, ENGINES, type Engine } from "@/constants/engines";
 
 // ─── Types ───────────────────────────────────────────────────
 export type OS = "windows" | "mac" | "linux" | "android" | "ios";
@@ -163,7 +163,7 @@ const OS_TOKENS: Record<OS, string> = {
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
 export const buildUA = (engine: Engine, os: OS, version: "auto" | string): string => {
-  const major = version === "auto" ? pick(ENGINES[engine].versions) : Number(version);
+  const major = version === "auto" ? pick(ENGINES[engine].versions.slice(0, AUTO_POOL)) : Number(version);
   const osStr = OS_TOKENS[os];
 
   if (engine === "chromium") {

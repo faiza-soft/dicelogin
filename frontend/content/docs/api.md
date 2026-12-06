@@ -160,7 +160,7 @@ Send only what you want to choose — the rest is filled in. `{ "name": "Shop 12
 | `os.type` | `windows` (or `mac`, `linux`, `android`, `ios`) |
 | `os.version` | the usual one for that system (Windows 11, macOS 15 …) |
 | `browser.type` | `chromium` (DiceCore); `firefox` is DiceFox |
-| `browser.version` | a version the app ships: DiceCore 155–158, DiceFox 159–161 |
+| `browser.version` | one of the 10 newest versions of DiceCore or DiceFox (the list moves on by itself); left out: one of the 3 newest |
 | `userAgent` | built to match the system and browser |
 | `proxy` | no proxy |
 | `groupId`, `tags`, `remark`, `tabs`, `cookie`, `fingerprint` | none, or the app's defaults |

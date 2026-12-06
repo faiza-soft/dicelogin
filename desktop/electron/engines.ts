@@ -12,7 +12,7 @@ import { isTrustedSender } from "./origins";
 
 const MILESTONES_URL = "https://googlechromelabs.github.io/chrome-for-testing/latest-versions-per-milestone-with-downloads.json";
 const CHANNELS_URL = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json";
-const OFFER = 6; // stable and the 5 before it
+const OFFER = 10; // stable and the 9 before it
 const VERSION_RE = /^\d+\.\d+\.\d+\.\d+$/;
 
 export type AvailableEngine = { major: number; version: string; url: string; stable: boolean };

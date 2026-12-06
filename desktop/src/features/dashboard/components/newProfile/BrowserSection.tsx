@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, Copy, RefreshCw } from "lucide-react";
 import { FaAndroid, FaApple, FaLinux, FaWindows } from "react-icons/fa";
 import { useProfileStore, type OS } from "@/store/createNewProfileStore";
-import { ENGINES, type Engine } from "@/constants/engines";
+import { ENGINES, engineVersions, type Engine } from "@/constants/engines";
 import { cn } from "@/lib/utils";
 import { FormRow, Segmented, Select, inputClass } from "./fields";
 import EngineIcon from "@/components/brand/EngineIcon";
@@ -26,11 +26,18 @@ export default function BrowserSection() {
   const regenerateUserAgent = useProfileStore((s) => s.regenerateUserAgent);
   const [copied, setCopied] = useState(false);
   const [installedMajors, setInstalledMajors] = useState<number[]>([]);
+  // Chrome's real stable version from Google, when online (else the date estimate)
+  const [liveStable, setLiveStable] = useState<number | null>(null);
 
   // DiceCore engines downloaded on this computer
   useEffect(() => {
-    void window.dicelogin?.engines?.list().then((r) => r.ok && setInstalledMajors(r.data.installed.map((e) => e.major)));
+    void window.dicelogin?.engines?.list().then((r) => {
+      if (!r.ok) return;
+      setInstalledMajors(r.data.installed.map((e) => e.major));
+      setLiveStable(r.data.available.find((a) => a.stable)?.major ?? null);
+    });
   }, []);
+  const versions = engine === "chromium" && liveStable ? engineVersions("chromium", liveStable) : ENGINES[engine].versions;
 
   // প্রথম mount-এ (client-এ) UA তৈরি
   useEffect(() => {
@@ -94,10 +101,10 @@ export default function BrowserSection() {
           options={[
             { value: "auto", label: engine === "chromium" ? "Auto (this computer’s Chrome)" : "Auto (installed Firefox)" },
             ...(engine === "chromium"
-              ? [...new Set([...installedMajors, ...ENGINES[engine].versions])]
+              ? [...new Set([...installedMajors, ...versions])]
                   .sort((a, b) => b - a)
                   .map((v) => ({ value: String(v), label: `${ENGINES[engine].name} ${v}${installedMajors.includes(v) ? "" : " (not downloaded here)"}` }))
-              : ENGINES[engine].versions.map((v) => ({ value: String(v), label: `${ENGINES[engine].name} ${v}` }))),
+              : versions.map((v) => ({ value: String(v), label: `${ENGINES[engine].name} ${v}` }))),
           ]}
         />
       </FormRow>
