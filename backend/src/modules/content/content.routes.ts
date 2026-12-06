@@ -8,6 +8,7 @@ import AppError from "../../shared/errors/AppError.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { adminAudit } from "../admin/adminAudit.js";
 import { readScreenshot } from "../billing/paymentNetworks.js";
+import { getSetting, setSetting } from "../system/settings.js";
 
 // Website content written in the admin area: blog posts, docs, changelog entries and legal pages,
 // plus their pictures. The website renders the Markdown itself; a page here replaces the built-in
@@ -25,6 +26,20 @@ const RESERVED_LEGAL = new Set([
 ]);
 
 const pid = (req: Request) => String(req.params.id);
+
+/** Kinds whose order staff set by hand (the others go by date or their `order` number) */
+const ORDERABLE = ["blog"] as const;
+type Orderable = (typeof ORDERABLE)[number];
+const orderableKind = (req: Request): Orderable => {
+  const kind = String(req.params.kind);
+  if (!(ORDERABLE as readonly string[]).includes(kind)) throw new AppError("Only blog posts can be put in order.", 400, "NOT_ORDERABLE");
+  return kind as Orderable;
+};
+const orderFor = async (kind: string) => ((await getSetting("contentOrder")) as Record<string, string[] | undefined>)[kind] ?? [];
+const orderSchema = z.object({
+  // empty = back to newest first
+  slugs: z.array(z.string().regex(SLUG_RE)).max(1000).transform((list) => [...new Set(list)]),
+});
 
 const pageSchema = z
   .object({
@@ -88,6 +103,8 @@ contentPublicRouter.get(
         .filter((r) => r.status === "published")
         .map(({ status: _s, updatedBy: _u, id: _i, kind: _k, ...p }) => p),
       hidden: rows.filter((r) => r.status === "hidden").map((r) => r.slug),
+      // slugs in the order staff set; posts not in it come first, newest first
+      order: await orderFor(kind),
     });
   }),
 );
@@ -124,6 +141,27 @@ adminContentRouter.get(
       take: 1000,
     });
     res.json({ success: true, pages });
+  }),
+);
+
+/** The order staff set for a kind (empty = newest first) */
+adminContentRouter.get(
+  "/order/:kind",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, slugs: await orderFor(orderableKind(req)) });
+  }),
+);
+
+adminContentRouter.put(
+  "/order/:kind",
+  validateBody(orderSchema),
+  asyncHandler(async (req, res) => {
+    const kind = orderableKind(req);
+    const slugs = req.body.slugs as string[];
+    const current = await getSetting("contentOrder");
+    await setSetting("contentOrder", { ...current, [kind]: slugs }, req.user!.email);
+    await adminAudit(req, "content.order", { type: "system", label: kind }, { count: slugs.length, reset: slugs.length === 0 });
+    res.json({ success: true, slugs });
   }),
 );
 

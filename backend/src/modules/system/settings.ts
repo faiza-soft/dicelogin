@@ -28,6 +28,8 @@ export type SettingValues = {
   site: SiteSettings;
   /** staffTwoFactor: staff must turn on two-step sign-in before they can open the admin area */
   security: { staffTwoFactor: boolean };
+  /** blog: post slugs in the order staff set (Admin → Content → Reorder); empty = newest first */
+  contentOrder: { blog: string[] };
 };
 
 export const DEFAULT_CONTACT_EMAIL = "support@dicelogin.com";
@@ -43,6 +45,7 @@ const DEFAULTS: SettingValues = {
     social: Object.fromEntries(SOCIAL_NETWORKS.map((n) => [n, ""])) as Record<SocialNetwork, string>,
   },
   security: { staffTwoFactor: false },
+  contentOrder: { blog: [] },
 };
 
 const TTL_MS = 10_000;

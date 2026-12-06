@@ -4,6 +4,7 @@ import path from "node:path";
 import { cache } from "react";
 import { API_URL } from "./api";
 import { SITE_DATA_TAG } from "./siteData";
+import { applyOrder } from "./contentOrder";
 import { highlight } from "./highlight";
 import { parseMarkdown, type Heading } from "./markdown";
 
@@ -81,23 +82,25 @@ type ApiPage = {
 };
 
 /** Pages from Admin → Content; null when the API can't be reached (the files are shown alone) */
-const fromApi = async (kind: ContentKind): Promise<{ pages: ApiPage[]; hidden: string[] } | null> => {
+const fromApi = async (kind: ContentKind): Promise<{ pages: ApiPage[]; hidden: string[]; order: string[] } | null> => {
   try {
     const res = await fetch(`${API_URL.replace(/\/$/, "")}/public/content/${kind}`, { next: { revalidate: CONTENT_REVALIDATE, tags: [SITE_DATA_TAG] } });
     if (!res.ok) return null;
-    const { pages, hidden } = (await res.json()) as { pages?: ApiPage[]; hidden?: string[] };
-    return { pages: pages ?? [], hidden: hidden ?? [] };
+    const { pages, hidden, order } = (await res.json()) as { pages?: ApiPage[]; hidden?: string[]; order?: string[] };
+    return { pages: pages ?? [], hidden: hidden ?? [], order: order ?? [] };
   } catch {
     return null;
   }
 };
 
-const sorted = (kind: ContentKind, entries: Entry[]) =>
-  kind === "blog" || kind === "changelog"
-    ? entries.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
-    : entries.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+const sorted = (kind: ContentKind, entries: Entry[], order: string[]) =>
+  kind === "blog"
+    ? applyOrder(entries, order)
+    : kind === "changelog"
+      ? entries.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
+      : entries.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
 
-/** All entries — blog / changelog newest first, docs and legal by `order` */
+/** All entries — blog in the order set in the admin area (else newest first), changelog newest first, docs and legal by `order` */
 export const listEntries = cache(async (kind: ContentKind): Promise<Entry[]> => {
   const bySlug = new Map<string, SourceEntry>(readFiles(kind).map((e) => [e.slug, e]));
   const api = await fromApi(kind);
@@ -115,7 +118,7 @@ export const listEntries = cache(async (kind: ContentKind): Promise<Entry[]> => 
       body: p.body,
     });
   }
-  return sorted(kind, [...bySlug.values()].map(render));
+  return sorted(kind, [...bySlug.values()].map(render), api?.order ?? []);
 });
 
 export const getEntry = async (kind: ContentKind, slug: string): Promise<Entry | null> =>

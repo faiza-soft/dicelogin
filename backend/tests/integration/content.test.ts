@@ -71,4 +71,23 @@ describe.skipIf(!hasTestDb)("website content", () => {
     expect((await as(admin).delete(`/api/admin/content/media/${up.body.media.id}`)).status).toBe(200);
     expect((await request(app).get(`/api/public/media/${up.body.media.id}`)).status).toBe(404);
   });
+
+  it("staff put blog posts in order; the website gets it", async () => {
+    expect((await request(app).get("/api/public/content/blog")).body.order).toEqual([]);
+    const logged = await prisma.adminAuditLog.count({ where: { action: "content.order" } });
+    expect((await as(support).put("/api/admin/content/order/blog", { slugs: ["a"] })).status).toBe(403);
+    expect((await as(admin).put("/api/admin/content/order/docs", { slugs: ["a"] })).status).toBe(400);
+    expect((await as(admin).put("/api/admin/content/order/blog", { slugs: ["Bad Slug"] })).status).toBe(400);
+
+    const saved = await as(admin).put("/api/admin/content/order/blog", { slugs: ["hello-world", "built-in-post", "hello-world"] });
+    expect(saved.status).toBe(200);
+    expect(saved.body.slugs).toEqual(["hello-world", "built-in-post"]);
+    expect((await as(admin).get("/api/admin/content/order/blog")).body.slugs).toEqual(["hello-world", "built-in-post"]);
+    expect((await request(app).get("/api/public/content/blog")).body.order).toEqual(["hello-world", "built-in-post"]);
+    expect(await prisma.adminAuditLog.count({ where: { action: "content.order" } })).toBe(logged + 1);
+
+    // back to newest first
+    await as(admin).put("/api/admin/content/order/blog", { slugs: [] });
+    expect((await request(app).get("/api/public/content/blog")).body.order).toEqual([]);
+  });
 });
