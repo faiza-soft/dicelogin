@@ -19,6 +19,8 @@ export const metadata: Metadata = {
     "Run many separate browser profiles, each with its own fingerprint, proxy and cookies. Share them safely with your team.",
   applicationName: "DiceLogin",
   openGraph: { siteName: "DiceLogin", type: "website" },
+  // Google Search Console owns dicelogin.com through this tag — keep it
+  verification: { google: "5e55hSufQEIwKh9xBMf5PArU3_H5soxmrinvIYAaxYI" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
