@@ -1,5 +1,6 @@
 // Installers — `npm run dist` builds for the system it runs on:
-//   Windows → NSIS .exe · macOS → .dmg + .zip (arm64 and x64) · Linux → .AppImage + .deb
+//   Windows → NSIS .exe · macOS → .dmg + .zip for Apple silicon and Intel (both, named on the command line —
+//   a target given there drops the arch list in electron-builder.yml) · Linux → .AppImage + .deb
 // (electron-builder can't make a signed Mac app on Windows or Linux, so each is built on its own system — see CI.)
 //
 // DICELOGIN_UPDATE_URL (e.g. https://downloads.example.com/dicelogin/) turns auto-update on: the app looks
@@ -18,7 +19,7 @@ for (const name of ["CSC_LINK", "CSC_KEY_PASSWORD", "CSC_NAME", "WIN_CSC_LINK", 
 
 const url = (process.env.DICELOGIN_UPDATE_URL ?? "").trim();
 const target =
-  process.platform === "win32" ? ["--win", "nsis"] : process.platform === "darwin" ? ["--mac", "dmg", "zip"] : ["--linux", "AppImage", "deb"];
+  process.platform === "win32" ? ["--win", "nsis"] : process.platform === "darwin" ? ["--mac", "dmg", "zip", "--arm64", "--x64"] : ["--linux", "AppImage", "deb"];
 const args = ["electron-builder", ...target, "--publish", "never"];
 
 if (url) {
