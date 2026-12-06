@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
+import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
 
 // Support tickets. Status: open = waiting for DiceLogin, pending = waiting for the customer, closed.
 // Internal notes are staff-only and never leave the admin API.
@@ -73,7 +74,7 @@ export const customerClose = async (userId: string, id: string) => {
 
 // ─── Staff ───────────────────────────────────────────────────
 
-export const listTickets = async (opts: { status?: string; mine?: string; q?: string; cursor?: string }) => {
+export const listTickets = async (opts: { status?: string; mine?: string; q?: string; paging: Paging }) => {
   const where: Prisma.SupportTicketWhereInput = {};
   if (opts.status) where.status = opts.status;
   if (opts.mine) where.assignedToId = opts.mine;
@@ -85,16 +86,16 @@ export const listTickets = async (opts: { status?: string; mine?: string; q?: st
       ...(Number.isInteger(n) && n > 0 ? [{ number: n }] : []),
     ];
   }
-  const rows = await prisma.supportTicket.findMany({
-    where,
-    select: { ...ticketSummary, user: { select: { id: true, email: true } }, assignedTo: { select: { id: true, email: true } } },
-    orderBy: [{ priority: "asc" }, { lastMessageAt: "desc" }, { id: "desc" }],
-    take: 51,
-    ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
-  });
-  const hasMore = rows.length > 50;
-  const items = hasMore ? rows.slice(0, 50) : rows;
-  return { items, nextCursor: hasMore ? items[items.length - 1].id : null };
+  const [items, total] = await Promise.all([
+    prisma.supportTicket.findMany({
+      where,
+      select: { ...ticketSummary, user: { select: { id: true, email: true } }, assignedTo: { select: { id: true, email: true } } },
+      orderBy: [{ priority: "asc" }, { lastMessageAt: "desc" }, { id: "desc" }],
+      ...pageArgs(opts.paging),
+    }),
+    prisma.supportTicket.count({ where }),
+  ]);
+  return paged(items, total, opts.paging);
 };
 
 export const getTicket = async (id: string) => {

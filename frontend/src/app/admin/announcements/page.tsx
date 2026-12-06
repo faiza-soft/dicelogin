@@ -12,6 +12,8 @@ import { useAuth } from "@/provider/authProvider";
 import { api, errorMessage } from "@/lib/api";
 import { canOpen } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
+import Pagination from "@/components/common/Pagination";
+import { useClientPage } from "@/lib/useClientPage";
 
 type Announcement = {
   id: string;
@@ -40,6 +42,7 @@ export default function AdminAnnouncementsPage() {
   const [endsAt, setEndsAt] = useState("");
   const [busy, setBusy] = useState(false);
   const [now] = useState(() => Date.now());
+  const { pageItems, pager } = useClientPage(data?.announcements ?? [], "admin-announcements");
 
   if (!allowed) return <NoAccess />;
   if (loading && !data) return <Loading />;
@@ -124,7 +127,7 @@ export default function AdminAnnouncementsPage() {
           <EmptyState icon={Megaphone} title="No announcements" />
         ) : (
           <ul className="divide-y divide-border">
-            {list.map((a) => {
+            {pageItems.map((a) => {
               const ended = !!a.endsAt && new Date(a.endsAt).getTime() < now;
               return (
                 <li key={a.id} className="flex flex-wrap items-start gap-3 px-5 py-4">
@@ -165,6 +168,7 @@ export default function AdminAnnouncementsPage() {
           </ul>
         )}
       </div>
+      <Pagination {...pager} />
     </div>
   );
 }

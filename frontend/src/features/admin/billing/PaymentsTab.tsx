@@ -10,6 +10,7 @@ import { ErrorNote, Loading, formatDay } from "@/components/common/Panel";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PAYMENT_LABEL, PAYMENT_TONE, type Payment } from "@/features/account/billing/types";
 import { usePaged } from "@/features/admin/usePaged";
+import Pagination from "@/components/common/Pagination";
 import { api, errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 
@@ -212,13 +213,7 @@ export default function PaymentsTab({ canWrite, onChange }: { canWrite: boolean;
           </div>
         )}
       </div>
-      {list.hasMore && (
-        <div className="flex justify-center">
-          <button onClick={() => void list.loadMore()} disabled={list.more} className="btn-secondary">
-            {list.more && <Loader2 size={14} className="animate-spin" />} Load more
-          </button>
-        </div>
-      )}
+      <Pagination {...list.pager} />
 
       {shot && (
         <Dialog open onOpenChange={(o) => !o && setShot(null)}>

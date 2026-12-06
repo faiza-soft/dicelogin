@@ -12,6 +12,8 @@ import { useAuth } from "@/provider/authProvider";
 import { api, errorMessage } from "@/lib/api";
 import { canOpen } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
+import Pagination from "@/components/common/Pagination";
+import { useClientPage } from "@/lib/useClientPage";
 import InstallerFiles, { downloadUrl } from "@/features/admin/InstallerFiles";
 
 type Release = { id: string; version: string; notes: string; downloadUrl: string; publishedAt: string; createdBy: string };
@@ -26,6 +28,8 @@ export default function AdminReleasesPage() {
   const [notes, setNotes] = useState("");
   const [minimum, setMinimum] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const { pageItems, pager } = useClientPage(data?.releases ?? [], "admin-releases");
 
   if (!allowed) return <NoAccess />;
   if (loading && !data) return <Loading />;
@@ -118,12 +122,12 @@ export default function AdminReleasesPage() {
           <EmptyState icon={Package} title="No releases listed" description="The website shows the version from its own settings until you add one." />
         ) : (
           <ul className="divide-y divide-border">
-            {data.releases.map((r, i) => (
+            {pageItems.map((r) => (
               <li key={r.id} className="flex flex-wrap items-start gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="font-mono font-semibold text-foreground">{r.version}</span>
-                    {i === 0 && <Pill tone="success">Latest</Pill>}
+                    {r.version === latest && <Pill tone="success">Latest</Pill>}
                     <span className="text-xs text-muted-foreground">
                       {formatDay(r.publishedAt)} · {r.createdBy}
                     </span>
@@ -143,6 +147,7 @@ export default function AdminReleasesPage() {
           </ul>
         )}
       </div>
+      <Pagination {...pager} />
     </div>
   );
 }

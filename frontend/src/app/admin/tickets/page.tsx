@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { LifeBuoy, Loader2, Search } from "lucide-react";
+import { LifeBuoy, Search } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import NoAccess from "@/components/common/RoleGate";
 import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, formatDateTime } from "@/components/common/Panel";
 import { usePaged } from "@/features/admin/usePaged";
+import Pagination from "@/components/common/Pagination";
 import { CATEGORY_LABEL, STATUS_FOR_STAFF, type TicketSummary } from "@/features/support/types";
 import { useAuth } from "@/provider/authProvider";
 import { canOpen } from "@/lib/roles";
@@ -82,13 +83,7 @@ export default function AdminTicketsPage() {
           </ul>
         )}
       </div>
-      {list.hasMore && (
-        <div className="flex justify-center">
-          <button onClick={() => void list.loadMore()} disabled={list.more} className="btn-secondary">
-            {list.more && <Loader2 size={14} className="animate-spin" />} Load more
-          </button>
-        </div>
-      )}
+      <Pagination {...list.pager} />
     </div>
   );
 }

@@ -2,42 +2,95 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { PER_PAGE_OPTIONS, type PaginationProps } from "@/components/common/Pagination";
 
-/** Cursor-paged list ({ items, nextCursor }) that reloads when the query changes */
-export function usePaged<T>(path: string, query: Record<string, string | undefined>) {
-  const [items, setItems] = useState<T[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [more, setMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+type PagedResponse<T> = { items: T[]; total: number; page: number; perPage: number; pages: number };
+
+const perPageKey = (path: string) => `dicelogin-per-page:${path}`;
+const readPerPage = (path: string, fallback: number) => {
+  if (typeof window === "undefined") return fallback;
+  const n = Number(localStorage.getItem(perPageKey(path)));
+  return (PER_PAGE_OPTIONS as readonly number[]).includes(n) ? n : fallback;
+};
+// the page number lives in the address (?page=3), so Back returns to the same page
+const readPage = () => {
+  if (typeof window === "undefined") return 1;
+  const n = Math.floor(Number(new URLSearchParams(window.location.search).get("page")));
+  return n >= 1 ? n : 1;
+};
+const writePage = (page: number) => {
+  const url = new URL(window.location.href);
+  if (page > 1) url.searchParams.set("page", String(page));
+  else url.searchParams.delete("page");
+  window.history.replaceState(window.history.state, "", url);
+};
+
+/**
+ * A page-numbered list from the API (?page & ?perPage → { items, total, pages }).
+ * Changing the filters goes back to page 1; the per-page choice is remembered per list.
+ */
+export function usePaged<T>(path: string, query: Record<string, string | undefined>, defaultPerPage = 20) {
   const key = JSON.stringify(query);
+  const [page, setPageState] = useState(readPage);
+  const [perPage, setPerPageState] = useState(() => readPerPage(path, defaultPerPage));
+  const [lastKey, setLastKey] = useState(key);
+  const [data, setData] = useState<PagedResponse<T> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(
-    async (after?: string) => {
-      if (after) setMore(true);
-      else setLoading(true);
-      try {
-        const res = await api<{ items: T[]; nextCursor: string | null }>(path, {
-          query: { ...(JSON.parse(key) as Record<string, string>), cursor: after },
-          noWorkspace: true,
-        });
-        setItems((prev) => (after ? [...prev, ...res.items] : res.items));
-        setCursor(res.nextCursor);
-        setError(null);
-      } catch (err) {
-        setError(errorMessage(err));
-      } finally {
-        setLoading(false);
-        setMore(false);
+  // new filters → first page
+  if (key !== lastKey) {
+    setLastKey(key);
+    setPageState(1);
+  }
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api<PagedResponse<T>>(path, {
+        query: { ...(JSON.parse(key) as Record<string, string>), page: String(page), perPage: String(perPage) },
+        noWorkspace: true,
+      });
+      // past the end (e.g. the last item on the last page was removed): go to the last page
+      if (res.items.length === 0 && res.total > 0 && page > res.pages) {
+        setPageState(res.pages);
+        return;
       }
-    },
-    [path, key],
-  );
+      setData(res);
+      setError(null);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [path, key, page, perPage]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reload when the filters change
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load when the page, size or filters change
     void load();
   }, [load]);
 
-  return { items, loading, more, error, hasMore: !!cursor, loadMore: () => cursor && load(cursor), reload: () => load() };
+  useEffect(() => writePage(page), [page]);
+
+  const setPage = (p: number) => {
+    setPageState(p);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const setPerPage = (n: number) => {
+    localStorage.setItem(perPageKey(path), String(n));
+    setPerPageState(n);
+    setPageState(1);
+  };
+
+  const pager: PaginationProps = {
+    page: data?.page ?? page,
+    pages: data?.pages ?? 1,
+    total: data?.total ?? 0,
+    perPage,
+    onPage: setPage,
+    onPerPage: setPerPage,
+    busy: loading && !!data,
+  };
+
+  return { items: data?.items ?? [], total: data?.total ?? 0, loading: loading && !data, error, reload: load, pager };
 }

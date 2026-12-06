@@ -13,6 +13,7 @@ import { verifyAccessToken } from "../../shared/utils/jwt.js";
 import { adminAudit } from "../admin/adminAudit.js";
 import { alertStaff } from "./staffAlerts.js";
 import { compareVersions, getSetting, getSiteSettings, setSetting, type SiteSettings } from "./settings.js";
+import { pageArgs, paged, pagingFrom } from "../../shared/utils/paging.js";
 
 // Announcements, desktop releases, abuse reports and system health.
 
@@ -260,15 +261,13 @@ adminSystemRouter.get(
   allow("SUPER_ADMIN", "ADMIN", "SUPPORT"),
   asyncHandler(async (req, res) => {
     const status = str(req.query.status, 20);
-    const rows = await prisma.abuseReport.findMany({
-      where: status ? { status } : {},
-      orderBy: { createdAt: "desc" },
-      take: 51,
-      ...(str(req.query.cursor, 40) ? { cursor: { id: str(req.query.cursor, 40)! }, skip: 1 } : {}),
-    });
-    const hasMore = rows.length > 50;
-    const items = hasMore ? rows.slice(0, 50) : rows;
-    res.json({ success: true, items, nextCursor: hasMore ? items[items.length - 1].id : null });
+    const where = status ? { status } : {};
+    const paging = pagingFrom(req.query);
+    const [items, total] = await Promise.all([
+      prisma.abuseReport.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], ...pageArgs(paging) }),
+      prisma.abuseReport.count({ where }),
+    ]);
+    res.json({ success: true, ...paged(items, total, paging) });
   }),
 );
 adminSystemRouter.patch(

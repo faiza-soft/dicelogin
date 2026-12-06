@@ -1,3 +1,4 @@
+import { pagingFrom } from "../../shared/utils/paging.js";
 import { Router, type Router as ExpressRouter, Request } from "express";
 import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
@@ -71,7 +72,7 @@ router.get(
         q: str(req.query.q, 254),
         status: str(req.query.status, 20),
         role: str(req.query.role, 20),
-        cursor: str(req.query.cursor, 40),
+        paging: pagingFrom(req.query),
       })),
     });
   }),
@@ -194,7 +195,7 @@ router.delete(
 router.get(
   "/workspaces",
   asyncHandler(async (req, res) => {
-    res.json({ success: true, ...(await listWorkspaces({ q: str(req.query.q, 254), cursor: str(req.query.cursor, 40) })) });
+    res.json({ success: true, ...(await listWorkspaces({ q: str(req.query.q, 254), paging: pagingFrom(req.query) })) });
   }),
 );
 
@@ -246,7 +247,7 @@ router.get(
     res.json({
       success: true,
       ...(await listAdminLog({
-        cursor: str(req.query.cursor, 40),
+        paging: pagingFrom(req.query),
         actorId,
         action: str(req.query.action, 40),
         targetId: str(req.query.target, 40),

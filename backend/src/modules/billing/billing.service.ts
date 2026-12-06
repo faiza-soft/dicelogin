@@ -5,6 +5,7 @@ import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 import { networkLabel } from "./paymentNetworks.js";
 import { activePromoUntil, getSiteSettings } from "../system/settings.js";
+import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
 
 // Billing — provider-neutral. Today: the customer picks a plan → an open invoice with payment
 // instructions → staff mark it paid → the subscription starts / extends. A payment provider's
@@ -460,37 +461,36 @@ export const setSubscription = async (userId: string, input: { planId: string; i
   return { user, subscription };
 };
 
-const page = <T extends { id: string }>(rows: T[]) => {
-  const hasMore = rows.length > 50;
-  const items = hasMore ? rows.slice(0, 50) : rows;
-  return { items, nextCursor: hasMore ? items[items.length - 1].id : null };
-};
 
-export const listInvoices = async (opts: { status?: string; q?: string; cursor?: string }) => {
+export const listInvoices = async (opts: { status?: string; q?: string; paging: Paging }) => {
   const where: Prisma.InvoiceWhereInput = {};
   if (opts.status) where.status = opts.status;
   if (opts.q) where.OR = [{ number: { contains: opts.q, mode: "insensitive" } }, { user: { email: { contains: opts.q, mode: "insensitive" } } }];
-  return page(
-    await prisma.invoice.findMany({
+  const [items, total] = await Promise.all([
+    prisma.invoice.findMany({
       where,
       select: { ...invoiceSelect, providerRef: true, user: { select: { id: true, email: true } } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: 51,
-      ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
+      ...pageArgs(opts.paging),
     }),
-  );
+    prisma.invoice.count({ where }),
+  ]);
+  return paged(items, total, opts.paging);
 };
 
-export const listSubscriptions = async (opts: { q?: string; cursor?: string }) =>
-  page(
-    await prisma.subscription.findMany({
-      where: opts.q ? { user: { email: { contains: opts.q, mode: "insensitive" } } } : {},
+export const listSubscriptions = async (opts: { q?: string; paging: Paging }) => {
+  const where: Prisma.SubscriptionWhereInput = opts.q ? { user: { email: { contains: opts.q, mode: "insensitive" } } } : {};
+  const [items, total] = await Promise.all([
+    prisma.subscription.findMany({
+      where,
       include: { user: { select: { id: true, email: true } }, plan: { select: { id: true, name: true } } },
       orderBy: [{ currentPeriodEnd: "desc" }, { id: "desc" }],
-      take: 51,
-      ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
+      ...pageArgs(opts.paging),
     }),
-  );
+    prisma.subscription.count({ where }),
+  ]);
+  return paged(items, total, opts.paging);
+};
 
 export const billingSummary = async () => {
   const now = new Date();

@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CreditCard, Loader2, Search } from "lucide-react";
+import { CreditCard, Search } from "lucide-react";
 import EmptyState from "@/components/common/EmptyState";
 import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, formatDay } from "@/components/common/Panel";
 import SetPlanDialog from "@/features/admin/SetPlanDialog";
 import { usePaged } from "@/features/admin/usePaged";
+import Pagination from "@/components/common/Pagination";
 
 type Row = {
   id: string;
@@ -92,13 +93,7 @@ export default function SubscriptionsTab({ canWrite }: { canWrite: boolean }) {
           </div>
         )}
       </div>
-      {list.hasMore && (
-        <div className="flex justify-center">
-          <button onClick={() => void list.loadMore()} disabled={list.more} className="btn-secondary">
-            {list.more && <Loader2 size={14} className="animate-spin" />} Load more
-          </button>
-        </div>
-      )}
+      <Pagination {...list.pager} />
       {editing && <SetPlanDialog userId={editing.user.id} email={editing.user.email} onClose={() => setEditing(null)} onSaved={list.reload} />}
     </div>
   );

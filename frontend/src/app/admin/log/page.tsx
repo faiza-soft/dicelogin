@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { History, Loader2 } from "lucide-react";
+import { History } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import NoAccess from "@/components/common/RoleGate";
 import { ErrorNote, Loading, formatDateTime } from "@/components/common/Panel";
 import { usePaged } from "@/features/admin/usePaged";
+import Pagination from "@/components/common/Pagination";
 import { useAuth } from "@/provider/authProvider";
 import { canOpen } from "@/lib/roles";
 
@@ -94,13 +95,7 @@ export default function AdminLogPage() {
           </div>
         )}
       </div>
-      {list.hasMore && (
-        <div className="flex justify-center">
-          <button onClick={() => void list.loadMore()} disabled={list.more} className="btn-secondary">
-            {list.more && <Loader2 size={14} className="animate-spin" />} Load more
-          </button>
-        </div>
-      )}
+      <Pagination {...list.pager} />
     </div>
   );
 }

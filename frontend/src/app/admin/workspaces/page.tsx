@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Building2, Loader2, Search } from "lucide-react";
+import { Building2, Search } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, formatDay } from "@/components/common/Panel";
 import { usePaged } from "@/features/admin/usePaged";
+import Pagination from "@/components/common/Pagination";
 
 type Row = { id: string; email: string; createdAt: string; suspendedAt: string | null; profiles: number; members: number; groups: number };
 
@@ -74,13 +75,7 @@ export default function AdminWorkspacesPage() {
         )}
       </div>
 
-      {list.hasMore && (
-        <div className="flex justify-center">
-          <button onClick={() => void list.loadMore()} disabled={list.more} className="btn-secondary">
-            {list.more && <Loader2 size={14} className="animate-spin" />} Load more
-          </button>
-        </div>
-      )}
+      <Pagination {...list.pager} />
     </div>
   );
 }

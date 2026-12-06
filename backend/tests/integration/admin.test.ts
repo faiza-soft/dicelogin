@@ -74,6 +74,18 @@ describe.skipIf(!hasTestDb)("admin area", () => {
     const list = await as(support).get("/api/admin/users?q=customer");
     expect(list.status).toBe(200);
     expect(list.body.items).toHaveLength(1);
+    expect(list.body).toMatchObject({ total: 1, page: 1, perPage: 20, pages: 1 });
+
+    // page numbers: every user once, across pages of 10
+    const all = await as(support).get("/api/admin/users?perPage=100");
+    const total = all.body.total as number;
+    expect(all.body.items).toHaveLength(total);
+    const p1 = await as(support).get("/api/admin/users?perPage=10&page=1");
+    const last = await as(support).get(`/api/admin/users?perPage=10&page=${Math.ceil(total / 10)}`);
+    expect(p1.body).toMatchObject({ total, perPage: 10, pages: Math.ceil(total / 10) });
+    expect(p1.body.items).toHaveLength(Math.min(10, total));
+    expect(last.body.items).toHaveLength(total - (Math.ceil(total / 10) - 1) * 10);
+    expect((await as(support).get("/api/admin/users?perPage=999")).body.perPage).toBe(20);
     const detail = await as(support).get(`/api/admin/users/${customerId}`);
     expect(detail.status).toBe(200);
     const text = JSON.stringify(detail.body);

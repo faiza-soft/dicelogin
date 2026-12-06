@@ -1,3 +1,4 @@
+import { pagingFrom } from "../../shared/utils/paging.js";
 import { Router, type Router as ExpressRouter, Request } from "express";
 import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
@@ -211,7 +212,7 @@ adminBillingRouter.get(
   asyncHandler(async (req, res) => {
     res.json({
       success: true,
-      ...(await listInvoices({ status: str(req.query.status, 20), q: str(req.query.q, 254), cursor: str(req.query.cursor, 40) })),
+      ...(await listInvoices({ status: str(req.query.status, 20), q: str(req.query.q, 254), paging: pagingFrom(req.query) })),
     });
   }),
 );
@@ -258,7 +259,7 @@ adminBillingRouter.get(
   "/subscriptions",
   read,
   asyncHandler(async (req, res) => {
-    res.json({ success: true, ...(await listSubscriptions({ q: str(req.query.q, 254), cursor: str(req.query.cursor, 40) })) });
+    res.json({ success: true, ...(await listSubscriptions({ q: str(req.query.q, 254), paging: pagingFrom(req.query) })) });
   }),
 );
 
@@ -401,7 +402,7 @@ adminBillingRouter.get(
   asyncHandler(async (req, res) => {
     res.json({
       success: true,
-      ...(await listPayments({ status: str(req.query.status, 20), q: str(req.query.q, 254), cursor: str(req.query.cursor, 40) })),
+      ...(await listPayments({ status: str(req.query.status, 20), q: str(req.query.q, 254), paging: pagingFrom(req.query) })),
     });
   }),
 );

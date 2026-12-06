@@ -10,6 +10,7 @@ import NoAccess from "@/components/common/RoleGate";
 import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, formatDateTime } from "@/components/common/Panel";
 import { usePaged } from "@/features/admin/usePaged";
+import Pagination from "@/components/common/Pagination";
 import { useAuth } from "@/provider/authProvider";
 import { api, errorMessage } from "@/lib/api";
 import { canOpen } from "@/lib/roles";
@@ -138,13 +139,7 @@ export default function AdminAbusePage() {
           </ul>
         )}
       </div>
-      {list.hasMore && (
-        <div className="flex justify-center">
-          <button onClick={() => void list.loadMore()} disabled={list.more} className="btn-secondary">
-            {list.more && <Loader2 size={14} className="animate-spin" />} Load more
-          </button>
-        </div>
-      )}
+      <Pagination {...list.pager} />
     </div>
   );
 }

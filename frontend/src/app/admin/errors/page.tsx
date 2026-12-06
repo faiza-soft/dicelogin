@@ -10,6 +10,7 @@ import { ErrorNote, Loading, Panel, Stat, formatDateTime } from "@/components/co
 import { useAuth } from "@/provider/authProvider";
 import { canOpen } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
+import Pagination from "@/components/common/Pagination";
 
 type ClientError = {
   id: string;
@@ -24,6 +25,10 @@ type ClientError = {
 
 type Data = {
   items: ClientError[];
+  total: number;
+  page: number;
+  pages: number;
+  perPage: number;
   lastWeek: Partial<Record<"launch" | "crash", number>>;
   byVersion: { appVersion: string; count: number }[];
   /** every customer's failed opens, last 7 days (from the launch log) */
@@ -40,7 +45,9 @@ export default function AdminErrorsPage() {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const params = new URLSearchParams({ ...(kind ? { kind } : {}), ...(query ? { q: query } : {}) }).toString();
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(50);
+  const params = new URLSearchParams({ ...(kind ? { kind } : {}), ...(query ? { q: query } : {}), page: String(page), perPage: String(perPage) }).toString();
   const { data, error, loading, reload } = useApiData<Data>(allowed ? `/admin/errors${params ? `?${params}` : ""}` : null);
 
   if (!allowed) return <NoAccess />;
@@ -73,15 +80,36 @@ export default function AdminErrorsPage() {
           </ul>
         </Panel>
       )}
+      {data && (
+        <Pagination
+          page={data.page}
+          pages={data.pages}
+          total={data.total}
+          perPage={data.perPage}
+          busy={loading}
+          onPage={(p) => {
+            setPage(p);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          onPerPage={(n) => {
+            setPerPage(n);
+            setPage(1);
+          }}
+        />
+      )}
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
           setQuery(q.trim());
+          setPage(1);
         }}
         className="flex flex-wrap gap-2"
       >
-        <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} className={selectCls}>
+        <select aria-label="Kind" value={kind} onChange={(e) => {
+            setKind(e.target.value);
+            setPage(1);
+          }} className={selectCls}>
           <option value="">All errors</option>
           <option value="launch">Failed opens</option>
           <option value="crash">Crashes</option>

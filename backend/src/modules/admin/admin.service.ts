@@ -4,6 +4,7 @@ import { Prisma, Role } from "@prisma/client";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 import { isStaffRole, type StaffRole } from "../../middlewares/staff.js";
+import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
 
 // Admin area — DiceLogin staff look after customer accounts.
 // Staff never see passwords, cookies, proxy passwords or 2FA secrets: every select below is explicit.
@@ -61,7 +62,7 @@ const userListSelect = {
   _count: { select: { profiles: { where: { deletedAt: null } }, teamMembers: { where: { status: "active" } } } },
 } as const;
 
-export const listUsers = async (opts: { q?: string; status?: string; role?: string; cursor?: string }) => {
+export const listUsers = async (opts: { q?: string; status?: string; role?: string; paging: Paging }) => {
   const where: Prisma.UserWhereInput = {};
   if (opts.q) where.email = { contains: opts.q, mode: "insensitive" };
   if (opts.status === "suspended") where.suspendedAt = { not: null };
@@ -70,21 +71,17 @@ export const listUsers = async (opts: { q?: string; status?: string; role?: stri
   if (opts.role === "staff") where.role = { not: "USER" };
   else if (opts.role && opts.role in Role) where.role = opts.role as Role;
 
-  const rows = await prisma.user.findMany({
-    where,
-    select: userListSelect,
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: 51,
-    ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
-  });
-  const hasMore = rows.length > 50;
-  const items = (hasMore ? rows.slice(0, 50) : rows).map(({ _count, twoFactorEnabledAt, ...u }) => ({
+  const [rows, total] = await Promise.all([
+    prisma.user.findMany({ where, select: userListSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }], ...pageArgs(opts.paging) }),
+    prisma.user.count({ where }),
+  ]);
+  const items = rows.map(({ _count, twoFactorEnabledAt, ...u }) => ({
     ...u,
     twoFactor: !!twoFactorEnabledAt,
     profiles: _count.profiles,
     members: _count.teamMembers,
   }));
-  return { items, nextCursor: hasMore ? items[items.length - 1].id : null };
+  return paged(items, total, opts.paging);
 };
 
 export const getUser = async (id: string) => {
@@ -268,13 +265,13 @@ export const deleteCustomer = async (id: string) => {
 
 // ─── Workspaces (an account with its profiles and team) ──────
 
-export const listWorkspaces = async (opts: { q?: string; cursor?: string }) => {
+export const listWorkspaces = async (opts: { q?: string; paging: Paging }) => {
   const where: Prisma.UserWhereInput = {
     isVerified: true,
     OR: [{ profiles: { some: { deletedAt: null } } }, { teamMembers: { some: { status: "active" } } }],
     ...(opts.q ? { email: { contains: opts.q, mode: "insensitive" } } : {}),
   };
-  const rows = await prisma.user.findMany({
+  const [rows, total] = await Promise.all([prisma.user.findMany({
     where,
     select: {
       id: true,
@@ -290,17 +287,15 @@ export const listWorkspaces = async (opts: { q?: string; cursor?: string }) => {
       },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: 51,
-    ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
-  });
-  const hasMore = rows.length > 50;
-  const items = (hasMore ? rows.slice(0, 50) : rows).map(({ _count, ...w }) => ({
+    ...pageArgs(opts.paging),
+  }), prisma.user.count({ where })]);
+  const items = rows.map(({ _count, ...w }) => ({
     ...w,
     profiles: _count.profiles,
     members: _count.teamMembers + 1,
     groups: _count.profileGroups,
   }));
-  return { items, nextCursor: hasMore ? items[items.length - 1].id : null };
+  return paged(items, total, opts.paging);
 };
 
 // ─── Staff ───────────────────────────────────────────────────

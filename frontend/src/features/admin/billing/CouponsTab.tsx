@@ -9,6 +9,8 @@ import { ErrorNote, Loading, Panel, formatDay } from "@/components/common/Panel"
 import { api, errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 import { useApiData } from "@/lib/useApiData";
+import Pagination from "@/components/common/Pagination";
+import { useClientPage } from "@/lib/useClientPage";
 
 type Coupon = {
   id: string;
@@ -27,6 +29,7 @@ const field = "h-9 rounded-md border border-input bg-card px-3 text-sm outline-n
 
 export default function CouponsTab({ canWrite }: { canWrite: boolean }) {
   const { data, error, loading, reload } = useApiData<{ coupons: Coupon[] }>("/admin/billing/coupons");
+  const { pageItems, pager } = useClientPage(data?.coupons ?? [], "admin-coupons");
   const [code, setCode] = useState("");
   const [kind, setKind] = useState<"percent" | "amount">("percent");
   const [value, setValue] = useState("20");
@@ -123,7 +126,7 @@ export default function CouponsTab({ canWrite }: { canWrite: boolean }) {
               </tr>
             </thead>
             <tbody>
-              {coupons.map((c) => (
+              {pageItems.map((c) => (
                 <tr key={c.id} className="border-t border-border">
                   <td className="px-4 py-3 font-mono text-foreground">{c.code}</td>
                   <td className="px-4 py-3 text-foreground">{c.percentOff ? `${c.percentOff}%` : formatMoney(c.amountOff ?? 0)}</td>
@@ -146,6 +149,7 @@ export default function CouponsTab({ canWrite }: { canWrite: boolean }) {
           </table>
         )}
       </div>
+      <Pagination {...pager} />
     </div>
   );
 }

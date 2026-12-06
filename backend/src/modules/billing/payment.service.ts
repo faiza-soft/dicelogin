@@ -5,6 +5,7 @@ import { sendNoticeEmail } from "../../shared/utils/sendEmail.js";
 import { emitInvoicePaid, payInvoiceTx, paymentSelect, periodFor } from "./billing.service.js";
 import { staffAlertEmail } from "../system/settings.js";
 import { explorerUrl, isNetwork, NETWORKS, networkLabel, normalizeTxId, readScreenshot, validAddress, type NetworkId } from "./paymentNetworks.js";
+import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
 
 // Crypto payments, checked by hand: the customer pays to one of our wallets and sends the transaction
 // ID + a screenshot; staff look it up on the explorer and approve (the plan starts) or reject it.
@@ -147,7 +148,7 @@ export const ownScreenshot = async (userId: string, id: string) => {
 
 // ─── Staff ────────────────────────────────────────────────────
 
-export const listPayments = async (opts: { status?: string; q?: string; cursor?: string }) => {
+export const listPayments = async (opts: { status?: string; q?: string; paging: Paging }) => {
   const where: Prisma.PaymentSubmissionWhereInput = {};
   if (opts.status) where.status = opts.status;
   if (opts.q) {
@@ -157,7 +158,7 @@ export const listPayments = async (opts: { status?: string; q?: string; cursor?:
       { user: { email: { contains: opts.q, mode: "insensitive" } } },
     ];
   }
-  const rows = await prisma.paymentSubmission.findMany({
+  const [rows, total] = await Promise.all([prisma.paymentSubmission.findMany({
     where,
     select: {
       ...paymentSelect,
@@ -171,12 +172,10 @@ export const listPayments = async (opts: { status?: string; q?: string; cursor?:
     },
     // waiting ones oldest first (first come, first served); the rest newest first
     orderBy: opts.status === "pending" ? [{ createdAt: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }],
-    take: 51,
-    ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
-  });
-  const hasMore = rows.length > 50;
+    ...pageArgs(opts.paging),
+  }), prisma.paymentSubmission.count({ where })]);
   const items = await Promise.all(
-    (hasMore ? rows.slice(0, 50) : rows).map(async (r) => ({
+    rows.map(async (r) => ({
       ...r,
       networkLabel: networkLabel(r.network),
       explorerUrl: explorerUrl(r.network, r.txId),
@@ -184,7 +183,7 @@ export const listPayments = async (opts: { status?: string; q?: string; cursor?:
       suggestedPeriodEnd: r.status === "pending" && r.invoice.status === "open" ? (await periodFor(prisma, r.invoice)).end : null,
     })),
   );
-  return { items, nextCursor: hasMore ? items[items.length - 1].id : null };
+  return paged(items, total, opts.paging);
 };
 
 export const paymentScreenshot = async (id: string) => {

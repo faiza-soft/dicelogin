@@ -1,3 +1,4 @@
+import { pagingFrom } from "../../shared/utils/paging.js";
 import { Router, type Router as ExpressRouter, Request } from "express";
 import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
@@ -97,7 +98,7 @@ adminTicketsRouter.get(
         status: str(req.query.status, 20),
         mine: req.query.mine === "1" ? req.user!.id : undefined,
         q: str(req.query.q, 200),
-        cursor: str(req.query.cursor, 40),
+        paging: pagingFrom(req.query),
       })),
     });
   }),

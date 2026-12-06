@@ -1,3 +1,4 @@
+import { pageArgs, paged, pagingFrom } from "../../shared/utils/paging.js";
 import { Router, type Router as ExpressRouter } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
@@ -65,8 +66,10 @@ adminErrorRouter.get(
       ...(q ? { message: { contains: q, mode: "insensitive" as const } } : {}),
     };
     const since = new Date(Date.now() - 7 * 86400_000);
-    const [items, lastWeek, byVersion, launchErrors] = await Promise.all([
-      prisma.clientError.findMany({ where, orderBy: { createdAt: "desc" }, take: 200 }),
+    const paging = pagingFrom(req.query, 50);
+    const [items, total, lastWeek, byVersion, launchErrors] = await Promise.all([
+      prisma.clientError.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], ...pageArgs(paging) }),
+      prisma.clientError.count({ where }),
       prisma.clientError.groupBy({ by: ["kind"], where: { createdAt: { gte: since } }, _count: { _all: true } }),
       prisma.clientError.groupBy({
         by: ["appVersion"],
@@ -82,7 +85,11 @@ adminErrorRouter.get(
     const emailOf = new Map(users.map((u) => [u.id, u.email]));
     res.json({
       success: true,
-      items: items.map((i) => ({ ...i, userEmail: i.userId ? (emailOf.get(i.userId) ?? null) : null })),
+      ...paged(
+        items.map((i) => ({ ...i, userEmail: i.userId ? (emailOf.get(i.userId) ?? null) : null })),
+        total,
+        paging,
+      ),
       lastWeek: Object.fromEntries(lastWeek.map((g) => [g.kind, g._count._all])),
       byVersion: byVersion.map((g) => ({ appVersion: g.appVersion || "unknown", count: g._count._all })),
       // every customer's failed opens (reported for all, not only those who allow error reports)
