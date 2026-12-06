@@ -1,0 +1,126 @@
+# Release — push a tag like v0.2.0 (or run it by hand in Actions) and the new desktop version goes live:
+# builds the Windows installer, uploads it with its update files to the API (latest.yml last, so no app
+# sees the version before its installer is there) and lists the release on the website's download page.
+#
+# Needs the repository secret DICELOGIN_RELEASE_TOKEN = the API's RELEASE_TOKEN (docs/RELEASING.md).
+# Optional repository variables: DICELOGIN_API_URL (https://api.dicelogin.com/api), DICELOGIN_SITE_URL (https://dicelogin.com).
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 0.2.0 (must be higher than the last one)"
+        required: true
+      notes:
+        description: "What's new (shown on the download page)"
+        required: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows installer → api.dicelogin.com
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    env:
+      API_URL: ${{ vars.DICELOGIN_API_URL || 'https://api.dicelogin.com/api' }}
+      SITE_URL: ${{ vars.DICELOGIN_SITE_URL || 'https://dicelogin.com' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_NOTES: ${{ inputs.notes }}
+        run: |
+          V="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
+          V="${V#v}"
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Use a version like 0.2.0 (got '$V')"; exit 1; fi
+          NOTES="${INPUT_NOTES:-$(git log -1 --format=%B)}"
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+          { echo "NOTES<<__NOTES__"; echo "$NOTES"; echo "__NOTES__"; } >> "$GITHUB_ENV"
+          npm pkg set version="$V"
+          echo "Releasing DiceLogin $V"
+
+      - name: Check the release token
+        env:
+          TOKEN: ${{ secrets.DICELOGIN_RELEASE_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "::error::Add the repository secret DICELOGIN_RELEASE_TOKEN (docs/RELEASING.md)"; exit 1; fi
+          # an empty upload: 400 = the token works, 401 = wrong token, 503 = RELEASE_TOKEN isn't set on the API
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" --data-binary '' "$API_URL/ci/downloads/token-check.txt")
+          case "$code" in
+            400) echo "Token OK" ;;
+            401) echo "::error::The API refused DICELOGIN_RELEASE_TOKEN — it must equal RELEASE_TOKEN in Coolify"; exit 1 ;;
+            503) echo "::error::RELEASE_TOKEN isn't set on the API — add it in Coolify and redeploy"; exit 1 ;;
+            *) echo "::error::The API answered $code at $API_URL/ci"; exit 1 ;;
+          esac
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - name: Electron program
+        run: node node_modules/electron/install.js
+
+      - name: Build the installer
+        env:
+          NEXT_PUBLIC_API_URL: ${{ env.API_URL }}
+          NEXT_PUBLIC_SITE_URL: ${{ env.SITE_URL }}
+          DICELOGIN_UPDATE_URL: ${{ env.API_URL }}/downloads/
+        run: pnpm dist
+
+      - name: Keep a copy in Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiceLogin-${{ env.VERSION }}-windows
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.blockmap
+            desktop/release/latest.yml
+          retention-days: 30
+
+      - name: Upload to the API
+        env:
+          TOKEN: ${{ secrets.DICELOGIN_RELEASE_TOKEN }}
+        run: |
+          EXE="DiceLogin-Setup-$VERSION.exe"
+          # latest.yml last: apps only see the new version once its installer is there
+          for f in "$EXE" "$EXE.blockmap" latest.yml; do
+            [ -f "release/$f" ] || { echo "::error::release/$f wasn't built"; exit 1; }
+            echo "Uploading $f ($(stat -c %s "release/$f") bytes)"
+            curl --fail-with-body --retry 3 --retry-all-errors -sS -X PUT \
+              -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" \
+              --upload-file "release/$f" "$API_URL/ci/downloads/$f"
+            echo
+          done
+
+      - name: List the release
+        env:
+          TOKEN: ${{ secrets.DICELOGIN_RELEASE_TOKEN }}
+        run: |
+          body=$(node -e 'console.log(JSON.stringify({ version: process.env.VERSION, notes: process.env.NOTES.trim().slice(0, 5000), downloadUrl: `${process.env.API_URL}/downloads/DiceLogin-Setup-${process.env.VERSION}.exe` }))')
+          curl --fail-with-body -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            --data "$body" "$API_URL/ci/releases"
+          echo
+          echo "### DiceLogin $VERSION is live" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Installer: $API_URL/downloads/DiceLogin-Setup-$VERSION.exe" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Installed apps update within 6 hours." >> "$GITHUB_STEP_SUMMARY"

@@ -29,6 +29,8 @@ services:
       EMAIL_PASS: ${EMAIL_PASS:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       BILLING_ALERT_EMAIL: ${BILLING_ALERT_EMAIL:-}
+      # the GitHub release workflow uploads new desktop versions with it (docs/RELEASING.md)
+      RELEASE_TOKEN: ${RELEASE_TOKEN:-}
       # cloud-sync files in the api-storage volume
       STORAGE_DRIVER: local
     volumes:

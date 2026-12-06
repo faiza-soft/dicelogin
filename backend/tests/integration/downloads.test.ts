@@ -67,3 +67,50 @@ describe.skipIf(!hasTestDb)("installer downloads", () => {
     expect(fs.existsSync(path.join(downloadsDir(), name))).toBe(false);
   });
 });
+
+describe.skipIf(!hasTestDb)("release workflow (/api/ci)", () => {
+  const token = "t".repeat(40);
+  const name = `ci-${Date.now()}.yml`;
+  const ci = (t: string | null) => {
+    const r = request(app).put(`/api/ci/downloads/${name}`).set("Content-Type", "application/octet-stream");
+    return t ? r.set("Authorization", `Bearer ${t}`) : r;
+  };
+
+  beforeAll(async () => {
+    await resetDb();
+  });
+
+  it("is off without RELEASE_TOKEN and needs the right token", async () => {
+    delete process.env.RELEASE_TOKEN;
+    expect((await ci(token).send(Buffer.from("x"))).status).toBe(503);
+    process.env.RELEASE_TOKEN = token;
+    expect((await ci(null).send(Buffer.from("x"))).status).toBe(401);
+    expect((await ci("wrong").send(Buffer.from("x"))).status).toBe(401);
+    expect((await ci(`${token}x`).send(Buffer.from("x"))).status).toBe(401);
+  });
+
+  it("uploads files and lists the release; running again updates it", async () => {
+    process.env.RELEASE_TOKEN = token;
+    const up = await ci(token).send(Buffer.from("version: 9.9.9\n"));
+    expect(up.status).toBe(201);
+    expect((await request(app).get(`/api/downloads/${name}`)).text).toBe("version: 9.9.9\n");
+
+    const add = (notes: string) =>
+      request(app)
+        .post("/api/ci/releases")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ version: "9.9.9", notes, downloadUrl: "https://api.example.com/api/downloads/DiceLogin-Setup-9.9.9.exe" });
+    expect((await add("First")).status).toBe(201);
+    const again = await add("Second");
+    expect(again.status).toBe(200);
+    expect(again.body.release.notes).toBe("Second");
+    expect(await prisma.appRelease.count({ where: { version: "9.9.9" } })).toBe(1);
+
+    const log = await prisma.adminAuditLog.findMany({ where: { actorEmail: "GitHub Actions" } });
+    expect(log.map((l) => l.action).sort()).toEqual(["download.upload", "release.create", "release.update"]);
+
+    expect((await request(app).post("/api/ci/releases").set("Authorization", `Bearer ${token}`).send({ version: "v1" })).status).toBe(400);
+    fs.rmSync(path.join(downloadsDir(), name), { force: true });
+    delete process.env.RELEASE_TOKEN;
+  });
+});

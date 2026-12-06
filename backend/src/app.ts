@@ -28,6 +28,7 @@ import { apiKeysRouter, buildV1Router, devicesRouter, webhooksRouter } from "./m
 import { openApiHandler } from "./modules/automation/openapi.js";
 import { flowsRouter, runsRouter, schedulesRouter, tasksRouter } from "./modules/automation/workloads.routes.js";
 import { adminDownloadsRouter, downloadsRouter } from "./modules/system/downloads.js";
+import { ciRouter } from "./modules/system/ci.routes.js";
 import { adminContentRouter, contentPublicRouter } from "./modules/content/content.routes.js";
 import { adminErrorRouter, clientErrorRouter } from "./modules/clientError/clientError.routes.js";
 const app:Express= express();
@@ -72,6 +73,8 @@ app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 // 🔥 global security
 // installers and update files: before the global limit (the updater downloads in many ranges)
 app.use("/api/downloads", downloadsRouter);
+// the release workflow uploads the new version (RELEASE_TOKEN)
+app.use("/api/ci", ciRouter);
 app.use(globalLimiter);
 
 app.use("/api/auth", authRoutes);

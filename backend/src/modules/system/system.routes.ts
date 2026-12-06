@@ -201,7 +201,7 @@ adminSystemRouter.delete(
 );
 
 // Releases and the minimum desktop version
-const releaseSchema = z.object({
+export const releaseSchema = z.object({
   version: z.string().trim().regex(VERSION_RE, "Use a version like 1.2.0"),
   notes: z.string().trim().max(5000).default(""),
   downloadUrl: z.string().trim().url("Enter the installer's https link").max(500).or(z.literal("")).default(""),

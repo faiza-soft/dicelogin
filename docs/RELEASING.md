@@ -4,7 +4,31 @@
 
 The API keeps them in its storage volume and serves them at `https://api.dicelogin.com/api/downloads/<file>`. That address is also the update address built into the app — nothing else to set up, and nothing secret is stored in the app.
 
-## Every release
+## Every release — automatic (GitHub Actions)
+
+```bash
+git tag v0.2.0          # higher than the last version: the app only updates to a higher one
+git push origin v0.2.0
+```
+
+The **Release** workflow ([.github/workflows/release.yml](../.github/workflows/release.yml)) then:
+
+1. sets that version in `desktop/package.json` for the build (no commit needed);
+2. builds the Windows installer with the production addresses;
+3. uploads `DiceLogin-Setup-<version>.exe`, its `.blockmap`, then `latest.yml` to the API;
+4. lists the release, with the tagged commit's message as its notes.
+
+The website's download page offers it within 5 minutes, and installed apps update within 6 hours. The files are also kept for 30 days in the run's artifacts. You can also start it in **Actions → Release → Run workflow** with a version and notes.
+
+### One-time setup
+
+1. Make a token: `openssl rand -base64 48` (32+ characters).
+2. **Coolify** → the DiceLogin resource → Environment variables: `RELEASE_TOKEN` = the token (untick **Buildtime**) → **Redeploy**.
+3. **GitHub** → the repository → Settings → Secrets and variables → Actions → New repository secret: `DICELOGIN_RELEASE_TOKEN` = the same token.
+
+The workflow checks the token before building and says what's wrong (wrong token, or `RELEASE_TOKEN` not set on the API). Without `RELEASE_TOKEN` the API's `/api/ci` routes are off. Uploads by the workflow show in Admin → Log as *GitHub Actions*. To build for another address, set the repository variables `DICELOGIN_API_URL` and `DICELOGIN_SITE_URL`.
+
+## Every release — by hand
 
 1. Raise `"version"` in `desktop/package.json` (e.g. `0.1.0` → `0.2.0`). The app only updates to a **higher** version.
 2. Build with the production addresses:

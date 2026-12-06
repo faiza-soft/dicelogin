@@ -61,41 +61,40 @@ adminDownloadsRouter.get(
   }),
 );
 
-/** The file is the request body (application/octet-stream); it replaces a file with the same name */
-adminDownloadsRouter.put(
-  "/:name",
-  asyncHandler(async (req, res) => {
-    const name = fileName(req);
-    const size = Number(req.headers["content-length"] ?? 0);
-    if (size > MAX_BYTES) throw new AppError("The file is too big (800 MB at most).", 413, "FILE_TOO_BIG");
-    const dir = downloadsDir();
-    await fs.promises.mkdir(dir, { recursive: true });
-    // write next to it, then swap in: a half-uploaded file is never served
-    const tmp = path.join(dir, `.${name}.${process.pid}.${Date.now()}.part`);
-    let written = 0;
-    req.setTimeout(30 * 60 * 1000);
-    try {
-      await pipeline(
-        req,
-        async function* (source: AsyncIterable<Buffer>) {
-          for await (const chunk of source) {
-            written += chunk.length;
-            if (written > MAX_BYTES) throw new AppError("The file is too big (800 MB at most).", 413, "FILE_TOO_BIG");
-            yield chunk;
-          }
-        },
-        fs.createWriteStream(tmp),
-      );
-      if (written === 0) throw new AppError("The file is empty.", 400, "EMPTY_FILE");
-      await fs.promises.rename(tmp, path.join(dir, name));
-    } catch (err) {
-      await fs.promises.rm(tmp, { force: true });
-      throw err;
-    }
-    await adminAudit(req, "download.upload", { type: "system", label: name }, { bytes: written });
-    res.status(201).json({ success: true, file: { name, size: written } });
-  }),
-);
+/** PUT /:name — the file is the request body (application/octet-stream); it replaces a file with the same name.
+ *  Used by Admin → Releases and by the release workflow (/api/ci/downloads). */
+export const uploadDownload = asyncHandler(async (req, res) => {
+  const name = fileName(req);
+  const size = Number(req.headers["content-length"] ?? 0);
+  if (size > MAX_BYTES) throw new AppError("The file is too big (800 MB at most).", 413, "FILE_TOO_BIG");
+  const dir = downloadsDir();
+  await fs.promises.mkdir(dir, { recursive: true });
+  // write next to it, then swap in: a half-uploaded file is never served
+  const tmp = path.join(dir, `.${name}.${process.pid}.${Date.now()}.part`);
+  let written = 0;
+  req.setTimeout(30 * 60 * 1000);
+  try {
+    await pipeline(
+      req,
+      async function* (source: AsyncIterable<Buffer>) {
+        for await (const chunk of source) {
+          written += chunk.length;
+          if (written > MAX_BYTES) throw new AppError("The file is too big (800 MB at most).", 413, "FILE_TOO_BIG");
+          yield chunk;
+        }
+      },
+      fs.createWriteStream(tmp),
+    );
+    if (written === 0) throw new AppError("The file is empty.", 400, "EMPTY_FILE");
+    await fs.promises.rename(tmp, path.join(dir, name));
+  } catch (err) {
+    await fs.promises.rm(tmp, { force: true });
+    throw err;
+  }
+  await adminAudit(req, "download.upload", { type: "system", label: name }, { bytes: written });
+  res.status(201).json({ success: true, file: { name, size: written } });
+});
+adminDownloadsRouter.put("/:name", uploadDownload);
 
 adminDownloadsRouter.delete(
   "/:name",
