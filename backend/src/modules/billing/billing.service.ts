@@ -216,6 +216,15 @@ export const paymentInstructions = async () => {
   );
 };
 
+/** The customer's own invoices, newest first */
+export const myInvoices = async (ownerId: string, paging: Paging) => {
+  const [items, total] = await Promise.all([
+    prisma.invoice.findMany({ where: { userId: ownerId }, select: invoiceSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }], ...pageArgs(paging) }),
+    prisma.invoice.count({ where: { userId: ownerId } }),
+  ]);
+  return paged(items, total, paging);
+};
+
 export const billingOverview = async (ownerId: string) => {
   const [{ plan, subscription, promoUntil }, profiles, members, invoices, plans, paymentMethods] = await Promise.all([
     effectivePlan(ownerId),

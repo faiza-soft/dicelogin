@@ -38,7 +38,7 @@ supportRouter.use(isAuth);
 supportRouter.get(
   "/tickets",
   asyncHandler(async (req, res) => {
-    res.json({ success: true, tickets: await listMyTickets(req.user!.id) });
+    res.json({ success: true, ...(await listMyTickets(req.user!.id, pagingFrom(req.query))) });
   }),
 );
 supportRouter.post(

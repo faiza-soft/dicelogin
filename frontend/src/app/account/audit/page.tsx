@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { History, Loader2, Search } from "lucide-react";
+import Pagination from "@/components/common/Pagination";
+import { usePaged } from "@/lib/usePaged";
+
+import {useEffect, useState } from "react";
+import { History, Search } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import NoAccess from "@/components/common/RoleGate";
 import { ErrorNote, Loading, formatDateTime } from "@/components/common/Panel";
 import { useWorkspace } from "@/features/account/WorkspaceProvider";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
 import { CAN_MANAGE_TEAM } from "@/lib/roles";
 
 type Item = {
@@ -63,43 +66,13 @@ export default function AuditPage() {
   const allowed = !!role && CAN_MANAGE_TEAM.includes(role);
   const ownerId = ctx?.workspace.ownerId;
 
-  const [items, setItems] = useState<Item[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
   const [actors, setActors] = useState<string[]>([]);
   const [category, setCategory] = useState("");
   const [actor, setActor] = useState("");
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [more, setMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(
-    async (after?: string) => {
-      if (!allowed) return;
-      if (after) setMore(true);
-      else setLoading(true);
-      try {
-        const res = await api<{ items: Item[]; nextCursor: string | null }>("/audit", {
-          query: { category, actor, q: query, cursor: after },
-        });
-        setItems((prev) => (after ? [...prev, ...res.items] : res.items));
-        setCursor(res.nextCursor);
-        setError(null);
-      } catch (err) {
-        setError(errorMessage(err));
-      } finally {
-        setLoading(false);
-        setMore(false);
-      }
-    },
-    [allowed, category, actor, query],
-  );
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reload when filters or team change
-    void load();
-  }, [load, ownerId]);
+  const list = usePaged<Item>(allowed ? "/audit" : null, { category, actor, q: query }, { workspace: true, reloadKey: ownerId ?? "" });
+  const { items, loading, error } = list;
 
   useEffect(() => {
     if (!allowed) return;
@@ -148,7 +121,7 @@ export default function AuditPage() {
         </div>
       </form>
 
-      {error && <ErrorNote message={error} onRetry={() => void load()} />}
+      {error && <ErrorNote message={error} onRetry={() => void list.reload()} />}
 
       <div className="overflow-hidden rounded-lg border border-border bg-card">
         {loading ? (
@@ -184,13 +157,7 @@ export default function AuditPage() {
         )}
       </div>
 
-      {cursor && (
-        <div className="flex justify-center">
-          <button onClick={() => void load(cursor)} disabled={more} className="btn-secondary">
-            {more && <Loader2 size={14} className="animate-spin" />} Load more
-          </button>
-        </div>
-      )}
+      <Pagination {...list.pager} />
     </div>
   );
 }

@@ -22,8 +22,13 @@ const ticketSummary = {
 
 // ─── Customer ────────────────────────────────────────────────
 
-export const listMyTickets = (userId: string) =>
-  prisma.supportTicket.findMany({ where: { userId }, select: ticketSummary, orderBy: { lastMessageAt: "desc" }, take: 100 });
+export const listMyTickets = async (userId: string, paging: Paging) => {
+  const [items, total] = await Promise.all([
+    prisma.supportTicket.findMany({ where: { userId }, select: ticketSummary, orderBy: [{ lastMessageAt: "desc" }, { id: "desc" }], ...pageArgs(paging) }),
+    prisma.supportTicket.count({ where: { userId } }),
+  ]);
+  return paged(items, total, paging);
+};
 
 export const createTicket = async (user: { id: string; email: string }, input: { subject: string; category: string; body: string }) => {
   const open = await prisma.supportTicket.count({ where: { userId: user.id, status: { not: "closed" } } });

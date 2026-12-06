@@ -1,3 +1,4 @@
+import { pagingFrom } from "../../shared/utils/paging.js";
 import { Router, type Router as ExpressRouter } from "express";
 import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
@@ -89,7 +90,7 @@ router.post(
 router.get(
   "/login-history",
   asyncHandler(async (req, res) => {
-    res.json({ success: true, items: await loginHistory(req.user!.id) });
+    res.json({ success: true, ...(await loginHistory(req.user!.id, pagingFrom(req.query))) });
   }),
 );
 router.get(

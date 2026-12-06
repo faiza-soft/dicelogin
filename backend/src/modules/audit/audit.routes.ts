@@ -1,3 +1,4 @@
+import { pagingFrom } from "../../shared/utils/paging.js";
 import { Router, type Router as ExpressRouter } from "express";
 import { isAuth } from "../../middlewares/isAuth.js";
 import { CAN_MANAGE, requireRole, withWorkspace } from "../../middlewares/workspace.js";
@@ -18,6 +19,7 @@ router.get(
     const category = str(req.query.category, 20);
     const result = await listAudit(req.ws!.ownerId, {
       cursor: str(req.query.cursor, 40),
+      paging: req.query.page ? pagingFrom(req.query) : undefined,
       category: category && CATEGORIES.has(category) ? category : undefined,
       actor: str(req.query.actor, 254),
       q: str(req.query.q, 100),

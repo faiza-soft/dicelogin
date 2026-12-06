@@ -124,7 +124,16 @@ describe.skipIf(!hasTestDb)("support, announcements, releases, abuse and mainten
     const blocked = await as(customer).post("/api/profiles", { ...baseProfile, name: "X" });
     expect(blocked.status).toBe(503);
     expect(blocked.body.message).toBe("Back at 10:00");
-    expect((await as(customer).get("/api/support/tickets")).status).toBe(200);
+    const mine = await as(customer).get("/api/support/tickets?perPage=10");
+    expect(mine.status).toBe(200);
+    expect(mine.body).toMatchObject({ page: 1, perPage: 10 });
+    expect(mine.body.items).toHaveLength(Math.min(10, mine.body.total));
+    const history = await as(customer).get("/api/account/login-history?perPage=10");
+    expect(history.body.total).toBeGreaterThanOrEqual(1);
+    expect(history.body.items.length).toBeLessThanOrEqual(10);
+    const invoices = await as(customer).get("/api/billing/invoices");
+    expect(invoices.status).toBe(200);
+    expect(invoices.body).toMatchObject({ page: 1, perPage: 20 });
     expect((await as(customer).get("/api/auth/me")).status).toBe(200);
     expect((await request(app).get("/api/public/status")).body.maintenance.enabled).toBe(true);
 

@@ -6,7 +6,7 @@ import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import NoAccess from "@/components/common/RoleGate";
 import { ErrorNote, Loading, formatDateTime } from "@/components/common/Panel";
-import { usePaged } from "@/features/admin/usePaged";
+import { usePaged } from "@/lib/usePaged";
 import Pagination from "@/components/common/Pagination";
 import { useAuth } from "@/provider/authProvider";
 import { canOpen } from "@/lib/roles";

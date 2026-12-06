@@ -1,5 +1,8 @@
 "use client";
 
+import Pagination from "@/components/common/Pagination";
+import { usePaged } from "@/lib/usePaged";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -11,13 +14,13 @@ import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, Panel, formatDateTime } from "@/components/common/Panel";
 import { CATEGORY_LABEL, STATUS_FOR_CUSTOMER, type TicketSummary } from "@/features/support/types";
 import { api, errorMessage } from "@/lib/api";
-import { useApiData } from "@/lib/useApiData";
 
 const field = "w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-foreground/40";
 
 export default function SupportPage() {
   const router = useRouter();
-  const { data, error, loading, reload } = useApiData<{ tickets: TicketSummary[] }>("/support/tickets");
+  const list = usePaged<TicketSummary>("/support/tickets", {});
+  const { error, loading, reload } = list;
   const [writing, setWriting] = useState(false);
   const [subject, setSubject] = useState("");
   const [category, setCategory] = useState("technical");
@@ -41,9 +44,9 @@ export default function SupportPage() {
     }
   };
 
-  if (loading && !data) return <Loading />;
+  if (loading) return <Loading />;
   if (error) return <ErrorNote message={error} onRetry={reload} />;
-  const tickets = data?.tickets ?? [];
+  const tickets = list.items;
 
   return (
     <div className="space-y-6">
@@ -125,6 +128,7 @@ export default function SupportPage() {
           </ul>
         )}
       </div>
+      <Pagination {...list.pager} />
     </div>
   );
 }

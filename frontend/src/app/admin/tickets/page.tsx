@@ -8,7 +8,7 @@ import EmptyState from "@/components/common/EmptyState";
 import NoAccess from "@/components/common/RoleGate";
 import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, formatDateTime } from "@/components/common/Panel";
-import { usePaged } from "@/features/admin/usePaged";
+import { usePaged } from "@/lib/usePaged";
 import Pagination from "@/components/common/Pagination";
 import { CATEGORY_LABEL, STATUS_FOR_STAFF, type TicketSummary } from "@/features/support/types";
 import { useAuth } from "@/provider/authProvider";

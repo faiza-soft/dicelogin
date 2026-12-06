@@ -8,7 +8,7 @@ import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, formatDay } from "@/components/common/Panel";
-import { usePaged } from "@/features/admin/usePaged";
+import { usePaged } from "@/lib/usePaged";
 import Pagination from "@/components/common/Pagination";
 import { PLATFORM_ROLE_LABEL, type PlatformRole } from "@/lib/roles";
 import { CreateUserDialog } from "@/features/admin/UserAccountDialogs";

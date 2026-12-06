@@ -1,3 +1,4 @@
+import { pageArgs, paged, pagingFrom, type Paging } from "../../shared/utils/paging.js";
 import { Prisma } from "@prisma/client";
 import { Request } from "express";
 import prisma from "../../database/prisma.js";
@@ -67,19 +68,14 @@ const PAGE = 50;
 
 export const listAudit = async (
   ownerId: string,
-  opts: { cursor?: string; category?: string; actor?: string; q?: string },
+  opts: { cursor?: string; paging?: Paging; category?: string; actor?: string; q?: string },
 ) => {
   const where: Prisma.AuditLogWhereInput = { ownerId };
   if (opts.category) where.action = { startsWith: `${opts.category}.` };
   if (opts.actor) where.actorEmail = opts.actor;
   if (opts.q) where.targetName = { contains: opts.q, mode: "insensitive" };
 
-  const rows = await prisma.auditLog.findMany({
-    where,
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: PAGE + 1,
-    ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
-    select: {
+  const select = {
       id: true,
       actorEmail: true,
       action: true,
@@ -89,7 +85,22 @@ export const listAudit = async (
       details: true,
       ip: true,
       createdAt: true,
-    },
+  } as const;
+  const orderBy: Prisma.AuditLogOrderByWithRelationInput[] = [{ createdAt: "desc" }, { id: "desc" }];
+  if (opts.paging) {
+    const [items, total] = await Promise.all([
+      prisma.auditLog.findMany({ where, orderBy, select, ...pageArgs(opts.paging) }),
+      prisma.auditLog.count({ where }),
+    ]);
+    return paged(items, total, opts.paging);
+  }
+  // "Load more" (desktop app 0.1.0)
+  const rows = await prisma.auditLog.findMany({
+    where,
+    orderBy,
+    take: PAGE + 1,
+    ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
+    select,
   });
   const hasMore = rows.length > PAGE;
   const items = hasMore ? rows.slice(0, PAGE) : rows;

@@ -9,7 +9,7 @@ import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, formatDay } from "@/components/common/Panel";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PAYMENT_LABEL, PAYMENT_TONE, type Payment } from "@/features/account/billing/types";
-import { usePaged } from "@/features/admin/usePaged";
+import { usePaged } from "@/lib/usePaged";
 import Pagination from "@/components/common/Pagination";
 import { api, errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/money";

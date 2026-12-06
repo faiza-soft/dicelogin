@@ -16,6 +16,7 @@ import {
   getInvoice,
   listCoupons,
   listInvoices,
+  myInvoices,
   listSubscriptions,
   markInvoicePaid,
   priceOf,
@@ -97,6 +98,13 @@ billingRouter.post(
   asyncHandler(async (req, res) => {
     const invoice = await checkout(req.user!.id, req.body.planId, req.body.interval, req.body.coupon || undefined);
     res.status(201).json({ success: true, invoice });
+  }),
+);
+
+billingRouter.get(
+  "/invoices",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, ...(await myInvoices(req.user!.id, pagingFrom(req.query))) });
   }),
 );
 

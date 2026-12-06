@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import Pagination from "@/components/common/Pagination";
+import { usePaged } from "@/lib/usePaged";
+
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { CircleCheck, CircleX, ShieldAlert } from "lucide-react";
 import { ErrorNote, Loading, Panel, formatDateTime } from "@/components/common/Panel";
@@ -69,26 +72,19 @@ export function LoginEventsTable({ items }: { items: LoginEvent[] }) {
 }
 
 export function LoginHistoryPanel() {
-  const [items, setItems] = useState<LoginEvent[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      setItems((await api<{ items: LoginEvent[] }>("/account/login-history", { noWorkspace: true })).items);
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-  }, [load]);
-
+  const list = usePaged<LoginEvent>("/account/login-history", {}, { inUrl: false });
   return (
-    <Panel title="Sign-in history" description="The last 100 sign-ins and failed attempts to your account. Something you don't recognise? Change your password.">
-      {error ? <ErrorNote message={error} onRetry={load} /> : items ? <LoginEventsTable items={items} /> : <Loading />}
+    <Panel title="Sign-in history" description="Sign-ins and failed attempts to your account. Something you don't recognise? Change your password.">
+      {list.error ? (
+        <ErrorNote message={list.error} onRetry={list.reload} />
+      ) : list.loading ? (
+        <Loading />
+      ) : (
+        <div className="space-y-3">
+          <LoginEventsTable items={list.items} />
+          <Pagination {...list.pager} />
+        </div>
+      )}
     </Panel>
   );
 }

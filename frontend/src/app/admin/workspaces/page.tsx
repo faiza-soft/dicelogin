@@ -7,7 +7,7 @@ import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, formatDay } from "@/components/common/Panel";
-import { usePaged } from "@/features/admin/usePaged";
+import { usePaged } from "@/lib/usePaged";
 import Pagination from "@/components/common/Pagination";
 
 type Row = { id: string; email: string; createdAt: string; suspendedAt: string | null; profiles: number; members: number; groups: number };

@@ -1,3 +1,4 @@
+import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
 import prisma from "../../database/prisma.js";
 import { sendSecurityEmail } from "../../shared/utils/sendEmail.js";
 import type { ClientInfo } from "../../shared/utils/clientInfo.js";
@@ -105,13 +106,18 @@ export const recordLogin = async (e: {
   }
 };
 
-export const loginHistory = (userId: string, limit = 100) =>
-  prisma.loginEvent.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    take: Math.min(Math.max(limit, 1), 200),
-    select: { id: true, result: true, twoFactor: true, ip: true, device: true, client: true, createdAt: true },
-  });
+export const loginHistory = async (userId: string, paging: Paging) => {
+  const [items, total] = await Promise.all([
+    prisma.loginEvent.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { id: true, result: true, twoFactor: true, ip: true, device: true, client: true, createdAt: true },
+      ...pageArgs(paging),
+    }),
+    prisma.loginEvent.count({ where: { userId } }),
+  ]);
+  return paged(items, total, paging);
+};
 
 export const alertSettings = async (userId: string) =>
   (await prisma.user.findUnique({ where: { id: userId }, select: { securityAlerts: true } }))?.securityAlerts ?? true;

@@ -29,27 +29,49 @@ const writePage = (page: number) => {
  * A page-numbered list from the API (?page & ?perPage → { items, total, pages }).
  * Changing the filters goes back to page 1; the per-page choice is remembered per list.
  */
-export function usePaged<T>(path: string, query: Record<string, string | undefined>, defaultPerPage = 20) {
+export function usePaged<T>(
+  /** null = don't load (e.g. no access) */
+  path: string | null,
+  query: Record<string, string | undefined>,
+  {
+    defaultPerPage = 20,
+    inUrl = true,
+    workspace = false,
+    reloadKey = "",
+  }: {
+    defaultPerPage?: number;
+    /** keep the page in ?page= (one list per screen) */
+    inUrl?: boolean;
+    /** send the chosen team (lists of a workspace) */
+    workspace?: boolean;
+    /** load again when this changes (e.g. another team was chosen) */
+    reloadKey?: string;
+  } = {},
+) {
   const key = JSON.stringify(query);
-  const [page, setPageState] = useState(readPage);
-  const [perPage, setPerPageState] = useState(() => readPerPage(path, defaultPerPage));
-  const [lastKey, setLastKey] = useState(key);
+  const [page, setPageState] = useState(() => (inUrl ? readPage() : 1));
+  const [perPage, setPerPageState] = useState(() => readPerPage(path ?? "", defaultPerPage));
+  const resetKey = `${key}|${reloadKey}`;
+  // null until the list can load (access and team known), so that first load keeps ?page=
+  const [lastKey, setLastKey] = useState<string | null>(path ? resetKey : null);
   const [data, setData] = useState<PagedResponse<T> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // new filters → first page
-  if (key !== lastKey) {
-    setLastKey(key);
+  if (path && lastKey === null) setLastKey(resetKey);
+  else if (path && resetKey !== lastKey) {
+    setLastKey(resetKey);
     setPageState(1);
   }
 
   const load = useCallback(async () => {
+    if (!path) return;
     setLoading(true);
     try {
       const res = await api<PagedResponse<T>>(path, {
         query: { ...(JSON.parse(key) as Record<string, string>), page: String(page), perPage: String(perPage) },
-        noWorkspace: true,
+        noWorkspace: !workspace,
       });
       // past the end (e.g. the last item on the last page was removed): go to the last page
       if (res.items.length === 0 && res.total > 0 && page > res.pages) {
@@ -63,21 +85,24 @@ export function usePaged<T>(path: string, query: Record<string, string | undefin
     } finally {
       setLoading(false);
     }
-  }, [path, key, page, perPage]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloadKey only triggers a reload
+  }, [path, key, page, perPage, workspace, reloadKey]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load when the page, size or filters change
     void load();
   }, [load]);
 
-  useEffect(() => writePage(page), [page]);
+  useEffect(() => {
+    if (inUrl) writePage(page);
+  }, [inUrl, page]);
 
   const setPage = (p: number) => {
     setPageState(p);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (inUrl) window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const setPerPage = (n: number) => {
-    localStorage.setItem(perPageKey(path), String(n));
+    localStorage.setItem(perPageKey(path ?? ""), String(n));
     setPerPageState(n);
     setPageState(1);
   };
