@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Monitor, RefreshCw, ShieldCheck } from "lucide-react";
+import { Download, Monitor, RefreshCw, ShieldCheck } from "lucide-react";
 import { PageHero } from "@/components/site/Section";
 import Picture from "@/components/site/Picture";
 import { getLatestRelease } from "@/lib/release";
+import { SYSTEMS } from "@/lib/platforms";
+import DownloadChooser from "@/features/site/DownloadChooser";
+import OsIcon from "@/features/site/OsIcon";
 
 export const metadata: Metadata = {
   title: "Download",
-  description: "Download DiceLogin for Windows.",
+  description: "Download DiceLogin for Windows, macOS and Linux.",
 };
 
 const requirements = [
-  ["System", "Windows 10 or 11, 64-bit"],
+  ...SYSTEMS.map((s) => [s.name, s.requirement]),
   ["Browsers", "Google Chrome for DiceCore profiles, Mozilla Firefox for DiceFox profiles"],
   ["Memory", "4 GB RAM (8 GB or more for many open profiles)"],
   ["Disk", "500 MB for the app, plus space for your profiles"],
@@ -24,20 +27,8 @@ export default async function DownloadPage() {
   const latest = await getLatestRelease();
   return (
     <>
-      <PageHero eyebrow="Download" title="DiceLogin for Windows" text="Install the app, sign in with your DiceLogin account and create your first profile.">
-        <div className="flex flex-col items-center gap-3">
-          {latest.downloadUrl ? (
-            <a href={latest.downloadUrl} className="btn-primary btn-lg">
-              <svg viewBox="0 0 24 24" width={17} height={17} fill="currentColor" aria-hidden>
-                <path d="M0 0h11.4v11.4H0zM12.6 0H24v11.4H12.6zM0 12.6h11.4V24H0zM12.6 12.6H24V24H12.6z" />
-              </svg>{" "}
-              Download for Windows
-            </a>
-          ) : (
-            <span className="btn-secondary btn-lg pointer-events-none opacity-70">Download available soon</span>
-          )}
-          <span className="text-xs text-muted-foreground">Version {latest.version} · Windows 10 / 11 (64-bit)</span>
-        </div>
+      <PageHero eyebrow="Download" title="DiceLogin for Windows, macOS and Linux" text="Install the app, sign in with your DiceLogin account and create your first profile.">
+        <DownloadChooser downloads={latest.downloads} version={latest.version} />
       </PageHero>
 
       <section className="site-container pt-16">
@@ -46,7 +37,7 @@ export default async function DownloadPage() {
 
       <section className="site-container grid gap-5 py-16 md:grid-cols-3">
         {[
-          { icon: Monitor, title: "1. Install", text: "Run the installer. If Windows SmartScreen asks, choose More info → Run anyway." },
+          { icon: Monitor, title: "1. Install", text: "Run the installer for your system — the steps for each are below." },
           { icon: ShieldCheck, title: "2. Sign in", text: "Use your DiceLogin account. No account yet? Create one free." },
           { icon: RefreshCw, title: "3. Stay up to date", text: "DiceLogin updates itself in the background and tells you when a new version is ready." },
         ].map(({ icon: Icon, title, text }) => (
@@ -56,6 +47,37 @@ export default async function DownloadPage() {
             <p className="mt-2 text-sm text-muted-foreground">{text}</p>
           </div>
         ))}
+      </section>
+
+      <section className="site-container pb-16">
+        <h2 className="text-xl font-semibold text-foreground">All downloads</h2>
+        <div className="mt-5 grid gap-5 lg:grid-cols-3">
+          {SYSTEMS.map((sys) => (
+            <div key={sys.os} id={sys.os} className="flex scroll-mt-24 flex-col rounded-xl border border-border bg-card p-6">
+              <h3 className="flex items-center gap-2 font-semibold text-foreground">
+                <OsIcon os={sys.os} size={18} /> {sys.name}
+              </h3>
+              <ul className="mt-4 space-y-2">
+                {sys.files.map((f) => (
+                  <li key={f.key} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">{f.label}</p>
+                      <p className="text-xs text-muted-foreground">{f.hint}</p>
+                    </div>
+                    {latest.downloads[f.key] ? (
+                      <a href={latest.downloads[f.key]} className="btn-secondary shrink-0" aria-label={`Download ${sys.name} — ${f.label}`}>
+                        <Download size={14} /> Download
+                      </a>
+                    ) : (
+                      <span className="shrink-0 text-xs text-muted-foreground">Coming soon</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-sm text-muted-foreground">{sys.install}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="site-container pb-20">

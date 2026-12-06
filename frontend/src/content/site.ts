@@ -218,7 +218,7 @@ export const PLANS: Plan[] = [
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "What is DiceLogin?",
-    a: "A desktop app for Windows that runs many separate browser profiles. Each profile has its own cookies, sign-ins, proxy and browser settings, and you can share profiles with your team.",
+    a: "A desktop app for Windows, macOS and Linux that runs many separate browser profiles. Each profile has its own cookies, sign-ins, proxy and browser settings, and you can share profiles with your team.",
   },
   {
     q: "Which browsers does it use?",

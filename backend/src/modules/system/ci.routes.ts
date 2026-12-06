@@ -32,16 +32,16 @@ ciRouter.use(ciAuth);
 
 ciRouter.put("/downloads/:name", uploadDownload);
 
-/** Lists a release; running it again for the same version updates its notes and link */
+/** Lists a release; running it again for the same version updates its notes and adds or replaces links */
 ciRouter.post(
   "/releases",
   validateBody(releaseSchema),
   asyncHandler(async (req, res) => {
-    const { version, notes, downloadUrl } = req.body as { version: string; notes: string; downloadUrl: string };
+    const { version, notes, downloadUrl, downloads } = req.body as { version: string; notes: string; downloadUrl: string; downloads: Record<string, string> };
     const exists = await prisma.appRelease.findUnique({ where: { version } });
     const release = exists
-      ? await prisma.appRelease.update({ where: { version }, data: { notes, downloadUrl } })
-      : await prisma.appRelease.create({ data: { version, notes, downloadUrl, createdBy: req.user!.email } });
+      ? await prisma.appRelease.update({ where: { version }, data: { notes, downloadUrl: downloadUrl || exists.downloadUrl, downloads: { ...(exists.downloads as Record<string, string>), ...downloads } } })
+      : await prisma.appRelease.create({ data: { version, notes, downloadUrl, downloads, createdBy: req.user!.email } });
     await adminAudit(req, exists ? "release.update" : "release.create", { type: "system", id: release.id, label: version });
     res.status(exists ? 200 : 201).json({ success: true, release });
   }),

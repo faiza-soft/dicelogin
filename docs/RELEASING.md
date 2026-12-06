@@ -13,12 +13,14 @@ git push origin v0.2.0
 
 The **Release** workflow ([.github/workflows/release.yml](../.github/workflows/release.yml)) then:
 
-1. sets that version in `desktop/package.json` for the build (no commit needed);
-2. builds the Windows installer with the production addresses;
-3. uploads `DiceLogin-Setup-<version>.exe`, its `.blockmap`, then `latest.yml` to the API;
-4. lists the release, with the tagged commit's message as its notes.
+1. checks the release token, then sets that version in `desktop/package.json` for the build (no commit needed);
+2. builds on three machines at once: Windows (`.exe`), macOS (`.dmg` and `.zip` for Apple silicon and Intel) and Linux (`.AppImage` and `.deb`);
+3. uploads each system's files to the API, its `latest*.yml` last;
+4. lists the release with a download link for each system that was built, and the tag's message as its notes (`git tag -a v0.2.0 -m "What's new"`).
 
-The website's download page offers it within 5 minutes, and installed apps update within 6 hours. The files are also kept for 30 days in the run's artifacts. You can also start it in **Actions → Release → Run workflow** with a version and notes.
+The website's download page offers the right file for each visitor's computer at once, and installed apps update within 6 hours. If one system fails, the others are still listed; run the workflow again for the same version to add it. The files are also kept for 30 days in the run's artifacts. You can also start it in **Actions → Release → Run workflow** with a version and notes.
+
+The Mac app is unsigned until the Apple secrets below are set: people open it the first time with **System Settings → Privacy & Security → Open Anyway**, and the app tells them to download new versions from the website instead of updating itself.
 
 ### One-time setup
 

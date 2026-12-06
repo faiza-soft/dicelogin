@@ -105,9 +105,28 @@ describe.skipIf(!hasTestDb)("release workflow (/api/ci)", () => {
     expect(again.status).toBe(200);
     expect(again.body.release.notes).toBe("Second");
     expect(await prisma.appRelease.count({ where: { version: "9.9.9" } })).toBe(1);
+    // the Windows link counts as the windows download
+    expect(again.body.release.downloads).toEqual({ windows: "https://api.example.com/api/downloads/DiceLogin-Setup-9.9.9.exe" });
+
+    // the Mac and Linux links are added; the Windows one stays
+    const more = await request(app)
+      .post("/api/ci/releases")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ version: "9.9.9", notes: "Second", downloads: { macArm64: "https://x.dev/a.dmg", linuxDeb: "https://x.dev/a.deb", macX64: "" } });
+    expect(more.status).toBe(200);
+    expect(more.body.release.downloadUrl).toBe("https://api.example.com/api/downloads/DiceLogin-Setup-9.9.9.exe");
+    expect(more.body.release.downloads).toEqual({
+      windows: "https://api.example.com/api/downloads/DiceLogin-Setup-9.9.9.exe",
+      macArm64: "https://x.dev/a.dmg",
+      linuxDeb: "https://x.dev/a.deb",
+    });
+    const status = await request(app).get("/api/public/status?audience=web");
+    expect(status.body.latest.downloads.macArm64).toBe("https://x.dev/a.dmg");
+    // unknown systems are refused
+    expect((await request(app).post("/api/ci/releases").set("Authorization", `Bearer ${token}`).send({ version: "9.9.9", downloads: { amiga: "https://x.dev" } })).status).toBe(400);
 
     const log = await prisma.adminAuditLog.findMany({ where: { actorEmail: "GitHub Actions" } });
-    expect(log.map((l) => l.action).sort()).toEqual(["download.upload", "release.create", "release.update"]);
+    expect(log.map((l) => l.action).sort()).toEqual(["download.upload", "release.create", "release.update", "release.update"]);
 
     expect((await request(app).post("/api/ci/releases").set("Authorization", `Bearer ${token}`).send({ version: "v1" })).status).toBe(400);
     fs.rmSync(path.join(downloadsDir(), name), { force: true });

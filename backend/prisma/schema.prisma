@@ -592,7 +592,9 @@ model AppRelease {
   id          String   @id @default(cuid())
   version     String   @unique // 0.2.0
   notes       String   @default("") @db.Text
-  downloadUrl String   @default("")
+  downloadUrl String   @default("") // the Windows installer (what older apps read)
+  /// installers per system: { windows, macArm64, macX64, linuxAppImage, linuxDeb } → https links
+  downloads   Json     @default("{}")
   publishedAt DateTime @default(now())
   createdBy   String   @default("")
   createdAt   DateTime @default(now())

@@ -15,7 +15,7 @@ const steps = [
   {
     n: "1",
     title: "Install DiceLogin",
-    text: "Download the app for Windows and sign in with your free account.",
+    text: "Download the app for Windows, macOS or Linux and sign in with your free account.",
     image: "/images/how-install.jpg",
   },
   {
@@ -90,7 +90,7 @@ export default async function HomePage() {
               Start free
             </Link>
             <Link href="/download" className="btn-secondary btn-lg">
-              Download for Windows
+              Download the app
             </Link>
           </div>
           <p className="mt-4 text-xs text-subtle-foreground">

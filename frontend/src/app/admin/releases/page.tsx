@@ -15,8 +15,19 @@ import { useApiData } from "@/lib/useApiData";
 import Pagination from "@/components/common/Pagination";
 import { useClientPage } from "@/lib/useClientPage";
 import InstallerFiles, { downloadUrl } from "@/features/admin/InstallerFiles";
+import { SYSTEMS, type DownloadKey, type Downloads } from "@/lib/platforms";
 
-type Release = { id: string; version: string; notes: string; downloadUrl: string; publishedAt: string; createdBy: string };
+type Release = { id: string; version: string; notes: string; downloadUrl: string; downloads?: Downloads; publishedAt: string; createdBy: string };
+
+/** The installer files the build makes, by system */
+const FILE_RE: Record<DownloadKey, RegExp> = {
+  windows: /^DiceLogin-Setup-(\d+\.\d+\.\d+)\.exe$/,
+  macArm64: /^DiceLogin-(\d+\.\d+\.\d+)-arm64\.dmg$/,
+  macX64: /^DiceLogin-(\d+\.\d+\.\d+)-x64\.dmg$/,
+  linuxAppImage: /^DiceLogin-(\d+\.\d+\.\d+)-x86_64\.AppImage$/,
+  linuxDeb: /^DiceLogin-(\d+\.\d+\.\d+)-amd64\.deb$/,
+};
+const FILES = SYSTEMS.flatMap((s) => s.files.map((f) => ({ ...f, system: s.name })));
 const field = "w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-foreground/40";
 
 export default function AdminReleasesPage() {
@@ -24,7 +35,7 @@ export default function AdminReleasesPage() {
   const allowed = canOpen(user?.role, "releases");
   const { data, error, loading, reload } = useApiData<{ releases: Release[]; minimumDesktopVersion: string }>(allowed ? "/admin/system/releases" : null);
   const [version, setVersion] = useState("");
-  const [url, setUrl] = useState("");
+  const [links, setLinks] = useState<Downloads>({});
   const [notes, setNotes] = useState("");
   const [minimum, setMinimum] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,12 +64,12 @@ export default function AdminReleasesPage() {
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     const ok = await call(
-      () => api("/admin/system/releases", { method: "POST", noWorkspace: true, body: { version: version.trim(), downloadUrl: url.trim(), notes: notes.trim() } }),
+      () => api("/admin/system/releases", { method: "POST", noWorkspace: true, body: { version: version.trim(), notes: notes.trim(), downloads: Object.fromEntries(Object.entries(links).map(([k, v]) => [k, (v ?? "").trim()])) } }),
       `Version ${version.trim()} listed.`,
     );
     if (ok) {
       setVersion("");
-      setUrl("");
+      setLinks({});
       setNotes("");
     }
   };
@@ -69,16 +80,25 @@ export default function AdminReleasesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Desktop releases"
-        description="The newest release is offered on the website's download page. Upload the installer files first, then list the version."
+        description="Pushing a tag like v0.2.0 builds, uploads and lists a release for Windows, macOS and Linux on its own (docs/RELEASING.md). To do it by hand: upload the installer files, then list the version."
       />
 
       <InstallerFiles
         onUploaded={(names) => {
-          // DiceLogin-Setup-0.2.0.exe → fill in the new version and its link
-          const exe = names.find((n) => /^DiceLogin-Setup-(\d+\.\d+\.\d+)\.exe$/.test(n));
-          if (!exe) return;
-          if (!version.trim()) setVersion(/(\d+\.\d+\.\d+)/.exec(exe)![1]);
-          if (!url.trim()) setUrl(downloadUrl(exe));
+          // DiceLogin-Setup-0.2.0.exe, DiceLogin-0.2.0-arm64.dmg … → fill in the version and each system's link
+          const found: Downloads = {};
+          let v = "";
+          for (const n of names)
+            for (const [k, re] of Object.entries(FILE_RE)) {
+              const m = re.exec(n);
+              if (m) {
+                found[k as DownloadKey] = downloadUrl(n);
+                v ||= m[1];
+              }
+            }
+          if (!v) return;
+          if (!version.trim()) setVersion(v);
+          setLinks((l) => ({ ...found, ...Object.fromEntries(Object.entries(l).filter(([, x]) => x?.trim())) }));
         }}
       />
 
@@ -86,7 +106,20 @@ export default function AdminReleasesPage() {
         <Panel title="List a new version">
           <form onSubmit={add} className="space-y-3">
             <input value={version} onChange={(e) => setVersion(e.target.value)} required pattern="\d+\.\d+\.\d+" placeholder="Version, e.g. 0.2.0" className={`${field} h-9`} />
-            <input value={url} onChange={(e) => setUrl(e.target.value)} type="url" placeholder="https://…/DiceLogin-Setup-0.2.0.exe" className={`${field} h-9`} />
+            {FILES.map((f) => (
+              <label key={f.key} className="block">
+                <span className="mb-1 block text-xs text-muted-foreground">
+                  {f.system} — {f.label}
+                </span>
+                <input
+                  value={links[f.key] ?? ""}
+                  onChange={(e) => setLinks((l) => ({ ...l, [f.key]: e.target.value }))}
+                  type="url"
+                  placeholder="https://… (optional)"
+                  className={`${field} h-9`}
+                />
+              </label>
+            ))}
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={5000} placeholder="What's new (optional)" className={`${field} py-2`} />
             <button type="submit" disabled={busy || !version.trim()} className="btn-primary disabled:opacity-60">
               {busy && <Loader2 size={14} className="animate-spin" />} Add release
@@ -132,7 +165,17 @@ export default function AdminReleasesPage() {
                       {formatDay(r.publishedAt)} · {r.createdBy}
                     </span>
                   </div>
-                  {r.downloadUrl && <p className="mt-1 truncate text-xs text-muted-foreground">{r.downloadUrl}</p>}
+                  {FILES.map(({ key, system, label }) => {
+                    const link = r.downloads?.[key] || (key === "windows" ? r.downloadUrl : "");
+                    return link ? (
+                      <p key={key} className="mt-1 truncate text-xs text-muted-foreground">
+                        <span className="font-medium text-foreground/80">
+                          {system} · {label}:
+                        </span>{" "}
+                        {link}
+                      </p>
+                    ) : null;
+                  })}
                   {r.notes && <p className="mt-1 whitespace-pre-line text-sm text-foreground/85">{r.notes}</p>}
                 </div>
                 <button

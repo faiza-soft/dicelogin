@@ -86,7 +86,7 @@ export default function InstallerFiles({ onUploaded }: { onUploaded: (names: str
   return (
     <Panel
       title="Installer files"
-      description="Upload the files from desktop/release: the installer, its .blockmap and latest.yml (they're sent in that order). Apps built with this update address update from here."
+      description="Upload the files from desktop/release — Windows: the .exe, its .blockmap and latest.yml; macOS: the .dmg and .zip files, their .blockmap and latest-mac.yml; Linux: the .AppImage, the .deb and latest-linux.yml. The latest*.yml files are sent last. Apps built with this update address update from here."
       actions={
         <>
           <input ref={input} type="file" multiple className="hidden" onChange={(e) => e.target.files?.length && void upload(e.target.files)} />

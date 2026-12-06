@@ -8,9 +8,25 @@ cover: /images/docs-getting-started.jpg
 
 ## Install
 
-1. Download the installer from the [download page](/download).
-2. Run it. If Windows SmartScreen shows a warning, choose **More info → Run anyway**.
-3. DiceLogin opens when the installation finishes.
+Download the installer for your computer from the [download page](/download) — it picks the right one for you.
+
+**Windows**
+
+1. Run `DiceLogin-Setup-….exe`. If Windows SmartScreen shows a warning, choose **More info → Run anyway**.
+2. DiceLogin opens when the installation finishes.
+
+**macOS**
+
+1. Pick the file for your Mac: **Apple silicon** (M1 or later) or **Intel**. Not sure? Apple menu → **About This Mac** shows the chip.
+2. Open the `.dmg` and drag **DiceLogin** to **Applications**.
+3. Open DiceLogin from Applications. The first time, if macOS says it can't check the app, open **System Settings → Privacy & Security** and choose **Open Anyway**.
+
+**Linux**
+
+- **AppImage** (any distribution): make it executable with `chmod +x DiceLogin-*.AppImage`, then run it. It updates itself.
+- **Debian / Ubuntu**: `sudo apt install ./DiceLogin-*-amd64.deb`, then open DiceLogin from your apps.
+
+DiceCore profiles use Google Chrome and DiceFox profiles use Firefox. On Linux, install them from their own `.deb`/`.rpm` — the snap and flatpak versions can't be driven by DiceLogin. You can also download a DiceCore engine in **Settings → Browser engines**.
 
 ## Sign in
 

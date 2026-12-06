@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Download, Monitor } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { getLatestRelease } from "@/lib/release";
+import DownloadChooser from "@/features/site/DownloadChooser";
 
 export default async function DownloadsPage() {
   const latest = await getLatestRelease();
@@ -10,22 +10,8 @@ export default async function DownloadsPage() {
     <div className="space-y-6">
       <PageHeader title="Downloads" description="Get the DiceLogin app for your computer." />
       <Panel>
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
-            <Monitor size={20} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold text-foreground">DiceLogin for Windows</p>
-            <p className="text-sm text-muted-foreground">Version {latest.version} · Windows 10 / 11, 64-bit · updates itself</p>
-          </div>
-          {latest.downloadUrl ? (
-            <a href={latest.downloadUrl} className="btn-primary">
-              <Download size={15} /> Download
-            </a>
-          ) : (
-            <span className="text-sm text-muted-foreground">Download available soon</span>
-          )}
-        </div>
+        <DownloadChooser downloads={latest.downloads} version={latest.version} variant="list" />
+        <p className="mt-4 border-t border-border pt-4 text-xs text-muted-foreground">On Windows and Linux the app updates itself. On a Mac, download the new version here when the app says one is out.</p>
       </Panel>
       <p className="text-sm text-muted-foreground">
         New to DiceLogin? Read{" "}

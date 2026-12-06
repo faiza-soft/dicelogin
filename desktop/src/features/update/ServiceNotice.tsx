@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, ArrowDownToLine, Info, Loader2, Wrench, X } from "lucide-react";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { SITE_URL } from "@/constants/data";
 import { useUpdateStatus } from "./useUpdateStatus";
 
 // Notices from DiceLogin (Admin → Announcements / Releases / System):
@@ -15,12 +16,19 @@ type Announcement = { id: string; title: string; body: string; level: "info" | "
 type Status = {
   maintenance: { enabled: boolean; message: string };
   minimumDesktopVersion: string;
-  latest: { version: string; downloadUrl: string } | null;
+  latest: { version: string; downloadUrl: string; downloads?: Record<string, string> } | null;
   announcements: Announcement[];
   updateRequired?: boolean;
 };
 
 const DISMISSED = "dicelogin.dismissed-announcements";
+
+/** The Windows installer on Windows; on a Mac or Linux the website's download page (it picks the right file) */
+const installerLink = (latest: Status["latest"]) => {
+  if (!latest) return "";
+  const windows = latest.downloads?.windows || latest.downloadUrl;
+  return /win/i.test(navigator.platform) && windows ? windows : `${SITE_URL}/download`;
+};
 const REFRESH_MS = 15 * 60 * 1000;
 
 const readDismissed = (): string[] => {
@@ -94,8 +102,8 @@ export default function ServiceNotice() {
                 {checking && <Loader2 size={14} className="animate-spin" />} Get the update
               </button>
             )}
-            {status.latest?.downloadUrl && (
-              <a href={status.latest.downloadUrl} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary hover:underline">
+            {status.latest && (
+              <a href={installerLink(status.latest)} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary hover:underline">
                 Or download the installer
               </a>
             )}

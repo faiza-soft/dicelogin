@@ -38,4 +38,4 @@ You can turn these emails off in **Account → Security** (we recommend keeping 
 
 ## Error reports from the app
 
-In the desktop app, **Settings → About → Error reports** is off unless you turn it on. When it's on, DiceLogin receives the error message when a profile fails to open or part of the app stops, plus the app and Windows versions. It never sends profile data, cookies, passwords or the pages you visit.
+In the desktop app, **Settings → About → Error reports** is off unless you turn it on. When it's on, DiceLogin receives the error message when a profile fails to open or part of the app stops, plus the app version and your system (Windows, macOS or Linux) and its version. It never sends profile data, cookies, passwords or the pages you visit.

@@ -41,7 +41,7 @@ const latestRelease = () =>
   prisma.appRelease.findFirst({
     where: { publishedAt: { lte: new Date() } },
     orderBy: { publishedAt: "desc" },
-    select: { version: true, notes: true, downloadUrl: true, publishedAt: true },
+    select: { version: true, notes: true, downloadUrl: true, downloads: true, publishedAt: true },
   });
 
 // ─── Public — mounted on /api/public ─────────────────────────
@@ -201,11 +201,28 @@ adminSystemRouter.delete(
 );
 
 // Releases and the minimum desktop version
-export const releaseSchema = z.object({
-  version: z.string().trim().regex(VERSION_RE, "Use a version like 1.2.0"),
-  notes: z.string().trim().max(5000).default(""),
-  downloadUrl: z.string().trim().url("Enter the installer's https link").max(500).or(z.literal("")).default(""),
-});
+const releaseLink = z.string().trim().url("Enter the installer's https link").max(500).or(z.literal(""));
+/** The installer for each system; empty ones are left out */
+export const DOWNLOAD_KEYS = ["windows", "macArm64", "macX64", "linuxAppImage", "linuxDeb"] as const;
+const downloadsSchema = z
+  .object(Object.fromEntries(DOWNLOAD_KEYS.map((k) => [k, releaseLink.optional()])) as Record<(typeof DOWNLOAD_KEYS)[number], z.ZodOptional<typeof releaseLink>>)
+  .strict()
+  .default({})
+  .transform((d) => Object.fromEntries(Object.entries(d).filter(([, v]) => !!v)) as Record<string, string>);
+
+export const releaseSchema = z
+  .object({
+    version: z.string().trim().regex(VERSION_RE, "Use a version like 1.2.0"),
+    notes: z.string().trim().max(5000).default(""),
+    // the Windows installer — older apps and pages read this one
+    downloadUrl: releaseLink.default(""),
+    downloads: downloadsSchema,
+  })
+  .transform((r) => {
+    const downloads = { ...r.downloads };
+    if (r.downloadUrl && !downloads.windows) downloads.windows = r.downloadUrl;
+    return { ...r, downloadUrl: r.downloadUrl || downloads.windows || "", downloads };
+  });
 
 adminSystemRouter.get(
   "/releases",
