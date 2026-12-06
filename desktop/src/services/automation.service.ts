@@ -93,7 +93,8 @@ export const saveFlow = async (id: string | null, input: { name: string; descrip
   (id ? await api.patch(`/flows/${id}`, input) : await api.post("/flows", input)).data.flow;
 export const deleteFlow = async (id: string) => api.delete(`/flows/${id}`);
 
-export const listRuns = async (): Promise<RunSummary[]> => (await api.get("/runs")).data.runs;
+export type RunPage = { items: RunSummary[]; total: number; page: number; perPage: number; pages: number };
+export const listRuns = async (page: number, perPage: number): Promise<RunPage> => (await api.get("/runs", { params: { page, perPage } })).data;
 export const getRun = async (id: string): Promise<RunDetail> => (await api.get(`/runs/${id}`)).data.run;
 export const startRun = async (input: {
   name?: string;

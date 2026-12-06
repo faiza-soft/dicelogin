@@ -1,5 +1,8 @@
 "use client";
 
+import Pagination from "@/components/common/Pagination";
+import { useClientPage } from "@/lib/useClientPage";
+
 import { useCallback, useEffect, useState } from "react";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
@@ -47,6 +50,7 @@ export default function TeamPage() {
   const [removing, setRemoving] = useState<TeamMemberRow | null>(null);
   const [leaving, setLeaving] = useState<{ ownerId: string; ownerEmail: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const { pageItems, pager } = useClientPage(members, "team");
 
   const ws = ctx?.workspace;
   const isOwner = ws?.role === "OWNER";
@@ -198,7 +202,7 @@ export default function TeamPage() {
                     <td className="py-3 pr-3 text-muted-foreground">—</td>
                     <td />
                   </tr>
-                  {members.map((m) => {
+                  {pageItems.map((m) => {
                     const locked = !isOwner && m.role === "ADMIN";
                     return (
                       <tr key={m.id} className="border-b border-border last:border-0 hover:bg-accent/60">
@@ -258,6 +262,7 @@ export default function TeamPage() {
                   })}
                 </tbody>
               </table>
+              <Pagination {...pager} className="border-t border-border px-4 py-2.5 text-xs" />
               {members.length === 0 && (
                 <EmptyState
                   icon={Users}

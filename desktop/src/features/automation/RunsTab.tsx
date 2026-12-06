@@ -6,7 +6,8 @@ import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleSlash, Circ
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import EmptyState from "@/components/common/EmptyState";
 import { btn } from "@/components/common/buttons";
-import { cancelRun, getRun, listRuns, type RunDetail, type RunSummary, type TaskStatus } from "@/services/automation.service";
+import { cancelRun, getRun, listRuns, type RunDetail, type RunPage, type RunSummary, type TaskStatus } from "@/services/automation.service";
+import Pagination, { PER_PAGE_OPTIONS } from "@/components/common/Pagination";
 
 const KIND: Record<string, string> = { open: "Open", close: "Close", flow: "Flow", script: "Script" };
 const SOURCE: Record<string, string> = { app: "", api: "via API", schedule: "scheduled" };
@@ -40,16 +41,22 @@ const progress = (r: RunSummary) => {
 };
 
 export default function RunsTab({ workerOn }: { workerOn: boolean }) {
-  const [runs, setRuns] = useState<RunSummary[] | null>(null);
+  const [data, setData] = useState<RunPage | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(() => {
+    const n = Number(localStorage.getItem("dicelogin-per-page:runs"));
+    return (PER_PAGE_OPTIONS as readonly number[]).includes(n) ? n : 20;
+  });
 
   const load = useCallback(async () => {
     try {
-      setRuns(await listRuns());
+      setData(await listRuns(page, perPage));
     } catch {
-      setRuns((r) => r ?? []);
+      setData((d) => d ?? { items: [], total: 0, page: 1, perPage, pages: 1 });
     }
-  }, []);
+  }, [page, perPage]);
+  const runs = data?.items ?? null;
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
@@ -92,6 +99,20 @@ export default function RunsTab({ workerOn }: { workerOn: boolean }) {
             </li>
           ))}
         </ul>
+      )}
+      {data && (
+        <Pagination
+          page={data.page}
+          pages={data.pages}
+          total={data.total}
+          perPage={perPage}
+          onPage={setPage}
+          onPerPage={(n) => {
+            localStorage.setItem("dicelogin-per-page:runs", String(n));
+            setPerPage(n);
+            setPage(1);
+          }}
+        />
       )}
       {open && <RunDialog id={open} onClose={() => setOpen(null)} onChanged={load} />}
     </div>

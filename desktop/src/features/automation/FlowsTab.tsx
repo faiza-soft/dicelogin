@@ -1,5 +1,8 @@
 "use client";
 
+import Pagination from "@/components/common/Pagination";
+import { useClientPage } from "@/lib/useClientPage";
+
 import { useCallback, useEffect, useState } from "react";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
@@ -21,6 +24,7 @@ export default function FlowsTab() {
   const [flows, setFlows] = useState<Flow[] | null>(null);
   const [editing, setEditing] = useState<Flow | "new" | null>(null);
   const [remove, setRemove] = useState<Flow | null>(null);
+  const { pageItems, pager } = useClientPage(flows ?? [], "flows");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -52,7 +56,7 @@ export default function FlowsTab() {
         <EmptyState icon={Workflow} title="No flows yet" description="Make one step by step, or record what you do in a profile." />
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-          {flows.map((f) => (
+          {pageItems.map((f) => (
             <li key={f.id} className="flex items-center gap-3 px-4 py-3 text-sm">
               <Workflow size={15} className="text-muted-foreground" />
               <div className="min-w-0 flex-1">
@@ -76,6 +80,7 @@ export default function FlowsTab() {
           ))}
         </ul>
       )}
+      <Pagination {...pager} />
       {editing && <FlowEditor flow={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={load} />}
       <ConfirmDialog
         open={!!remove}

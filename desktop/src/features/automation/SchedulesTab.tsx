@@ -1,5 +1,8 @@
 "use client";
 
+import Pagination from "@/components/common/Pagination";
+import { useClientPage } from "@/lib/useClientPage";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
@@ -38,6 +41,7 @@ export default function SchedulesTab() {
   const [flows, setFlows] = useState<Flow[]>([]);
   const [editing, setEditing] = useState<Schedule | "new" | null>(null);
   const [remove, setRemove] = useState<Schedule | null>(null);
+  const { pageItems, pager } = useClientPage(schedules ?? [], "schedules");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -73,7 +77,7 @@ export default function SchedulesTab() {
         <EmptyState icon={CalendarClock} title="No schedules" description="Open profiles at set times, or run a flow every few hours." />
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-          {schedules.map((s) => (
+          {pageItems.map((s) => (
             <li key={s.id} className="flex items-center gap-3 px-4 py-3 text-sm">
               <CalendarClock size={15} className={s.active ? "text-primary" : "text-muted-foreground"} />
               <div className="min-w-0 flex-1">
@@ -98,6 +102,7 @@ export default function SchedulesTab() {
           ))}
         </ul>
       )}
+      <Pagination {...pager} />
       {editing && <ScheduleDialog schedule={editing === "new" ? null : editing} flows={flows} onClose={() => setEditing(null)} onSaved={load} />}
       <ConfirmDialog
         open={!!remove}

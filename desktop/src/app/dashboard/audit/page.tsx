@@ -1,5 +1,7 @@
 "use client";
 
+import Pagination, { PER_PAGE_OPTIONS } from "@/components/common/Pagination";
+
 import { useCallback, useEffect, useState } from "react";
 import { AxiosError } from "axios";
 import {
@@ -113,9 +115,13 @@ const errorMessage = (err: unknown, fallback: string) =>
 export default function AuditPage() {
   const can = useCan();
   const [items, setItems] = useState<AuditItem[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [paging, setPaging] = useState({ total: 0, pages: 1 });
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(() => {
+    const n = Number(localStorage.getItem("dicelogin-per-page:audit"));
+    return (PER_PAGE_OPTIONS as readonly number[]).includes(n) ? n : 50;
+  });
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState("all");
   const [actor, setActor] = useState("all");
@@ -129,18 +135,22 @@ export default function AuditPage() {
     return () => clearTimeout(t);
   }, [query]);
 
-  const fetchPage = useCallback(
-    async (after?: string) => {
-      const params = new URLSearchParams();
-      if (category !== "all") params.set("category", category);
-      if (actor !== "all") params.set("actor", actor);
-      if (q) params.set("q", q);
-      if (after) params.set("cursor", after);
-      const { data } = await api.get(`/audit?${params}`);
-      return data as { items: AuditItem[]; nextCursor: string | null };
-    },
-    [category, actor, q],
-  );
+  // new filters → first page
+  const filterKey = `${category}|${actor}|${q}`;
+  const [lastFilter, setLastFilter] = useState(filterKey);
+  if (filterKey !== lastFilter) {
+    setLastFilter(filterKey);
+    setPage(1);
+  }
+
+  const fetchPage = useCallback(async () => {
+    const params = new URLSearchParams({ page: String(page), perPage: String(perPage) });
+    if (category !== "all") params.set("category", category);
+    if (actor !== "all") params.set("actor", actor);
+    if (q) params.set("q", q);
+    const { data } = await api.get(`/audit?${params}`);
+    return data as { items: AuditItem[]; total: number; pages: number };
+  }, [category, actor, q, page, perPage]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -148,7 +158,7 @@ export default function AuditPage() {
     try {
       const page = await fetchPage();
       setItems(page.items);
-      setCursor(page.nextCursor);
+      setPaging({ total: page.total, pages: page.pages });
     } catch (err) {
       setError(errorMessage(err, "Could not load the activity."));
     } finally {
@@ -169,20 +179,6 @@ export default function AuditPage() {
       .then(({ data }) => setActors(data.actors ?? []))
       .catch(() => undefined);
   }, [can.manage]);
-
-  const more = async () => {
-    if (!cursor) return;
-    setLoadingMore(true);
-    try {
-      const page = await fetchPage(cursor);
-      setItems((list) => [...list, ...page.items]);
-      setCursor(page.nextCursor);
-    } catch (err) {
-      setError(errorMessage(err, "Could not load more."));
-    } finally {
-      setLoadingMore(false);
-    }
-  };
 
   if (!can.manage) {
     return (
@@ -296,13 +292,20 @@ export default function AuditPage() {
                 </ul>
               </div>
             ))}
-            {cursor && (
-              <div className="flex justify-center border-t border-border p-3">
-                <button onClick={more} disabled={loadingMore} className={btn.secondary}>
-                  {loadingMore && <Loader2 size={15} className="animate-spin" />} Load more
-                </button>
-              </div>
-            )}
+            <Pagination
+              page={page}
+              pages={paging.pages}
+              total={paging.total}
+              perPage={perPage}
+              busy={loading}
+              className="border-t border-border p-3 text-xs"
+              onPage={setPage}
+              onPerPage={(n) => {
+                localStorage.setItem("dicelogin-per-page:audit", String(n));
+                setPerPage(n);
+                setPage(1);
+              }}
+            />
           </div>
         )}
       </div>

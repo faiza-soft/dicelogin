@@ -1,5 +1,8 @@
 "use client";
 
+import Pagination from "@/components/common/Pagination";
+import { useClientPage } from "@/lib/useClientPage";
+
 import { useCallback, useEffect, useState } from "react";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
@@ -35,6 +38,7 @@ export default function TrashPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ ids: string[] | "all"; label: string } | null>(null);
+  const { pageItems, pager } = useClientPage(items, "trash");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -177,7 +181,7 @@ export default function TrashPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((p) => (
+                {pageItems.map((p) => (
                   <tr key={p.id} className="border-b border-border last:border-0 hover:bg-accent/60">
                     <td className="px-4 py-3">
                       <input
@@ -223,6 +227,7 @@ export default function TrashPage() {
           </div>
         )}
       </div>
+      <Pagination {...pager} />
 
       <ConfirmDialog
         open={confirm !== null}

@@ -6,8 +6,6 @@ import { AxiosError } from "axios";
 import {
   ArrowLeftRight,
   Check,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   AppWindow,
   Loader2,
@@ -63,6 +61,8 @@ import CreateManyDialog from "@/features/profiles/CreateManyDialog";
 import BackupsDialog from "@/features/profiles/BackupsDialog";
 import HistoryDialog from "@/features/profiles/HistoryDialog";
 import { ExportFileDialog, ImportFileDialog } from "@/features/profiles/TransferFileDialogs";
+import Pagination from "@/components/common/Pagination";
+import { useClientPage } from "@/lib/useClientPage";
 
 // ─── Types (GET /api/profiles) ───────────────────────────────
 type Profile = {
@@ -87,7 +87,6 @@ type Profile = {
 };
 
 
-const PAGE_SIZE = 20;
 
 const OS_META: Record<string, { label: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = {
   windows: { label: "Windows", icon: FaWindows },
@@ -160,7 +159,6 @@ function ProfilesPage() {
     void window.dicelogin?.app?.device?.().then((d) => setMyDeviceId(d?.id ?? null));
   }, []);
   const [statusFilter, setStatusFilter] = useState<"all" | "running">("all");
-  const [page, setPage] = useState(1);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -216,9 +214,9 @@ function ProfilesPage() {
 
   const groupMissing = groupFilter !== "all" && groupFilter !== "none" && !loading && !groups.some((g) => g.id === groupFilter);
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const rows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const { pageItems: rows, pager, setPage } = useClientPage(filtered, "profiles");
+  const firstRow = (pager.page - 1) * pager.perPage;
+  const allFilteredSelected = filtered.length > 0 && filtered.every((p) => selected.has(p.id));
   const runningCount = Object.values(run).filter((s) => s === "running").length;
   const allOnPageSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
 
@@ -428,6 +426,14 @@ function ProfilesPage() {
                 </button>
               </>
             )}
+            {allOnPageSelected && !allFilteredSelected && (
+              <button
+                onClick={() => setSelected(new Set(filtered.map((p) => p.id)))}
+                className="font-medium text-primary hover:underline"
+              >
+                Select all {filtered.length}
+              </button>
+            )}
             <button onClick={() => setSelected(new Set())} className="ml-auto text-muted-foreground hover:text-foreground">
               Clear
             </button>
@@ -511,7 +517,7 @@ function ProfilesPage() {
                         />
                       </td>
                       <td className="py-3 pr-3 text-muted-foreground tabular-nums">
-                        {(currentPage - 1) * PAGE_SIZE + i + 1}
+                        {firstRow + i + 1}
                       </td>
                       <td className="py-3 pr-3">
                         <p className="flex items-center gap-1.5 font-medium text-foreground">
@@ -669,35 +675,7 @@ function ProfilesPage() {
         )}
 
         {/* Footer / pagination */}
-        {!loading && !loadError && filtered.length > 0 && (
-          <div className="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-            <span>
-              {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filtered.length)} of{" "}
-              {filtered.length}
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setPage(currentPage - 1)}
-                disabled={currentPage === 1}
-                className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent disabled:opacity-40"
-                aria-label="Previous page"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <span className="px-2 tabular-nums">
-                {currentPage} / {pageCount}
-              </span>
-              <button
-                onClick={() => setPage(currentPage + 1)}
-                disabled={currentPage === pageCount}
-                className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent disabled:opacity-40"
-                aria-label="Next page"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
-        )}
+        {!loading && !loadError && <Pagination {...pager} className="border-t border-border px-4 py-2.5 text-xs" />}
       </div>
       <ConfirmDialog
         open={pendingDelete !== null}

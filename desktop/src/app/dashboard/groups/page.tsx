@@ -1,5 +1,8 @@
 "use client";
 
+import Pagination from "@/components/common/Pagination";
+import { useClientPage } from "@/lib/useClientPage";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AxiosError } from "axios";
@@ -27,6 +30,7 @@ export default function GroupsPage() {
   const [form, setForm] = useState<{ open: boolean; group: ProfileGroup | null }>({ open: false, group: null });
   const [pendingDelete, setPendingDelete] = useState<ProfileGroup | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const { pageItems, pager } = useClientPage(groups, "groups", 50);
   const can = useCan();
 
   const load = useCallback(async () => {
@@ -126,7 +130,7 @@ export default function GroupsPage() {
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {groups.map((g) => (
+          {pageItems.map((g) => (
             <div key={g.id} className="group/card flex flex-col rounded-lg border border-border bg-card p-4">
               <div className="flex items-start gap-3">
                 <span className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", groupDot(g.color))} />
@@ -183,6 +187,7 @@ export default function GroupsPage() {
           </div>
         </div>
       )}
+      <Pagination {...pager} />
 
       <GroupFormDialog open={form.open} group={form.group} onOpenChange={closeForm} onSaved={onSaved} />
       <ConfirmDialog

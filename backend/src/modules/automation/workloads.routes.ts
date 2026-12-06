@@ -1,3 +1,4 @@
+import { pagingFrom } from "../../shared/utils/paging.js";
 import { Router, type Request, type Router as ExpressRouter } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -112,7 +113,9 @@ runsRouter.use(isAuth, withWorkspace);
 runsRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    res.json({ success: true, runs: await listRuns(req.ws!.ownerId) });
+    const list = await listRuns(req.ws!.ownerId, req.query.page ? pagingFrom(req.query) : undefined);
+    // runs: what the desktop app 0.1.0 reads
+    res.json({ success: true, ...list, runs: list.items });
   }),
 );
 runsRouter.get(

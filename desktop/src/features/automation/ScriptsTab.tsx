@@ -1,5 +1,8 @@
 "use client";
 
+import Pagination from "@/components/common/Pagination";
+import { useClientPage } from "@/lib/useClientPage";
+
 import { useCallback, useEffect, useState } from "react";
 import { FileCode2, FolderOpen, Loader2, RefreshCw } from "lucide-react";
 import EmptyState from "@/components/common/EmptyState";
@@ -11,6 +14,7 @@ type Script = { name: string; size: number; modifiedAt: string };
 export default function ScriptsTab() {
   const tasks = typeof window !== "undefined" ? window.dicelogin?.tasks : undefined;
   const [data, setData] = useState<{ dir: string; scripts: Script[] } | null>(null);
+  const { pageItems, pager } = useClientPage(data?.scripts ?? [], "scripts");
 
   const load = useCallback(async () => {
     const r = await window.dicelogin?.tasks?.listScripts();
@@ -49,7 +53,7 @@ export default function ScriptsTab() {
         <EmptyState icon={FileCode2} title="No scripts" description="Put .js files in the scripts folder. example.js shows how." />
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-          {data.scripts.map((s) => (
+          {pageItems.map((s) => (
             <li key={s.name} className="flex items-center gap-3 px-4 py-2.5 text-sm">
               <FileCode2 size={15} className="text-muted-foreground" />
               <span className="flex-1 font-mono text-xs text-foreground">{s.name}</span>
@@ -60,6 +64,7 @@ export default function ScriptsTab() {
           ))}
         </ul>
       )}
+      <Pagination {...pager} />
     </div>
   );
 }

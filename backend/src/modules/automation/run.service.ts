@@ -1,3 +1,4 @@
+import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
 import { Prisma } from "@prisma/client";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
@@ -100,14 +101,23 @@ const summarize = (tasks: { status: string }[]) => {
   return { counts, total: tasks.length, finished: !open };
 };
 
-export const listRuns = async (ownerId: string) => {
-  const runs = await prisma.run.findMany({
-    where: { ownerId },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    include: { tasks: { select: { status: true } } },
-  });
-  return runs.map(({ tasks, ...r }) => ({ ...r, ...summarize(tasks) }));
+/** The team's runs, newest first: one page, or (no paging: desktop app 0.1.0) the last 50 */
+export const listRuns = async (ownerId: string, paging?: Paging) => {
+  const p = paging ?? { page: 1, perPage: 50 };
+  const [runs, total] = await Promise.all([
+    prisma.run.findMany({
+      where: { ownerId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      include: { tasks: { select: { status: true } } },
+      ...pageArgs(p),
+    }),
+    prisma.run.count({ where: { ownerId } }),
+  ]);
+  return paged(
+    runs.map(({ tasks, ...r }) => ({ ...r, ...summarize(tasks) })),
+    total,
+    p,
+  );
 };
 
 export const getRun = async (ownerId: string, id: string) => {

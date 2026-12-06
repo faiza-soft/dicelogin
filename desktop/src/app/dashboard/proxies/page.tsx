@@ -1,5 +1,8 @@
 "use client";
 
+import Pagination from "@/components/common/Pagination";
+import { useClientPage } from "@/lib/useClientPage";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
@@ -142,6 +145,7 @@ export default function ProxiesPage() {
         .includes(q),
     );
   }, [items, query]);
+  const { pageItems, pager } = useClientPage(filtered, "proxies");
 
   const merge = (updated: SavedProxy[]) =>
     setItems((list) =>
@@ -339,7 +343,7 @@ export default function ProxiesPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((p) => (
+                {pageItems.map((p) => (
                   <tr key={p.id} className="border-b border-border last:border-0 hover:bg-accent/60">
                     <td className="px-4 py-3">
                       <input
@@ -422,6 +426,7 @@ export default function ProxiesPage() {
           </div>
         )}
       </div>
+      <Pagination {...pager} />
 
       <ProxyFormDialog
         open={form.open}

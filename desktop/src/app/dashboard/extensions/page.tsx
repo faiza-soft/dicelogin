@@ -1,5 +1,8 @@
 "use client";
 
+import Pagination from "@/components/common/Pagination";
+import { useClientPage } from "@/lib/useClientPage";
+
 import { useCallback, useEffect, useState } from "react";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
@@ -29,6 +32,7 @@ export default function ExtensionsPage() {
   const [dialog, setDialog] = useState<{ open: boolean; extension: TeamExtension | null }>({ open: false, extension: null });
   const [removing, setRemoving] = useState<TeamExtension | null>(null);
   const [busy, setBusy] = useState(false);
+  const { pageItems, pager } = useClientPage(items, "extensions");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -135,7 +139,7 @@ export default function ExtensionsPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((e) => (
+                {pageItems.map((e) => (
                   <tr key={e.id} className={cn("border-b border-border last:border-0 hover:bg-accent/60", !e.enabled && "opacity-60")}>
                     <td className="px-4 py-3">
                       <p className="font-medium text-foreground">{e.name}</p>
@@ -213,6 +217,7 @@ export default function ExtensionsPage() {
           </div>
         )}
       </div>
+      <Pagination {...pager} />
 
       <ExtensionDialog
         open={dialog.open}
