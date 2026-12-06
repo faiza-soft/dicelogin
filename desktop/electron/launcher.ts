@@ -626,11 +626,15 @@ const stop = async (id: unknown) => {
   const { proc } = entry;
   const force = setTimeout(() => proc.kill(), 5000);
   proc.once("exit", () => clearTimeout(force));
+  if (!entry.cdp) {
+    proc.kill();
+    return;
+  }
   try {
-    if (!entry.cdp) throw new Error("no pipe");
     await entry.cdp.send("Browser.close", {}, 3000);
   } catch {
-    proc.kill();
+    // Chrome often closes the pipe before it answers, while it's still writing cookies to disk —
+    // killing it now would lose them. The timer above kills it if it really hangs.
   }
   // 'exit' handler map/proxy/broadcast সামলায়
 };
