@@ -72,7 +72,17 @@ export default function AdminUserPage() {
   const [now] = useState(() => Date.now());
 
   if (loading && !data) return <Loading />;
-  if (error || !data) return <ErrorNote message={error ?? "User not found."} onRetry={reload} />;
+  // a deleted user or an old link: trying again won't help, so offer the way back instead
+  if (!data && (!error || /not found/i.test(error)))
+    return (
+      <div className="space-y-4">
+        <ErrorNote message="This user doesn't exist — the account was deleted or the link is old." />
+        <Link href="/admin/users" className="btn-secondary">
+          <ArrowLeft size={14} /> Back to users
+        </Link>
+      </div>
+    );
+  if (error || !data) return <ErrorNote message={error ?? "Could not load the user."} onRetry={reload} />;
   const u = data.user;
 
   const role = me?.role;
