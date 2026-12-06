@@ -3,7 +3,6 @@ import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
 import { withWorkspace } from "../../middlewares/workspace.js";
 import { validateBody } from "../../middlewares/validate.js";
-import { loginLimiter } from "../../middlewares/rateLimiter.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { accountOverview, changePassword } from "./account.service.js";
 import { alertSettings, loginHistory, securityAlert, setAlertSettings } from "./security.service.js";
@@ -39,7 +38,6 @@ router.get(
 
 router.post(
   "/password",
-  loginLimiter,
   validateBody(passwordSchema),
   asyncHandler(async (req, res) => {
     const result = await changePassword(req.user!.id, req.body.currentPassword, req.body.newPassword, req.sessionDeviceId);
@@ -64,7 +62,6 @@ router.post(
 );
 router.post(
   "/2fa/enable",
-  loginLimiter,
   validateBody(codeSchema),
   asyncHandler(async (req, res) => {
     res.json({ success: true, ...(await confirmTwoFactorSetup(req.user!.id, req.body.code)) });
@@ -72,7 +69,6 @@ router.post(
 );
 router.post(
   "/2fa/disable",
-  loginLimiter,
   validateBody(disableSchema),
   asyncHandler(async (req, res) => {
     await disableTwoFactor(req.user!.id, req.body.password, req.body.code, { staff: req.user!.role !== "USER" && (await staffTwoFactorRequired()) });
@@ -83,7 +79,6 @@ router.post(
 );
 router.post(
   "/2fa/backup-codes",
-  loginLimiter,
   validateBody(codeSchema),
   asyncHandler(async (req, res) => {
     res.json({ success: true, ...(await regenerateBackupCodes(req.user!.id, req.body.code)) });

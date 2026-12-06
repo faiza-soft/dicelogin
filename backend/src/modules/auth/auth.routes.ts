@@ -14,16 +14,15 @@ import {
   signOutOtherDevices,
 } from "./auth.controller.js";
 import { isAuth } from "../../middlewares/isAuth.js";
-import { loginLimiter } from "../../middlewares/rateLimiter.js";
 
 const router:ExpressRouter = Router();
 
-router.post("/send-otp", loginLimiter, sendOtp);
-router.post("/verify-signup", loginLimiter, verifySignup);
-router.post("/login", loginLimiter, login);
-router.post("/login/2fa", loginLimiter, loginTwoFactor);
-router.post("/password/forgot", loginLimiter, forgotPassword);
-router.post("/password/reset", loginLimiter, resetPassword);
+router.post("/send-otp", sendOtp);
+router.post("/verify-signup", verifySignup);
+router.post("/login", login);
+router.post("/login/2fa", loginTwoFactor);
+router.post("/password/forgot", forgotPassword);
+router.post("/password/reset", resetPassword);
 router.post("/refresh", refresh);
 router.post("/logout", logout);
 router.get("/me", me);
