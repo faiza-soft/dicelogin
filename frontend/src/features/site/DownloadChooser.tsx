@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Download } from "lucide-react";
+import { Download, Smartphone } from "lucide-react";
 import { SYSTEMS, detectOs, type Downloads, type Os } from "@/lib/platforms";
 import { cn } from "@/lib/utils";
 import OsIcon from "./OsIcon";
@@ -14,7 +14,7 @@ const noop = () => () => {};
  */
 export default function DownloadChooser({ downloads, version, variant = "hero" }: { downloads: Downloads; version: string; variant?: "hero" | "list" }) {
   // null on the server and in the first render, then this browser's system
-  const os = useSyncExternalStore<Os | null>(noop, detectOs, () => null);
+  const os = useSyncExternalStore<Os | "phone" | null>(noop, detectOs, () => null);
   const any = SYSTEMS.some((s) => s.files.some((f) => downloads[f.key]));
 
   if (variant === "list") {
@@ -46,6 +46,30 @@ export default function DownloadChooser({ downloads, version, variant = "hero" }
           )),
         )}
       </ul>
+    );
+  }
+
+  // a phone can't run the desktop app (Android is not desktop Linux): say so and list every system
+  if (os === "phone") {
+    return (
+      <div className="flex max-w-md flex-col items-center gap-3 text-center">
+        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm text-foreground">
+          <Smartphone size={16} className="text-primary" /> DiceLogin is a desktop app
+        </span>
+        <p className="text-sm text-muted-foreground">
+          It runs on Windows, macOS and Linux computers — there&apos;s no phone app. Open this page on your computer, or pick a download below.
+        </p>
+        {any && (
+          <div className="flex flex-wrap justify-center gap-2">
+            {SYSTEMS.map((s) => (
+              <a key={s.os} href={`#${s.os}`} className="btn-secondary">
+                <OsIcon os={s.os} size={14} /> {s.name}
+              </a>
+            ))}
+          </div>
+        )}
+        <span className="text-xs text-muted-foreground">Version {version}</span>
+      </div>
     );
   }
 

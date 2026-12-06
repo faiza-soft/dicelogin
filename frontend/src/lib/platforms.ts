@@ -41,12 +41,13 @@ export const SYSTEMS: {
   },
 ];
 
-/** Which system this visitor is on (the website reads it in the browser) */
-export const detectOs = (): Os | null => {
+/** Which system this visitor is on (the website reads it in the browser); "phone" = Android, iPhone or iPad */
+export const detectOs = (): Os | "phone" | null => {
   if (typeof navigator === "undefined") return null;
-  const n = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const n = navigator as Navigator & { userAgentData?: { platform?: string; mobile?: boolean } };
   const p = `${n.userAgentData?.platform ?? ""} ${navigator.platform} ${navigator.userAgent}`;
-  if (/android|iphone|ipad/i.test(p)) return null;
+  // iPadOS says "Macintosh" but has a touch screen
+  if (n.userAgentData?.mobile || /android|iphone|ipad|ipod|mobile/i.test(p) || (/mac/i.test(p) && navigator.maxTouchPoints > 1)) return "phone";
   if (/win/i.test(p)) return "windows";
   if (/mac/i.test(p)) return "mac";
   if (/linux|x11|cros/i.test(p)) return "linux";
