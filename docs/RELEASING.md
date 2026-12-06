@@ -86,7 +86,7 @@ Without them macOS says the app "can't be opened" (people must right-click → O
 - The `.AppImage` updates itself.
 - The `.deb` installs DiceLogin like other packages. It can update too, but asks for the administrator password.
 - Saved sign-ins use the desktop's keyring (GNOME Keyring or KWallet). Without one, DiceLogin doesn't remember the sign-in rather than store it unprotected.
-- Chrome or Chromium installed as a **snap** or **flatpak** is sandboxed and can't be driven by DiceLogin. Install Google Chrome's `.deb`/`.rpm`, or download a DiceCore engine in Settings → Browser engines.
+- No browser needs to be installed: DiceLogin downloads DiceCore (Chrome for Testing) and DiceFox (Firefox from Mozilla) into its own folder and updates them. A Chrome or Chromium installed as a **snap** or **flatpak** can't be used even with "Use installed browsers" turned on.
 
 ## What users see
 

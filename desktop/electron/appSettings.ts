@@ -8,7 +8,15 @@ import os from "os";
 import path from "path";
 import { isTrustedSender } from "./origins";
 
-type Settings = { chromePath?: string; firefoxPath?: string; deviceId?: string };
+type Settings = {
+  chromePath?: string;
+  firefoxPath?: string;
+  deviceId?: string;
+  /** use the Chrome / Firefox installed on this computer instead of DiceLogin's own engines (off by default) */
+  useSystemBrowsers?: boolean;
+  /** download new engine versions in the background (on by default) */
+  autoUpdateEngines?: boolean;
+};
 
 const file = () => path.join(app.getPath("userData"), "settings.json");
 
@@ -20,7 +28,7 @@ export const readSettings = (): Settings => {
   }
 };
 
-const writeSettings = (s: Settings) => fs.writeFileSync(file(), JSON.stringify(s, null, 2), "utf-8");
+export const writeSettings = (s: Settings) => fs.writeFileSync(file(), JSON.stringify(s, null, 2), "utf-8");
 
 export const profilesRoot = () => path.join(app.getPath("userData"), "profiles");
 
@@ -45,6 +53,12 @@ export const findChrome = (): string | null => {
 export const findFirefox = (): string | null => {
   const candidates = [readSettings().firefoxPath, process.env.FIREFOX_PATH, ...firefoxCandidates()].filter((p): p is string => !!p);
   return candidates.find((p) => fs.existsSync(p)) ?? null;
+};
+
+/** The engine choices shown in Settings → Browser engines */
+export const engineSettings = () => {
+  const s = readSettings();
+  return { useSystemBrowsers: s.useSystemBrowsers === true, autoUpdateEngines: s.autoUpdateEngines !== false };
 };
 
 const info = () => ({
@@ -97,6 +111,16 @@ export function registerSettingsIpc() {
   ipcMain.handle("app:reset-chrome", guard(() => resetExe("chromePath")));
   ipcMain.handle("app:choose-firefox", guard((event) => chooseExe(event, "firefoxPath", "firefox")));
   ipcMain.handle("app:reset-firefox", guard(() => resetExe("firefoxPath")));
+  ipcMain.handle("app:engine-settings", guard(() => engineSettings()));
+  ipcMain.handle("app:set-engine-settings", (event, next: unknown) => {
+    if (!isTrustedSender(event)) return null;
+    const n = (next ?? {}) as Record<string, unknown>;
+    const s = readSettings();
+    if (typeof n.useSystemBrowsers === "boolean") s.useSystemBrowsers = n.useSystemBrowsers;
+    if (typeof n.autoUpdateEngines === "boolean") s.autoUpdateEngines = n.autoUpdateEngines;
+    writeSettings(s);
+    return engineSettings();
+  });
   ipcMain.handle("app:choose-folder", (event, title: unknown) => (isTrustedSender(event) ? chooseFolder(event, title) : null));
 
   ipcMain.handle(

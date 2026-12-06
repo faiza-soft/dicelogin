@@ -154,6 +154,8 @@ jobs:
       # GitHub's Windows image ships Google Chrome and Firefox
       - name: Launcher E2E (real Chrome and Firefox — proxy, user-agent, language, cookies, automation, stop)
         run: pnpm test:e2e
+        env:
+          DICELOGIN_E2E_DOWNLOAD: "1"
 
       - name: Windows installer
         run: pnpm dist
@@ -193,6 +195,8 @@ jobs:
       # GitHub's macOS image ships Google Chrome and Firefox
       - name: Launcher E2E (real Chrome and Firefox)
         run: pnpm test:e2e
+        env:
+          DICELOGIN_E2E_DOWNLOAD: "1"
 
       # unsigned unless the signing secrets are set (see docs/RELEASING.md)
       - name: macOS app (.dmg and .zip)
@@ -249,6 +253,8 @@ jobs:
       # GitHub's Ubuntu image ships Google Chrome and Firefox
       - name: Launcher E2E (real Chrome and Firefox)
         run: xvfb-run -a pnpm test:e2e
+        env:
+          DICELOGIN_E2E_DOWNLOAD: "1"
 
       - name: Linux packages (.AppImage and .deb)
         run: pnpm dist

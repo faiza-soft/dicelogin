@@ -10,7 +10,7 @@ import { spawn, type ChildProcess } from "child_process";
 import fs from "fs";
 import path from "path";
 import { getStartPageHtml } from "./startPage";
-import { findChrome, findFirefox, profilesRoot } from "./appSettings";
+import { profilesRoot } from "./appSettings";
 import { CdpPipe } from "./cdpPipe";
 import { applyCookies, cookiesPending, readCookies, toCdp } from "./cookies";
 import { takePendingCookies } from "./syncState";
@@ -18,12 +18,11 @@ import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
 import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, resolveEnvironment } from "./geo";
 import { clearProfileData, isClearMode } from "./profileClean";
-import { engineFor, listInstalled } from "./engines";
+import { pickBrowser } from "./browsers";
 import { chooseUpstream, startProfileProxy, type ProfileProxy } from "./profileProxy";
 import {
   alignChromeUa,
   alignFirefoxUa,
-  chromeVersionOf,
   firefoxIdentityPrefs,
   firefoxVersionOf,
   platformFor,
@@ -150,41 +149,9 @@ export const withProfileBusy = async <T>(id: string, fn: () => Promise<T>): Prom
   }
 };
 
-/**
- * Which Chrome runs this profile. A fixed version needs that DiceCore engine downloaded (or the
- * installed Chrome being that version); “Auto” uses the installed Chrome, or the newest engine.
- */
-const pickChrome = (profile: LaunchProfile): { exe: string; version: string | null } => {
-  const system = findChrome();
-  const systemVersion = system ? chromeVersionOf(system) : null;
-  if (profile.versionMode === "manual") {
-    const engine = engineFor(profile.browserVersion);
-    if (engine) return { exe: engine.exe, version: engine.version };
-    if (system && systemVersion && Number(systemVersion.split(".")[0]) === profile.browserVersion) return { exe: system, version: systemVersion };
-    throw new Error(
-      `DiceCore ${profile.browserVersion} isn’t downloaded on this computer. Download it in Settings → Browser engines, or set the profile’s version to Auto.`,
-    );
-  }
-  if (system) return { exe: system, version: systemVersion };
-  const newest = listInstalled()[0];
-  if (newest) return { exe: newest.exe, version: newest.version };
-  throw new Error(CHROME_MISSING[hostOs()]);
-};
-
-// "Google Chrome was not found." starts each one — the app offers to download a DiceCore engine for it
-const CHROME_MISSING = {
-  windows: "Google Chrome was not found. Download a DiceCore engine, install Google Chrome, or choose chrome.exe in Settings.",
-  mac: "Google Chrome was not found. Download a DiceCore engine, install Google Chrome, or choose Google Chrome in Settings.",
-  linux:
-    "Google Chrome was not found. Download a DiceCore engine, or install Google Chrome's .deb / .rpm from google.com/chrome (the snap and flatpak versions can't be used).",
-};
-const FIREFOX_MISSING = {
-  windows: "Firefox was not found. Install Mozilla Firefox, or choose firefox.exe in Settings.",
-  mac: "Firefox was not found. Install Mozilla Firefox, or choose Firefox in Settings.",
-  // Ubuntu ships Firefox as a snap, which is sandboxed and can't be driven by DiceLogin
-  linux:
-    "Firefox was not found. The snap and flatpak versions of Firefox can't be used — install Firefox from Mozilla's .deb repository or the tar.bz2 from mozilla.org, then choose it in Settings if needed.",
-};
+/** The program for this profile: DiceLogin's own engine of its version (downloaded first if needed) */
+const pickProgram = (profile: LaunchProfile) =>
+  pickBrowser(profile.browserType === "firefox" ? "firefox" : "chromium", profile.versionMode === "manual" ? "manual" : "auto", profile.browserVersion || null);
 
 /** "Chrome/146.0.7680.153" from the running browser */
 const chromeFullVersion = async (cdp: CdpPipe) => {
@@ -326,8 +293,8 @@ const tabsOf = (profile: LaunchProfile) =>
 
 /** DiceFox — Firefox; Chrome-এর data-র সাথে না মেশাতে আলাদা folder */
 const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
-  const firefox = findFirefox();
-  if (!firefox) throw new Error(FIREFOX_MISSING[hostOs()]);
+  const picked = await pickProgram(profile);
+  const firefox = picked.exe;
 
   const dir = path.join(profilesRoot(), `${profile.id}-firefox`);
   fs.mkdirSync(dir, { recursive: true });
@@ -372,7 +339,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   let proc: ChildProcess;
   try {
     // the user-agent follows the installed Firefox version, so it never claims another one
-    const fxProfile = { ...profile, userAgent: alignFirefoxUa(profile.userAgent, firefoxVersionOf(firefox)) };
+    const fxProfile = { ...profile, userAgent: alignFirefoxUa(profile.userAgent, picked.version ?? firefoxVersionOf(firefox)) };
     const hw = resolveHardware(profile.fingerprint, profile.os);
     proc = await launchFirefox(firefox, dir, fxProfile, fxProxy, urls, [
       ...firefoxIdentityPrefs(profile.os, profile.osVersion, hw),
@@ -411,7 +378,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   return {
     automation,
     headless: !!opts.headless,
-    warnings: [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings, ...[osMismatchWarning(profile.os)].filter((w): w is string => !!w)],
+    warnings: [...(picked.warning ? [picked.warning] : []), ...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings, ...[osMismatchWarning(profile.os)].filter((w): w is string => !!w)],
   } satisfies LaunchResult;
 };
 
@@ -429,7 +396,8 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     return launchDiceFox(profile, opts);
   }
 
-  const { exe: chrome, version: engineVersion } = pickChrome(profile);
+  const picked = await pickProgram(profile);
+  const { exe: chrome, version: engineVersion } = picked;
 
   const profileDir = path.join(profilesRoot(), profile.id);
   // the user-agent follows the installed Chrome version, so it never claims another one
@@ -540,7 +508,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     cdp = undefined; // pipe না পেলে cookie ছাড়া সাধারণভাবে চলবে
   }
 
-  const warnings = [...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings, ...[osMismatchWarning(profile.os)].filter((w): w is string => !!w)];
+  const warnings = [...(picked.warning ? [picked.warning] : []), ...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings, ...[osMismatchWarning(profile.os)].filter((w): w is string => !!w)];
 
   // Time zone / location / language in every tab — before any site opens
   try {

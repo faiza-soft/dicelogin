@@ -7,7 +7,8 @@ import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from "electro
 import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
-import { findChrome, findFirefox, profilesRoot } from "./appSettings";
+import { profilesRoot } from "./appSettings";
+import { pickBrowser } from "./browsers";
 import { CdpPipe } from "./cdpPipe";
 import { fromCdp, readCookies, toCdp, type StoredCookie } from "./cookies";
 import { readFirefoxCookies, replaceFirefoxCookies } from "./firefox";
@@ -22,8 +23,7 @@ const firefoxDir = (id: string) => path.join(profilesRoot(), `${id}-firefox`);
 
 /** Headless Chrome on a closed profile, just long enough to run `fn` over its DevTools pipe */
 const withHeadlessChrome = async <T>(id: string, fn: (cdp: CdpPipe) => Promise<T>) => {
-  const chrome = findChrome();
-  if (!chrome) throw new Error("Google Chrome was not found.");
+  const { exe: chrome } = await pickBrowser("chromium", "auto", null);
   const proc = spawn(
     chrome,
     ["--headless=new", "--remote-debugging-pipe", `--user-data-dir=${chromeDir(id)}`, "--no-first-run", "--no-default-browser-check", "about:blank"],
@@ -72,8 +72,7 @@ export const setProfileCookies = async (id: string, engine: Engine, raw: string)
   const list = readCookies(raw);
   if (engine === "firefox") {
     if (runningInfo(id)) throw new Error("Close the profile first — Firefox keeps its cookies locked while it runs.");
-    const firefox = findFirefox();
-    if (!firefox) throw new Error("Firefox was not found.");
+    const { exe: firefox } = await pickBrowser("firefox", "auto", null);
     return withProfileBusy(id, async () => {
       await replaceFirefoxCookies(firefox, firefoxDir(id), JSON.stringify(list));
       return list.length;

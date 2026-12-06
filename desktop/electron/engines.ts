@@ -1,37 +1,49 @@
-// DiceCore engines: official "Chrome for Testing" builds, one folder per version, so a profile set to
-// Chrome 146 really runs 146 (its user-agent, Client Hints and behaviour all agree).
-// https://github.com/GoogleChromeLabs/chrome-for-testing
+// Browser engines DiceLogin downloads and keeps up to date by itself — nothing to install on the computer:
+//   DiceCore → official "Chrome for Testing" builds (https://github.com/GoogleChromeLabs/chrome-for-testing)
+//   DiceFox  → official Firefox builds from archive.mozilla.org (checked against Mozilla's SHA512SUMS)
+// One folder per version, so a profile set to version N really runs N (user-agent, Client Hints and
+// behaviour all agree). DiceCore lives in <engines>/<version>, DiceFox in <engines>/firefox/<version>.
 import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from "electron";
-import { cftExecutable, cftPlatform, hostOs } from "./platform";
+import { spawn } from "child_process";
+import crypto from "crypto";
 import fs from "fs";
 import https from "https";
 import os from "os";
 import path from "path";
 import extract from "extract-zip";
+import { cftExecutable, cftPlatform, hostOs } from "./platform";
 import { isTrustedSender } from "./origins";
 
-const MILESTONES_URL = "https://googlechromelabs.github.io/chrome-for-testing/latest-versions-per-milestone-with-downloads.json";
-const CHANNELS_URL = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json";
-const OFFER = 10; // stable and the 9 before it
-const VERSION_RE = /^\d+\.\d+\.\d+\.\d+$/;
-
+export type EngineKind = "chromium" | "firefox";
 export type AvailableEngine = { major: number; version: string; url: string; stable: boolean };
 export type InstalledEngine = { major: number; version: string; exe: string; sizeMb: number };
+export type EngineProgress = { engine: EngineKind; major: number; stage: "download" | "extract"; percent: number };
+
+const CFT_MILESTONES = "https://googlechromelabs.github.io/chrome-for-testing/latest-versions-per-milestone-with-downloads.json";
+const CFT_CHANNELS = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json";
+const FX_VERSIONS = "https://product-details.mozilla.org/1.0/firefox_versions.json";
+const FX_RELEASES = "https://product-details.mozilla.org/1.0/firefox.json";
+const FX_ARCHIVE = "https://archive.mozilla.org/pub/firefox/releases";
+const OFFER = 10; // stable and the 9 before it
+
+const VERSION_RE: Record<EngineKind, RegExp> = { chromium: /^\d+\.\d+\.\d+\.\d+$/, firefox: /^\d+\.\d+(\.\d+)?$/ };
 
 let enginesDir = "";
 /** Set once from main (app userData) — tests pass their own folder */
 export const setEnginesDir = (dir: string) => {
   enginesDir = dir;
 };
-const root = () => {
+const rootOf = (engine: EngineKind) => {
   if (!enginesDir) throw new Error("Engines folder not set.");
-  return enginesDir;
+  return engine === "firefox" ? path.join(enginesDir, "firefox") : enginesDir;
 };
 
-const getJson = (url: string) =>
-  new Promise<unknown>((resolve, reject) => {
+// ─── Fetching ────────────────────────────────────────────────
+
+const get = (url: string, timeout = 20000) =>
+  new Promise<string>((resolve, reject) => {
     https
-      .get(url, { headers: { "User-Agent": "DiceLogin" }, timeout: 15000 }, (res) => {
+      .get(url, { headers: { "User-Agent": "DiceLogin" }, timeout }, (res) => {
         if ((res.statusCode ?? 0) >= 400) {
           res.resume();
           reject(new Error(`HTTP ${res.statusCode}`));
@@ -40,26 +52,85 @@ const getJson = (url: string) =>
         let body = "";
         res.setEncoding("utf8");
         res.on("data", (c: string) => (body += c));
-        res.on("end", () => {
-          try {
-            resolve(JSON.parse(body));
-          } catch {
-            reject(new Error("Bad answer from Google"));
-          }
-        });
+        res.on("end", () => resolve(body));
       })
       .on("error", reject)
       .on("timeout", function (this: { destroy: (e: Error) => void }) {
         this.destroy(new Error("Timed out"));
       });
   });
+const getJson = async (url: string) => {
+  const body = await get(url);
+  try {
+    return JSON.parse(body) as unknown;
+  } catch {
+    throw new Error("Bad answer from the download server");
+  }
+};
 
-let availableCache: { at: number; list: AvailableEngine[] } | null = null;
+/** Stream to a file; resolves with the file's SHA-512 (hex) */
+const download = (url: string, file: string, onProgress: (pct: number) => void, redirects = 3) =>
+  new Promise<string>((resolve, reject) => {
+    const req = https.get(url, { headers: { "User-Agent": "DiceLogin" } }, (res) => {
+      const status = res.statusCode ?? 0;
+      if (status >= 300 && status < 400 && res.headers.location && redirects > 0) {
+        res.resume();
+        download(new URL(res.headers.location, url).toString(), file, onProgress, redirects - 1).then(resolve, reject);
+        return;
+      }
+      if (status >= 300) {
+        res.resume();
+        reject(new Error(`Download failed (${status})`));
+        return;
+      }
+      const total = Number(res.headers["content-length"] ?? 0);
+      const hash = crypto.createHash("sha512");
+      let got = 0;
+      let last = -1;
+      const out = fs.createWriteStream(file);
+      res.on("data", (c: Buffer) => {
+        got += c.length;
+        hash.update(c);
+        const pct = total ? Math.floor((got / total) * 100) : 0;
+        if (pct !== last) {
+          last = pct;
+          onProgress(pct);
+        }
+      });
+      res.pipe(out);
+      out.on("finish", () => (total && got !== total ? reject(new Error("The download was cut off.")) : resolve(hash.digest("hex"))));
+      out.on("error", reject);
+      res.on("error", reject);
+    });
+    req.setTimeout(10 * 60 * 1000, () => req.destroy(new Error("Download timed out")));
+    req.on("error", reject);
+  });
 
-/** Stable and a few versions before it, newest first */
-export const listAvailable = async (): Promise<AvailableEngine[]> => {
-  if (availableCache && Date.now() - availableCache.at < 60 * 60 * 1000) return availableCache.list;
-  const [m, c] = (await Promise.all([getJson(MILESTONES_URL), getJson(CHANNELS_URL)])) as [
+/** Run a program; it is stopped if it takes longer than 5 minutes (it must never wait for anyone) */
+const run = (cmd: string, args: string[], opts: { cwd?: string; verbatim?: boolean } = {}) =>
+  new Promise<void>((resolve, reject) => {
+    const p = spawn(cmd, args, { stdio: "ignore", windowsHide: true, cwd: opts.cwd, windowsVerbatimArguments: opts.verbatim });
+    const timer = setTimeout(() => {
+      p.kill();
+      reject(new Error(`${path.basename(cmd)} took too long`));
+    }, 5 * 60 * 1000);
+    p.on("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    p.on("exit", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve();
+      else reject(new Error(`${path.basename(cmd)} failed (${code})`));
+    });
+  });
+
+// ─── What can be downloaded ──────────────────────────────────
+
+const availableCache: Partial<Record<EngineKind, { at: number; list: AvailableEngine[] }>> = {};
+
+const chromeAvailable = async (): Promise<AvailableEngine[]> => {
+  const [m, c] = (await Promise.all([getJson(CFT_MILESTONES), getJson(CFT_CHANNELS)])) as [
     { milestones: Record<string, { version: string; downloads: { chrome?: { platform: string; url: string }[] } }> },
     { channels: { Stable: { version: string } } },
   ];
@@ -72,9 +143,55 @@ export const listAvailable = async (): Promise<AvailableEngine[]> => {
       list.push({ major, version: entry.version, url, stable: major === stable });
     }
   }
-  availableCache = { at: Date.now(), list };
   return list;
 };
+
+type FxRelease = { version: string; category: string; date: string };
+
+/** The newest release of each Firefox major (no betas / ESR), newest first */
+export const firefoxMajors = (releases: FxRelease[], stableVersion: string, count = OFFER) => {
+  const stable = Number(stableVersion.split(".")[0]);
+  const newest = new Map<number, FxRelease>();
+  for (const r of releases) {
+    if (r.category !== "major" && r.category !== "stability") continue;
+    if (!VERSION_RE.firefox.test(r.version)) continue;
+    const major = Number(r.version.split(".")[0]);
+    if (major > stable || major <= stable - count) continue;
+    const had = newest.get(major);
+    if (!had || r.version.localeCompare(had.version, undefined, { numeric: true }) > 0) newest.set(major, r);
+  }
+  // the stable one is exactly what Mozilla calls the latest
+  if (newest.has(stable)) newest.set(stable, { ...newest.get(stable)!, version: stableVersion });
+  return [...newest.entries()].sort((a, b) => b[0] - a[0]).map(([major, r]) => ({ major, version: r.version, stable: major === stable }));
+};
+
+const firefoxAvailable = async (): Promise<AvailableEngine[]> => {
+  const [v, r] = (await Promise.all([getJson(FX_VERSIONS), getJson(FX_RELEASES)])) as [
+    { LATEST_FIREFOX_VERSION: string },
+    { releases: Record<string, FxRelease> },
+  ];
+  return firefoxMajors(Object.values(r.releases), v.LATEST_FIREFOX_VERSION).map((e) => ({ ...e, url: `${FX_ARCHIVE}/${e.version}/` }));
+};
+
+export const listAvailable = async (engine: EngineKind = "chromium"): Promise<AvailableEngine[]> => {
+  const cached = availableCache[engine];
+  if (cached && Date.now() - cached.at < 60 * 60 * 1000) return cached.list;
+  const list = engine === "firefox" ? await firefoxAvailable() : await chromeAvailable();
+  availableCache[engine] = { at: Date.now(), list };
+  return list;
+};
+
+// ─── What is installed ───────────────────────────────────────
+
+/** The program inside an installed DiceFox folder */
+export const firefoxExecutable = () =>
+  hostOs() === "windows"
+    ? path.join("core", "firefox.exe")
+    : hostOs() === "mac"
+      ? path.join("Firefox.app", "Contents", "MacOS", "firefox")
+      : path.join("firefox", "firefox");
+
+const executableOf = (engine: EngineKind) => (engine === "firefox" ? firefoxExecutable() : cftExecutable());
 
 const dirSizeMb = (dir: string) => {
   let total = 0;
@@ -82,7 +199,7 @@ const dirSizeMb = (dir: string) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else total += fs.statSync(p).size;
+      else if (e.isFile()) total += fs.statSync(p).size;
     }
   };
   try {
@@ -93,101 +210,217 @@ const dirSizeMb = (dir: string) => {
   return Math.round(total / 1024 / 1024);
 };
 
-export const listInstalled = (withSize = false): InstalledEngine[] => {
-  if (!enginesDir || !fs.existsSync(enginesDir)) return [];
+export const listInstalled = (withSize = false, engine: EngineKind = "chromium"): InstalledEngine[] => {
+  if (!enginesDir) return [];
+  const root = rootOf(engine);
+  if (!fs.existsSync(root)) return [];
   return fs
-    .readdirSync(enginesDir)
-    .filter((v) => VERSION_RE.test(v))
-    .map((version) => ({ version, exe: path.join(enginesDir, version, cftExecutable()) }))
+    .readdirSync(root)
+    .filter((v) => VERSION_RE[engine].test(v))
+    .map((version) => ({ version, exe: path.join(root, version, executableOf(engine)) }))
     .filter((e) => fs.existsSync(e.exe))
-    .map((e) => ({ ...e, major: Number(e.version.split(".")[0]), sizeMb: withSize ? dirSizeMb(path.join(enginesDir, e.version)) : 0 }))
+    .map((e) => ({ ...e, major: Number(e.version.split(".")[0]), sizeMb: withSize ? dirSizeMb(path.join(root, e.version)) : 0 }))
     .sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
 };
 
-/** chrome.exe of an installed engine with this major version (newest build), or null */
-export const engineFor = (major: number) => listInstalled().find((e) => e.major === major) ?? null;
+/** The installed engine with this major version (newest build), or null */
+export const engineFor = (major: number, engine: EngineKind = "chromium") => listInstalled(false, engine).find((e) => e.major === major) ?? null;
 
-/** Version of an engine exe inside our folder (the folder is named after it) */
+/** Version of an engine program inside our folder (the folder is named after it) */
 export const engineVersionOfExe = (exe: string) => {
   if (!enginesDir) return null;
-  const rel = path.relative(enginesDir, exe);
-  if (rel.startsWith("..") || path.isAbsolute(rel)) return null;
-  const v = rel.split(path.sep)[0];
-  return VERSION_RE.test(v) ? v : null;
+  for (const engine of ["firefox", "chromium"] as const) {
+    const rel = path.relative(rootOf(engine), exe);
+    if (rel.startsWith("..") || path.isAbsolute(rel)) continue;
+    const v = rel.split(path.sep)[0];
+    if (VERSION_RE[engine].test(v)) return v;
+  }
+  return null;
 };
 
-const download = (url: string, file: string, onProgress: (pct: number) => void) =>
-  new Promise<void>((resolve, reject) => {
-    const req = https.get(url, { headers: { "User-Agent": "DiceLogin" } }, (res) => {
-      if ((res.statusCode ?? 0) >= 300) {
-        res.resume();
-        reject(new Error(`Download failed (${res.statusCode})`));
-        return;
-      }
-      const total = Number(res.headers["content-length"] ?? 0);
-      let got = 0;
-      let last = -1;
-      const out = fs.createWriteStream(file);
-      res.on("data", (c: Buffer) => {
-        got += c.length;
-        const pct = total ? Math.floor((got / total) * 100) : 0;
-        if (pct !== last) {
-          last = pct;
-          onProgress(pct);
-        }
-      });
-      res.pipe(out);
-      out.on("finish", () => resolve());
-      out.on("error", reject);
-      res.on("error", reject);
-    });
-    req.setTimeout(10 * 60 * 1000, () => req.destroy(new Error("Download timed out")));
-    req.on("error", reject);
-  });
+// ─── When each engine was last used (old ones are removed) ───
 
-const installing = new Map<number, Promise<InstalledEngine>>();
+const usageFile = () => path.join(enginesDir, "usage.json");
+const readUsage = (): Record<string, number> => {
+  try {
+    return JSON.parse(fs.readFileSync(usageFile(), "utf8")) as Record<string, number>;
+  } catch {
+    return {};
+  }
+};
+export const markUsed = (engine: EngineKind, version: string) => {
+  if (!enginesDir) return;
+  try {
+    fs.mkdirSync(enginesDir, { recursive: true });
+    fs.writeFileSync(usageFile(), JSON.stringify({ ...readUsage(), [`${engine}/${version}`]: Date.now() }), "utf8");
+  } catch {
+    /* only used for cleaning up */
+  }
+};
+export const lastUsed = (engine: EngineKind, version: string) => {
+  const used = readUsage()[`${engine}/${version}`];
+  if (used) return used;
+  try {
+    return fs.statSync(path.join(rootOf(engine), version)).mtimeMs; // installed, never opened
+  } catch {
+    return 0;
+  }
+};
 
-export const installEngine = (major: number, onProgress: (p: { major: number; stage: "download" | "extract"; percent: number }) => void = () => {}) => {
-  const running = installing.get(major);
+// ─── Installing ──────────────────────────────────────────────
+
+const listeners = new Set<(p: EngineProgress) => void>();
+/** Every window hears about downloads, also the ones started in the background */
+export const onEngineProgress = (fn: (p: EngineProgress) => void) => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
+const report = (p: EngineProgress) => {
+  for (const fn of listeners) fn(p);
+};
+
+/** Firefox doesn't update or phone home by itself — DiceLogin chooses the version */
+const FIREFOX_POLICIES = {
+  policies: {
+    DisableAppUpdate: true,
+    DisableTelemetry: true,
+    DisableFirefoxStudies: true,
+    DisableDefaultBrowserAgent: true,
+    DontCheckDefaultBrowser: true,
+    OverrideFirstRunPage: "",
+    OverridePostUpdatePage: "",
+  },
+};
+
+/** The Firefox download for this computer, and its SHA-512 from Mozilla's list */
+const firefoxDownload = async (version: string) => {
+  const sums = await get(`${FX_ARCHIVE}/${version}/SHA512SUMS`, 60000);
+  const os_ = hostOs();
+  const want =
+    os_ === "windows"
+      ? [`win64/en-US/Firefox Setup ${version}.exe`]
+      : os_ === "mac"
+        ? [`mac/en-US/Firefox ${version}.dmg`]
+        : [process.arch === "arm64" ? "linux-aarch64" : "linux-x86_64"].flatMap((dir) => [
+            `${dir}/en-US/firefox-${version}.tar.xz`,
+            `${dir}/en-US/firefox-${version}.tar.bz2`,
+          ]);
+  for (const name of want) {
+    const line = sums.split("\n").find((l) => l.trim().endsWith(`  ${name}`));
+    const sha = line?.trim().split(/\s+/)[0];
+    if (sha && /^[0-9a-f]{128}$/.test(sha)) return { url: `${FX_ARCHIVE}/${version}/${name.split("/").map(encodeURIComponent).join("/")}`, sha, name };
+  }
+  throw new Error(`Firefox ${version} isn't available for this computer.`);
+};
+
+/** Unpack a Firefox download into `dir` — nothing is installed on the computer */
+const unpackFirefox = async (file: string, dir: string) => {
+  fs.mkdirSync(dir, { recursive: true });
+  const os_ = hostOs();
+  if (os_ === "windows") {
+    // The full installer can just unpack its files (no install, no registry). It can't read a quoted
+    // /ExtractDir, and a path with a space (C:\Users\John Smith\…) makes it start a real install instead,
+    // so it runs next to `dir` with only short names that have no spaces.
+    const cwd = path.dirname(dir);
+    const setup = `.setup-${path.basename(dir)}.exe`;
+    if (/\s/.test(setup)) throw new Error("Unexpected engine folder name.");
+    fs.copyFileSync(file, path.join(cwd, setup));
+    try {
+      await run(`./${setup}`, [`/ExtractDir=${path.basename(dir)}`], { cwd, verbatim: true });
+    } finally {
+      fs.rmSync(path.join(cwd, setup), { force: true, maxRetries: 3, retryDelay: 300 });
+    }
+  } else if (os_ === "mac") {
+    const mount = fs.mkdtempSync(path.join(os.tmpdir(), "dl-fxmount-"));
+    await run("hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, file]);
+    try {
+      await run("ditto", [path.join(mount, "Firefox.app"), path.join(dir, "Firefox.app")]);
+    } finally {
+      await run("hdiutil", ["detach", mount, "-force"]).catch(() => undefined);
+      fs.rmSync(mount, { recursive: true, force: true });
+    }
+    await run("xattr", ["-dr", "com.apple.quarantine", path.join(dir, "Firefox.app")]).catch(() => undefined);
+  } else {
+    await run("tar", ["-xf", file, "-C", dir]);
+  }
+  const program = path.join(dir, firefoxExecutable());
+  if (!fs.existsSync(program)) throw new Error("The download didn't contain Firefox.");
+  const distribution =
+    os_ === "mac" ? path.join(dir, "Firefox.app", "Contents", "Resources", "distribution") : path.join(path.dirname(program), "distribution");
+  fs.mkdirSync(distribution, { recursive: true });
+  fs.writeFileSync(path.join(distribution, "policies.json"), JSON.stringify(FIREFOX_POLICIES, null, 2), "utf8");
+};
+
+const installing = new Map<string, Promise<InstalledEngine>>();
+
+/** Download and unpack an engine (the newest build of `major`); several callers share one download */
+export const installEngine = (
+  major: number,
+  onProgress: (p: EngineProgress) => void = () => {},
+  engine: EngineKind = "chromium",
+): Promise<InstalledEngine> => {
+  const key = `${engine}/${major}`;
+  const running = installing.get(key);
   if (running) return running;
+  const name = engine === "firefox" ? "DiceFox" : "DiceCore";
+  const progress = (p: Omit<EngineProgress, "engine" | "major">) => {
+    const full = { engine, major, ...p };
+    onProgress(full);
+    report(full);
+  };
   const job = (async () => {
-    const offer = (await listAvailable()).find((a) => a.major === major);
-    if (!offer) throw new Error(`Chrome ${major} isn't offered.`);
-    const done = engineFor(major);
+    const offer = (await listAvailable(engine)).find((a) => a.major === major);
+    if (!offer) throw new Error(`${name} ${major} isn’t available to download — choose one of the last ${OFFER} versions, or Auto.`);
+    const done = engineFor(major, engine);
     if (done && done.version === offer.version) return done;
 
-    fs.mkdirSync(root(), { recursive: true });
+    const root = rootOf(engine);
+    fs.mkdirSync(root, { recursive: true });
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dl-engine-"));
+    const staging = path.join(root, `.${offer.version}.part`);
     try {
-      const zip = path.join(tmp, "chrome.zip");
-      await download(offer.url, zip, (percent) => onProgress({ major, stage: "download", percent }));
-      onProgress({ major, stage: "extract", percent: 0 });
-      const staging = path.join(root(), `.${offer.version}.part`);
       fs.rmSync(staging, { recursive: true, force: true });
-      await extract(zip, { dir: staging });
-      const program = path.join(staging, cftExecutable());
-      if (!fs.existsSync(program)) throw new Error("The download didn't contain Chrome.");
-      // zips don't always keep the "can run" flag on macOS / Linux
-      if (hostOs() !== "windows") fs.chmodSync(program, 0o755);
-      const target = path.join(root(), offer.version);
+      if (engine === "firefox") {
+        const dl = await firefoxDownload(offer.version);
+        const file = path.join(tmp, path.basename(dl.name));
+        const sha = await download(dl.url, file, (percent) => progress({ stage: "download", percent }));
+        if (sha !== dl.sha) throw new Error("The download was damaged (its checksum doesn't match Mozilla's). Try again.");
+        progress({ stage: "extract", percent: 0 });
+        await unpackFirefox(file, staging);
+      } else {
+        const zip = path.join(tmp, "chrome.zip");
+        await download(offer.url, zip, (percent) => progress({ stage: "download", percent }));
+        progress({ stage: "extract", percent: 0 });
+        await extract(zip, { dir: staging });
+        const program = path.join(staging, cftExecutable());
+        if (!fs.existsSync(program)) throw new Error("The download didn't contain Chrome.");
+        // zips don't always keep the "can run" flag on macOS / Linux
+        if (hostOs() !== "windows") fs.chmodSync(program, 0o755);
+      }
+      const target = path.join(root, offer.version);
       fs.rmSync(target, { recursive: true, force: true });
       fs.renameSync(staging, target);
-      onProgress({ major, stage: "extract", percent: 100 });
+      progress({ stage: "extract", percent: 100 });
       // older builds of the same major are replaced
-      for (const old of listInstalled().filter((e) => e.major === major && e.version !== offer.version)) removeEngine(old.version);
-      return listInstalled(true).find((e) => e.version === offer.version)!;
+      for (const old of listInstalled(false, engine).filter((e) => e.major === major && e.version !== offer.version)) removeEngine(old.version, engine);
+      return listInstalled(true, engine).find((e) => e.version === offer.version)!;
+    } catch (err) {
+      fs.rmSync(staging, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 });
+      throw err;
     } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
+      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 });
     }
   })();
-  installing.set(major, job);
-  void job.finally(() => installing.delete(major)).catch(() => undefined);
+  installing.set(key, job);
+  void job.finally(() => installing.delete(key)).catch(() => undefined);
   return job;
 };
 
-export const removeEngine = (version: string) => {
-  if (!VERSION_RE.test(version)) throw new Error("Invalid version.");
-  fs.rmSync(path.join(root(), version), { recursive: true, force: true, maxRetries: 3, retryDelay: 300 });
+export const isInstalling = (engine: EngineKind) => [...installing.keys()].some((k) => k.startsWith(`${engine}/`));
+
+export const removeEngine = (version: string, engine: EngineKind = "chromium") => {
+  if (!VERSION_RE[engine].test(version)) throw new Error("Invalid version.");
+  fs.rmSync(path.join(rootOf(engine), version), { recursive: true, force: true, maxRetries: 3, retryDelay: 300 });
 };
 
 // ─── IPC ─────────────────────────────────────────────────────
@@ -203,15 +436,23 @@ const guarded =
     }
   };
 
+const kindOf = (v: unknown): EngineKind => (v === "firefox" ? "firefox" : "chromium");
+
 export function registerEnginesIpc(dir: string) {
   setEnginesDir(dir);
-  ipcMain.handle("engines:list", guarded(async () => ({ installed: listInstalled(true), available: await listAvailable().catch(() => []) })));
-  ipcMain.handle(
-    "engines:install",
-    guarded(async (event, major) => {
-      const win = BrowserWindow.fromWebContents(event.sender);
-      return installEngine(Number(major), (p) => win?.webContents.send("engines:progress", p));
-    }),
-  );
-  ipcMain.handle("engines:remove", guarded((_e, version) => removeEngine(String(version))));
+  onEngineProgress((p) => {
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("engines:progress", p);
+  });
+  const both = async () => {
+    const [chromium, firefox] = await Promise.all([listAvailable("chromium").catch(() => []), listAvailable("firefox").catch(() => [])]);
+    return {
+      // DiceCore at the top level (older screens read it there)
+      installed: listInstalled(true, "chromium"),
+      available: chromium,
+      firefox: { installed: listInstalled(true, "firefox"), available: firefox },
+    };
+  };
+  ipcMain.handle("engines:list", guarded(both));
+  ipcMain.handle("engines:install", guarded(async (_e, major, engine) => installEngine(Number(major), () => {}, kindOf(engine))));
+  ipcMain.handle("engines:remove", guarded((_e, version, engine) => removeEngine(String(version), kindOf(engine))));
 }

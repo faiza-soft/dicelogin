@@ -26,11 +26,24 @@ type DiceLoginCookie = {
 type DiceLoginEngine = { major: number; version: string; exe: string; sizeMb: number };
 type DiceLoginEngineOffer = { major: number; version: string; url: string; stable: boolean };
 
+type DiceLoginEngineKind = "chromium" | "firefox";
+type DiceLoginEngineProgress = { engine: DiceLoginEngineKind; major: number; stage: string; percent: number };
+type DiceLoginEngineSettings = { useSystemBrowsers: boolean; autoUpdateEngines: boolean };
+
 interface DiceLoginEnginesApi {
-  list: () => Promise<IpcResult<{ installed: DiceLoginEngine[]; available: DiceLoginEngineOffer[] }>>;
-  install: (major: number) => Promise<IpcResult<DiceLoginEngine>>;
-  remove: (version: string) => Promise<IpcResult<void>>;
-  onProgress: (cb: (p: { major: number; stage: string; percent: number }) => void) => () => void;
+  /** DiceCore at the top level; DiceFox under firefox */
+  list: () => Promise<
+    IpcResult<{
+      installed: DiceLoginEngine[];
+      available: DiceLoginEngineOffer[];
+      firefox?: { installed: DiceLoginEngine[]; available: DiceLoginEngineOffer[] };
+    }>
+  >;
+  install: (major: number, engine?: DiceLoginEngineKind) => Promise<IpcResult<DiceLoginEngine>>;
+  remove: (version: string, engine?: DiceLoginEngineKind) => Promise<IpcResult<void>>;
+  settings?: () => Promise<DiceLoginEngineSettings | null>;
+  setSettings?: (next: Partial<DiceLoginEngineSettings>) => Promise<DiceLoginEngineSettings | null>;
+  onProgress: (cb: (p: DiceLoginEngineProgress) => void) => () => void;
 }
 
 type DiceLoginFlowResult = { ok: boolean; outputs: Record<string, string>; screenshots: string[]; log: string; error: string | null; stoppedAt?: number };

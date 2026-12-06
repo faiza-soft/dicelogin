@@ -109,13 +109,15 @@ contextBridge.exposeInMainWorld("dicelogin", {
     exitIp: (id: string) => ipcRenderer.invoke("proxy:exit-ip", id),
     changeIp: (url: string) => ipcRenderer.invoke("proxy:change-ip", url),
   },
-  // DiceCore engines (Chrome for Testing builds)
+  // Browser engines DiceLogin downloads itself: DiceCore (Chrome for Testing) and DiceFox (Firefox)
   engines: {
     list: () => ipcRenderer.invoke("engines:list"),
-    install: (major: number) => ipcRenderer.invoke("engines:install", major),
-    remove: (version: string) => ipcRenderer.invoke("engines:remove", version),
-    onProgress: (cb: (p: { major: number; stage: string; percent: number }) => void) => {
-      const listener = (_: unknown, p: { major: number; stage: string; percent: number }) => cb(p);
+    install: (major: number, engine: "chromium" | "firefox" = "chromium") => ipcRenderer.invoke("engines:install", major, engine),
+    remove: (version: string, engine: "chromium" | "firefox" = "chromium") => ipcRenderer.invoke("engines:remove", version, engine),
+    settings: () => ipcRenderer.invoke("app:engine-settings"),
+    setSettings: (next: { useSystemBrowsers?: boolean; autoUpdateEngines?: boolean }) => ipcRenderer.invoke("app:set-engine-settings", next),
+    onProgress: (cb: (p: { engine: "chromium" | "firefox"; major: number; stage: string; percent: number }) => void) => {
+      const listener = (_: unknown, p: { engine: "chromium" | "firefox"; major: number; stage: string; percent: number }) => cb(p);
       ipcRenderer.on("engines:progress", listener);
       return () => ipcRenderer.removeListener("engines:progress", listener);
     },

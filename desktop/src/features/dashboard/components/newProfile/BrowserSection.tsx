@@ -25,19 +25,19 @@ export default function BrowserSection() {
   const set = useProfileStore((s) => s.set);
   const regenerateUserAgent = useProfileStore((s) => s.regenerateUserAgent);
   const [copied, setCopied] = useState(false);
-  const [installedMajors, setInstalledMajors] = useState<number[]>([]);
-  // Chrome's real stable version from Google, when online (else the date estimate)
-  const [liveStable, setLiveStable] = useState<number | null>(null);
+  // the real stable versions from Google / Mozilla when online (else the date estimate)
+  const [liveStable, setLiveStable] = useState<Record<Engine, number | null>>({ chromium: null, firefox: null });
 
-  // DiceCore engines downloaded on this computer
   useEffect(() => {
     void window.dicelogin?.engines?.list().then((r) => {
       if (!r.ok) return;
-      setInstalledMajors(r.data.installed.map((e) => e.major));
-      setLiveStable(r.data.available.find((a) => a.stable)?.major ?? null);
+      setLiveStable({
+        chromium: r.data.available.find((a) => a.stable)?.major ?? null,
+        firefox: r.data.firefox?.available.find((a) => a.stable)?.major ?? null,
+      });
     });
   }, []);
-  const versions = engine === "chromium" && liveStable ? engineVersions("chromium", liveStable) : ENGINES[engine].versions;
+  const versions = liveStable[engine] ? engineVersions(engine, liveStable[engine]!) : ENGINES[engine].versions;
 
   // প্রথম mount-এ (client-এ) UA তৈরি
   useEffect(() => {
@@ -99,12 +99,9 @@ export default function BrowserSection() {
           value={engineVersion}
           onChange={(v) => set({ engineVersion: v })}
           options={[
-            { value: "auto", label: engine === "chromium" ? "Auto (this computer’s Chrome)" : "Auto (installed Firefox)" },
-            ...(engine === "chromium"
-              ? [...new Set([...installedMajors, ...versions])]
-                  .sort((a, b) => b - a)
-                  .map((v) => ({ value: String(v), label: `${ENGINES[engine].name} ${v}${installedMajors.includes(v) ? "" : " (not downloaded here)"}` }))
-              : versions.map((v) => ({ value: String(v), label: `${ENGINES[engine].name} ${v}` }))),
+            { value: "auto", label: "Auto (the newest — kept up to date)" },
+            // every version downloads by itself the first time a profile needs it
+            ...versions.map((v) => ({ value: String(v), label: `${ENGINES[engine].name} ${v}` })),
           ]}
         />
       </FormRow>

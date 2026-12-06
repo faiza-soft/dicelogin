@@ -69,8 +69,8 @@ const report = (err: unknown, what: string) => {
     return;
   }
   if (c === "SYNC_OFF") return;
-  // no browser for this profile: opening it says so (and offers the fix) — no second message
-  if (/was not found|isn’t downloaded/.test(msg(err))) return;
+  // the browser engine couldn't be downloaded: opening it says so (with "Try again") — no second message
+  if (/^Couldn.t download Dice|isn’t available to download/.test(msg(err))) return;
   toast(`${what}: ${msg(err)}`, { icon: "☁️", duration: 9000 });
 };
 

@@ -16,6 +16,8 @@ app.setPath("userData", userData);
 app.on("window-all-closed", () => undefined); // window নেই — app যেন নিজে বন্ধ না হয়
 
 // Proxy location without the internet: the launcher uses this instead of asking an IP-location service
+// the checks below use the Chrome / Firefox installed on the machine; the "own engines" part turns this off
+process.env.DICELOGIN_SYSTEM_BROWSERS = "1";
 process.env.DICELOGIN_TEST_GEO = JSON.stringify({ ip: "203.0.113.7", countryCode: "JP", timezone: "Asia/Tokyo", latitude: 35.68, longitude: 139.69 });
 
 // ─── ছোট assertion helper ────────────────────────────────────
@@ -539,7 +541,7 @@ ws.onmessage = (m) => {
           () => "opened",
           (err: Error) => err.message,
         );
-        check("a version that isn't downloaded says so", missing.includes("isn’t downloaded"), missing);
+        check("a version that can't be downloaded says so", missing.includes("isn’t available to download"), missing);
       }
     }
     if (findFirefox()) {
@@ -628,6 +630,52 @@ ws.onmessage = (m) => {
       check("URL hashes match Firefox's own", second.hashes.length > 1 && !wrong.length, wrong.slice(0, 3));
     } else {
       console.log("DiceFox (Firefox) — skipped, Firefox not installed");
+    }
+
+    // DiceLogin's own engines: nothing installed on the computer — DiceCore and DiceFox download by
+    // themselves the first time a profile opens (DICELOGIN_E2E_DOWNLOAD=1, about 250 MB)
+    if (process.env.DICELOGIN_E2E_DOWNLOAD) {
+      console.log("Own engines (downloaded by DiceLogin)");
+      delete process.env.DICELOGIN_SYSTEM_BROWSERS;
+      const engines = await import("../electron/engines");
+      const enginesDir = path.join(userData, "engines e2e");
+      engines.setEnginesDir(enginesDir);
+      const progress: string[] = [];
+      engines.onEngineProgress((p) => progress.push(`${p.engine}:${p.stage}`));
+      for (const engine of ["chromium", "firefox"] as const) {
+        seen.length = 0;
+        const stable = (await engines.listAvailable(engine)).find((a) => a.stable)!;
+        const name = engine === "firefox" ? "DiceFox" : "DiceCore";
+        const ua =
+          engine === "firefox"
+            ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:150.0) Gecko/20100101 Firefox/150.0"
+            : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+        const p = { ...profile(`e2eown${engine.slice(0, 6)}00001`.slice(0, 16), engine, ua, proxyPort), versionMode: "auto" };
+        const t0 = Date.now();
+        await launcher.launchProfile(p, { automation: true, headless: true });
+        const secs = ((Date.now() - t0) / 1000).toFixed(0);
+        const installed = engines.listInstalled(false, engine);
+        check(`${name} downloaded by itself and opened (${secs}s)`, launcher.isProfileRunning(p.id) && installed[0]?.major === stable.major, installed);
+        check(`${name} runs from DiceLogin's own folder`, !!installed[0] && installed[0].exe.startsWith(enginesDir), installed[0]?.exe);
+        check(`${name}: progress was reported`, progress.some((x) => x === `${engine}:download`) && progress.some((x) => x === `${engine}:extract`));
+        await until(() => seen.some((x) => x.ua), 30000);
+        const sent = seen.find((x) => x.ua)?.ua ?? "";
+        const want = engine === "firefox" ? `Firefox/${stable.major}.0` : `Chrome/${stable.major}.0.0.0`;
+        check(`${name}: the user-agent says version ${stable.major}`, sent.includes(want), sent);
+        if (engine === "firefox") {
+          const dist = path.join(path.dirname(installed[0].exe), process.platform === "darwin" ? "../Resources/distribution" : "distribution", "policies.json");
+          check("DiceFox: Firefox's own updates are turned off", fs.existsSync(dist) && fs.readFileSync(dist, "utf8").includes("DisableAppUpdate"), dist);
+        }
+        await launcher.stopProfile(p.id);
+        await until(() => !launcher.isProfileRunning(p.id), 20000);
+        // a second open uses the engine that's there — no new download
+        const before = progress.length;
+        await launcher.launchProfile(p, { automation: true, headless: true });
+        check(`${name}: opening again doesn't download again`, progress.length === before && launcher.isProfileRunning(p.id));
+        await launcher.stopProfile(p.id);
+        await until(() => !launcher.isProfileRunning(p.id), 20000);
+      }
+      process.env.DICELOGIN_SYSTEM_BROWSERS = "1";
     }
   } catch (err) {
     failed++;

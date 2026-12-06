@@ -104,7 +104,7 @@ export default function SettingsPage() {
           </Row>
         ) : (
           <>
-            <Row label="Chrome" hint="DiceCore profiles open with this Chrome installation.">
+            <Row label="Installed Chrome" hint="Optional — used only if you turn on “Use the Chrome and Firefox installed on this computer” below, or choose one here.">
               <div className="space-y-3">
                 {info?.chromePath ? (
                   <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/40 p-3">
@@ -112,15 +112,15 @@ export default function SettingsPage() {
                     <div className="min-w-0">
                       <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                         <CircleCheck size={14} className="text-success" />
-                        {info.chromeIsCustom ? "Chosen by you" : "Found automatically"}
+                        {info.chromeIsCustom ? "Chosen by you — DiceCore profiles open with it" : "Found on this computer — used only if turned on below"}
                       </p>
                       <p className="break-all font-mono text-xs text-muted-foreground">{info.chromePath}</p>
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">
-                    <TriangleAlert size={16} className="mt-0.5 text-destructive" />
-                    <p className="text-foreground">Chrome was not found. Install Google Chrome, or choose where it is.</p>
+                  <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/40 p-3 text-sm">
+                    <CircleCheck size={16} className="mt-0.5 text-success" />
+                    <p className="text-foreground">Not needed — DiceCore profiles use DiceLogin’s own DiceCore engine.</p>
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">
@@ -135,7 +135,7 @@ export default function SettingsPage() {
                 </div>
               </div>
             </Row>
-            <Row label="Firefox" hint="DiceFox profiles open with this Firefox installation.">
+            <Row label="Installed Firefox" hint="Optional — used only if you turn on “Use the Chrome and Firefox installed on this computer” below, or choose one here.">
               <div className="space-y-3">
                 {info?.firefoxPath ? (
                   <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/40 p-3">
@@ -143,17 +143,15 @@ export default function SettingsPage() {
                     <div className="min-w-0">
                       <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                         <CircleCheck size={14} className="text-success" />
-                        {info.firefoxIsCustom ? "Chosen by you" : "Found automatically"}
+                        {info.firefoxIsCustom ? "Chosen by you — DiceFox profiles open with it" : "Found on this computer — used only if turned on below"}
                       </p>
                       <p className="break-all font-mono text-xs text-muted-foreground">{info.firefoxPath}</p>
                     </div>
                   </div>
                 ) : (
                   <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/40 p-3 text-sm">
-                    <TriangleAlert size={16} className="mt-0.5 text-warning" />
-                    <p className="text-foreground">
-                      Firefox was not found. Install Mozilla Firefox to open DiceFox profiles, or choose where it is.
-                    </p>
+                    <CircleCheck size={16} className="mt-0.5 text-success" />
+                    <p className="text-foreground">Not needed — DiceFox profiles use DiceLogin’s own DiceFox engine.</p>
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">
@@ -211,7 +209,7 @@ export default function SettingsPage() {
         )}
       </Section>
 
-      <Section title="Browser engines" description="DiceCore versions on this computer — a profile set to a version runs exactly that Chrome.">
+      <Section title="Browser engines" description="DiceCore and DiceFox — DiceLogin downloads them and keeps them up to date.">
         <div className="px-5 py-4">
           <EnginesSection />
         </div>

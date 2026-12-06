@@ -7,6 +7,7 @@ import PinPromptDialog from "@/features/pin/PinPromptDialog";
 import UpdateBanner from "@/features/update/UpdateBanner";
 import ServiceNotice from "@/features/update/ServiceNotice";
 import { useLocalApiBridge } from "@/features/localApi/useLocalApiBridge";
+import { useEngineProgress } from "@/features/engines/useEngineProgress";
 import { useWorkspace } from "@/store/workspaceStore";
 import { flushAppErrors } from "@/lib/errorReports";
 import { remoteControlEnabled, startRemoteControl } from "@/lib/remoteControl";
@@ -31,6 +32,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const loadWorkspace = useWorkspace((s) => s.load);
   // Local API-র অনুরোধ — login থাকলে এই window করে
   useLocalApiBridge(!!user);
+  // DiceCore / DiceFox downloads (first start, a profile's version, background updates)
+  useEngineProgress(!!user);
   useEffect(() => {
     if (user) void loadWorkspace();
   }, [user, loadWorkspace]);
