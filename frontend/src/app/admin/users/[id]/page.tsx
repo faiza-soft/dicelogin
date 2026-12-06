@@ -2,10 +2,10 @@
 
 import { LoginEventsTable, type LoginEvent } from "@/features/account/LoginHistoryPanel";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowLeft, Ban, CheckCircle2, Globe, KeyRound, LogOut, Monitor } from "lucide-react";
+import { ArrowLeft, AtSign, Ban, CheckCircle2, Globe, KeyRound, LogOut, Monitor, Trash2 } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import Pill from "@/components/common/Badge";
@@ -16,6 +16,7 @@ import { api, errorMessage } from "@/lib/api";
 import { PLATFORM_ROLE_LABEL, WORKSPACE_ROLE_LABEL, type PlatformRole, type WorkspaceRole } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
 import SetPlanDialog from "@/features/admin/SetPlanDialog";
+import { ChangeEmailDialog, DeleteUserDialog } from "@/features/admin/UserAccountDialogs";
 
 type Detail = {
   id: string;
@@ -66,6 +67,8 @@ export default function AdminUserPage() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [settingPlan, setSettingPlan] = useState(false);
+  const [editing, setEditing] = useState<"email" | "delete" | null>(null);
+  const router = useRouter();
   const [now] = useState(() => Date.now());
 
   if (loading && !data) return <Loading />;
@@ -80,6 +83,8 @@ export default function AdminUserPage() {
     suspend: canTouch && (role === "SUPER_ADMIN" || role === "ADMIN"),
     support: canTouch && (role === "SUPER_ADMIN" || role === "ADMIN" || role === "SUPPORT"),
     billing: role === "SUPER_ADMIN" || role === "FINANCE",
+    // only customers can be deleted: staff lose their role first
+    remove: !isSelf && !targetIsStaff && role === "SUPER_ADMIN",
   };
   const sub = u.subscription;
   const planLive = !!sub && sub.status === "active" && new Date(sub.currentPeriodEnd).getTime() > now;
@@ -122,6 +127,11 @@ export default function AdminUserPage() {
                 )}
               </>
             )}
+            {can.suspend && (
+              <button onClick={() => setEditing("email")} className="btn-secondary">
+                <AtSign size={14} /> Change email
+              </button>
+            )}
             {can.suspend && !u.isVerified && (
               <button onClick={() => setAction("verify")} className="btn-secondary">
                 <CheckCircle2 size={14} /> Mark verified
@@ -137,6 +147,11 @@ export default function AdminUserPage() {
                   <Ban size={14} /> Suspend
                 </button>
               ))}
+            {can.remove && (
+              <button onClick={() => setEditing("delete")} className="btn-secondary text-destructive">
+                <Trash2 size={14} /> Delete
+              </button>
+            )}
           </>
         }
       />
@@ -226,6 +241,11 @@ export default function AdminUserPage() {
       </div>
 
       {settingPlan && <SetPlanDialog userId={u.id} email={u.email} onClose={() => setSettingPlan(false)} onSaved={() => void reload()} />}
+
+      {editing === "email" && <ChangeEmailDialog userId={u.id} email={u.email} onClose={() => setEditing(null)} onSaved={() => void reload()} />}
+      {editing === "delete" && (
+        <DeleteUserDialog userId={u.id} email={u.email} onClose={() => setEditing(null)} onDeleted={() => router.replace("/admin/users")} />
+      )}
 
       {action && (
         <ConfirmDialog

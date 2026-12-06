@@ -1,3 +1,5 @@
+import crypto from "crypto";
+import bcrypt from "bcrypt";
 import { Prisma, Role } from "@prisma/client";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
@@ -204,6 +206,64 @@ export const resetTwoFactor = async (id: string) => {
 
 export const markVerified = async (id: string) => {
   await prisma.user.update({ where: { id }, data: { isVerified: true } });
+};
+
+const emailTaken = async (email: string, exceptId?: string) => {
+  const other = await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } });
+  if (other && other.id !== exceptId) throw new AppError("Another account already uses that email.", 409, "EMAIL_TAKEN");
+};
+
+/** A readable one-time password: 4 groups of 4 letters and digits (no look-alikes) */
+export const temporaryPassword = () => {
+  const abc = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.randomBytes(16);
+  return Array.from(bytes, (b) => abc[b % abc.length])
+    .join("")
+    .replace(/(.{4})(?!$)/g, "$1-");
+};
+
+/** A ready-to-use customer account (verified). Without a password, a temporary one is made and returned once. */
+export const createCustomer = async (email: string, password?: string) => {
+  await emailTaken(email);
+  const plain = password || temporaryPassword();
+  const user = await prisma.user.create({
+    data: { email, password: await bcrypt.hash(plain, 10), isVerified: true },
+    select: { id: true, email: true },
+  });
+  return { user, temporaryPassword: password ? null : plain };
+};
+
+/** New sign-in email; every session ends so the old address can't stay signed in */
+export const changeEmail = async (id: string, email: string) => {
+  await emailTaken(email, id);
+  await prisma.user.update({ where: { id }, data: { email, isVerified: true } });
+  return { signedOut: await revokeAllSessions(id) };
+};
+
+/**
+ * Delete a customer account and everything in its workspace: profiles, proxies, groups, team,
+ * invoices, tickets, keys, automations. Rows without a database link to the user go first.
+ * Membership in other teams ends; those teams keep their data.
+ */
+export const deleteCustomer = async (id: string) => {
+  const own = { ownerId: id };
+  await prisma.$transaction([
+    prisma.profileSession.deleteMany({ where: own }),
+    prisma.profileRevision.deleteMany({ where: own }),
+    prisma.profileSnapshot.deleteMany({ where: own }),
+    prisma.profileTemplate.deleteMany({ where: own }),
+    prisma.workspaceKey.deleteMany({ where: own }),
+    prisma.apiKey.deleteMany({ where: own }),
+    prisma.launchEvent.deleteMany({ where: own }),
+    prisma.webhook.deleteMany({ where: own }),
+    prisma.task.deleteMany({ where: own }),
+    prisma.run.deleteMany({ where: own }),
+    prisma.schedule.deleteMany({ where: own }),
+    prisma.flow.deleteMany({ where: own }),
+    prisma.loginEvent.deleteMany({ where: { userId: id } }),
+    prisma.clientError.deleteMany({ where: { userId: id } }),
+    prisma.user.delete({ where: { id } }),
+  ]);
 };
 
 // ─── Workspaces (an account with its profiles and team) ──────

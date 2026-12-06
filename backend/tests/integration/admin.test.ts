@@ -140,4 +140,36 @@ describe.skipIf(!hasTestDb)("admin area", () => {
     expect(billing.status).toBe(200);
     expect(billing.body.paymentInstructions).toBe("Pay in USDT, then send the TxID.");
   });
+
+  it("creates accounts, changes their email and deletes them with everything in them", async () => {
+    expect((await as(support).post("/api/admin/users", { email: "made@test.dev" })).status).toBe(403);
+    const made = await as(admin).post("/api/admin/users", { email: "Made@Test.dev" });
+    expect(made.status).toBe(201);
+    expect(made.body.temporaryPassword).toMatch(/^[\w]{4}-[\w]{4}-[\w]{4}-[\w]{4}$/);
+    expect((await as(admin).post("/api/admin/users", { email: "made@test.dev" })).status).toBe(409);
+    const signedIn = await request(app).post("/api/auth/login").send({ email: "made@test.dev", password: made.body.temporaryPassword });
+    expect(signedIn.status).toBe(200);
+
+    const id = made.body.user.id;
+    expect((await as(admin).put(`/api/admin/users/${id}/email`, { email: "customer@test.dev" })).status).toBe(409);
+    expect((await as(admin).put(`/api/admin/users/${id}/email`, { email: "renamed@test.dev" })).status).toBe(200);
+    expect((await request(app).post("/api/auth/login").send({ email: "renamed@test.dev", password: made.body.temporaryPassword })).status).toBe(200);
+
+    // some workspace data, linked and not linked to the user row
+    await prisma.profileGroup.create({ data: { userId: id, name: "G" } });
+    await prisma.apiKey.create({ data: { ownerId: id, name: "k", prefix: "dl_x", hash: "h".repeat(64) } });
+
+    const del = (s: Session, body: object) =>
+      request(app).delete(`/api/admin/users/${id}`).set("X-DiceLogin-Client", "desktop").set("Authorization", `Bearer ${s.accessToken}`).send(body);
+    expect((await del(admin, { confirm: "renamed@test.dev" })).status).toBe(403);
+    expect((await del(root, { confirm: "wrong@test.dev" })).status).toBe(400);
+    expect((await del(root, { confirm: "renamed@test.dev" })).status).toBe(200);
+    expect(await prisma.user.findUnique({ where: { id } })).toBeNull();
+    expect(await prisma.profileGroup.count({ where: { userId: id } })).toBe(0);
+    expect(await prisma.apiKey.count({ where: { ownerId: id } })).toBe(0);
+
+    const rootId = (await prisma.user.findUniqueOrThrow({ where: { email: "admin@test.dev" } })).id;
+    const staff = await request(app).delete(`/api/admin/users/${rootId}`).set("X-DiceLogin-Client", "desktop").set("Authorization", `Bearer ${root.accessToken}`).send({ confirm: "admin@test.dev" });
+    expect(staff.status).toBe(400);
+  });
 });

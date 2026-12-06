@@ -3,11 +3,16 @@ import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
 import { allow, requireStaff } from "../../middlewares/staff.js";
 import { validateBody } from "../../middlewares/validate.js";
+import AppError from "../../shared/errors/AppError.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
+import { sendSecurityEmail } from "../../shared/utils/sendEmail.js";
 import { adminAudit, listAdminLog } from "./adminAudit.js";
 import {
   adminStats,
   assertCanActOn,
+  changeEmail,
+  createCustomer,
+  deleteCustomer,
   getUser,
   listStaff,
   listUsers,
@@ -30,6 +35,12 @@ const suspendSchema = z.object({ reason: z.string().trim().min(3, "Write a short
 const staffSchema = z.object({
   email: z.string().trim().email("Enter a valid email").max(254),
   role: z.enum(["SUPER_ADMIN", "ADMIN", "SUPPORT", "FINANCE"]),
+});
+const emailField = z.string().trim().toLowerCase().email("Enter a valid email").max(254);
+const createUserSchema = z.object({
+  email: emailField,
+  // empty = a temporary password is made and shown once
+  password: z.string().min(8, "Use at least 8 characters").max(128).or(z.literal("")).default(""),
 });
 const roleSchema = z.object({ role: z.enum(["SUPER_ADMIN", "ADMIN", "SUPPORT", "FINANCE", "USER"]) });
 
@@ -125,6 +136,56 @@ router.post(
     const target = await assertCanActOn(req.user!, pid(req));
     await markVerified(target.id);
     await adminAudit(req, "user.verify", { type: "user", id: target.id, label: target.email });
+    res.json({ success: true });
+  }),
+);
+
+router.post(
+  "/users",
+  allow("SUPER_ADMIN", "ADMIN"),
+  validateBody(createUserSchema),
+  asyncHandler(async (req, res) => {
+    const result = await createCustomer(req.body.email, req.body.password || undefined);
+    await adminAudit(req, "user.create", { type: "user", id: result.user.id, label: result.user.email }, {
+      temporaryPassword: !!result.temporaryPassword,
+    });
+    res.status(201).json({ success: true, ...result });
+  }),
+);
+
+router.put(
+  "/users/:id/email",
+  allow("SUPER_ADMIN", "ADMIN"),
+  validateBody(z.object({ email: emailField })),
+  asyncHandler(async (req, res) => {
+    const target = await assertCanActOn(req.user!, pid(req));
+    if (target.email.toLowerCase() === req.body.email) {
+      res.json({ success: true, signedOut: 0 });
+      return;
+    }
+    const result = await changeEmail(target.id, req.body.email);
+    await adminAudit(req, "user.email", { type: "user", id: target.id, label: req.body.email }, { from: target.email, to: req.body.email });
+    void sendSecurityEmail(
+      target.email,
+      "Your DiceLogin sign-in email was changed",
+      "Your sign-in email was changed",
+      `DiceLogin support changed the email you sign in with to ${req.body.email}.`,
+      [`Old: ${target.email}`, `New: ${req.body.email}`],
+    ).catch(() => undefined);
+    res.json({ success: true, ...result });
+  }),
+);
+
+router.delete(
+  "/users/:id",
+  allow("SUPER_ADMIN"),
+  validateBody(z.object({ confirm: z.string().trim().toLowerCase() })),
+  asyncHandler(async (req, res) => {
+    const target = await assertCanActOn(req.user!, pid(req));
+    if (target.role !== "USER") throw new AppError("Remove the staff role first (Admin → Staff).", 400, "STAFF_ACCOUNT");
+    if (req.body.confirm !== target.email.toLowerCase()) throw new AppError("Type the account's email to confirm.", 400, "CONFIRM_MISMATCH");
+    await deleteCustomer(target.id);
+    await adminAudit(req, "user.delete", { type: "user", id: target.id, label: target.email });
     res.json({ success: true });
   }),
 );

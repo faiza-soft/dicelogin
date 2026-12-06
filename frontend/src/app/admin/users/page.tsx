@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Loader2, Search, Users } from "lucide-react";
+import { Loader2, Plus, Search, Users } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, formatDay } from "@/components/common/Panel";
 import { usePaged } from "@/features/admin/usePaged";
 import { PLATFORM_ROLE_LABEL, type PlatformRole } from "@/lib/roles";
+import { CreateUserDialog } from "@/features/admin/UserAccountDialogs";
+import { useAuth } from "@/provider/authProvider";
 
 type Row = {
   id: string;
@@ -30,10 +33,25 @@ export default function AdminUsersPage() {
   const [status, setStatus] = useState("");
   const [role, setRole] = useState("");
   const list = usePaged<Row>("/admin/users", { q: query, status, role });
+  const { user: me } = useAuth();
+  const router = useRouter();
+  const [adding, setAdding] = useState(false);
+  const canAdd = me?.role === "SUPER_ADMIN" || me?.role === "ADMIN";
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Users" description="Every DiceLogin account. Open one to see its devices, team and actions." />
+      <PageHeader
+        title="Users"
+        description="Every DiceLogin account. Open one to see its devices, team and actions."
+        actions={
+          canAdd && (
+            <button onClick={() => setAdding(true)} className="btn-primary">
+              <Plus size={14} /> Add customer
+            </button>
+          )
+        }
+      />
+      {adding && <CreateUserDialog onClose={() => setAdding(false)} onCreated={(id) => router.push(`/admin/users/${id}`)} />}
 
       <form
         onSubmit={(e) => {

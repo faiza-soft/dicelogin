@@ -5,6 +5,7 @@ import { allow, requireStaff } from "../../middlewares/staff.js";
 import { validateBody } from "../../middlewares/validate.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { adminAudit } from "../admin/adminAudit.js";
+import { alertStaff } from "../system/staffAlerts.js";
 import {
   CATEGORIES,
   createTicket,
@@ -43,7 +44,15 @@ supportRouter.post(
   "/tickets",
   validateBody(newSchema),
   asyncHandler(async (req, res) => {
-    res.status(201).json({ success: true, ticket: await createTicket(me(req), req.body) });
+    const ticket = await createTicket(me(req), req.body);
+    alertStaff(
+      `New ticket: ${ticket.subject}`,
+      "A customer opened a support ticket",
+      `${req.user!.email} wrote about "${ticket.subject}".`,
+      [`Category: ${req.body.category}`, req.body.body.slice(0, 300)],
+      { path: `/admin/tickets/${ticket.id}`, label: "Open the ticket" },
+    );
+    res.status(201).json({ success: true, ticket });
   }),
 );
 supportRouter.get(
@@ -57,6 +66,13 @@ supportRouter.post(
   validateBody(z.object({ body })),
   asyncHandler(async (req, res) => {
     await customerReply(me(req), pid(req), req.body.body);
+    alertStaff(
+      "A customer replied to a ticket",
+      "New reply on a support ticket",
+      `${req.user!.email} replied.`,
+      [req.body.body.slice(0, 300)],
+      { path: `/admin/tickets/${pid(req)}`, label: "Open the ticket" },
+    );
     res.json({ success: true });
   }),
 );

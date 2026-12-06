@@ -11,6 +11,7 @@ import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { readAccessToken } from "../../shared/utils/authTransport.js";
 import { verifyAccessToken } from "../../shared/utils/jwt.js";
 import { adminAudit } from "../admin/adminAudit.js";
+import { alertStaff } from "./staffAlerts.js";
 import { compareVersions, getSetting, getSiteSettings, setSetting, type SiteSettings } from "./settings.js";
 
 // Announcements, desktop releases, abuse reports and system health.
@@ -124,6 +125,13 @@ systemPublicRouter.post(
         ip: (req.ip ?? "").slice(0, 64) || null,
       },
     });
+    alertStaff(
+      "New abuse report",
+      "Someone reported abuse",
+      `${req.body.reporterEmail} sent a ${req.body.category} report${req.body.targetEmail ? ` about ${req.body.targetEmail}` : ""}.`,
+      [req.body.details.slice(0, 300)],
+      { path: "/admin/abuse", label: "Open Admin → Abuse reports" },
+    );
     res.status(201).json({ success: true, message: "Thank you. We review every report." });
   }),
 );
