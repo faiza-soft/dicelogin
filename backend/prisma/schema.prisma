@@ -911,3 +911,39 @@ model Schedule {
   @@index([active, nextRunAt])
   @@index([ownerId])
 }
+
+/// Website pages written in Admin → Content. A page here replaces the built-in Markdown file with the
+/// same kind + slug: published = shown instead of the file, hidden = neither is shown, draft = the file stays.
+model ContentPage {
+  id          String   @id @default(cuid())
+  kind        String // blog | docs | changelog | legal
+  slug        String
+  title       String
+  description String   @default("")
+  body        String   @db.Text // Markdown
+  section     String   @default("") // docs: sidebar section
+  cover       String   @default("") // picture URL or /images/… path
+  order       Int      @default(100) // docs and legal: position
+  date        String   @default("") // YYYY-MM-DD shown on the page
+  status      String   @default("draft") // draft | published | hidden
+  createdBy   String   @default("")
+  updatedBy   String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([kind, slug])
+  @@index([kind, status])
+}
+
+/// Pictures uploaded for website content, served at /api/public/media/:id
+model ContentMedia {
+  id        String   @id @default(cuid())
+  name      String   @default("")
+  type      String // image/png | image/jpeg | image/webp
+  size      Int
+  bytes     Bytes
+  createdBy String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

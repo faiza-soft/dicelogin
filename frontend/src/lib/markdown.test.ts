@@ -75,4 +75,14 @@ describe("markdown", () => {
   it("slugifies", () => {
     expect(slugify("Local API: Getting started!")).toBe("local-api-getting-started");
   });
+
+  it("renders pictures from safe addresses only", () => {
+    expect(inline("![A chart](https://api.example.com/api/public/media/abc)")).toBe(
+      '<img src="https://api.example.com/api/public/media/abc" alt="A chart" loading="lazy">',
+    );
+    expect(inline("![x](/images/a.jpg)")).toContain('src="/images/a.jpg"');
+    expect(inline("![bad](javascript:alert(1))")).not.toContain("<img");
+    expect(inline("![bad](//evil.example/x.png)")).not.toContain("<img");
+    expect(inline('![" onerror="x](/a.png)')).toContain('alt="&quot; onerror=&quot;x"');
+  });
 });

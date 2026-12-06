@@ -136,7 +136,8 @@ describe.skipIf(!hasTestDb)("admin area", () => {
     expect(pub.body.alertEmail).toBeUndefined();
     expect(pub.body.billingInstructions).toBeUndefined();
 
-    const billing = await as(customer).get("/api/billing");
+    const billing = await as(await login("customer@test.dev")).get("/api/billing");
+    expect(billing.status).toBe(200);
     expect(billing.body.paymentInstructions).toBe("Pay in USDT, then send the TxID.");
   });
 });

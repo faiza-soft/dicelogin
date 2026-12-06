@@ -6,8 +6,10 @@ import { formatDate, listEntries } from "@/lib/content";
 
 export const metadata: Metadata = { title: "Blog", description: "Guides and news from the DiceLogin team." };
 
-export default function BlogIndex() {
-  const posts = listEntries("blog");
+export const revalidate = 60;
+
+export default async function BlogIndex() {
+  const posts = await listEntries("blog");
   return (
     <>
       <PageHero eyebrow="Blog" title="Guides and news" text="Practical tips for working with many accounts, and what's new in DiceLogin." />

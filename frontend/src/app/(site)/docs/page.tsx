@@ -8,8 +8,10 @@ export const metadata: Metadata = {
   description: "Guides for DiceLogin profiles, proxies, teams and the Local API.",
 };
 
-export default function DocsHome() {
-  const docs = listEntries("docs");
+export const revalidate = 60;
+
+export default async function DocsHome() {
+  const docs = await listEntries("docs");
   return (
     <div>
       <h1 className="text-3xl font-semibold text-foreground">Documentation</h1>

@@ -2,6 +2,8 @@
 // (dicelogin.com and api.dicelogin.com are the same site). An expired access token is
 // refreshed once and the request retried.
 
+import { refreshWebsite } from "./siteData";
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
 /** Team the user is working in (another account's id) — sent as X-DiceLogin-Workspace */
@@ -86,6 +88,9 @@ const toError = async (res: Response) => {
   return new ApiError(data?.message || `Request failed (${res.status})`, res.status, data?.error?.code, data?.error?.details);
 };
 
+/** Admin changes the public website shows: after one, the website drops its cached copy */
+const SITE_DATA_PATHS = /^\/admin\/(content|system\/(site|releases|minimum-version)|billing\/(plans|launch-promo))(\/|$)/;
+
 export async function api<T = unknown>(path: string, opts: Options = {}): Promise<T> {
   let res: Response;
   try {
@@ -109,6 +114,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
   }
 
   if (!res.ok) throw await toError(res);
+  if (opts.method && opts.method !== "GET" && SITE_DATA_PATHS.test(path)) void refreshWebsite();
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

@@ -35,6 +35,7 @@ export type AdminSection =
   | "abuse"
   | "system"
   | "settings"
+  | "content"
   | "errors"
   | "staff"
   | "log";
@@ -53,6 +54,7 @@ export const ADMIN_ACCESS: Record<AdminSection, PlatformRole[]> = {
   abuse: ["SUPER_ADMIN", "ADMIN", "SUPPORT"],
   system: ["SUPER_ADMIN", "ADMIN"],
   settings: ["SUPER_ADMIN", "ADMIN"],
+  content: ["SUPER_ADMIN", "ADMIN"],
   errors: ["SUPER_ADMIN", "ADMIN", "SUPPORT"],
   staff: ["SUPER_ADMIN"],
   log: ["SUPER_ADMIN", "ADMIN"],

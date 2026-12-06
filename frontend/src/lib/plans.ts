@@ -1,6 +1,7 @@
 import "server-only";
 import { PLANS, type Plan } from "@/content/site";
 import { API_URL } from "./api";
+import { SITE_DATA_TAG } from "./siteData";
 import type { ApiPlan } from "./money";
 
 export type Pricing = {
@@ -12,7 +13,7 @@ export type Pricing = {
 /** Live plans and the launch offer from the backend (refreshed every 5 minutes); content/site.ts if it can't be reached */
 export async function getPricing(): Promise<Pricing> {
   try {
-    const res = await fetch(`${API_URL.replace(/\/$/, "")}/public/plans`, { next: { revalidate: 300 } });
+    const res = await fetch(`${API_URL.replace(/\/$/, "")}/public/plans`, { next: { revalidate: 300, tags: [SITE_DATA_TAG] } });
     if (!res.ok) throw new Error(String(res.status));
     const { plans, launchPromoUntil } = (await res.json()) as { plans: ApiPlan[]; launchPromoUntil?: string | null };
     if (!plans?.length) throw new Error("no plans");

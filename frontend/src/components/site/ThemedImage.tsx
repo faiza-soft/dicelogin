@@ -21,6 +21,12 @@ function lightVersion(src: string): string | null {
  * "-light" version, if listed above, is shown in the light theme.
  */
 export default function ThemedImage({ src, alt, className, ...rest }: Omit<ImageProps, "src"> & { src: string }) {
+  // an uploaded picture (Admin → Content) lives on the API, not in public/
+  if (/^https?:\/\//i.test(src)) {
+    const { width, height, priority } = rest;
+    // eslint-disable-next-line @next/next/no-img-element -- remote picture, no image optimisation for it
+    return <img src={src} alt={alt} width={Number(width) || undefined} height={Number(height) || undefined} loading={priority ? "eager" : "lazy"} className={className} />;
+  }
   const light = lightVersion(src);
   if (!light) return <Image src={src} alt={alt} className={className} {...rest} />;
   return (

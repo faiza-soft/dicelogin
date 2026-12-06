@@ -27,6 +27,7 @@ import usageRoutes from "./modules/usage/usage.routes.js";
 import { apiKeysRouter, buildV1Router, devicesRouter, webhooksRouter } from "./modules/automation/automation.routes.js";
 import { openApiHandler } from "./modules/automation/openapi.js";
 import { flowsRouter, runsRouter, schedulesRouter, tasksRouter } from "./modules/automation/workloads.routes.js";
+import { adminContentRouter, contentPublicRouter } from "./modules/content/content.routes.js";
 import { adminErrorRouter, clientErrorRouter } from "./modules/clientError/clientError.routes.js";
 const app:Express= express();
 
@@ -60,6 +61,8 @@ app.get("/api/health", async (_req, res) => {
 app.use(helmet());
 // a payment sent by a customer carries its screenshot (up to 3 MB, base64 in JSON)
 app.post("/api/billing/invoices/:id/payment", express.json({ limit: "5mb" }));
+// a picture for website content (up to 3 MB, base64 in JSON)
+app.post("/api/admin/content/media", express.json({ limit: "5mb" }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(express.urlencoded({extended : true}))
@@ -70,7 +73,7 @@ app.use(globalLimiter);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/account", accountRoutes);
-app.use("/api/public", publicRouter, systemPublicRouter);
+app.use("/api/public", publicRouter, systemPublicRouter, contentPublicRouter);
 app.use("/api/announcements", announcementsRouter);
 app.use("/api/support", supportRouter);
 // signed upload / download links of the local storage driver (no session)
@@ -81,6 +84,7 @@ app.use("/api/admin/billing", adminBillingRouter);
 app.use("/api/admin/tickets", adminTicketsRouter);
 app.use("/api/admin/system", adminSystemRouter);
 app.use("/api/admin/errors", adminErrorRouter);
+app.use("/api/admin/content", adminContentRouter);
 app.use("/api/admin", adminRoutes);
 // Maintenance mode stops the customer features below (sign-in, account, support and admin keep working)
 app.use(["/api/proxy", "/api/proxies", "/api/groups", "/api/team", "/api/audit", "/api/extensions", "/api/profiles"], maintenanceGate);

@@ -248,6 +248,12 @@
   .prose-dl li {
     @apply text-foreground/85;
   }
+  .prose-dl img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.75rem;
+    border: 1px solid var(--color-border);
+  }
   .prose-dl a {
     @apply font-medium text-primary underline-offset-4 hover:underline;
   }

@@ -36,6 +36,11 @@ export const inline = (text: string) => {
   out = out
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+    // ![alt](picture) — only https:// or site paths; anything else keeps just the alt text
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt: string, url: string) => {
+      const src = url.replace(/&amp;/g, "&");
+      return /^(https?:\/\/|\/(?!\/))/i.test(src) ? `<img src="${escape(src)}" alt="${alt}" loading="lazy">` : alt;
+    })
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, url: string) => {
       const href = safeHref(url.replace(/&amp;/g, "&"));
       const external = /^https?:\/\//i.test(href);

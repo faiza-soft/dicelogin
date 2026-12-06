@@ -9,11 +9,12 @@ import { formatDate, getEntry, listEntries } from "@/lib/content";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export const dynamicParams = false;
-export const generateStaticParams = () => listEntries("blog").map((p) => ({ slug: p.slug }));
+// Admin → Content changes show within a minute
+export const revalidate = 60;
+export const generateStaticParams = async () => (await listEntries("blog")).map((p) => ({ slug: p.slug }));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const post = getEntry("blog", (await params).slug);
+  const post = await getEntry("blog", (await params).slug);
   return post
     ? {
         title: post.title,
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function BlogPost({ params }: Props) {
-  const post = getEntry("blog", (await params).slug);
+  const post = await getEntry("blog", (await params).slug);
   if (!post) notFound();
   return (
     <>

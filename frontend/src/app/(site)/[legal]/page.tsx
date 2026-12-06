@@ -4,20 +4,21 @@ import Picture from "@/components/site/Picture";
 import { Prose } from "@/components/site/Prose";
 import { formatDate, getEntry, listEntries } from "@/lib/content";
 
-// /terms, /privacy, /acceptable-use, /refund-policy, /cookies — from content/legal/*.md
+// /terms, /privacy, /acceptable-use, /refund-policy, /cookies — content/legal/*.md, or Admin → Content
 
 type Props = { params: Promise<{ legal: string }> };
 
-export const dynamicParams = false;
-export const generateStaticParams = () => listEntries("legal").map((e) => ({ legal: e.slug }));
+// Admin → Content changes show within a minute
+export const revalidate = 60;
+export const generateStaticParams = async () => (await listEntries("legal")).map((e) => ({ legal: e.slug }));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const page = getEntry("legal", (await params).legal);
+  const page = await getEntry("legal", (await params).legal);
   return page ? { title: page.title, description: page.description } : {};
 }
 
 export default async function LegalPage({ params }: Props) {
-  const page = getEntry("legal", (await params).legal);
+  const page = await getEntry("legal", (await params).legal);
   if (!page) notFound();
   return (
     <article className="site-container max-w-3xl py-14">

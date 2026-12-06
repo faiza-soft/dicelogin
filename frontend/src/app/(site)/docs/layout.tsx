@@ -2,8 +2,10 @@ import Link from "next/link";
 import { listEntries } from "@/lib/content";
 import DocsNav from "@/features/site/DocsNav";
 
-export default function DocsLayout({ children }: { children: React.ReactNode }) {
-  const docs = listEntries("docs");
+export const revalidate = 60;
+
+export default async function DocsLayout({ children }: { children: React.ReactNode }) {
+  const docs = await listEntries("docs");
   const sections = [...new Set(docs.map((d) => d.section ?? "Guides"))].map((title) => ({
     title,
     items: docs.filter((d) => (d.section ?? "Guides") === title).map((d) => ({ href: `/docs/${d.slug}`, label: d.title })),

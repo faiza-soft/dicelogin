@@ -6,8 +6,10 @@ import { formatDate, listEntries } from "@/lib/content";
 
 export const metadata: Metadata = { title: "Changelog", description: "What's new in each version of DiceLogin." };
 
-export default function ChangelogPage() {
-  const releases = listEntries("changelog");
+export const revalidate = 60;
+
+export default async function ChangelogPage() {
+  const releases = await listEntries("changelog");
   return (
     <>
       <PageHero eyebrow="Changelog" title="What's new" text="Every DiceLogin release, newest first." />

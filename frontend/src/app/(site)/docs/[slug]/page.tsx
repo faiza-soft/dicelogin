@@ -8,19 +8,20 @@ import { getEntry, listEntries } from "@/lib/content";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export const dynamicParams = false;
-export const generateStaticParams = () => listEntries("docs").map((d) => ({ slug: d.slug }));
+// Admin → Content changes show within a minute
+export const revalidate = 60;
+export const generateStaticParams = async () => (await listEntries("docs")).map((d) => ({ slug: d.slug }));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const doc = getEntry("docs", (await params).slug);
+  const doc = await getEntry("docs", (await params).slug);
   return doc ? { title: doc.title, description: doc.description } : {};
 }
 
 export default async function DocPage({ params }: Props) {
   const { slug } = await params;
-  const doc = getEntry("docs", slug);
+  const doc = await getEntry("docs", slug);
   if (!doc) notFound();
-  const all = listEntries("docs");
+  const all = await listEntries("docs");
   const i = all.findIndex((d) => d.slug === slug);
   const prev = all[i - 1];
   const next = all[i + 1];

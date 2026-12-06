@@ -63,7 +63,7 @@ export default function AdminSettingsPage() {
     setBusy(true);
     try {
       await api("/admin/system/site", { method: "PUT", body: value, noWorkspace: true });
-      toast.success("Settings saved. The website shows them within 5 minutes.");
+      toast.success("Settings saved. The website shows them within a minute.");
       setForm(null);
       await reload();
     } catch (err) {

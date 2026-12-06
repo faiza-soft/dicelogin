@@ -1,12 +1,19 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
+import { cache } from "react";
+import { API_URL } from "./api";
+import { SITE_DATA_TAG } from "./siteData";
 import { highlight } from "./highlight";
 import { parseMarkdown, type Heading } from "./markdown";
 
-// Markdown files in frontend/content/<kind>/<slug>.md — read at build time.
+// Website content comes from two places:
+//  - the built-in Markdown files in frontend/content/<kind>/<slug>.md (shipped with the site), and
+//  - pages written in Admin → Content (the API). A published page there replaces the file with the
+//    same slug or adds a new one; a hidden one removes it from the site. Refreshed every minute.
 
 export type ContentKind = "docs" | "blog" | "changelog" | "legal";
+export const CONTENT_KINDS: ContentKind[] = ["blog", "docs", "changelog", "legal"];
 
 export type Entry = {
   slug: string;
@@ -15,50 +22,104 @@ export type Entry = {
   date?: string;
   /** docs: section name in the sidebar */
   section?: string;
-  /** a picture in public/, e.g. /images/blog-share.jpg */
+  /** a picture in public/ (/images/blog-share.jpg) or an uploaded one (https://…) */
   cover?: string;
   order: number;
   html: string;
   headings: Heading[];
 };
 
+/** A built-in file before rendering (the admin editor starts a copy from it) */
+export type SourceEntry = Omit<Entry, "html" | "headings"> & { body: string };
+
+/** How often pages built from content are refreshed (seconds) */
+export const CONTENT_REVALIDATE = 60;
+
 const ROOT = path.join(process.cwd(), "content");
 const SLUG_RE = /^[a-z0-9-]+$/;
 
-const read = (kind: ContentKind, file: string): Entry => {
-  const slug = file.replace(/\.md$/, "");
-  const { meta, html, headings } = parseMarkdown(fs.readFileSync(path.join(ROOT, kind, file), "utf8"), { highlight });
-  return {
-    slug,
-    title: meta.title ?? slug,
-    description: meta.description ?? "",
-    date: meta.date,
-    section: meta.section,
-    cover: meta.cover,
-    order: Number(meta.order ?? 100),
-    html,
-    headings,
-  };
+const render = (src: SourceEntry): Entry => {
+  const { body, ...meta } = src;
+  const { html, headings } = parseMarkdown(body, { highlight });
+  return { ...meta, html, headings };
 };
 
-/** All entries — blog / changelog newest first, docs and legal by `order` */
-export const listEntries = (kind: ContentKind): Entry[] => {
+/** The built-in Markdown files of one kind */
+export const readFiles = (kind: ContentKind): SourceEntry[] => {
   const dir = path.join(ROOT, kind);
   if (!fs.existsSync(dir)) return [];
-  const entries = fs
+  return fs
     .readdirSync(dir)
     .filter((f) => f.endsWith(".md") && SLUG_RE.test(f.replace(/\.md$/, "")))
-    .map((f) => read(kind, f));
-  return kind === "blog" || kind === "changelog"
-    ? entries.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
-    : entries.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+    .map((f) => {
+      const slug = f.replace(/\.md$/, "");
+      // no highlighter needed: only the front matter and the body are used here
+      const src = fs.readFileSync(path.join(dir, f), "utf8");
+      const { meta } = parseMarkdown(src.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/)?.[0] ?? "");
+      return {
+        slug,
+        title: meta.title ?? slug,
+        description: meta.description ?? "",
+        date: meta.date,
+        section: meta.section,
+        cover: meta.cover,
+        order: Number(meta.order ?? 100),
+        body: src.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, ""),
+      };
+    });
 };
 
-export const getEntry = (kind: ContentKind, slug: string): Entry | null => {
-  if (!SLUG_RE.test(slug)) return null;
-  const file = `${slug}.md`;
-  return fs.existsSync(path.join(ROOT, kind, file)) ? read(kind, file) : null;
+type ApiPage = {
+  slug: string;
+  title: string;
+  description: string;
+  body: string;
+  section: string;
+  cover: string;
+  order: number;
+  date: string;
 };
+
+/** Pages from Admin → Content; null when the API can't be reached (the files are shown alone) */
+const fromApi = async (kind: ContentKind): Promise<{ pages: ApiPage[]; hidden: string[] } | null> => {
+  try {
+    const res = await fetch(`${API_URL.replace(/\/$/, "")}/public/content/${kind}`, { next: { revalidate: CONTENT_REVALIDATE, tags: [SITE_DATA_TAG] } });
+    if (!res.ok) return null;
+    const { pages, hidden } = (await res.json()) as { pages?: ApiPage[]; hidden?: string[] };
+    return { pages: pages ?? [], hidden: hidden ?? [] };
+  } catch {
+    return null;
+  }
+};
+
+const sorted = (kind: ContentKind, entries: Entry[]) =>
+  kind === "blog" || kind === "changelog"
+    ? entries.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
+    : entries.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+
+/** All entries — blog / changelog newest first, docs and legal by `order` */
+export const listEntries = cache(async (kind: ContentKind): Promise<Entry[]> => {
+  const bySlug = new Map<string, SourceEntry>(readFiles(kind).map((e) => [e.slug, e]));
+  const api = await fromApi(kind);
+  for (const slug of api?.hidden ?? []) bySlug.delete(slug);
+  for (const p of api?.pages ?? []) {
+    if (!SLUG_RE.test(p.slug)) continue;
+    bySlug.set(p.slug, {
+      slug: p.slug,
+      title: p.title,
+      description: p.description,
+      date: p.date || undefined,
+      section: p.section || undefined,
+      cover: p.cover || undefined,
+      order: p.order,
+      body: p.body,
+    });
+  }
+  return sorted(kind, [...bySlug.values()].map(render));
+});
+
+export const getEntry = async (kind: ContentKind, slug: string): Promise<Entry | null> =>
+  SLUG_RE.test(slug) ? ((await listEntries(kind)).find((e) => e.slug === slug) ?? null) : null;
 
 export const formatDate = (iso?: string) =>
   iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }) : "";
