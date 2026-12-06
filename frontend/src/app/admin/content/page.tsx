@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowUpDown, ExternalLink, FileText, Plus } from "lucide-react";
+import { ExternalLink, FileText, Plus, RotateCcw } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import NoAccess from "@/components/common/RoleGate";
@@ -26,7 +26,11 @@ import {
   type Page,
 } from "@/features/admin/content/types";
 import { useBuiltIns } from "@/features/admin/content/useBuiltIns";
-import ReorderPosts from "@/features/admin/content/ReorderPosts";
+import {
+  SortableRows,
+  SortableTr,
+} from "@/features/admin/content/SortableRows";
+import { arrayMove } from "@dnd-kit/sortable";
 import { applyOrder } from "@/lib/contentOrder";
 
 type Row = { slug: string; title: string; page?: Page; file?: BuiltIn };
@@ -55,7 +59,10 @@ function ContentList() {
   const order = useApiData<{ slugs: string[] }>(
     allowed && blog ? "/admin/content/order/blog" : null,
   );
-  const [reordering, setReordering] = useState(false);
+  // the order just dragged, shown at once while it's saved
+  const [moved, setMoved] = useState<string[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const savedOrder = useMemo(() => order.data?.slugs ?? [], [order.data]);
 
   const rows = useMemo<Row[]>(() => {
     const map = new Map<string, Row>();
@@ -71,23 +78,47 @@ function ContentList() {
     const all = [...map.values()];
     if (!blog) return all.sort((a, b) => a.title.localeCompare(b.title));
     // the blog in website order, then the posts not on the website
-    const live = all
-      .filter(isLive)
-      .map((r) => ({
-        ...r,
-        date:
-          r.page?.status === "published"
-            ? r.page.date
-            : (r.file?.date ?? r.page?.date),
-      }));
+    const live = all.filter(isLive).map((r) => ({
+      ...r,
+      date:
+        r.page?.status === "published"
+          ? r.page.date
+          : (r.file?.date ?? r.page?.date),
+    }));
     return [
-      ...applyOrder(live, order.data?.slugs ?? []),
+      ...applyOrder(live, moved ?? savedOrder),
       ...all
         .filter((r) => !isLive(r))
         .sort((a, b) => a.title.localeCompare(b.title)),
     ];
-  }, [data, files, kind, blog, order.data]);
+  }, [data, files, kind, blog, moved, savedOrder]);
   const liveRows = rows.filter(isLive);
+  const sortable = blog && liveRows.length > 1 && !!order.data;
+
+  /** Save the blog order; [] = back to newest first */
+  const saveOrder = async (slugs: string[], message: string) => {
+    setMoved(slugs.length ? slugs : null);
+    setSaving(true);
+    try {
+      await api("/admin/content/order/blog", {
+        method: "PUT",
+        body: { slugs },
+        noWorkspace: true,
+      });
+      await order.reload();
+      toast.success(message);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setMoved(null);
+      setSaving(false);
+    }
+  };
+  const move = (from: number, to: number) =>
+    void saveOrder(
+      arrayMove(liveRows, from, to).map((r) => r.slug),
+      "Order saved. The blog shows it within a minute.",
+    );
 
   if (!allowed) return <NoAccess />;
   const meta = KINDS.find((k) => k.id === kind)!;
@@ -150,13 +181,14 @@ function ContentList() {
         description="Blog posts, docs, release notes and legal pages. Changes show on the website within a minute — no redeploy."
         actions={
           <>
-            {blog && liveRows.length > 1 && !reordering && (
+            {blog && savedOrder.length > 0 && (
               <button
-                onClick={() => setReordering(true)}
-                disabled={!order.data}
-                className="btn-secondary"
+                onClick={() => void saveOrder([], "Back to newest first.")}
+                disabled={saving}
+                className="btn-ghost text-muted-foreground"
+                title="Forget the order you set and show the newest posts first"
               >
-                <ArrowUpDown size={14} /> Reorder
+                <RotateCcw size={14} /> Newest first
               </button>
             )}
             <Link
@@ -178,10 +210,7 @@ function ContentList() {
             key={k.id}
             role="tab"
             aria-selected={k.id === kind}
-            onClick={() => {
-              setReordering(false);
-              router.replace(`/admin/content?kind=${k.id}`);
-            }}
+            onClick={() => router.replace(`/admin/content?kind=${k.id}`)}
             className={cn(
               "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
               k.id === kind
@@ -196,34 +225,33 @@ function ContentList() {
 
       {error && <ErrorNote message={error} onRetry={reload} />}
 
-      {reordering && blog ? (
-        <ReorderPosts
-          items={liveRows.map((r) => ({
-            slug: r.slug,
-            title: r.title,
-            date: r.page?.date || r.file?.date,
-          }))}
-          custom={(order.data?.slugs.length ?? 0) > 0}
-          onDone={(saved) => {
-            setReordering(false);
-            if (saved) void order.reload();
-          }}
-        />
-      ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
-          {(loading && !data) || !files ? (
-            <Loading />
-          ) : rows.length === 0 ? (
-            <EmptyState
-              icon={FileText}
-              title={`No ${meta.label.toLowerCase()} yet`}
-              description={`Write the first ${meta.one}.`}
-            />
-          ) : (
+      {sortable && (
+        <p className="-mt-2 text-xs text-muted-foreground">
+          Drag the posts by <span className="font-medium">⋮⋮</span> into the
+          order the blog shows them — it&apos;s saved at once. New posts go on
+          top.
+        </p>
+      )}
+
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        {(loading && !data) || !files ? (
+          <Loading />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            icon={FileText}
+            title={`No ${meta.label.toLowerCase()} yet`}
+            description={`Write the first ${meta.one}.`}
+          />
+        ) : (
+          <SortableRows
+            ids={sortable ? liveRows.map((r) => r.slug) : []}
+            onMove={move}
+          >
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-sm">
                 <thead className="bg-muted text-xs text-muted-foreground">
                   <tr>
+                    {sortable && <th className="w-10" aria-label="Order" />}
                     <th className="px-4 py-2.5 font-medium">Title</th>
                     <th className="px-4 py-2.5 font-medium">Status</th>
                     <th className="px-4 py-2.5 font-medium">Source</th>
@@ -234,100 +262,133 @@ function ContentList() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => {
-                    const status = r.page
-                      ? STATUS[r.page.status]
-                      : STATUS.published;
-                    const editHref = r.page
-                      ? `/admin/content/edit?kind=${kind}&id=${r.page.id}`
-                      : `/admin/content/edit?kind=${kind}&from=${r.slug}`;
-                    const live =
-                      !r.page ||
-                      r.page.status === "published" ||
-                      (r.page.status === "draft" && r.file);
-                    return (
-                      <tr
-                        key={r.slug}
-                        className="border-t border-border hover:bg-accent/50"
-                      >
-                        <td className="px-4 py-3">
-                          <Link
-                            href={editHref}
-                            className="font-medium text-foreground hover:text-primary"
-                          >
-                            {r.title}
-                          </Link>
-                          <span className="mt-0.5 flex items-center gap-1 font-mono text-xs text-muted-foreground">
-                            {pathFor(kind, r.slug)}
-                            {live && (
-                              <a
-                                href={pathFor(kind, r.slug)}
-                                target="_blank"
-                                rel="noreferrer"
-                                aria-label="Open on the website"
-                                className="hover:text-foreground"
-                              >
-                                <ExternalLink size={12} />
-                              </a>
-                            )}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <Pill tone={status.tone}>{status.label}</Pill>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          {r.page && r.file
-                            ? "Edited built-in"
-                            : r.page
-                              ? "Written here"
-                              : "Built-in"}
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          {r.page ? (
-                            <>
-                              {formatDateTime(r.page.updatedAt)}
-                              <span className="block text-xs">
-                                {r.page.updatedBy}
-                              </span>
-                            </>
-                          ) : (
-                            "With the website"
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex justify-end gap-2">
-                            <Link href={editHref} className="btn-secondary">
-                              Edit
+                  {(() => {
+                    const cells = (r: Row) => {
+                      const status = r.page
+                        ? STATUS[r.page.status]
+                        : STATUS.published;
+                      const editHref = r.page
+                        ? `/admin/content/edit?kind=${kind}&id=${r.page.id}`
+                        : `/admin/content/edit?kind=${kind}&from=${r.slug}`;
+                      const live =
+                        !r.page ||
+                        r.page.status === "published" ||
+                        (r.page.status === "draft" && r.file);
+                      return (
+                        <>
+                          <td className="px-4 py-3">
+                            <Link
+                              href={editHref}
+                              className="font-medium text-foreground hover:text-primary"
+                            >
+                              {r.title}
                             </Link>
-                            {!r.page && (
-                              <button
-                                onClick={() => void hideBuiltIn(r)}
-                                disabled={busy}
-                                className="btn-secondary"
-                              >
-                                Hide
-                              </button>
+                            <span className="mt-0.5 flex items-center gap-1 font-mono text-xs text-muted-foreground">
+                              {pathFor(kind, r.slug)}
+                              {live && (
+                                <a
+                                  href={pathFor(kind, r.slug)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  aria-label="Open on the website"
+                                  className="hover:text-foreground"
+                                >
+                                  <ExternalLink size={12} />
+                                </a>
+                              )}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <Pill tone={status.tone}>{status.label}</Pill>
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground">
+                            {r.page && r.file
+                              ? "Edited built-in"
+                              : r.page
+                                ? "Written here"
+                                : "Built-in"}
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground">
+                            {r.page ? (
+                              <>
+                                {formatDateTime(r.page.updatedAt)}
+                                <span className="block text-xs">
+                                  {r.page.updatedBy}
+                                </span>
+                              </>
+                            ) : (
+                              "With the website"
                             )}
-                            {r.page && (
-                              <button
-                                onClick={() => setRemove(r)}
-                                disabled={busy}
-                                className="btn-secondary text-destructive"
-                              >
-                                {r.file ? "Undo changes" : "Delete"}
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex justify-end gap-2">
+                              <Link href={editHref} className="btn-secondary">
+                                Edit
+                              </Link>
+                              {!r.page && (
+                                <button
+                                  onClick={() => void hideBuiltIn(r)}
+                                  disabled={busy}
+                                  className="btn-secondary"
+                                >
+                                  Hide
+                                </button>
+                              )}
+                              {r.page && (
+                                <button
+                                  onClick={() => setRemove(r)}
+                                  disabled={busy}
+                                  className="btn-secondary text-destructive"
+                                >
+                                  {r.file ? "Undo changes" : "Delete"}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </>
+                      );
+                    };
+                    if (!sortable)
+                      return rows.map((r) => (
+                        <tr
+                          key={r.slug}
+                          className="border-t border-border hover:bg-accent/50"
+                        >
+                          {cells(r)}
+                        </tr>
+                      ));
+                    return (
+                      <>
+                        {liveRows.map((r) => (
+                          <SortableTr
+                            key={r.slug}
+                            id={r.slug}
+                            label={r.title}
+                            disabled={saving}
+                          >
+                            {cells(r)}
+                          </SortableTr>
+                        ))}
+                        {rows
+                          .filter((r) => !isLive(r))
+                          .map((r) => (
+                            <tr
+                              key={r.slug}
+                              className="border-t border-border hover:bg-accent/50"
+                            >
+                              <td />
+                              {cells(r)}
+                            </tr>
+                          ))}
+                      </>
                     );
-                  })}
+                  })()}
                 </tbody>
               </table>
             </div>
-          )}
-        </div>
-      )}
+          </SortableRows>
+        )}
+      </div>
 
       <ConfirmDialog
         open={!!remove}
