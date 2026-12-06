@@ -76,7 +76,8 @@ export default function SchedulesTab() {
       {!schedules.length ? (
         <EmptyState icon={CalendarClock} title="No schedules" description="Open profiles at set times, or run a flow every few hours." />
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <ul className="divide-y divide-border">
           {pageItems.map((s) => (
             <li key={s.id} className="flex items-center gap-3 px-4 py-3 text-sm">
               <CalendarClock size={15} className={s.active ? "text-primary" : "text-muted-foreground"} />
@@ -100,9 +101,10 @@ export default function SchedulesTab() {
               )}
             </li>
           ))}
-        </ul>
+          </ul>
+          <Pagination {...pager} />
+        </div>
       )}
-      <Pagination {...pager} />
       {editing && <ScheduleDialog schedule={editing === "new" ? null : editing} flows={flows} onClose={() => setEditing(null)} onSaved={load} />}
       <ConfirmDialog
         open={!!remove}

@@ -80,23 +80,6 @@ export default function AdminErrorsPage() {
           </ul>
         </Panel>
       )}
-      {data && (
-        <Pagination
-          page={data.page}
-          pages={data.pages}
-          total={data.total}
-          perPage={data.perPage}
-          busy={loading}
-          onPage={(p) => {
-            setPage(p);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-          onPerPage={(n) => {
-            setPerPage(n);
-            setPage(1);
-          }}
-        />
-      )}
 
       <form
         onSubmit={(e) => {
@@ -163,6 +146,21 @@ export default function AdminErrorsPage() {
               </li>
             ))}
           </ul>
+          <Pagination
+            page={data.page}
+            pages={data.pages}
+            total={data.total}
+            perPage={data.perPage}
+            busy={loading}
+            onPage={(p) => {
+              setPage(p);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onPerPage={(n) => {
+              setPerPage(n);
+              setPage(1);
+            }}
+          />
         </Panel>
       )}
     </div>

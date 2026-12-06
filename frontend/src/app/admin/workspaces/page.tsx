@@ -73,9 +73,8 @@ export default function AdminWorkspacesPage() {
             </table>
           </div>
         )}
+        <Pagination {...list.pager} />
       </div>
-
-      <Pagination {...list.pager} />
     </div>
   );
 }

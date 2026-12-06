@@ -94,8 +94,8 @@ export default function AdminLogPage() {
             </table>
           </div>
         )}
+        <Pagination {...list.pager} />
       </div>
-      <Pagination {...list.pager} />
     </div>
   );
 }

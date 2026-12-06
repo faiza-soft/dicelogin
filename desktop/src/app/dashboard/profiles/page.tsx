@@ -675,7 +675,7 @@ function ProfilesPage() {
         )}
 
         {/* Footer / pagination */}
-        {!loading && !loadError && <Pagination {...pager} className="border-t border-border px-4 py-2.5 text-xs" />}
+        {!loading && !loadError && <Pagination {...pager} className="text-xs" />}
       </div>
       <ConfirmDialog
         open={pendingDelete !== null}

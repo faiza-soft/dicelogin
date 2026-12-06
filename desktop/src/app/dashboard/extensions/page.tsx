@@ -216,8 +216,8 @@ export default function ExtensionsPage() {
             </table>
           </div>
         )}
+        <Pagination {...pager} />
       </div>
-      <Pagination {...pager} />
 
       <ExtensionDialog
         open={dialog.open}

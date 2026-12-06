@@ -155,9 +155,8 @@ export default function AuditPage() {
             </table>
           </div>
         )}
+        <Pagination {...list.pager} />
       </div>
-
-      <Pagination {...list.pager} />
     </div>
   );
 }

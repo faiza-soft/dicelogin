@@ -138,8 +138,8 @@ export default function AdminAbusePage() {
             ))}
           </ul>
         )}
+        <Pagination {...list.pager} />
       </div>
-      <Pagination {...list.pager} />
     </div>
   );
 }

@@ -226,8 +226,8 @@ export default function TrashPage() {
             </table>
           </div>
         )}
+        <Pagination {...pager} />
       </div>
-      <Pagination {...pager} />
 
       <ConfirmDialog
         open={confirm !== null}

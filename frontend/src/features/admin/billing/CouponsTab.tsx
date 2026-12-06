@@ -148,8 +148,8 @@ export default function CouponsTab({ canWrite }: { canWrite: boolean }) {
             </tbody>
           </table>
         )}
+        <Pagination {...pager} />
       </div>
-      <Pagination {...pager} />
     </div>
   );
 }

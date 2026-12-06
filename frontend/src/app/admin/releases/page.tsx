@@ -146,8 +146,8 @@ export default function AdminReleasesPage() {
             ))}
           </ul>
         )}
+        <Pagination {...pager} />
       </div>
-      <Pagination {...pager} />
     </div>
   );
 }

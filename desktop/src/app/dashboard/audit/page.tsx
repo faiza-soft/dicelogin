@@ -298,7 +298,7 @@ export default function AuditPage() {
               total={paging.total}
               perPage={perPage}
               busy={loading}
-              className="border-t border-border p-3 text-xs"
+              className="text-xs"
               onPage={setPage}
               onPerPage={(n) => {
                 localStorage.setItem("dicelogin-per-page:audit", String(n));

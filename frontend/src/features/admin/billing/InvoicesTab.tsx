@@ -136,8 +136,8 @@ export default function InvoicesTab({ canWrite, onChange }: { canWrite: boolean;
             </table>
           </div>
         )}
+        <Pagination {...list.pager} />
       </div>
-      <Pagination {...list.pager} />
 
       {act && (
         <Dialog open onOpenChange={(o) => !o && !busy && setAct(null)}>

@@ -52,7 +52,8 @@ export default function ScriptsTab() {
       {!data.scripts.length ? (
         <EmptyState icon={FileCode2} title="No scripts" description="Put .js files in the scripts folder. example.js shows how." />
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <ul className="divide-y divide-border">
           {pageItems.map((s) => (
             <li key={s.name} className="flex items-center gap-3 px-4 py-2.5 text-sm">
               <FileCode2 size={15} className="text-muted-foreground" />
@@ -62,9 +63,10 @@ export default function ScriptsTab() {
               </span>
             </li>
           ))}
-        </ul>
+          </ul>
+          <Pagination {...pager} />
+        </div>
       )}
-      <Pagination {...pager} />
     </div>
   );
 }

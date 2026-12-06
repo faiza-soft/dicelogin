@@ -55,7 +55,8 @@ export default function FlowsTab() {
       {!flows.length ? (
         <EmptyState icon={Workflow} title="No flows yet" description="Make one step by step, or record what you do in a profile." />
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <ul className="divide-y divide-border">
           {pageItems.map((f) => (
             <li key={f.id} className="flex items-center gap-3 px-4 py-3 text-sm">
               <Workflow size={15} className="text-muted-foreground" />
@@ -78,9 +79,10 @@ export default function FlowsTab() {
               )}
             </li>
           ))}
-        </ul>
+          </ul>
+          <Pagination {...pager} />
+        </div>
       )}
-      <Pagination {...pager} />
       {editing && <FlowEditor flow={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={load} />}
       <ConfirmDialog
         open={!!remove}

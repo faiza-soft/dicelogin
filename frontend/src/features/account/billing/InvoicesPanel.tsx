@@ -59,7 +59,7 @@ export default function InvoicesPanel() {
               </tbody>
             </table>
           </div>
-          <Pagination {...list.pager} className="border-t border-border px-4 py-3" />
+          <Pagination {...list.pager} />
         </>
       )}
     </Panel>

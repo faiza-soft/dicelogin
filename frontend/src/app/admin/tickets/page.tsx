@@ -82,8 +82,8 @@ export default function AdminTicketsPage() {
             ))}
           </ul>
         )}
+        <Pagination {...list.pager} />
       </div>
-      <Pagination {...list.pager} />
     </div>
   );
 }

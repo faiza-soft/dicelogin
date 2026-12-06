@@ -425,8 +425,8 @@ export default function ProxiesPage() {
             </table>
           </div>
         )}
+        <Pagination {...pager} />
       </div>
-      <Pagination {...pager} />
 
       <ProxyFormDialog
         open={form.open}

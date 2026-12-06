@@ -76,7 +76,8 @@ export default function RunsTab({ workerOn }: { workerOn: boolean }) {
       {!runs.length ? (
         <EmptyState icon={Play} title="Nothing has run yet" description="Select profiles on the Profiles page and choose Run, or add a schedule." />
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <ul className="divide-y divide-border">
           {runs.map((r) => (
             <li key={r.id}>
               <button onClick={() => setOpen(r.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-accent/60">
@@ -98,21 +99,22 @@ export default function RunsTab({ workerOn }: { workerOn: boolean }) {
               </button>
             </li>
           ))}
-        </ul>
-      )}
-      {data && (
-        <Pagination
-          page={data.page}
-          pages={data.pages}
-          total={data.total}
-          perPage={perPage}
-          onPage={setPage}
-          onPerPage={(n) => {
-            localStorage.setItem("dicelogin-per-page:runs", String(n));
-            setPerPage(n);
-            setPage(1);
-          }}
-        />
+          </ul>
+          {data && (
+            <Pagination
+              page={data.page}
+              pages={data.pages}
+              total={data.total}
+              perPage={perPage}
+              onPage={setPage}
+              onPerPage={(n) => {
+                localStorage.setItem("dicelogin-per-page:runs", String(n));
+                setPerPage(n);
+                setPage(1);
+              }}
+            />
+          )}
+        </div>
       )}
       {open && <RunDialog id={open} onClose={() => setOpen(null)} onChanged={load} />}
     </div>

@@ -187,7 +187,7 @@ export default function GroupsPage() {
           </div>
         </div>
       )}
-      <Pagination {...pager} />
+      <Pagination {...pager} className="rounded-lg border" />
 
       <GroupFormDialog open={form.open} group={form.group} onOpenChange={closeForm} onSaved={onSaved} />
       <ConfirmDialog

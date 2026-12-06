@@ -80,10 +80,10 @@ export function LoginHistoryPanel() {
       ) : list.loading ? (
         <Loading />
       ) : (
-        <div className="space-y-3">
+        <>
           <LoginEventsTable items={list.items} />
-          <Pagination {...list.pager} />
-        </div>
+          <Pagination {...list.pager} className="-mx-5 -mb-5 mt-3 rounded-b-lg" />
+        </>
       )}
     </Panel>
   );

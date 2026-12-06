@@ -262,7 +262,7 @@ export default function TeamPage() {
                   })}
                 </tbody>
               </table>
-              <Pagination {...pager} className="border-t border-border px-4 py-2.5 text-xs" />
+              <Pagination {...pager} className="text-xs" />
               {members.length === 0 && (
                 <EmptyState
                   icon={Users}

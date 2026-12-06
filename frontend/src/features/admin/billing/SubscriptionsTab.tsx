@@ -92,8 +92,8 @@ export default function SubscriptionsTab({ canWrite }: { canWrite: boolean }) {
             </table>
           </div>
         )}
+        <Pagination {...list.pager} />
       </div>
-      <Pagination {...list.pager} />
       {editing && <SetPlanDialog userId={editing.user.id} email={editing.user.email} onClose={() => setEditing(null)} onSaved={list.reload} />}
     </div>
   );

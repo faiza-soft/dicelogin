@@ -167,8 +167,8 @@ export default function AdminAnnouncementsPage() {
             })}
           </ul>
         )}
+        <Pagination {...pager} />
       </div>
-      <Pagination {...pager} />
     </div>
   );
 }

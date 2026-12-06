@@ -212,8 +212,8 @@ export default function PaymentsTab({ canWrite, onChange }: { canWrite: boolean;
             </table>
           </div>
         )}
+        <Pagination {...list.pager} />
       </div>
-      <Pagination {...list.pager} />
 
       {shot && (
         <Dialog open onOpenChange={(o) => !o && setShot(null)}>

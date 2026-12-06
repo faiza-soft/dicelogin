@@ -127,8 +127,8 @@ export default function SupportPage() {
             ))}
           </ul>
         )}
+        <Pagination {...list.pager} />
       </div>
-      <Pagination {...list.pager} />
     </div>
   );
 }
