@@ -168,7 +168,22 @@ const pickChrome = (profile: LaunchProfile): { exe: string; version: string | nu
   if (system) return { exe: system, version: systemVersion };
   const newest = listInstalled()[0];
   if (newest) return { exe: newest.exe, version: newest.version };
-  throw new Error("Google Chrome was not found. Install Chrome, choose chrome.exe in Settings, or download a DiceCore engine there.");
+  throw new Error(CHROME_MISSING[hostOs()]);
+};
+
+// "Google Chrome was not found." starts each one — the app offers to download a DiceCore engine for it
+const CHROME_MISSING = {
+  windows: "Google Chrome was not found. Download a DiceCore engine, install Google Chrome, or choose chrome.exe in Settings.",
+  mac: "Google Chrome was not found. Download a DiceCore engine, install Google Chrome, or choose Google Chrome in Settings.",
+  linux:
+    "Google Chrome was not found. Download a DiceCore engine, or install Google Chrome's .deb / .rpm from google.com/chrome (the snap and flatpak versions can't be used).",
+};
+const FIREFOX_MISSING = {
+  windows: "Firefox was not found. Install Mozilla Firefox, or choose firefox.exe in Settings.",
+  mac: "Firefox was not found. Install Mozilla Firefox, or choose Firefox in Settings.",
+  // Ubuntu ships Firefox as a snap, which is sandboxed and can't be driven by DiceLogin
+  linux:
+    "Firefox was not found. The snap and flatpak versions of Firefox can't be used — install Firefox from Mozilla's .deb repository or the tar.bz2 from mozilla.org, then choose it in Settings if needed.",
 };
 
 /** "Chrome/146.0.7680.153" from the running browser */
@@ -312,7 +327,7 @@ const tabsOf = (profile: LaunchProfile) =>
 /** DiceFox — Firefox; Chrome-এর data-র সাথে না মেশাতে আলাদা folder */
 const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   const firefox = findFirefox();
-  if (!firefox) throw new Error("Firefox was not found. Install Firefox, or choose firefox.exe in Settings.");
+  if (!firefox) throw new Error(FIREFOX_MISSING[hostOs()]);
 
   const dir = path.join(profilesRoot(), `${profile.id}-firefox`);
   fs.mkdirSync(dir, { recursive: true });

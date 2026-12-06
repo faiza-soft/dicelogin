@@ -3,6 +3,7 @@ import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 import api from "@/lib/api";
 import { syncAfterClose, syncBeforeOpen } from "@/lib/cloudSync";
+import { offerEngine } from "@/features/profiles/engineOffer";
 import { showIpChanged } from "@/lib/ipChangedToast";
 import { PinCancelled, rememberUnlock } from "@/store/pinStore";
 import { reportClientError } from "@/lib/errorReports";
@@ -342,7 +343,9 @@ export const useRunStore = create<RunStore>((set, get) => {
           return;
         }
         setState(id, "idle");
-        toast.error(err instanceof AxiosError ? message(err, "Could not start the browser.") : (err as Error).message);
+        const text = err instanceof AxiosError ? message(err, "Could not start the browser.") : (err as Error).message;
+        // no browser for it on this computer: offer to download the DiceCore engine, then open
+        if (!offerEngine(text, () => void get().open(id, opts))) toast.error(text);
       }
     },
 

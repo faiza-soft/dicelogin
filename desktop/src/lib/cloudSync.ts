@@ -69,6 +69,8 @@ const report = (err: unknown, what: string) => {
     return;
   }
   if (c === "SYNC_OFF") return;
+  // no browser for this profile: opening it says so (and offers the fix) — no second message
+  if (/was not found|isn’t downloaded/.test(msg(err))) return;
   toast(`${what}: ${msg(err)}`, { icon: "☁️", duration: 9000 });
 };
 
