@@ -113,6 +113,17 @@ jobs:
           APPLE_TEAM_ID: ${{ matrix.key == 'macos' && secrets.APPLE_TEAM_ID || '' }}
         run: pnpm dist
 
+      # a broken signature makes macOS call the app "damaged" — stop before uploading it
+      - name: Check the Mac apps' signature
+        if: matrix.key == 'macos'
+        run: |
+          for app in release/mac*/DiceLogin.app; do
+            echo "$app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            codesign -dv "$app" 2>&1 | grep -E "Signature|Identifier|Format"
+            lipo -archs "$app/Contents/MacOS/DiceLogin"
+          done
+
       - name: Files to upload
         run: |
           cd release

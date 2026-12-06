@@ -39,7 +39,11 @@ if (process.platform === "darwin") {
   if (!signing) {
     // don't pick a random certificate from this Mac's keychain
     process.env.CSC_IDENTITY_AUTO_DISCOVERY = "false";
-    console.log("macOS: unsigned build (set CSC_LINK / CSC_KEY_PASSWORD to sign)");
+    // Ad-hoc signature ("-"): building changes Electron's files, so without one Apple silicon Macs call the
+    // app "damaged" and won't open it at all. Ad-hoc signed, it opens after Privacy & Security → Open Anyway.
+    // (Hardened runtime needs a real certificate, so it's off here.)
+    args.push("-c.mac.identity=-", "-c.mac.hardenedRuntime=false");
+    console.log("macOS: ad-hoc signed, not notarized (set CSC_LINK / CSC_KEY_PASSWORD to sign with a Developer ID)");
   }
   args.push(`-c.mac.notarize=${signing && notarizing}`);
   console.log(`macOS notarization: ${signing && notarizing ? "on" : "off"}`);
