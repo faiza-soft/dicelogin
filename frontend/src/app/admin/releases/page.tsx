@@ -12,6 +12,7 @@ import { useAuth } from "@/provider/authProvider";
 import { api, errorMessage } from "@/lib/api";
 import { canOpen } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
+import InstallerFiles, { downloadUrl } from "@/features/admin/InstallerFiles";
 
 type Release = { id: string; version: string; notes: string; downloadUrl: string; publishedAt: string; createdBy: string };
 const field = "w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-foreground/40";
@@ -64,7 +65,17 @@ export default function AdminReleasesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Desktop releases"
-        description="The newest release is offered on the website's download page. Upload the installer first — see docs/RELEASING.md."
+        description="The newest release is offered on the website's download page. Upload the installer files first, then list the version."
+      />
+
+      <InstallerFiles
+        onUploaded={(names) => {
+          // DiceLogin-Setup-0.2.0.exe → fill in the new version and its link
+          const exe = names.find((n) => /^DiceLogin-Setup-(\d+\.\d+\.\d+)\.exe$/.test(n));
+          if (!exe) return;
+          if (!version.trim()) setVersion(/(\d+\.\d+\.\d+)/.exec(exe)![1]);
+          if (!url.trim()) setUrl(downloadUrl(exe));
+        }}
       />
 
       <div className="grid gap-4 lg:grid-cols-2">

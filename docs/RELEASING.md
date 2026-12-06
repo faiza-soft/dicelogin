@@ -1,27 +1,31 @@
 # Releasing the desktop app
 
-## One-time setup: where updates come from
+## Where installers and updates live
 
-The GitHub repository is private, so updates are served from your own HTTPS address (a folder on your server, S3, Cloudflare R2, etc.) — for example `https://downloads.example.com/dicelogin/`. The app only reads from it; nothing secret is stored in the app.
+The API keeps them in its storage volume and serves them at `https://api.dicelogin.com/api/downloads/<file>`. That address is also the update address built into the app — nothing else to set up, and nothing secret is stored in the app.
 
 ## Every release
 
 1. Raise `"version"` in `desktop/package.json` (e.g. `0.1.0` → `0.2.0`). The app only updates to a **higher** version.
-2. Build with the update address:
+2. Build with the production addresses:
 
    ```powershell
    cd desktop
-   $env:DICELOGIN_UPDATE_URL = "https://downloads.example.com/dicelogin/"
-   $env:NEXT_PUBLIC_API_URL  = "https://api.example.com/api"
+   $env:NEXT_PUBLIC_API_URL  = "https://api.dicelogin.com/api"
+   $env:NEXT_PUBLIC_SITE_URL = "https://dicelogin.com"
+   $env:DICELOGIN_UPDATE_URL = "https://api.dicelogin.com/api/downloads/"
    pnpm dist
    ```
 
-3. Upload these three files from `desktop/release/` to that address (same folder, replace `latest.yml`):
-   - `latest.yml`
+3. **Admin → Releases → Upload files**: pick these three from `desktop/release/` at once:
    - `DiceLogin-Setup-<version>.exe`
    - `DiceLogin-Setup-<version>.exe.blockmap`
+   - `latest.yml`
 
-   Upload the `.exe` and `.blockmap` **before** `latest.yml`, so no app sees the new version before its file exists.
+   They're sent with `latest.yml` last, so no app sees the new version before its installer is there. The version and the installer's link are filled in below.
+4. **Add release**. The website's download page offers it within a minute, and installed apps update within 6 hours.
+
+To host the files elsewhere (S3, R2, another server), build with that address as `DICELOGIN_UPDATE_URL`, upload the same files there, and paste the installer's link in **Add release**.
 
 ## macOS and Linux
 

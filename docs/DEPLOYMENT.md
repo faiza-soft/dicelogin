@@ -29,11 +29,12 @@ Production runs two containers from [docker-compose.yml](../docker-compose.yml):
   - or without the sign-up email: `ADMIN_PASSWORD='…' node dist/scripts/create-admin.js admin@example.com` (at least 12 characters).
   Then sign in and turn on two-step sign-in at /account/security — the admin area requires it.
 - Admin → Billing → Payment methods.
-- Build the desktop installer with `NEXT_PUBLIC_API_URL=https://api.dicelogin.com/api` (see [RELEASING.md](RELEASING.md)).
+- Admin → Settings: the support email and where staff alerts go.
+- Build the desktop installer and upload it in Admin → Releases (see [RELEASING.md](RELEASING.md)).
 
 ## Files
 
-Cloud-sync files are kept in the `api-storage` Docker volume — back it up. To use Cloudflare R2 instead, add `STORAGE_DRIVER: s3` and the `S3_*` variables to the backend in `docker-compose.yml` (listed at the end of `.env.docker.example`).
+Cloud-sync files and the desktop installers (Admin → Releases) are kept in the `api-storage` Docker volume — back it up. To use Cloudflare R2 instead, add `STORAGE_DRIVER: s3` and the `S3_*` variables to the backend in `docker-compose.yml` (listed at the end of `.env.docker.example`).
 
 ## Test locally
 

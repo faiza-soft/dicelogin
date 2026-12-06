@@ -27,6 +27,7 @@ import usageRoutes from "./modules/usage/usage.routes.js";
 import { apiKeysRouter, buildV1Router, devicesRouter, webhooksRouter } from "./modules/automation/automation.routes.js";
 import { openApiHandler } from "./modules/automation/openapi.js";
 import { flowsRouter, runsRouter, schedulesRouter, tasksRouter } from "./modules/automation/workloads.routes.js";
+import { adminDownloadsRouter, downloadsRouter } from "./modules/system/downloads.js";
 import { adminContentRouter, contentPublicRouter } from "./modules/content/content.routes.js";
 import { adminErrorRouter, clientErrorRouter } from "./modules/clientError/clientError.routes.js";
 const app:Express= express();
@@ -69,6 +70,8 @@ app.use(express.urlencoded({extended : true}))
 // dev: short coloured lines; production: one standard line per request (with the visitor IP)
 app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 // 🔥 global security
+// installers and update files: before the global limit (the updater downloads in many ranges)
+app.use("/api/downloads", downloadsRouter);
 app.use(globalLimiter);
 
 app.use("/api/auth", authRoutes);
@@ -85,6 +88,7 @@ app.use("/api/admin/tickets", adminTicketsRouter);
 app.use("/api/admin/system", adminSystemRouter);
 app.use("/api/admin/errors", adminErrorRouter);
 app.use("/api/admin/content", adminContentRouter);
+app.use("/api/admin/downloads", adminDownloadsRouter);
 app.use("/api/admin", adminRoutes);
 // Maintenance mode stops the customer features below (sign-in, account, support and admin keep working)
 app.use(["/api/proxy", "/api/proxies", "/api/groups", "/api/team", "/api/audit", "/api/extensions", "/api/profiles"], maintenanceGate);
