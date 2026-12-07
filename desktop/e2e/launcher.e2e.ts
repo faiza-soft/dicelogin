@@ -593,30 +593,50 @@ ws.onmessage = (m) => {
       };
       // Firefox keeps places.sqlite locked while it runs, so the table is checked after it closes
       const placesFile = path.join(profilesRoot(), `${bp.id}-firefox`, "places.sqlite");
+      let notReady = "";
       const hasTable = () => {
-        if (!fs.existsSync(placesFile)) return false;
+        if (!fs.existsSync(placesFile)) {
+          notReady = "no places.sqlite";
+          return false;
+        }
         try {
           const db = new (sqlite().DatabaseSync)(placesFile);
           try {
-            return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'moz_bookmarks'").get();
+            const ok = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'moz_bookmarks'").get();
+            notReady = ok ? "" : "places.sqlite has no moz_bookmarks";
+            return ok;
           } finally {
             db.close();
           }
-        } catch {
+        } catch (err) {
+          notReady = (err as Error).message;
           return false;
         }
+      };
+      // what the profile folder held, for the log when Firefox didn't get as far as its database
+      const profileFiles = () => {
+        const dir = path.dirname(placesFile);
+        return fs.existsSync(dir)
+          ? fs.readdirSync(dir).filter((f) => /^(places|parent\.lock|lock|cookies|prefs|user)/.test(f)).map((f) => `${f} ${fs.statSync(path.join(dir, f)).size}`).join(", ")
+          : "no profile folder";
       };
       const openClose = async (prefs: unknown) => {
         // a first start sets up Firefox's databases; a slow machine (CI) can close it before that is done —
         // DiceLogin then treats the profile as new on the next open, so open it again with more time
-        for (const ms of [8000, 20000, 40000]) {
+        for (let attempt = 1; attempt <= 3; attempt++) {
           await launcher.launchProfile({ ...bp, browserPrefs: prefs }, { automation: true, headless: true });
-          await wait(ms);
+          // wait until Firefox has started writing its bookmarks database (up to a minute on a slow machine),
+          // then give it a moment to finish setting it up
+          const wal = `${placesFile}-wal`;
+          const started = Date.now();
+          await until(() => (fs.existsSync(wal) && fs.statSync(wal).size > 0) || !launcher.isProfileRunning(bp.id), 60000);
+          console.log(`    (database started after ${((Date.now() - started) / 1000).toFixed(1)}s, Firefox ${launcher.isProfileRunning(bp.id) ? "running" : "not running"})`);
+          await wait(4000);
           await launcher.stopProfile(bp.id);
           await until(() => !launcher.isProfileRunning(bp.id), 20000);
           await wait(1500);
           if (hasTable()) return;
-          console.log(`    (Firefox closed before its bookmarks database was ready — opening again)`);
+          console.log(`    (Firefox closed before its bookmarks database was ready: ${notReady}; files: ${profileFiles()} — opening again)`);
         }
       };
       await openClose({ bookmarks: [{ name: "FX first", url: "https://first.dicelogin.test/", folder: "" }] });

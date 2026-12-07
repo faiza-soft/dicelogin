@@ -12,7 +12,7 @@ import path from "path";
 import { getStartPageHtml } from "./startPage";
 import { profilesRoot } from "./appSettings";
 import { CdpPipe } from "./cdpPipe";
-import { applyCookies, cookiesPending, readCookies, toCdp } from "./cookies";
+import { applyCookies, COOKIE_WAIT_MS, cookiesPending, readCookies, toCdp } from "./cookies";
 import { takePendingCookies } from "./syncState";
 import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
@@ -557,9 +557,9 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     try {
       if (!cdp) throw new Error("DevTools pipe unavailable.");
       const list = readCookies(syncedCookies);
-      await cdp.send("Storage.clearCookies", {}, 15000);
+      await cdp.send("Storage.clearCookies", {}, COOKIE_WAIT_MS);
       for (let i = 0; i < list.length; i += 500) {
-        await cdp.send("Storage.setCookies", { cookies: list.slice(i, i + 500).map(toCdp) }, 15000);
+        await cdp.send("Storage.setCookies", { cookies: list.slice(i, i + 500).map(toCdp) }, COOKIE_WAIT_MS);
       }
     } catch (err) {
       proc.kill();
