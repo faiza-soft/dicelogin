@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stepZoom, zoomKey } from "./zoom";
+import { stepZoom, zoomKey } from "./zoomSteps";
 
 const key = (k: string, mods: Partial<{ control: boolean; meta: boolean; alt: boolean }> = { control: true }) => ({
   type: "keyDown",
