@@ -38,14 +38,14 @@ export default async function DocPage({ params }: Props) {
         </div>
         <div className="mt-12 flex justify-between gap-4 border-t border-border pt-6">
           {prev ? (
-            <Link href={`/docs/${prev.slug}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+            <Link href={`/docs/${prev.slug}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground tap">
               <ArrowLeft size={14} /> {prev.title}
             </Link>
           ) : (
             <span />
           )}
           {next && (
-            <Link href={`/docs/${next.slug}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+            <Link href={`/docs/${next.slug}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground tap">
               {next.title} <ArrowRight size={14} />
             </Link>
           )}

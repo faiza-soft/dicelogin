@@ -25,7 +25,7 @@ export default function InvoicePage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between print:hidden">
-        <Link href="/account/billing" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+        <Link href="/account/billing" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground tap">
           <ArrowLeft size={14} /> Billing
         </Link>
         <button onClick={() => window.print()} className="btn-secondary">

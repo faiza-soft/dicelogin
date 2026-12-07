@@ -160,7 +160,7 @@ export default function PaymentsTab({ canWrite, onChange }: { canWrite: boolean;
                   <tr key={p.id} className="border-t border-border align-top">
                     <td className="px-4 py-3 text-muted-foreground">{formatDay(p.createdAt)}</td>
                     <td className="px-4 py-3">
-                      <Link href={`/admin/users/${p.user.id}`} className="block text-foreground hover:text-primary">
+                      <Link href={`/admin/users/${p.user.id}`} className="block text-foreground hover:text-primary tap">
                         {p.user.email}
                       </Link>
                       <span className="block font-mono text-xs text-muted-foreground">{p.invoice.number}</span>

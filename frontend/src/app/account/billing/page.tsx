@@ -87,7 +87,7 @@ function BillingPage() {
         {launchPromoUntil ? (
           <Panel title="Launch offer">
             <p className="text-2xl font-semibold text-foreground">Everything is free</p>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 max-w-prose text-sm text-muted-foreground">
               Until {formatDay(launchPromoUntil)}: unlimited profiles, team members and every feature — no payment needed. Paid plans start after that; you&apos;ll
               choose one here. Your profiles stay either way.
             </p>

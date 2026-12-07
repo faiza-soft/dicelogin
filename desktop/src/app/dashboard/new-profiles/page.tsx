@@ -128,7 +128,7 @@ function ProfileEditor() {
 
         {/* Form */}
         <div ref={scrollRef} className="custom-scrollbar min-w-0 flex-1 overflow-y-auto">
-          <div className="space-y-8 p-6">
+          <div className="mx-auto max-w-5xl space-y-8 p-6">
             <TemplateBar />
             {newProfileMenuItems.map((s) => (
               <section key={s.id} id={s.id} className="scroll-mt-6">

@@ -126,6 +126,13 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # every public page at phone, tablet, laptop and TV sizes: fails if one is wider than the screen
+      - name: Responsive check
+        run: |
+          pnpm start > /tmp/next.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/ > /dev/null && break; sleep 1; done
+          pnpm test:responsive
+
   windows:
     name: Windows — real browsers and installer
     runs-on: windows-latest

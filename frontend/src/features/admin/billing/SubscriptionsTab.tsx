@@ -66,7 +66,7 @@ export default function SubscriptionsTab({ canWrite }: { canWrite: boolean }) {
                   return (
                     <tr key={s.id} className="border-t border-border">
                       <td className="px-4 py-3">
-                        <Link href={`/admin/users/${s.user.id}`} className="text-foreground hover:text-primary">
+                        <Link href={`/admin/users/${s.user.id}`} className="text-foreground hover:text-primary tap">
                           {s.user.email}
                         </Link>
                         {s.note && <span className="block text-xs text-muted-foreground">{s.note}</span>}

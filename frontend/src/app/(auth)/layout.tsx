@@ -54,7 +54,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div className="relative flex min-h-screen flex-col">
         <div aria-hidden className="bg-pips mask-fade pointer-events-none absolute inset-0 lg:hidden" />
         <header className="relative flex items-center justify-between px-6 py-5 sm:px-10">
-          <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
+          <Link href="/" className="text-sm text-muted-foreground hover:text-foreground tap">
             ← Back to site
           </Link>
           <ThemeToggle showLabels={false} className="border border-border bg-card/80 backdrop-blur" />

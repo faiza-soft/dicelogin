@@ -26,7 +26,7 @@ Download the installer for your computer from the [download page](/download) —
 - **AppImage** (any distribution): make it executable with `chmod +x DiceLogin-*.AppImage`, then run it. It updates itself.
 - **Debian / Ubuntu**: `sudo apt install ./DiceLogin-*-amd64.deb`, then open DiceLogin from your apps.
 
-DiceCore profiles use Google Chrome and DiceFox profiles use Firefox. On Linux, install them from their own `.deb`/`.rpm` — the snap and flatpak versions can't be driven by DiceLogin. You can also download a DiceCore engine in **Settings → Browser engines**.
+You don't need to install a browser. DiceLogin downloads its own engines — DiceCore (Chromium) and DiceFox (Firefox) — the first time a profile needs one, and keeps them up to date in the background. You can see them in **Settings → Browser engines**.
 
 ## Sign in
 

@@ -230,7 +230,7 @@ export default function SiteHeader() {
           <Logo height={28} priority />
         </Link>
 
-        <nav aria-label="Main" className="hidden flex-1 items-center gap-1 md:flex" onMouseLeave={hideSoon}>
+        <nav aria-label="Main" className="hidden flex-1 items-center gap-1 lg:flex" onMouseLeave={hideSoon}>
           {MENUS.map((m) => (
             <button
               key={m.id}
@@ -263,12 +263,12 @@ export default function SiteHeader() {
           ))}
         </nav>
 
-        <div className="ml-auto hidden items-center gap-2 md:flex">{actions}</div>
+        <div className="ml-auto hidden items-center gap-2 lg:flex">{actions}</div>
         <button
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
           aria-expanded={mobileOpen}
           onClick={() => setMobileOpen((v) => !v)}
-          className="ml-auto inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent md:hidden"
+          className="ml-auto inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent lg:hidden"
         >
           {mobileOpen ? <X size={18} /> : <Menu size={18} />}
         </button>
@@ -280,7 +280,7 @@ export default function SiteHeader() {
           id={`menu-${active.id}`}
           onMouseEnter={() => show(active.id)}
           onMouseLeave={hideSoon}
-          className="absolute inset-x-0 top-full hidden border-b border-border bg-background shadow-xl shadow-black/10 md:block"
+          className="absolute inset-x-0 top-full hidden border-b border-border bg-background shadow-xl shadow-black/10 lg:block"
         >
           <div className="site-container grid gap-6 py-6 lg:grid-cols-[1fr_300px]">
             <div className="grid content-start gap-1 sm:grid-cols-2">
@@ -306,7 +306,7 @@ export default function SiteHeader() {
 
       {/* Mobile: sections open in place */}
       {mobileOpen && (
-        <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-border bg-background md:hidden">
+        <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-border bg-background lg:hidden">
           <nav aria-label="Main" className="site-container flex flex-col gap-1 py-3">
             {MENUS.map((m) => (
               <div key={m.id}>

@@ -15,7 +15,7 @@ A profile is a separate browser. It has its own cookies, local storage, cache, h
 | DiceCore | Chromium | Most sites; automation with the Local API |
 | DiceFox | Firefox | When you want a Firefox browser |
 
-The engine is chosen when you create the profile. DiceCore uses the Google Chrome installed on your computer and DiceFox uses Mozilla Firefox — each profile still gets its own completely separate data.
+The engine is chosen when you create the profile. DiceCore is a Chromium engine and DiceFox a Firefox engine. DiceLogin downloads both itself and keeps them up to date; each profile still gets its own completely separate data. Leave the version on **Auto** to always use the newest, or pick a fixed version.
 
 ### Browser versions (DiceCore engines)
 

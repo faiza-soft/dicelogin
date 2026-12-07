@@ -14,6 +14,7 @@ import { registerErrorLog } from "./errorLog";
 import { registerUpdater } from "./updater";
 import { registerLocalApi } from "./localApi";
 import { registerSettingsIpc } from "./appSettings";
+import { attachZoom, registerZoomIpc } from "./zoom";
 import { registerSessionIpc } from "./session";
 import { DEV_ORIGIN } from "./origins";
 import { PROD_ORIGIN, startStaticServer } from "./staticServer";
@@ -59,6 +60,8 @@ function createWindow() {
     return { action: "deny" };
   });
 
+  attachZoom(mainWindow);
+
   mainWindow.loadURL(useDevServer ? DEV_ORIGIN : `${PROD_ORIGIN}/`);
 
   mainWindow.on("closed", () => {
@@ -70,6 +73,7 @@ app.whenReady().then(async () => {
   registerSavedLoginIpc();
   registerLauncherIpc();
   registerSettingsIpc();
+  registerZoomIpc();
   registerSessionIpc();
   registerImportIpc(isProfileRunning);
   registerCookieIpc();

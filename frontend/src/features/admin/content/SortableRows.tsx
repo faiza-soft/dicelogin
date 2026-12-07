@@ -93,7 +93,7 @@ export function SortableTr({
           aria-label={`Drag ${label} to change its place`}
           title="Drag to change the order"
           disabled={disabled}
-          className="cursor-grab touch-none rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground active:cursor-grabbing disabled:cursor-wait disabled:opacity-50"
+          className="tap cursor-grab touch-none rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground active:cursor-grabbing disabled:cursor-wait disabled:opacity-50"
         >
           <GripVertical size={16} />
         </button>

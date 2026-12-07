@@ -96,8 +96,8 @@ export default function AdminStaffPage() {
         </ul>
       </Panel>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
-        <table className="w-full text-left text-sm">
+      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+        <table className="w-full min-w-[420px] text-left text-sm">
           <thead className="bg-muted text-xs text-muted-foreground">
             <tr>
               <th className="px-4 py-2.5 font-medium">Person</th>
@@ -112,7 +112,7 @@ export default function AdminStaffPage() {
               return (
                 <tr key={s.id} className="border-t border-border">
                   <td className="px-4 py-3">
-                    <Link href={`/admin/users/${s.id}`} className="font-medium text-foreground hover:text-primary">
+                    <Link href={`/admin/users/${s.id}`} className="font-medium text-foreground hover:text-primary tap">
                       {s.email}
                     </Link>
                     {self && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}

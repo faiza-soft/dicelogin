@@ -60,6 +60,13 @@ contextBridge.exposeInMainWorld("dicelogin", {
   app: {
     info: () => ipcRenderer.invoke("app:info"),
     device: () => ipcRenderer.invoke("app:device"),
+    uiZoom: () => ipcRenderer.invoke("app:get-ui-zoom"),
+    setUiZoom: (zoom: number) => ipcRenderer.invoke("app:set-ui-zoom", zoom),
+    onUiZoom: (cb: (zoom: number) => void) => {
+      const listener = (_e: unknown, zoom: number) => cb(zoom);
+      ipcRenderer.on("app:ui-zoom", listener);
+      return () => ipcRenderer.removeListener("app:ui-zoom", listener);
+    },
     chooseChrome: () => ipcRenderer.invoke("app:choose-chrome"),
     resetChrome: () => ipcRenderer.invoke("app:reset-chrome"),
     chooseFirefox: () => ipcRenderer.invoke("app:choose-firefox"),

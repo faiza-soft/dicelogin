@@ -279,7 +279,7 @@ function ContentList() {
                           <td className="px-4 py-3">
                             <Link
                               href={editHref}
-                              className="font-medium text-foreground hover:text-primary"
+                              className="font-medium text-foreground hover:text-primary tap"
                             >
                               {r.title}
                             </Link>
@@ -291,7 +291,7 @@ function ContentList() {
                                   target="_blank"
                                   rel="noreferrer"
                                   aria-label="Open on the website"
-                                  className="hover:text-foreground"
+                                  className="tap hover:text-foreground"
                                 >
                                   <ExternalLink size={12} />
                                 </a>

@@ -52,7 +52,7 @@ export default function StaffSecurityPanel() {
             aria-label="Require two-step sign-in for staff"
             disabled={!isSuper || busy || !data}
             onClick={() => void toggle()}
-            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${on ? "bg-primary" : "bg-muted-foreground/30"}`}
+            className={`tap relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${on ? "bg-primary" : "bg-muted-foreground/30"}`}
           >
             {busy ? (
               <Loader2 size={12} className="mx-auto animate-spin text-white" />

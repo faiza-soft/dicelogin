@@ -14,6 +14,7 @@ import DevicesSection from "@/features/settings/DevicesSection";
 import UpdatesRow from "@/features/update/UpdatesRow";
 import LocalApiSection from "@/features/localApi/LocalApiSection";
 import EnginesSection from "@/features/settings/EnginesSection";
+import InterfaceSize from "@/features/settings/InterfaceSize";
 import ErrorReportsToggle from "@/features/settings/ErrorReportsToggle";
 import RemoteControlToggle from "@/features/settings/RemoteControlToggle";
 import WorkerToggle from "@/features/automation/WorkerToggle";
@@ -94,6 +95,9 @@ export default function SettingsPage() {
       <Section title="Appearance" description="How DiceLogin looks.">
         <Row label="Theme" hint="System follows your computer's setting.">
           <ThemeToggle />
+        </Row>
+        <Row label="Interface size" hint="Bigger on large or 4K screens, smaller to fit more. Ctrl + and Ctrl − change it too; Ctrl 0 goes back to 100%.">
+          <InterfaceSize />
         </Row>
       </Section>
 

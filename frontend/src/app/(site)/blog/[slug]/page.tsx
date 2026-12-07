@@ -30,7 +30,7 @@ export default async function BlogPost({ params }: Props) {
   return (
     <>
       <article className="site-container max-w-3xl py-14">
-        <Link href="/blog" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+        <Link href="/blog" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground tap">
           <ArrowLeft size={14} /> Blog
         </Link>
         <time className="mt-8 block text-sm text-subtle-foreground">{formatDate(post.date)}</time>

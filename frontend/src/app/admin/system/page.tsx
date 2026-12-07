@@ -90,13 +90,13 @@ export default function AdminSystemPage() {
             <Check ok={data.billingInstructions} label="Payment instructions set" hint="Add them in Admin → Settings so customers know how to pay." />
           </ul>
           <div className="mt-4 flex flex-wrap gap-3 text-sm">
-            <Link href="/admin/tickets" className="text-primary hover:underline">
+            <Link href="/admin/tickets" className="text-primary hover:underline tap">
               {data.queues.openTickets} tickets need a reply
             </Link>
-            <Link href="/admin/abuse" className="text-primary hover:underline">
+            <Link href="/admin/abuse" className="text-primary hover:underline tap">
               {data.queues.newReports} new abuse reports
             </Link>
-            <Link href="/admin/billing" className="text-primary hover:underline">
+            <Link href="/admin/billing" className="text-primary hover:underline tap">
               {data.queues.openInvoices} unpaid invoices
             </Link>
           </div>

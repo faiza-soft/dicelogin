@@ -116,7 +116,7 @@ export default function LoginForm() {
       <AuthField
         label="Password"
         labelAction={
-          <Link href="/forgot-password" className="text-xs font-medium text-primary hover:underline">
+          <Link href="/forgot-password" className="text-xs font-medium text-primary hover:underline tap">
             Forgot password?
           </Link>
         }

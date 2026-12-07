@@ -26,7 +26,7 @@ export default function ThemeToggle({ className, showLabels = true }: { classNam
     <div
       role="radiogroup"
       aria-label="Theme"
-      className={cn("inline-flex h-8 items-center gap-0.5 rounded-md bg-muted p-0.5", className)}
+      className={cn("inline-flex h-8 items-center gap-0.5 rounded-md bg-muted p-0.5 pointer-coarse:h-11", className)}
     >
       {options.map(({ value, label, icon: Icon }) => {
         const active = current === value;
@@ -39,7 +39,7 @@ export default function ThemeToggle({ className, showLabels = true }: { classNam
             title={label}
             onClick={() => setTheme(value)}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors",
+              "inline-flex h-7 items-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors pointer-coarse:h-10 pointer-coarse:px-3",
               active
                 ? "bg-card text-foreground shadow-xs"
                 : "text-muted-foreground hover:text-foreground",

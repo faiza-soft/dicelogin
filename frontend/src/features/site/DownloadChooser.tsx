@@ -88,7 +88,7 @@ export default function DownloadChooser({ downloads, version, variant = "hero" }
           {mine.files
             .filter((f) => f !== main && downloads[f.key])
             .map((f) => (
-              <a key={f.key} href={downloads[f.key]} className="text-sm font-medium text-primary hover:underline">
+              <a key={f.key} href={downloads[f.key]} className="text-sm font-medium text-primary hover:underline tap">
                 {f.label} ({f.hint})
               </a>
             ))}

@@ -186,11 +186,34 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  /* Big monitors and TVs: everything (text, spacing, widths in rem) grows a step, so a 4K screen
+     doesn't show a small island of 14px text. Up to Full HD nothing changes. */
+  @media (min-width: 2200px) {
+    html {
+      font-size: 112.5%;
+    }
+  }
+  @media (min-width: 2500px) {
+    html {
+      font-size: 125%;
+    }
+  }
+  @media (min-width: 3200px) {
+    html {
+      font-size: 150%;
+    }
+  }
   body {
     @apply bg-background text-foreground text-sm;
   }
   h1, h2, h3 {
     @apply font-heading tracking-tight;
+  }
+  /* A grid cell may shrink below its content: a wide table or code block inside then scrolls
+     instead of stretching the whole page past the screen (phones). */
+  .grid > *,
+  .inline-grid > * {
+    min-width: 0;
   }
   ::selection {
     @apply bg-primary/20;
@@ -400,4 +423,38 @@ input[type="range"]::-moz-range-thumb {
 input[type="range"]:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
+}
+
+/* ─── Touch screens (phones, tablets) ───────────────────────
+   Fingers need about 44px. `tap` gives a small link or button a bigger invisible touch area
+   without changing how it looks or the layout. */
+@utility tap {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -10px -6px;
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  .prose-dl .code-tabs [role="tab"] {
+    @apply px-2 py-3;
+  }
+  /* badges and chart labels: at least 12px on a phone */
+  .text-\[10px\],
+  .text-\[11px\] {
+    font-size: 12px;
+  }
+  /* the thumb is what a finger grabs */
+  input[type="range"]::-webkit-slider-thumb {
+    width: 28px;
+    height: 28px;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 26px;
+    height: 26px;
+  }
 }

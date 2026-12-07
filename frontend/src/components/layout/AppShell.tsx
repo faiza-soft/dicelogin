@@ -153,7 +153,10 @@ export default function AppShell({
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {/* on very wide screens the page stays a readable width instead of stretching edge to edge */}
+          <div className="mx-auto w-full max-w-[96rem]">{children}</div>
+        </main>
       </div>
     </div>
   );

@@ -91,7 +91,7 @@ export default function BrowserSection() {
 
       <FormRow
         label="Version"
-        hint={engine === "chromium" ? "Auto uses the Chrome on each computer. A fixed version needs that DiceCore engine (Settings → Browser engines)." : "DiceFox uses the Firefox installed on this computer."}
+        hint={`Auto uses the newest ${engine === "chromium" ? "DiceCore" : "DiceFox"} and keeps it up to date. A fixed version always runs exactly that one. DiceLogin downloads it when needed.`}
         htmlFor="engine-version"
       >
         <Select

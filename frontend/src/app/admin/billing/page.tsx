@@ -58,7 +58,7 @@ function AdminBillingPage() {
         <Stat label="Payments to check" value={s?.pendingPayments ?? "—"} hint={s ? `${s.openInvoices} unpaid invoices` : undefined} />
       </div>
 
-      <div role="tablist" className="flex gap-1 border-b border-border">
+      <div role="tablist" className="custom-scrollbar flex gap-1 overflow-x-auto border-b border-border">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -66,7 +66,7 @@ function AdminBillingPage() {
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
             className={cn(
-              "-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors",
+              "-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors",
               tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >

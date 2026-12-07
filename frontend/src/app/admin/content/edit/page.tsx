@@ -192,7 +192,7 @@ function Editor() {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <Link href={`/admin/content?kind=${form.kind}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          <Link href={`/admin/content?kind=${form.kind}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground tap">
             <ArrowLeft size={14} /> {meta.label}
           </Link>
           <h2 className="mt-1 truncate text-xl font-semibold text-foreground">{form.title || `New ${meta.one}`}</h2>
@@ -243,7 +243,7 @@ function Editor() {
                   key={v}
                   type="button"
                   onClick={() => setView(v)}
-                  className={cn("rounded-md px-2.5 py-1 text-sm font-medium", view === v ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("rounded-md px-2.5 py-1 text-sm font-medium pointer-coarse:py-2.5", view === v ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}
                 >
                   {v === "write" ? "Write" : "Preview"}
                 </button>

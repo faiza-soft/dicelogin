@@ -53,14 +53,14 @@ export default async function SiteFooter() {
           <p className="max-w-xs text-sm text-muted-foreground">
             Separate browser profiles for people and teams who manage many accounts.
           </p>
-          <a href={`mailto:${contactEmail}`} className="block text-sm text-muted-foreground hover:text-foreground">
+          <a href={`mailto:${contactEmail}`} className="block text-sm text-muted-foreground hover:text-foreground tap">
             {contactEmail}
           </a>
           {links.length > 0 && (
             <ul className="flex flex-wrap gap-x-4 gap-y-2">
               {links.map((l) => (
                 <li key={l.network}>
-                  <a href={l.href} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground">
+                  <a href={l.href} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground tap">
                     {l.label}
                   </a>
                 </li>
@@ -74,7 +74,7 @@ export default async function SiteFooter() {
             <ul className="mt-4 space-y-2.5">
               {col.links.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+                  <Link href={l.href} className="text-sm text-muted-foreground transition-colors hover:text-foreground tap">
                     {l.label}
                   </Link>
                 </li>

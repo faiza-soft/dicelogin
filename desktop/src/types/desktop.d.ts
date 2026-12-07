@@ -152,6 +152,10 @@ interface DiceLoginAppApi {
   info: () => Promise<DiceLoginAppInfo | null>;
   /** এই PC-র id ও নাম (profile lock) */
   device: () => Promise<{ id: string; name: string } | null>;
+  /** interface size (zoom); Ctrl + / Ctrl − / Ctrl 0 change it too */
+  uiZoom?: () => Promise<{ zoom: number; steps: number[] } | null>;
+  setUiZoom?: (zoom: number) => Promise<number | null>;
+  onUiZoom?: (cb: (zoom: number) => void) => () => void;
   chooseChrome: () => Promise<DiceLoginAppInfo | null>;
   resetChrome: () => Promise<DiceLoginAppInfo | null>;
   chooseFirefox: () => Promise<DiceLoginAppInfo | null>;

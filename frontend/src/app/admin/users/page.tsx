@@ -102,7 +102,7 @@ export default function AdminUsersPage() {
                 {list.items.map((u) => (
                   <tr key={u.id} className="border-t border-border hover:bg-accent/50">
                     <td className="px-4 py-3">
-                      <Link href={`/admin/users/${u.id}`} className="font-medium text-foreground hover:text-primary">
+                      <Link href={`/admin/users/${u.id}`} className="font-medium text-foreground hover:text-primary tap">
                         {u.email}
                       </Link>
                       {u.role !== "USER" && (

@@ -48,7 +48,7 @@ export default function TicketPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <Link href="/account/support" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/account/support" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground tap">
         <ArrowLeft size={14} /> Support
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-3">

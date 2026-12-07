@@ -79,7 +79,7 @@ export default function AdminLogPage() {
                     <td className="px-4 py-3">
                       <span className="text-foreground">{ACTIONS[r.action] ?? r.action} </span>
                       {r.targetId ? (
-                        <Link href={`/admin/users/${r.targetId}`} className="font-medium text-foreground hover:text-primary">
+                        <Link href={`/admin/users/${r.targetId}`} className="font-medium text-foreground hover:text-primary tap">
                           {r.targetLabel}
                         </Link>
                       ) : (

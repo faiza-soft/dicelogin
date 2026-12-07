@@ -54,7 +54,7 @@ export default function AdminWorkspacesPage() {
                 {list.items.map((w) => (
                   <tr key={w.id} className="border-t border-border hover:bg-accent/50">
                     <td className="px-4 py-3">
-                      <Link href={`/admin/users/${w.id}`} className="font-medium text-foreground hover:text-primary">
+                      <Link href={`/admin/users/${w.id}`} className="font-medium text-foreground hover:text-primary tap">
                         {w.email}
                       </Link>
                       {w.suspendedAt && (

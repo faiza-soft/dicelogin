@@ -14,7 +14,7 @@ export default async function DocsLayout({ children }: { children: React.ReactNo
   return (
     <div className="site-container grid gap-10 py-10 lg:grid-cols-[220px_1fr]">
       <aside className="lg:sticky lg:top-24 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto">
-        <Link href="/docs" className="text-sm font-semibold text-foreground">
+        <Link href="/docs" className="text-sm font-semibold text-foreground tap">
           Documentation
         </Link>
         <DocsNav sections={sections} />

@@ -1,26 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { sidebarSections } from "@/constants/data";
 import Logo from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 import { useCan, useWorkspace } from "@/store/workspaceStore";
 import WorkspaceSwitcher from "./WorkspaceSwitcher";
+import { centerNarrow, hideNarrow, onlyNarrow, setSidebarMode, useSidebarMode } from "./sidebarMode";
+
+const itemClass = cn("relative flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors", centerNarrow);
 
 export default function Sidebar() {
   // trailingSlash: true (static export) — "/dashboard/profiles/" → "/dashboard/profiles"
   const pathname = usePathname().replace(/\/+$/, "") || "/";
   const can = useCan();
   const invitations = useWorkspace((s) => s.ctx?.invitations.length ?? 0);
+  const mode = useSidebarMode();
 
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
+    <aside
+      data-mode={mode}
+      className="group/side flex h-full w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] data-[mode=narrow]:w-16 max-xl:data-[mode=auto]:w-16"
+    >
       {/* Brand */}
-      <div className="flex h-14 items-center px-5">
+      <div className={cn("flex h-14 items-center px-5", centerNarrow)}>
         <Link href="/dashboard" aria-label="DiceLogin home">
-          <Logo height={26} priority />
+          <span className={hideNarrow}>
+            <Logo height={26} priority />
+          </span>
+          <span className={onlyNarrow}>
+            <Logo variant="mark" height={26} />
+          </span>
         </Link>
       </div>
 
@@ -30,9 +42,10 @@ export default function Sidebar() {
       <nav className="custom-scrollbar flex-1 space-y-5 overflow-y-auto px-3 pb-3 pt-4">
         {sidebarSections.map((section) => (
           <div key={section.id}>
-            <p className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-subtle-foreground">
+            <p className={cn("mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-subtle-foreground", hideNarrow)}>
               {section.label}
             </p>
+            <div className={cn("mx-2 mb-2 border-t border-sidebar-border", onlyNarrow)} />
             <ul className="space-y-0.5">
               {section.items.filter((item) => !item.need || can[item.need]).map((item) => {
                 const Icon = item.icon;
@@ -45,12 +58,12 @@ export default function Sidebar() {
                         href={item.path}
                         target="_blank"
                         rel="noreferrer"
-                        title="Opens in your browser"
-                        className="flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors hover:bg-accent hover:text-foreground"
+                        title={`${item.label} — opens in your browser`}
+                        className={cn(itemClass, "hover:bg-accent hover:text-foreground")}
                       >
-                        <Icon size={18} strokeWidth={1.75} />
-                        <span className="flex-1">{item.label}</span>
-                        <ExternalLink size={13} className="text-subtle-foreground" />
+                        <Icon size={18} strokeWidth={1.75} className="shrink-0" />
+                        <span className={cn("flex-1", hideNarrow)}>{item.label}</span>
+                        <ExternalLink size={13} className={cn("text-subtle-foreground", hideNarrow)} />
                       </a>
                     </li>
                   );
@@ -59,13 +72,10 @@ export default function Sidebar() {
                 if (item.soon) {
                   return (
                     <li key={item.id}>
-                      <span
-                        aria-disabled
-                        className="flex h-9 cursor-not-allowed items-center gap-3 rounded-md px-3 text-sm text-subtle-foreground"
-                      >
-                        <Icon size={18} strokeWidth={1.75} />
-                        <span className="flex-1">{item.label}</span>
-                        <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      <span aria-disabled title={`${item.label} — soon`} className={cn(itemClass, "cursor-not-allowed text-subtle-foreground")}>
+                        <Icon size={18} strokeWidth={1.75} className="shrink-0" />
+                        <span className={cn("flex-1", hideNarrow)}>{item.label}</span>
+                        <span className={cn("rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground", hideNarrow)}>
                           Soon
                         </span>
                       </span>
@@ -77,19 +87,18 @@ export default function Sidebar() {
                   <li key={item.id}>
                     <Link
                       href={item.path}
+                      title={item.label}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors",
-                        active
-                          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                          : "hover:bg-accent hover:text-foreground",
+                        itemClass,
+                        active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "hover:bg-accent hover:text-foreground",
                       )}
                     >
-                      <Icon size={18} strokeWidth={1.75} />
-                      <span className="flex-1">{item.label}</span>
+                      <Icon size={18} strokeWidth={1.75} className="shrink-0" />
+                      <span className={cn("flex-1", hideNarrow)}>{item.label}</span>
                       {item.id === "members" && invitations > 0 && (
                         <span
-                          className="rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground"
+                          className="rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground group-data-[mode=narrow]/side:absolute group-data-[mode=narrow]/side:right-1 group-data-[mode=narrow]/side:top-0.5 max-xl:group-data-[mode=auto]/side:absolute max-xl:group-data-[mode=auto]/side:right-1 max-xl:group-data-[mode=auto]/side:top-0.5"
                           title={`${invitations} invitation${invitations === 1 ? "" : "s"}`}
                         >
                           {invitations}
@@ -103,6 +112,28 @@ export default function Sidebar() {
           </div>
         ))}
       </nav>
+
+      {/* Narrow / wide */}
+      <div className="border-t border-sidebar-border p-3">
+        <button
+          type="button"
+          onClick={() => setSidebarMode("narrow")}
+          title="Show icons only"
+          className={cn(itemClass, "w-full text-muted-foreground hover:bg-accent hover:text-foreground", hideNarrow)}
+        >
+          <PanelLeftClose size={18} strokeWidth={1.75} className="shrink-0" />
+          <span className="flex-1 text-left">Collapse</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSidebarMode("wide")}
+          title="Show the menu names"
+          aria-label="Expand the menu"
+          className={cn(itemClass, "w-full text-muted-foreground hover:bg-accent hover:text-foreground", onlyNarrow)}
+        >
+          <PanelLeftOpen size={18} strokeWidth={1.75} className="shrink-0" />
+        </button>
+      </div>
     </aside>
   );
 }

@@ -470,8 +470,8 @@ function ProfilesPage() {
         ) : filtered.length === 0 ? (
           <EmptyState icon={Search} title="No matching profiles" description="Try a different search or filter." />
         ) : (
-          <div className="custom-scrollbar overflow-x-auto">
-            <table className="w-full min-w-[1040px] text-sm">
+          <div className="custom-scrollbar @container overflow-x-auto">
+            <table className="w-full min-w-[1040px] @max-5xl:min-w-[880px] @max-4xl:min-w-[760px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/60 text-left text-xs font-medium text-muted-foreground">
                   <th className="w-10 px-4 py-2.5">
@@ -483,14 +483,14 @@ function ProfilesPage() {
                       className="size-4 rounded-sm accent-primary"
                     />
                   </th>
-                  <th className="w-12 py-2.5 pr-3">#</th>
+                  <th className="w-12 py-2.5 pr-3 @max-4xl:hidden">#</th>
                   <th className="py-2.5 pr-3">Profile</th>
                   <th className="py-2.5 pr-3">Group</th>
                   <th className="py-2.5 pr-3">Environment</th>
                   <th className="py-2.5 pr-3">Proxy</th>
-                  <th className="py-2.5 pr-3">Platforms</th>
-                  <th className="py-2.5 pr-3">Remark</th>
-                  <th className="py-2.5 pr-3">Last opened</th>
+                  <th className="py-2.5 pr-3 @max-5xl:hidden">Platforms</th>
+                  <th className="py-2.5 pr-3 @max-5xl:hidden">Remark</th>
+                  <th className="py-2.5 pr-3 @max-4xl:hidden">Last opened</th>
                   <th className="w-40 py-2.5 pr-4 text-right">Status</th>
                 </tr>
               </thead>
@@ -516,7 +516,7 @@ function ProfilesPage() {
                           className="size-4 rounded-sm accent-primary"
                         />
                       </td>
-                      <td className="py-3 pr-3 text-muted-foreground tabular-nums">
+                      <td className="py-3 pr-3 text-muted-foreground tabular-nums @max-4xl:hidden">
                         {firstRow + i + 1}
                       </td>
                       <td className="py-3 pr-3">
@@ -588,7 +588,7 @@ function ProfilesPage() {
                           <span className="text-xs">Direct</span>
                         )}
                       </td>
-                      <td className="py-3 pr-3">
+                      <td className="py-3 pr-3 @max-5xl:hidden">
                         {p.platforms.length ? (
                           <div className="flex flex-wrap gap-1">
                             {p.platforms.slice(0, 2).map((pl) => (
@@ -604,10 +604,10 @@ function ProfilesPage() {
                           <span className="text-subtle-foreground">—</span>
                         )}
                       </td>
-                      <td className="max-w-48 truncate py-3 pr-3 text-muted-foreground" title={p.remark ?? ""}>
+                      <td className="max-w-48 truncate py-3 pr-3 text-muted-foreground @max-5xl:hidden" title={p.remark ?? ""}>
                         {p.remark || <span className="text-subtle-foreground">—</span>}
                       </td>
-                      <td className="py-3 pr-3 text-xs text-muted-foreground tabular-nums">
+                      <td className="py-3 pr-3 text-xs text-muted-foreground tabular-nums @max-4xl:hidden">
                         <span title={`Created ${new Date(p.createdAt).toLocaleString()}`}>
                           {p.lastOpenedAt ? timeAgo(p.lastOpenedAt) : "Never"}
                         </span>

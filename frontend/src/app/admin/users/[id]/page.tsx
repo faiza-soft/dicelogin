@@ -117,7 +117,7 @@ export default function AdminUserPage() {
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/users" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/admin/users" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground tap">
         <ArrowLeft size={14} /> Users
       </Link>
       <PageHeader
@@ -174,7 +174,7 @@ export default function AdminUserPage() {
           {planLive && sub ? `${sub.plan.name} until ${formatDay(sub.currentPeriodEnd)}` : "Free plan"}
         </Pill>
         {can.billing && (
-          <button onClick={() => setSettingPlan(true)} className="text-xs font-medium text-primary hover:underline">
+          <button onClick={() => setSettingPlan(true)} className="text-xs font-medium text-primary hover:underline tap">
             Set plan
           </button>
         )}
@@ -200,9 +200,9 @@ export default function AdminUserPage() {
           ) : (
             <ul className="divide-y divide-border">
               {u.devices.map((d) => (
-                <li key={d.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+                <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-sm">
                   {d.client === "desktop" ? <Monitor size={15} className="text-muted-foreground" /> : <Globe size={15} className="text-muted-foreground" />}
-                  <span className="flex-1 text-foreground">{d.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-foreground">{d.name}</span>
                   <span className="text-xs text-muted-foreground">
                     {formatDateTime(d.lastSeenAt)} {d.lastIp ? `· ${d.lastIp}` : ""}
                   </span>
@@ -239,7 +239,7 @@ export default function AdminUserPage() {
             <ul className="divide-y divide-border">
               {u.memberOf.map((m) => (
                 <li key={m.ownerId} className="flex items-center gap-3 px-5 py-3 text-sm">
-                  <Link href={`/admin/users/${m.ownerId}`} className="flex-1 text-foreground hover:text-primary">
+                  <Link href={`/admin/users/${m.ownerId}`} className="flex-1 text-foreground hover:text-primary tap">
                     {m.ownerEmail}
                   </Link>
                   <span className="text-xs text-muted-foreground">{WORKSPACE_ROLE_LABEL[m.role]}</span>

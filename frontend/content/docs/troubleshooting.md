@@ -10,7 +10,7 @@ cover: /images/docs-troubleshooting.jpg
 
 - **Proxy problem** — use **Check** on the proxy. If it doesn't answer, the profile can't open through it.
 - **Open somewhere else** — a teammate (or you on another computer) has it open. Wait for them to close it.
-- **Browser not found** — DiceCore profiles need Google Chrome installed, DiceFox profiles need Mozilla Firefox. If yours is in an unusual folder, choose it in DiceLogin's **Settings**.
+- **Couldn't download DiceCore / DiceFox** — the first time a profile opens, DiceLogin downloads its browser engine (about 150–250 MB). Check the internet connection and choose **Try again**. Engines are listed in **Settings → Browser engines**.
 
 ## "You were signed out on this device"
 

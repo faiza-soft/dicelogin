@@ -60,7 +60,7 @@ export default function AdminTicketPage() {
 
   return (
     <div className="space-y-5">
-      <Link href="/admin/tickets" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/admin/tickets" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground tap">
         <ArrowLeft size={14} /> Tickets
       </Link>
       <div className="grid gap-6 xl:grid-cols-[1fr_280px]">

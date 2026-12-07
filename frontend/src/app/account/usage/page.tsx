@@ -87,7 +87,7 @@ export default function UsagePage() {
                   role="radio"
                   aria-checked={days === r}
                   onClick={() => setDays(r)}
-                  className={`rounded px-2.5 py-1 text-sm ${days === r ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`rounded px-2.5 py-1 text-sm pointer-coarse:py-2.5 ${days === r ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                 >
                   {r} days
                 </button>

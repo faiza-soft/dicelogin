@@ -100,7 +100,7 @@ export default function InvoicesTab({ canWrite, onChange }: { canWrite: boolean;
                       <span className="text-xs text-muted-foreground">{formatDay(i.createdAt)}</span>
                     </td>
                     <td className="px-4 py-3">
-                      <Link href={`/admin/users/${i.user.id}`} className="text-foreground hover:text-primary">
+                      <Link href={`/admin/users/${i.user.id}`} className="text-foreground hover:text-primary tap">
                         {i.user.email}
                       </Link>
                     </td>

@@ -16,6 +16,8 @@ type Settings = {
   useSystemBrowsers?: boolean;
   /** download new engine versions in the background (on by default) */
   autoUpdateEngines?: boolean;
+  /** interface size (zoom factor), see zoom.ts */
+  uiZoom?: number;
 };
 
 const file = () => path.join(app.getPath("userData"), "settings.json");

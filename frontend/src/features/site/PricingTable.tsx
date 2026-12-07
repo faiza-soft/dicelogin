@@ -93,7 +93,7 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
                   {" "}· {perProfile(monthlyPrice(fit) / Math.max(needProfiles, 1))} per profile you need
                 </span>
               </p>
-              <a href={`#plan-${fit.id}`} className="text-sm font-medium text-primary hover:underline">
+              <a href={`#plan-${fit.id}`} className="text-sm font-medium text-primary hover:underline tap">
                 See {fit.name} ↓
               </a>
             </>
@@ -102,7 +102,7 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
               <p className="text-sm text-foreground">
                 More than our largest plan — we&apos;ll make one for your size.
               </p>
-              <Link href="/contact" className="text-sm font-medium text-primary hover:underline">
+              <Link href="/contact" className="text-sm font-medium text-primary hover:underline tap">
                 Talk to us →
               </Link>
             </>

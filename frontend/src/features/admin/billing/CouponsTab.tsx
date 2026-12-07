@@ -110,11 +110,11 @@ export default function CouponsTab({ canWrite }: { canWrite: boolean }) {
         </Panel>
       )}
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <div className="overflow-x-auto rounded-lg border border-border bg-card">
         {coupons.length === 0 ? (
           <EmptyState icon={Tag} title="No coupons" />
         ) : (
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[620px] text-left text-sm">
             <thead className="bg-muted text-xs text-muted-foreground">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Code</th>

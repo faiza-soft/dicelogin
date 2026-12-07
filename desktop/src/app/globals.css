@@ -188,6 +188,12 @@
   h1, h2, h3 {
     @apply font-heading tracking-tight;
   }
+  /* A grid cell may shrink below its content: a wide table or code block inside then scrolls
+     instead of stretching the whole page past the screen (phones). */
+  .grid > *,
+  .inline-grid > * {
+    min-width: 0;
+  }
   ::selection {
     @apply bg-primary/20;
   }
