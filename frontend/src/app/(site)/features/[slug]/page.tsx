@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import JsonLd from "@/components/seo/JsonLd";
+import { breadcrumbLd } from "@/lib/seo";
 import { ArrowRight } from "lucide-react";
 import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, PageHero } from "@/components/site/Section";
@@ -28,6 +30,7 @@ export default async function FeaturePage({ params }: Props) {
 
   return (
     <>
+      <JsonLd data={breadcrumbLd([{ name: "Features", path: "/features" }, { name: feature.title, path: `/features/${slug}` }])} />
       <PageHero eyebrow="Features" title={feature.title} text={feature.intro}>
         <Link href="/signup" className="btn-primary btn-lg">
           Try it free

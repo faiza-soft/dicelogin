@@ -4,8 +4,9 @@ import { PageHero } from "@/components/site/Section";
 import FingerprintCheck from "@/features/site/FingerprintCheck";
 
 export const metadata: Metadata = {
-  title: "Browser fingerprint check",
-  description: "See what websites can read about your browser — IP, time zone, languages, Client Hints, screen, WebRTC and more.",
+  title: "Browser fingerprint check — free test",
+  description:
+    "Free test: see what websites can read about your browser — IP, time zone, languages, Client Hints, screen, WebRTC leaks and more.",
 };
 
 export default function CheckPage() {

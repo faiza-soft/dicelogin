@@ -10,6 +10,8 @@ import LaunchOffer from "@/features/site/LaunchOffer";
 import { highlight } from "@/lib/highlight";
 import { firstPaidDay, lastFreeDay } from "@/lib/launchOffer";
 import { getPricing } from "@/lib/plans";
+import JsonLd from "@/components/seo/JsonLd";
+import { softwareLd } from "@/lib/seo";
 
 const steps = [
   {
@@ -53,6 +55,7 @@ export default async function HomePage() {
   const { plans, launchPromoUntil } = await getPricing();
   return (
     <>
+      <JsonLd data={softwareLd(plans.map((p) => p.monthly))} />
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div

@@ -14,9 +14,11 @@ const poppins = Poppins({ subsets: ["latin"], weight: ["500", "600", "700"], var
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "DiceLogin — multi-profile browser for teams", template: "%s · DiceLogin" },
+  title: { default: "DiceLogin — antidetect browser for teams", template: "%s · DiceLogin" },
   description:
-    "Run many separate browser profiles, each with its own fingerprint, proxy and cookies. Share them safely with your team.",
+    "Antidetect browser for Windows, macOS and Linux. Run many browser profiles, each with its own fingerprint, proxy and cookies, and share them safely with your team.",
+  // every page names its own address as the one to index ("./" = this page's path on SITE_URL)
+  alternates: { canonical: "./" },
   applicationName: "DiceLogin",
   openGraph: { siteName: "DiceLogin", type: "website" },
   // Google Search Console owns dicelogin.com through this tag — keep it

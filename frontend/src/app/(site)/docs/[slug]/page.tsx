@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import JsonLd from "@/components/seo/JsonLd";
+import { breadcrumbLd } from "@/lib/seo";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { OnThisPage, Prose } from "@/components/site/Prose";
 import Picture from "@/components/site/Picture";
@@ -29,6 +31,7 @@ export default async function DocPage({ params }: Props) {
   return (
     <div className="grid gap-10 xl:grid-cols-[1fr_200px]">
       <article className="min-w-0">
+        <JsonLd data={breadcrumbLd([{ name: "Docs", path: "/docs" }, { name: doc.title, path: `/docs/${slug}` }])} />
         <p className="text-sm font-medium text-primary">{doc.section ?? "Guides"}</p>
         <h1 className="mt-1 text-3xl font-semibold text-foreground">{doc.title}</h1>
         {doc.description && <p className="mt-3 text-lg text-muted-foreground">{doc.description}</p>}

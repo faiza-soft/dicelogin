@@ -5,9 +5,11 @@ import LaunchOffer from "@/features/site/LaunchOffer";
 import PricingTable from "@/features/site/PricingTable";
 import { firstPaidDay, lastFreeDay } from "@/lib/launchOffer";
 import { getPricing } from "@/lib/plans";
+import JsonLd from "@/components/seo/JsonLd";
+import { softwareLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Pricing",
+  title: "Antidetect browser pricing",
   description:
     "Every feature in every plan, for less than other antidetect browsers. Free during the launch offer.",
 };
@@ -81,6 +83,7 @@ export default async function PricingPage() {
 
   return (
     <>
+      <JsonLd data={softwareLd(plans.map((p) => p.monthly))} />
       {/* during the launch offer: the free offer first, then the plans with their prices after it */}
       {launchPromoUntil ? (
         <>

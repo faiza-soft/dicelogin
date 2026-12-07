@@ -6,11 +6,19 @@ import { SITE_URL } from "@/lib/site";
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [docs, blog, legal] = await Promise.all([listEntries("docs"), listEntries("blog"), listEntries("legal")]);
+  const [docs, blog, legal, changelog] = await Promise.all([
+    listEntries("docs"),
+    listEntries("blog"),
+    listEntries("legal"),
+    listEntries("changelog"),
+  ]);
   const url = (p: string) => `${SITE_URL}${p}`;
+  // a list changes when its newest entry does
+  const newest = (list: { date?: string }[]) => list.map((e) => e.date ?? "").sort().at(-1) || undefined;
+  const changed: Record<string, string | undefined> = { "/blog": newest(blog), "/changelog": newest(changelog) };
   const pages = ["/", "/features", "/use-cases", "/pricing", "/download", "/docs", "/blog", "/changelog", "/about", "/contact", "/report-abuse", "/check", "/signup"];
   return [
-    ...pages.map((p) => ({ url: url(p) })),
+    ...pages.map((p) => ({ url: url(p), ...(changed[p] ? { lastModified: changed[p] } : {}) })),
     ...FEATURES.map((f) => ({ url: url(`/features/${f.slug}`) })),
     ...USE_CASES.map((u) => ({ url: url(`/use-cases/${u.slug}`) })),
     ...docs.map((d) => ({ url: url(`/docs/${d.slug}`) })),

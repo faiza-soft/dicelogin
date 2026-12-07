@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import JsonLd from "@/components/seo/JsonLd";
+import { blogPostLd, breadcrumbLd } from "@/lib/seo";
 import { ArrowLeft } from "lucide-react";
 import { Prose } from "@/components/site/Prose";
 import Picture from "@/components/site/Picture";
@@ -29,6 +31,7 @@ export default async function BlogPost({ params }: Props) {
   if (!post) notFound();
   return (
     <>
+      <JsonLd data={[blogPostLd(post), breadcrumbLd([{ name: "Blog", path: "/blog" }, { name: post.title, path: `/blog/${post.slug}` }])]} />
       <article className="site-container max-w-3xl py-14">
         <Link href="/blog" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground tap">
           <ArrowLeft size={14} /> Blog

@@ -9,8 +9,9 @@ import DownloadChooser from "@/features/site/DownloadChooser";
 import OsIcon from "@/features/site/OsIcon";
 
 export const metadata: Metadata = {
-  title: "Download",
-  description: "Download DiceLogin for Windows, macOS and Linux.",
+  title: "Download for Windows, macOS and Linux",
+  description:
+    "Download DiceLogin, the antidetect browser for Windows, macOS (Apple silicon and Intel) and Linux. No other browser to install.",
 };
 
 const requirements = [

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import JsonLd from "@/components/seo/JsonLd";
+import { breadcrumbLd } from "@/lib/seo";
 import { Check } from "lucide-react";
 import { CtaBand, PageHero } from "@/components/site/Section";
 import Picture from "@/components/site/Picture";
@@ -25,6 +27,7 @@ export default async function UseCasePage({ params }: Props) {
 
   return (
     <>
+      <JsonLd data={breadcrumbLd([{ name: "Use cases", path: "/use-cases" }, { name: useCase.title, path: `/use-cases/${slug}` }])} />
       <PageHero eyebrow="Use cases" title={useCase.title} text={useCase.intro}>
         <Link href="/signup" className="btn-primary btn-lg">
           Start free

@@ -6,8 +6,9 @@ import { CtaBand, PageHero } from "@/components/site/Section";
 import { USE_CASES } from "@/content/site";
 
 export const metadata: Metadata = {
-  title: "Use cases",
-  description: "How sellers, social media teams, ad operations, affiliates and agencies use DiceLogin.",
+  title: "Multi-accounting use cases",
+  description:
+    "How sellers, social media teams, ad operations, affiliates and agencies run many accounts safely with DiceLogin.",
 };
 
 export default function UseCasesPage() {

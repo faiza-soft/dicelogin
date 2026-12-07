@@ -6,8 +6,9 @@ import { CtaBand, PageHero } from "@/components/site/Section";
 import { FEATURES } from "@/content/site";
 
 export const metadata: Metadata = {
-  title: "Features",
-  description: "Separate browser profiles, proxies, team roles, automation and extensions — everything in DiceLogin.",
+  title: "Antidetect browser features",
+  description:
+    "Separate browser profiles with their own fingerprints, a proxy per profile, team roles, automation and extensions — everything in DiceLogin.",
 };
 
 export default function FeaturesPage() {
