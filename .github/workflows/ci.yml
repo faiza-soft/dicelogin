@@ -6,6 +6,8 @@ name: CI
 on:
   push:
   pull_request:
+  # run by hand (Actions → CI → Run workflow) to also keep the built installers for 3 days
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -168,11 +170,12 @@ jobs:
         run: pnpm dist
 
       - name: Upload installer
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: DiceLogin-installer
           path: desktop/release/*.exe
-          retention-days: 14
+          retention-days: 3
 
   macos:
     name: macOS — real browsers and app
@@ -216,13 +219,14 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
       - name: Upload macOS app
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: DiceLogin-macos
           path: |
             desktop/release/*.dmg
             desktop/release/*.zip
-          retention-days: 14
+          retention-days: 3
 
   linux:
     name: Linux — real browsers and packages
@@ -267,10 +271,11 @@ jobs:
         run: pnpm dist
 
       - name: Upload Linux packages
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: DiceLogin-linux
           path: |
             desktop/release/*.AppImage
             desktop/release/*.deb
-          retention-days: 14
+          retention-days: 3

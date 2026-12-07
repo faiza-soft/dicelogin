@@ -134,14 +134,16 @@ jobs:
           cat ../upload.txt
           [ -s ../upload.txt ] || { echo "::error::Nothing was built"; exit 1; }
 
+      # a spare copy only — the API upload below is what users download; a full Actions storage must not stop a release
       - name: Keep a copy in Actions
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: DiceLogin-${{ env.VERSION }}-${{ matrix.key }}
           path: |
             desktop/release/DiceLogin*
             desktop/release/latest*.yml
-          retention-days: 30
+          retention-days: 7
 
       - name: Upload to the API
         env:
