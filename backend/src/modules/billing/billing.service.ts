@@ -6,6 +6,7 @@ import AppError from "../../shared/errors/AppError.js";
 import { networkLabel } from "./paymentNetworks.js";
 import { activePromoUntil, getSiteSettings } from "../system/settings.js";
 import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
+import { addonsPrice, describeSize, extrasProblem, NO_EXTRAS, proratedUpgrade, type Extras } from "./addons.js";
 
 // Billing — provider-neutral. Today: the customer picks a plan → an open invoice with payment
 // instructions → staff mark it paid → the subscription starts / extends. A payment provider's
@@ -13,9 +14,23 @@ import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
 // A workspace without an active, unexpired subscription is on the Free plan.
 
 export type Interval = "month" | "year";
+export type { Extras } from "./addons.js";
 
 /** Used only if the "free" row is missing */
-const FALLBACK_FREE = { id: "free", name: "Free", profileLimit: 0, memberLimit: 0, priceMonthly: 0, priceYearly: 0, syncStorageMb: 0, snapshotsKept: 0, apiRpm: 0 };
+const FALLBACK_FREE = {
+  id: "free",
+  name: "Free",
+  profileLimit: 0,
+  memberLimit: 0,
+  priceMonthly: 0,
+  priceYearly: 0,
+  syncStorageMb: 0,
+  snapshotsKept: 0,
+  apiRpm: 0,
+  addonProfileStep: 0,
+  addonProfilePrice: 0,
+  addonMemberPrice: 0,
+};
 
 const planSelect = {
   id: true,
@@ -26,6 +41,9 @@ const planSelect = {
   currency: true,
   profileLimit: true,
   memberLimit: true,
+  addonProfileStep: true,
+  addonProfilePrice: true,
+  addonMemberPrice: true,
   features: true,
   highlight: true,
   isPublic: true,
@@ -57,6 +75,9 @@ const launchPlan = async (until: Date): Promise<Plan> => {
     syncStorageMb: top?.syncStorageMb ?? 102400,
     snapshotsKept: top?.snapshotsKept ?? 20,
     apiRpm: top?.apiRpm ?? 300,
+    addonProfileStep: 0,
+    addonProfilePrice: 0,
+    addonMemberPrice: 0,
     features: [],
     highlight: false,
     isPublic: false,
@@ -72,7 +93,11 @@ export const effectivePlan = async (ownerId: string) => {
   const sub = await prisma.subscription.findUnique({ where: { userId: ownerId }, include: { plan: true } });
   const promo = await activePromoUntil();
   if (promo) return { plan: await launchPlan(promo), subscription: sub, promoUntil: promo };
-  if (sub && sub.status === "active" && sub.currentPeriodEnd > new Date()) return { plan: sub.plan, subscription: sub, promoUntil: null };
+  if (sub && sub.status === "active" && sub.currentPeriodEnd > new Date()) {
+    // the limits include the add-ons bought on top of the plan
+    const plan = { ...sub.plan, profileLimit: sub.plan.profileLimit + sub.extraProfiles, memberLimit: sub.plan.memberLimit + sub.extraMembers };
+    return { plan, subscription: sub, promoUntil: null };
+  }
   const free = await prisma.plan.findUnique({ where: { id: "free" } });
   return { plan: free ?? (FALLBACK_FREE as unknown as Plan), subscription: sub, promoUntil: null };
 };
@@ -87,7 +112,7 @@ export const assertCanOpenProfiles = async (ownerId: string) => {
 
 // ─── Limits ──────────────────────────────────────────────────
 
-const upgradeHint = "Upgrade your plan in your account to add more.";
+const upgradeHint = "Add more to your plan, or move to a bigger one, in your account (Plan and billing).";
 
 /** Before creating or restoring `adding` profiles */
 export const assertProfileRoom = async (ownerId: string, adding = 1) => {
@@ -114,7 +139,7 @@ export const assertMemberRoom = async (ownerId: string) => {
   if (used >= plan.memberLimit) {
     throw new AppError(
       plan.memberLimit === 0
-        ? `The ${plan.name} plan is for one person. ${upgradeHint}`
+        ? `The ${plan.name} plan has no team members yet. ${upgradeHint}`
         : `The ${plan.name} plan allows ${plan.memberLimit} team members (${used} in use or invited). ${upgradeHint}`,
       403,
       "PLAN_LIMIT_MEMBERS",
@@ -161,6 +186,9 @@ const invoiceSelect = {
   number: true,
   planId: true,
   interval: true,
+  kind: true,
+  extraProfiles: true,
+  extraMembers: true,
   description: true,
   subtotal: true,
   discount: true,
@@ -247,8 +275,11 @@ export const billingOverview = async (ownerId: string) => {
       ? {
           planId: active.planId,
           interval: active.interval,
+          currentPeriodStart: active.currentPeriodStart,
           currentPeriodEnd: active.currentPeriodEnd,
           cancelAtPeriodEnd: active.cancelAtPeriodEnd,
+          extraProfiles: active.extraProfiles,
+          extraMembers: active.extraMembers,
         }
       : null,
     usage: { profiles, members },
@@ -260,22 +291,111 @@ export const billingOverview = async (ownerId: string) => {
   };
 };
 
-/** Pick a paid plan → an open invoice (any earlier open invoice is voided) */
-export const checkout = async (ownerId: string, planId: string, interval: Interval, couponCode?: string) => {
+export type QuoteLine = { label: string; amount: number };
+export type Quote = {
+  plan: Plan;
+  kind: "plan" | "addons";
+  interval: Interval;
+  extras: Extras;
+  lines: QuoteLine[];
+  subtotal: number;
+  description: string;
+};
+
+const sum = (lines: QuoteLine[]) => lines.reduce((t, l) => t + l.amount, 0);
+const periodWords = (interval: Interval) => (interval === "year" ? "1 year" : "1 month");
+const addedWords = (extras: Extras) =>
+  [extras.profiles ? `${extras.profiles.toLocaleString("en-US")} extra profiles` : "", extras.members ? `${extras.members} extra member${extras.members === 1 ? "" : "s"}` : ""]
+    .filter(Boolean)
+    .join(" and ");
+
+const assertNoLaunchPromo = async () => {
   const promo = await activePromoUntil();
   if (promo) {
     throw new AppError(`Everything is free until ${promo.toISOString().slice(0, 10)} — there's nothing to buy yet.`, 400, "LAUNCH_PROMO");
   }
+};
+
+/** The subscription that is running now (paid and not over) */
+const runningSubscription = async (ownerId: string, now = new Date()) => {
+  const sub = await prisma.subscription.findUnique({ where: { userId: ownerId }, include: { plan: true } });
+  return sub && sub.status === "active" && sub.currentPeriodEnd > now ? sub : null;
+};
+
+/**
+ * A plan for a full period, with its add-ons. When the same plan is still running with fewer add-ons, the new
+ * ones start as soon as this is paid, so the days left in the current period are added too.
+ */
+export const quotePlan = async (ownerId: string, planId: string, interval: Interval, extras: Extras = NO_EXTRAS): Promise<Quote> => {
   const plan = await prisma.plan.findFirst({ where: { id: planId, active: true, isPublic: true } });
   if (!plan) throw new AppError("That plan isn't available.", 400, "PLAN_NOT_FOUND");
-  const subtotal = priceOf(plan, interval);
-  if (subtotal <= 0) throw new AppError("The Free plan doesn't need an invoice — cancel your subscription instead.", 400, "FREE_PLAN");
+  const base = priceOf(plan, interval);
+  if (base <= 0) throw new AppError("The Free plan doesn't need an invoice — cancel your subscription instead.", 400, "FREE_PLAN");
+  const problem = extrasProblem(plan, extras);
+  if (problem) throw new AppError(problem, 400, "INVALID_ADDONS");
 
+  const lines: QuoteLine[] = [{ label: `${plan.name} — ${periodWords(interval)}`, amount: base }];
+  const addons = addonsPrice(plan, interval, extras);
+  if (addons > 0) lines.push({ label: `${addedWords(extras)} — ${periodWords(interval)}`, amount: addons });
+
+  const sub = await runningSubscription(ownerId);
+  if (sub && sub.planId === plan.id) {
+    const catchUp = proratedUpgrade(
+      plan,
+      sub.interval as Interval,
+      { profiles: sub.extraProfiles, members: sub.extraMembers },
+      extras,
+      sub.currentPeriodEnd,
+    );
+    if (catchUp > 0) lines.push({ label: `The new add-ons until ${sub.currentPeriodEnd.toISOString().slice(0, 10)}`, amount: catchUp });
+  }
+  return { plan, kind: "plan", interval, extras, lines, subtotal: sum(lines), description: `${describeSize(plan.name, extras)} — ${periodWords(interval)}` };
+};
+
+/**
+ * More add-ons on the plan that is running: the new total (never fewer — fewer add-ons are chosen when
+ * renewing), paid only for the days left in the period. The renewal date doesn't change.
+ */
+export const quoteAddons = async (ownerId: string, extras: Extras): Promise<Quote> => {
+  const sub = await runningSubscription(ownerId);
+  if (!sub) throw new AppError("You need a paid plan before adding profiles or members.", 400, "NO_SUBSCRIPTION");
+  const plan = sub.plan;
+  const problem = extrasProblem(plan, extras);
+  if (problem) throw new AppError(problem, 400, "INVALID_ADDONS");
+  const from = { profiles: sub.extraProfiles, members: sub.extraMembers };
+  if (extras.profiles < from.profiles || extras.members < from.members) {
+    throw new AppError("To have fewer add-ons, choose the smaller size when you renew your plan.", 400, "ADDONS_DECREASE");
+  }
+  const added = { profiles: extras.profiles - from.profiles, members: extras.members - from.members };
+  if (!added.profiles && !added.members) throw new AppError("Choose what to add.", 400, "INVALID_ADDONS");
+  const until = sub.currentPeriodEnd.toISOString().slice(0, 10);
+  const amount = proratedUpgrade(plan, sub.interval as Interval, from, extras, sub.currentPeriodEnd);
+  if (amount <= 0) throw new AppError("Your plan ends too soon to add to it — renew it with the size you need.", 400, "PERIOD_ENDING");
+  return {
+    plan,
+    kind: "addons",
+    interval: sub.interval as Interval,
+    extras,
+    lines: [{ label: `${addedWords(added)} until ${until}`, amount }],
+    subtotal: amount,
+    description: `DiceLogin ${plan.name}: ${addedWords(added)} until ${until}`,
+  };
+};
+
+/** The quote with a coupon applied (the coupon is only checked, not used) */
+export const priceQuote = async (q: Quote, couponCode?: string) => {
+  const coupon = couponCode ? await couponDiscount(couponCode, q.plan.id, q.subtotal) : null;
+  const discount = coupon?.discount ?? 0;
+  return { kind: q.kind, lines: q.lines, subtotal: q.subtotal, discount, total: q.subtotal - discount, code: coupon?.code ?? null, currency: q.plan.currency };
+};
+
+/** A quote → an open invoice (any earlier open invoice is voided) */
+const invoiceFor = async (ownerId: string, q: Quote, couponCode?: string) => {
   await assertNoPendingPayment(
     { userId: ownerId, invoice: { status: "open" } },
     "We're still checking the payment you sent. You can choose a new plan once it's approved or rejected.",
   );
-  const coupon = couponCode ? await couponDiscount(couponCode, plan.id, subtotal) : null;
+  const coupon = couponCode ? await couponDiscount(couponCode, q.plan.id, q.subtotal) : null;
   const discount = coupon?.discount ?? 0;
 
   return prisma.$transaction(async (tx) => {
@@ -284,18 +404,33 @@ export const checkout = async (ownerId: string, planId: string, interval: Interv
       data: {
         number: invoiceNumber(),
         userId: ownerId,
-        planId: plan.id,
-        interval,
-        description: `DiceLogin ${plan.name} — ${interval === "year" ? "1 year" : "1 month"}`,
-        subtotal,
+        planId: q.plan.id,
+        interval: q.interval,
+        kind: q.kind,
+        extraProfiles: q.extras.profiles,
+        extraMembers: q.extras.members,
+        description: q.description,
+        subtotal: q.subtotal,
         discount,
-        total: subtotal - discount,
-        currency: plan.currency,
+        total: q.subtotal - discount,
+        currency: q.plan.currency,
         couponCode: coupon?.code ?? null,
       },
       select: invoiceSelect,
     });
   });
+};
+
+/** Pick a paid plan (and its add-ons) → an open invoice */
+export const checkout = async (ownerId: string, planId: string, interval: Interval, couponCode?: string, extras: Extras = NO_EXTRAS) => {
+  await assertNoLaunchPromo();
+  return invoiceFor(ownerId, await quotePlan(ownerId, planId, interval, extras), couponCode);
+};
+
+/** More profiles or members on the running plan → an open invoice for the days left */
+export const buyAddons = async (ownerId: string, extras: Extras, couponCode?: string) => {
+  await assertNoLaunchPromo();
+  return invoiceFor(ownerId, await quoteAddons(ownerId, extras), couponCode);
 };
 
 export const getInvoice = async (ownerId: string, id: string) => {
@@ -338,9 +473,11 @@ type Db = Prisma.TransactionClient | typeof prisma;
  * The paid period if this invoice were paid now: the same plan still running → the new period is added
  * to its end; otherwise it starts today.
  */
-export const periodFor = async (db: Db, invoice: { userId: string; planId: string; interval: string }, now = new Date()) => {
+export const periodFor = async (db: Db, invoice: { userId: string; planId: string; interval: string; kind?: string }, now = new Date()) => {
   const current = await db.subscription.findUnique({ where: { userId: invoice.userId } });
   const continues = !!current && current.status === "active" && current.planId === invoice.planId && current.currentPeriodEnd > now;
+  // add-ons don't move the renewal date
+  if (invoice.kind === "addons" && continues) return { start: current!.currentPeriodStart, end: current!.currentPeriodEnd };
   return {
     start: continues ? current!.currentPeriodStart : now,
     end: addInterval(continues ? current!.currentPeriodEnd : now, invoice.interval as Interval),
@@ -363,12 +500,27 @@ export const payInvoiceTx = async (tx: Prisma.TransactionClient, id: string, ref
   if (opts.periodEnd && opts.periodEnd <= now) throw new AppError("The end date must be in the future.", 400, "INVALID_DATE");
   const interval = invoice.interval as Interval;
 
+  // add-ons for the running plan: that plan must still be running (else staff refund the invoice instead)
+  const current = await tx.subscription.findUnique({ where: { userId: invoice.userId } });
+  if (invoice.kind === "addons" && !(current && current.status === "active" && current.planId === invoice.planId && current.currentPeriodEnd > now)) {
+    throw new AppError("This invoice adds to a plan that has ended or changed since. Refund it, or make a new invoice.", 400, "ADDONS_PLAN_CHANGED");
+  }
+
   const paid = await tx.invoice.update({
     where: { id },
     data: { status: "paid", paidAt: now, providerRef: reference, provider, amountPaid: opts.amountPaid ?? invoice.total },
   });
   if (invoice.couponCode) {
     await tx.coupon.updateMany({ where: { code: invoice.couponCode }, data: { redemptions: { increment: 1 } } });
+  }
+
+  const extras = { extraProfiles: invoice.extraProfiles, extraMembers: invoice.extraMembers };
+  if (invoice.kind === "addons") {
+    const subscription = await tx.subscription.update({
+      where: { userId: invoice.userId },
+      data: { ...extras, ...(opts.periodEnd ? { currentPeriodEnd: opts.periodEnd } : {}) },
+    });
+    return { invoice: paid, subscription };
   }
 
   const period = await periodFor(tx, invoice, now);
@@ -381,6 +533,7 @@ export const payInvoiceTx = async (tx: Prisma.TransactionClient, id: string, ref
       interval,
       currentPeriodStart: period.start,
       currentPeriodEnd: end,
+      ...extras,
       provider,
       providerRef: reference,
     },
@@ -391,6 +544,7 @@ export const payInvoiceTx = async (tx: Prisma.TransactionClient, id: string, ref
       currentPeriodStart: period.start,
       currentPeriodEnd: end,
       cancelAtPeriodEnd: false,
+      ...extras,
       provider,
       providerRef: reference,
     },
@@ -443,7 +597,10 @@ export const voidInvoice = async (id: string, staffEmail?: string) =>
   });
 
 /** Set a plan by hand (complimentary, corrections). "free" removes the subscription. */
-export const setSubscription = async (userId: string, input: { planId: string; interval: Interval; periodEnd: Date; note: string }) => {
+export const setSubscription = async (
+  userId: string,
+  input: { planId: string; interval: Interval; periodEnd: Date; note: string; extraProfiles?: number; extraMembers?: number },
+) => {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true } });
   if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
   if (input.planId === "free") {
@@ -461,6 +618,9 @@ export const setSubscription = async (userId: string, input: { planId: string; i
     cancelAtPeriodEnd: false,
     provider: "manual",
     note: input.note,
+    // staff can give add-ons too; left out = none
+    extraProfiles: input.extraProfiles ?? 0,
+    extraMembers: input.extraMembers ?? 0,
   };
   const subscription = await prisma.subscription.upsert({
     where: { userId },
@@ -518,7 +678,10 @@ export const billingSummary = async () => {
     prisma.paymentSubmission.count({ where: { status: "pending" } }),
   ]);
   // monthly recurring revenue: yearly plans count as 1/12 a month
-  const mrr = active.reduce((s, sub) => s + (sub.interval === "year" ? Math.round(sub.plan.priceYearly / 12) : sub.plan.priceMonthly), 0);
+  const mrr = active.reduce((s, sub) => {
+    const extras = { profiles: sub.extraProfiles, members: sub.extraMembers };
+    return s + (sub.interval === "year" ? Math.round((sub.plan.priceYearly + addonsPrice(sub.plan, "year", extras)) / 12) : sub.plan.priceMonthly + addonsPrice(sub.plan, "month", extras));
+  }, 0);
   const byPlan: Record<string, number> = {};
   for (const sub of active) byPlan[sub.plan.name] = (byPlan[sub.plan.name] ?? 0) + 1;
   return {
@@ -537,7 +700,7 @@ export const allPlans = () => prisma.plan.findMany({ orderBy: { sortOrder: "asc"
 export const updatePlan = async (id: string, data: Prisma.PlanUpdateInput) => {
   const exists = await prisma.plan.findUnique({ where: { id } });
   if (!exists) throw new AppError("Plan not found", 404, "PLAN_NOT_FOUND");
-  if (id === "free" && (data.active === false || data.priceMonthly || data.priceYearly)) {
+  if (id === "free" && (data.active === false || data.priceMonthly || data.priceYearly || data.addonProfilePrice || data.addonMemberPrice)) {
     throw new AppError("The Free plan must stay free and active.", 400, "FREE_PLAN");
   }
   return prisma.plan.update({ where: { id }, data });

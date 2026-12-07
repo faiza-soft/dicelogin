@@ -3,6 +3,7 @@ import { PLANS, type Plan } from "@/content/site";
 import { API_URL } from "./api";
 import { SITE_DATA_TAG } from "./siteData";
 import type { ApiPlan } from "./money";
+import { fromApi } from "./addons";
 
 export type Pricing = {
   plans: Plan[];
@@ -19,17 +20,7 @@ export async function getPricing(): Promise<Pricing> {
     if (!plans?.length) throw new Error("no plans");
     return {
       launchPromoUntil: launchPromoUntil ?? null,
-      plans: plans.map((p) => ({
-        id: p.id,
-        name: p.name,
-        description: p.description,
-        monthly: p.priceMonthly / 100,
-        yearly: p.priceYearly / 100,
-        profiles: p.profileLimit,
-        members: p.memberLimit,
-        highlight: p.highlight,
-        features: p.features,
-      })),
+      plans: plans.map(fromApi),
     };
   } catch {
     return { plans: PLANS, launchPromoUntil: null };

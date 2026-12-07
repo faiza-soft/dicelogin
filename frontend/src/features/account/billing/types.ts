@@ -7,6 +7,10 @@ export type Invoice = {
   number: string;
   planId: string;
   interval: Interval;
+  /** plan = a plan for a full period; addons = more add-ons for the rest of the period */
+  kind: "plan" | "addons";
+  extraProfiles: number;
+  extraMembers: number;
   description: string;
   subtotal: number;
   discount: number;
@@ -46,7 +50,16 @@ export type Billing = {
   plan: { id: string; name: string; profileLimit: number; memberLimit: number };
   /** the launch offer: everything free (and nothing to buy) until then */
   launchPromoUntil: string | null;
-  subscription: { planId: string; interval: Interval; currentPeriodEnd: string; cancelAtPeriodEnd: boolean } | null;
+  subscription: {
+    planId: string;
+    interval: Interval;
+    currentPeriodStart: string;
+    currentPeriodEnd: string;
+    cancelAtPeriodEnd: boolean;
+    /** add-ons bought on top of the plan */
+    extraProfiles: number;
+    extraMembers: number;
+  } | null;
   usage: { profiles: number; members: number };
   invoices: Invoice[];
   openInvoice: (Invoice & { payment: Payment | null }) | null;
@@ -54,6 +67,9 @@ export type Billing = {
   paymentMethods: PaymentMethod[];
   paymentInstructions: string;
 };
+
+/** What the server says a choice would cost (cents) */
+export type Quote = { kind: "plan" | "addons"; lines: { label: string; amount: number }[]; subtotal: number; discount: number; total: number; code: string | null; currency: string };
 
 export const STATUS_TONE = { open: "warning", paid: "success", void: "neutral", refunded: "info" } as const;
 export const STATUS_LABEL = { open: "Unpaid", paid: "Paid", void: "Cancelled", refunded: "Refunded" } as const;

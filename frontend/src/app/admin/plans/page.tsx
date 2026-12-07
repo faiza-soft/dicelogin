@@ -23,6 +23,9 @@ type Plan = {
   currency: string;
   profileLimit: number;
   memberLimit: number;
+  addonProfileStep: number;
+  addonProfilePrice: number;
+  addonMemberPrice: number;
   features: string[];
   highlight: boolean;
   isPublic: boolean;
@@ -39,6 +42,9 @@ function PlanEditor({ plan, editable, onSaved }: { plan: Plan; editable: boolean
     yearly: String(plan.priceYearly / 100),
     profileLimit: String(plan.profileLimit),
     memberLimit: String(plan.memberLimit),
+    addonProfileStep: String(plan.addonProfileStep),
+    addonProfilePrice: String(plan.addonProfilePrice / 100),
+    addonMemberPrice: String(plan.addonMemberPrice / 100),
     features: plan.features.join("\n"),
     highlight: plan.highlight,
     isPublic: plan.isPublic,
@@ -61,6 +67,13 @@ function PlanEditor({ plan, editable, onSaved }: { plan: Plan; editable: boolean
           ...(free ? {} : { priceMonthly: Math.round(Number(form.monthly) * 100), priceYearly: Math.round(Number(form.yearly) * 100) }),
           profileLimit: Number(form.profileLimit),
           memberLimit: Number(form.memberLimit),
+          ...(free
+            ? {}
+            : {
+                addonProfileStep: Math.max(1, Number(form.addonProfileStep) || 1),
+                addonProfilePrice: Math.round(Number(form.addonProfilePrice) * 100),
+                addonMemberPrice: Math.round(Number(form.addonMemberPrice) * 100),
+              }),
           features: form.features.split("\n").map((f) => f.trim()).filter(Boolean),
           highlight: form.highlight,
           isPublic: form.isPublic,
@@ -113,6 +126,19 @@ function PlanEditor({ plan, editable, onSaved }: { plan: Plan; editable: boolean
           <span className="text-xs font-medium text-muted-foreground">Team members (besides owner)</span>
           <input type="number" min={0} value={form.memberLimit} onChange={(e) => set("memberLimit", e.target.value)} className={field} />
         </label>
+        <label className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Add-on: profiles per pack</span>
+          <input type="number" min={1} disabled={free} value={form.addonProfileStep} onChange={(e) => set("addonProfileStep", e.target.value)} className={field} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Add-on: price per pack ($ / month, 0 = none)</span>
+          <input type="number" min={0} step="0.01" disabled={free} value={form.addonProfilePrice} onChange={(e) => set("addonProfilePrice", e.target.value)} className={field} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">Add-on: price per member ($ / month, 0 = none)</span>
+          <input type="number" min={0} step="0.01" disabled={free} value={form.addonMemberPrice} onChange={(e) => set("addonMemberPrice", e.target.value)} className={field} />
+        </label>
+        <p className="self-end pb-2 text-xs text-muted-foreground">A year of add-ons costs 10 months, like the plan.</p>
         <label className="space-y-1 md:col-span-2">
           <span className="text-xs font-medium text-muted-foreground">Feature lines (one per line, shown on the pricing page)</span>
           <textarea
@@ -233,7 +259,7 @@ export default function AdminPlansPage() {
       <LaunchOfferEditor editable={editable} />
       <div className="space-y-4">
         {(data?.plans ?? []).map((p) => (
-          <PlanEditor key={`${p.id}-${p.priceMonthly}-${p.profileLimit}`} plan={p} editable={editable} onSaved={() => void reload()} />
+          <PlanEditor key={`${p.id}-${p.priceMonthly}-${p.profileLimit}-${p.addonProfileStep}-${p.addonProfilePrice}-${p.addonMemberPrice}`} plan={p} editable={editable} onSaved={() => void reload()} />
         ))}
       </div>
     </div>

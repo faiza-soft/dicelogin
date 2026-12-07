@@ -5,6 +5,8 @@ import LaunchOffer from "@/features/site/LaunchOffer";
 import PricingTable from "@/features/site/PricingTable";
 import { firstPaidDay, lastFreeDay } from "@/lib/launchOffer";
 import { getPricing } from "@/lib/plans";
+import { dollars } from "@/lib/addons";
+import type { Plan } from "@/content/site";
 import JsonLd from "@/components/seo/JsonLd";
 import { softwareLd } from "@/lib/seo";
 
@@ -40,7 +42,7 @@ const faq = [
   },
   {
     q: "What happens if I go over my profile limit?",
-    a: "Your existing profiles keep working. You just can't create new ones until you remove some or move to a bigger plan.",
+    a: "Your existing profiles keep working. You just can't create new ones until you remove some, add more profiles to your plan, or move to a bigger plan.",
   },
   {
     q: "Do team members need their own plan?",
@@ -55,6 +57,22 @@ const faq = [
     a: "See our Refund Policy. If something isn't working for you, contact us first — we'd like to help.",
   },
 ];
+
+/** The add-ons answer uses the live prices (the cheapest paid plan's) */
+const addonsFaq = (plans: Plan[]) => {
+  const a = plans.find((p) => p.monthly > 0 && (p.addons.profilePack > 0 || p.addons.member > 0))?.addons;
+  if (!a) return [];
+  const parts = [
+    a.profilePack > 0 ? `profiles in packs of ${a.profileStep} for ${dollars(a.profilePack)} a month` : "",
+    a.member > 0 ? `team members for ${dollars(a.member)} a month each` : "",
+  ].filter(Boolean);
+  return [
+    {
+      q: "Can I add profiles or team members without changing plan?",
+      a: `Yes. Add ${parts.join(" and ")}. Choose them with your plan, or add them later from your account — then you only pay for the time left until your plan renews.`,
+    },
+  ];
+};
 
 export default async function PricingPage() {
   const { plans, launchPromoUntil } = await getPricing();
@@ -101,7 +119,7 @@ export default async function PricingPage() {
                 Plans from {firstPaidDay(launchPromoUntil)}
               </h2>
               <p className="mt-2 text-muted-foreground">
-                Every feature in every plan — pick the one with enough profiles and seats.
+                Every feature in every plan — pick one and add the profiles and seats you need.
               </p>
             </div>
             <PricingTable plans={plans} paidFrom={firstPaidDay(launchPromoUntil)} />
@@ -112,7 +130,7 @@ export default async function PricingPage() {
           <PageHero
             eyebrow="Pricing"
             title="Every feature in every plan, for less"
-            text="Pick the plan with enough profiles and seats for your work — nothing is locked behind a bigger one."
+            text="Pick a plan and add the profiles and seats you need — nothing is locked behind a bigger one."
           />
           <section className="site-container py-16">
             <PricingTable plans={plans} />
@@ -178,7 +196,7 @@ export default async function PricingPage() {
             Billing questions
           </h2>
           <div className="mt-8">
-            <Faq items={faq} />
+            <Faq items={[faq[0], ...addonsFaq(plans), ...faq.slice(1)]} />
           </div>
         </div>
       </section>

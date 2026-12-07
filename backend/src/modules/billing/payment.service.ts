@@ -167,7 +167,7 @@ export const listPayments = async (opts: { status?: string; q?: string; paging: 
       reviewedBy: true,
       user: { select: { id: true, email: true } },
       invoice: {
-        select: { id: true, number: true, userId: true, planId: true, interval: true, description: true, total: true, currency: true, status: true },
+        select: { id: true, number: true, userId: true, planId: true, interval: true, kind: true, description: true, total: true, currency: true, status: true },
       },
     },
     // waiting ones oldest first (first come, first served); the rest newest first

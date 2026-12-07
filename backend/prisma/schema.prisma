@@ -410,6 +410,12 @@ model Plan {
   snapshotsKept Int      @default(0)
   /// cloud REST API (API keys): requests per minute per key; 0 = no API on this plan
   apiRpm        Int      @default(0)
+  /// add-ons inside the plan: profiles sold in packs of `addonProfileStep`, each pack costs `addonProfilePrice`
+  /// cents a month; one extra team member costs `addonMemberPrice` cents a month (0 = not on this plan).
+  /// A year costs 10 months, like the plan itself.
+  addonProfileStep  Int @default(20)
+  addonProfilePrice Int @default(100)
+  addonMemberPrice  Int @default(200)
   features      String[] @default([])
   highlight     Boolean  @default(false)
   isPublic      Boolean  @default(true)
@@ -433,6 +439,9 @@ model Subscription {
   currentPeriodStart DateTime
   currentPeriodEnd   DateTime
   cancelAtPeriodEnd  Boolean  @default(false)
+  /// bought on top of the plan's own limits (add-ons)
+  extraProfiles      Int      @default(0)
+  extraMembers       Int      @default(0)
   provider           String   @default("manual")
   providerRef        String?
   note               String   @default("")
@@ -450,6 +459,11 @@ model Invoice {
   planId      String
   plan        Plan      @relation(fields: [planId], references: [id])
   interval    String // month | year
+  /// plan = a plan for a full period (with its add-ons); addons = more add-ons for the rest of the paid period
+  kind          String @default("plan")
+  /// the add-ons this invoice pays for (kind plan: the whole new size; kind addons: the new total)
+  extraProfiles Int    @default(0)
+  extraMembers  Int    @default(0)
   description String
   subtotal    Int // cents
   discount    Int       @default(0)

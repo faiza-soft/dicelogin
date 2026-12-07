@@ -16,6 +16,10 @@ export type ApiPlan = {
   currency: string;
   profileLimit: number;
   memberLimit: number;
+  /** add-ons: packs of `addonProfileStep` profiles at `addonProfilePrice` cents a month; one member at `addonMemberPrice` */
+  addonProfileStep: number;
+  addonProfilePrice: number;
+  addonMemberPrice: number;
   features: string[];
   highlight: boolean;
 };

@@ -26,6 +26,8 @@ export default function SetPlanDialog({
   const [interval, setInterval] = useState<"month" | "year">("month");
   const [until, setUntil] = useState(() => new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
   const [note, setNote] = useState("");
+  const [extraProfiles, setExtraProfiles] = useState("0");
+  const [extraMembers, setExtraMembers] = useState("0");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -40,7 +42,14 @@ export default function SetPlanDialog({
     try {
       await api(`/admin/billing/subscriptions/${userId}`, {
         method: "PUT",
-        body: { planId, interval, periodEnd: new Date(`${until}T23:59:59Z`).toISOString(), note: note.trim() },
+        body: {
+          planId,
+          interval,
+          periodEnd: new Date(`${until}T23:59:59Z`).toISOString(),
+          note: note.trim(),
+          extraProfiles: Math.max(0, Math.floor(Number(extraProfiles) || 0)),
+          extraMembers: Math.max(0, Math.floor(Number(extraMembers) || 0)),
+        },
         noWorkspace: true,
       });
       toast.success(planId === "free" ? "Moved to Free." : "Plan set.");
@@ -83,6 +92,14 @@ export default function SetPlanDialog({
               <label className="block space-y-1.5">
                 <span className="text-sm font-medium text-foreground">Until</span>
                 <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} required className={field} />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-sm font-medium text-foreground">Extra profiles</span>
+                <input type="number" min={0} value={extraProfiles} onChange={(e) => setExtraProfiles(e.target.value)} className={field} />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-sm font-medium text-foreground">Extra team members</span>
+                <input type="number" min={0} value={extraMembers} onChange={(e) => setExtraMembers(e.target.value)} className={field} />
               </label>
             </div>
           )}

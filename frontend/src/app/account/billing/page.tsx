@@ -9,6 +9,7 @@ import PageHeader from "@/components/common/PageHeader";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import Meter from "@/components/common/Meter";
 import { ErrorNote, Loading, Panel, formatDay } from "@/components/common/Panel";
+import AddToPlan from "@/features/account/billing/AddToPlan";
 import ChoosePlan from "@/features/account/billing/ChoosePlan";
 import InvoicesPanel from "@/features/account/billing/InvoicesPanel";
 import PayWithCrypto from "@/features/account/billing/PayWithCrypto";
@@ -27,6 +28,9 @@ function BillingPage() {
   if (error || !data) return <ErrorNote message={error ?? "Could not load billing."} onRetry={reload} />;
 
   const { plan, subscription, usage, openInvoice, invoices, launchPromoUntil } = data;
+  // the plan as sold (its own limits and add-on prices), when it's still on sale
+  const soldPlan = subscription ? data.plans.find((p) => p.id === subscription.planId) : undefined;
+  const hasExtras = !!subscription && (subscription.extraProfiles > 0 || subscription.extraMembers > 0);
 
   const act = async (path: string, done: string) => {
     setBusy(true);
@@ -60,6 +64,18 @@ function BillingPage() {
               <p className="text-sm text-muted-foreground">Choose a plan to open profiles</p>
             )}
           </div>
+          {hasExtras && subscription && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Includes{" "}
+              {[
+                subscription.extraProfiles ? `${subscription.extraProfiles.toLocaleString("en-US")} extra profiles` : "",
+                subscription.extraMembers ? `${subscription.extraMembers} extra team member${subscription.extraMembers === 1 ? "" : "s"}` : "",
+              ]
+                .filter(Boolean)
+                .join(" and ")}
+              .
+            </p>
+          )}
           {subscription?.cancelAtPeriodEnd && (
             <p className="mt-3 rounded-md bg-warning/10 px-3 py-2 text-sm text-foreground">
               Cancelled — you&apos;ll move to Free on {formatDay(subscription.currentPeriodEnd)}. Your profiles stay.
@@ -118,7 +134,7 @@ function BillingPage() {
         ) : (
           <Panel title="Need more?">
             <p className="text-sm text-muted-foreground">
-              Every plan has every feature — bigger plans add profiles and team seats. Pick one below and you&apos;ll get an invoice with the ways to pay.
+              Every plan has every feature. Add profiles and team members to your plan, or move to a bigger one — you&apos;ll get an invoice with the ways to pay.
             </p>
             <Link href="/pricing" className="btn-secondary mt-4">
               Compare plans
@@ -133,13 +149,24 @@ function BillingPage() {
         </Panel>
       )}
 
+      {!launchPromoUntil && subscription && soldPlan && !subscription.cancelAtPeriodEnd && (
+        <Panel title="Add profiles or team members" description={`More room on ${soldPlan.name}, starting as soon as it's paid.`}>
+          <AddToPlan plan={soldPlan} subscription={subscription} onInvoice={() => void reload()} />
+        </Panel>
+      )}
+
       {!launchPromoUntil && (
         <Panel title={plan.id === "free" ? "Choose a plan" : "Change or renew your plan"}>
           <ChoosePlan
             plans={data.plans}
-            currentPlanId={plan.id}
-            initialPlan={params.get("plan")}
-            initialInterval={(params.get("interval") as Interval) || undefined}
+            currentPlanId={subscription?.planId ?? plan.id}
+            current={subscription ? { profiles: subscription.extraProfiles, members: subscription.extraMembers } : undefined}
+            initial={{
+              plan: params.get("plan"),
+              interval: (params.get("interval") as Interval) || undefined,
+              profiles: params.get("profiles"),
+              members: params.get("members"),
+            }}
             onInvoice={() => void reload()}
           />
         </Panel>

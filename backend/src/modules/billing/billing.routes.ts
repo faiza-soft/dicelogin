@@ -10,8 +10,8 @@ import {
   allPlans,
   billingOverview,
   billingSummary,
+  buyAddons,
   checkout,
-  couponDiscount,
   createCoupon,
   getInvoice,
   listCoupons,
@@ -19,8 +19,10 @@ import {
   myInvoices,
   listSubscriptions,
   markInvoicePaid,
-  priceOf,
+  priceQuote,
   publicPlans,
+  quoteAddons,
+  quotePlan,
   refundInvoice,
   setCancelAtPeriodEnd,
   setCouponActive,
@@ -44,6 +46,7 @@ import {
   updateMethod,
 } from "./payment.service.js";
 import { NETWORK_IDS } from "./paymentNetworks.js";
+import { MAX_EXTRA_MEMBERS, MAX_EXTRA_PROFILES } from "./addons.js";
 import { activePromoUntil, getSetting, setSetting } from "../system/settings.js";
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -61,11 +64,19 @@ publicRouter.get(
 );
 
 // ─── Customer — /api/billing (always the signed-in person's own account) ───
+const extraProfiles = z.number().int().min(0).max(MAX_EXTRA_PROFILES).default(0);
+const extraMembers = z.number().int().min(0).max(MAX_EXTRA_MEMBERS).default(0);
 const checkoutSchema = z.object({
   planId: z.string().min(1).max(40),
   interval,
+  extraProfiles,
+  extraMembers,
   coupon: z.string().trim().max(40).optional(),
 });
+const addonsSchema = z.object({ extraProfiles, extraMembers, coupon: z.string().trim().max(40).optional() });
+/** what the customer would pay: a plan (with add-ons), or more add-ons on the running plan */
+const quoteSchema = z.discriminatedUnion("kind", [checkoutSchema.extend({ kind: z.literal("plan") }), addonsSchema.extend({ kind: z.literal("addons") })]);
+const extrasOf = (b: { extraProfiles: number; extraMembers: number }) => ({ profiles: b.extraProfiles, members: b.extraMembers });
 
 export const billingRouter: ExpressRouter = Router();
 billingRouter.use(isAuth);
@@ -78,17 +89,28 @@ billingRouter.get(
 );
 
 billingRouter.post(
+  "/quote",
+  validateBody(quoteSchema),
+  asyncHandler(async (req, res) => {
+    const body = req.body as z.infer<typeof quoteSchema>;
+    const quote =
+      body.kind === "plan"
+        ? await quotePlan(req.user!.id, body.planId, body.interval, extrasOf(body))
+        : await quoteAddons(req.user!.id, extrasOf(body));
+    res.json({ success: true, ...(await priceQuote(quote, body.coupon || undefined)) });
+  }),
+);
+
+billingRouter.post(
   "/coupon",
   validateBody(checkoutSchema),
   asyncHandler(async (req, res) => {
-    const plan = await prisma.plan.findFirst({ where: { id: req.body.planId, active: true, isPublic: true } });
-    if (!plan || !req.body.coupon) {
+    if (!req.body.coupon) {
       res.status(400).json({ success: false, message: "Enter a coupon code.", error: { code: "INVALID_COUPON" } });
       return;
     }
-    const subtotal = priceOf(plan, req.body.interval);
-    const { code, discount } = await couponDiscount(req.body.coupon, plan.id, subtotal);
-    res.json({ success: true, code, subtotal, discount, total: subtotal - discount });
+    const quote = await priceQuote(await quotePlan(req.user!.id, req.body.planId, req.body.interval, extrasOf(req.body)), req.body.coupon);
+    res.json({ success: true, ...quote });
   }),
 );
 
@@ -96,7 +118,16 @@ billingRouter.post(
   "/checkout",
   validateBody(checkoutSchema),
   asyncHandler(async (req, res) => {
-    const invoice = await checkout(req.user!.id, req.body.planId, req.body.interval, req.body.coupon || undefined);
+    const invoice = await checkout(req.user!.id, req.body.planId, req.body.interval, req.body.coupon || undefined, extrasOf(req.body));
+    res.status(201).json({ success: true, invoice });
+  }),
+);
+
+billingRouter.post(
+  "/addons",
+  validateBody(addonsSchema),
+  asyncHandler(async (req, res) => {
+    const invoice = await buyAddons(req.user!.id, extrasOf(req.body), req.body.coupon || undefined);
     res.status(201).json({ success: true, invoice });
   }),
 );
@@ -175,6 +206,8 @@ const subscriptionSchema = z.object({
   interval,
   periodEnd: z.coerce.date(),
   note: z.string().trim().max(300).default(""),
+  extraProfiles: z.number().int().min(0).max(MAX_EXTRA_PROFILES).optional(),
+  extraMembers: z.number().int().min(0).max(MAX_EXTRA_MEMBERS).optional(),
 });
 const couponSchema = z
   .object({
@@ -195,6 +228,9 @@ const planSchema = z
     priceYearly: z.number().int().min(0).max(10_000_000),
     profileLimit: z.number().int().min(0).max(1_000_000),
     memberLimit: z.number().int().min(0).max(10_000),
+    addonProfileStep: z.number().int().min(1).max(10_000),
+    addonProfilePrice: z.number().int().min(0).max(1_000_000),
+    addonMemberPrice: z.number().int().min(0).max(1_000_000),
     features: z.array(z.string().trim().min(1).max(80)).max(12),
     highlight: z.boolean(),
     isPublic: z.boolean(),

@@ -130,6 +130,43 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     expect(after.currentPeriodEnd.getTime()).toBeGreaterThan(before.currentPeriodEnd.getTime() + 27 * 86400000);
   });
 
+  it("add-ons: more profiles and members on the running plan, paid for the time left", async () => {
+    const before = await prisma.subscription.findFirstOrThrow({ where: { user: { email: "buyer@test.dev" } } });
+    // only whole packs of 20
+    expect((await as(buyer).post("/api/billing/addons", { extraProfiles: 30, extraMembers: 0 })).body.error.code).toBe("INVALID_ADDONS");
+
+    const quote = await as(buyer).post("/api/billing/quote", { kind: "addons", extraProfiles: 40, extraMembers: 2 });
+    expect(quote.status).toBe(200);
+    // $2 + $4 a month; the period was renewed early, so a bit under two months are left
+    const monthsLeft = (before.currentPeriodEnd.getTime() - Date.now()) / (30 * 86400000);
+    expect(quote.body.total).toBeGreaterThan(Math.floor(600 * monthsLeft) - 2);
+    expect(quote.body.total).toBeLessThanOrEqual(Math.ceil(600 * monthsLeft) + 2);
+
+    const inv = await as(buyer).post("/api/billing/addons", { extraProfiles: 40, extraMembers: 2 });
+    expect(inv.status).toBe(201);
+    expect(inv.body.invoice).toMatchObject({ kind: "addons", extraProfiles: 40, extraMembers: 2, total: quote.body.total });
+    expect((await as(finance).post(`/api/admin/billing/invoices/${inv.body.invoice.id}/paid`, { reference: "TRX-ADD" })).status).toBe(200);
+
+    // the limits grew right away; the renewal date stayed
+    const after = await prisma.subscription.findFirstOrThrow({ where: { user: { email: "buyer@test.dev" } } });
+    expect(after).toMatchObject({ extraProfiles: 40, extraMembers: 2, planId: "team" });
+    expect(after.currentPeriodEnd.getTime()).toBe(before.currentPeriodEnd.getTime());
+    const overview = await as(buyer).get("/api/account/overview");
+    expect(overview.body.workspace.plan).toMatchObject({ profileLimit: 1040, memberLimit: 12 });
+
+    // fewer add-ons wait for the renewal
+    expect((await as(buyer).post("/api/billing/addons", { extraProfiles: 20, extraMembers: 2 })).body.error.code).toBe("ADDONS_DECREASE");
+
+    // renewing at the same size costs the plan plus its add-ons, with nothing extra for the current period
+    const renew = await as(buyer).post("/api/billing/quote", { kind: "plan", planId: "team", interval: "month", extraProfiles: 40, extraMembers: 2 });
+    expect(renew.body.subtotal).toBe(3900 + 200 + 400);
+    expect(renew.body.lines).toHaveLength(2);
+    // renewing bigger also pays the new add-ons for the time left now
+    const bigger = await as(buyer).post("/api/billing/quote", { kind: "plan", planId: "team", interval: "month", extraProfiles: 60, extraMembers: 2 });
+    expect(bigger.body.lines).toHaveLength(3);
+    expect(bigger.body.subtotal).toBeGreaterThan(3900 + 300 + 400);
+  });
+
   it("cancel keeps the plan until the period ends; resume undoes it", async () => {
     expect((await as(buyer).post("/api/billing/cancel")).status).toBe(200);
     let b = await as(buyer).get("/api/billing");
