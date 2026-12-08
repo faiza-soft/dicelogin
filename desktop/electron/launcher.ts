@@ -417,6 +417,8 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     "--disable-blink-features=AutomationControlled",
     `--user-agent=${userAgent}`,
     ...(opts.headless ? ["--headless=new"] : []),
+    // tests only: Chrome's own log, to see why it stopped answering (chrome-stderr.log in the profile folder)
+    ...(process.env.DICELOGIN_CHROME_LOG ? ["--enable-logging=stderr"] : []),
   ];
   // Extension center — store থেকে (cache) তৈরি; বসানো হয় pipe দিয়ে (Chrome 137+ --load-extension মানে না)
   const ext = await prepareExtensions("chromium", profile.extensions ?? []);
@@ -467,7 +469,9 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
 
   const proc = await new Promise<ChildProcess>((resolve, reject) => {
     // fd 3/4 = DevTools pipe
-    const proc = spawn(chrome, args, { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+    const log = process.env.DICELOGIN_CHROME_LOG ? fs.openSync(path.join(profileDir, "chrome-stderr.log"), "a") : "ignore";
+    const proc = spawn(chrome, args, { stdio: ["ignore", "ignore", log, "pipe", "pipe"] });
+    if (typeof log === "number") fs.closeSync(log); // the child has its own copy
     proc.once("error", async (err) => {
       await closeProxy(localProxy);
       reject(new Error(`Chrome could not start: ${err.message}`));

@@ -218,6 +218,13 @@ export type ChromeIdentity = {
   onProtectionFailed?: (type: string, error: string) => void;
 };
 
+/** tests only (DICELOGIN_CDP_TRACE): how each tab and worker arrived and what was set, with times */
+export const cdpTrace: string[] = [];
+const t0 = Date.now();
+const trace = (line: string) => {
+  if (process.env.DICELOGIN_CDP_TRACE) cdpTrace.push(`${((Date.now() - t0) / 1000).toFixed(2)}s ${line}`);
+};
+
 /** a slow computer may take a while to start a tab's process; never let the tab run without protection */
 const PROTECTION_WAIT_MS = 30_000;
 
@@ -241,7 +248,9 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
   const applyTo = async (sessionId: string, type: string, targetId?: string) => {
     const page = type === "page" || type === "iframe" || type === "tab";
     // each setting on its own: one that fails (e.g. a second session on the same tab) never skips the others
-    const step = (method: string, params: Record<string, unknown>) => cdp.send(method, params, 5000, sessionId).catch(() => undefined);
+    const tag = `${type} ${(targetId ?? "?").slice(0, 6)}`;
+    const step = (method: string, params: Record<string, unknown>) =>
+      cdp.send(method, params, 5000, sessionId).catch((err: Error) => trace(`${tag} ${method} failed: ${err.message}`));
     // fail closed: without its protection a tab or worker would show the real canvas, graphics card and memory
     let unprotected = "";
     const protect = (method: string, params: Record<string, unknown>) =>
@@ -291,6 +300,7 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
         if (id.protectionScript && firstScript(targetId)) await protect("Runtime.evaluate", { expression: id.protectionScript });
       }
     } finally {
+      trace(`${tag} ${unprotected ? `closed (${unprotected})` : "resumed"}`);
       if (unprotected && targetId) {
         id?.onProtectionFailed?.(type, unprotected);
         await cdp.send("Target.closeTarget", { targetId }, 5000).catch(() => undefined);
@@ -332,6 +342,7 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     const sessionId = e.params.sessionId as string | undefined;
     const info = e.params.targetInfo as { type?: string; targetId?: string } | undefined;
     if (!sessionId) return;
+    trace(`attached ${info?.type} ${(info?.targetId ?? "?").slice(0, 6)} waiting=${e.params.waitingForDebugger} parent=${e.sessionId ? "session" : "browser"}`);
     if (info?.targetId && existingIds.has(info.targetId)) {
       // already running — set up and reloaded below
       void cdp.send("Runtime.runIfWaitingForDebugger", {}, 5000, sessionId).catch(() => undefined);
@@ -339,6 +350,7 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     }
     // opened between the list above and auto-attach: it wasn't paused, so it may have loaded without the values
     if (info?.type === "page" && info.targetId && e.params.waitingForDebugger === false) {
+      trace(`late page ${info.targetId.slice(0, 6)}: set up and reloaded`);
       late.push(applyAndReload(sessionId, info.targetId).catch(() => undefined));
       return;
     }

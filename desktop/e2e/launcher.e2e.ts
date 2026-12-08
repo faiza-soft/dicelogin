@@ -22,9 +22,29 @@ process.env.DICELOGIN_TEST_GEO = JSON.stringify({ ip: "203.0.113.7", countryCode
 
 // ─── ছোট assertion helper ────────────────────────────────────
 let failed = 0;
+// on a failure: how the tabs since the last check arrived (geo.ts), to tell a timing problem from a bug
+process.env.DICELOGIN_CDP_TRACE = "1";
+process.env.DICELOGIN_CHROME_LOG = "1";
+let traceMark = 0;
 const check = (label: string, ok: boolean, detail?: unknown) => {
   if (!ok) failed++;
   console.log(`${ok ? "  ✓" : "  ✗"} ${label}${!ok && detail !== undefined ? ` — got ${JSON.stringify(detail)}` : ""}`);
+  void import("../electron/geo").then(({ cdpTrace }) => {
+    if (!ok) for (const line of cdpTrace.slice(Math.max(traceMark, cdpTrace.length - 60))) console.log(`      · ${line}`);
+    traceMark = cdpTrace.length;
+  });
+};
+
+/** the end of each Chrome log written in the last few minutes (Chrome's own words when it stops answering) */
+const chromeLogs = async () => {
+  const { profilesRoot } = await import("../electron/appSettings");
+  for (const id of fs.existsSync(profilesRoot()) ? fs.readdirSync(profilesRoot()) : []) {
+    const file = path.join(profilesRoot(), id, "chrome-stderr.log");
+    if (!fs.existsSync(file) || Date.now() - fs.statSync(file).mtimeMs > 5 * 60_000) continue;
+    const lines = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean);
+    console.log(`      Chrome log of ${id} (last ${Math.min(40, lines.length)} of ${lines.length} lines):`);
+    for (const line of lines.slice(-40)) console.log(`      | ${line.slice(0, 300)}`);
+  }
 };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const until = async (cond: () => boolean, ms: number) => {
@@ -710,6 +730,7 @@ ws.onmessage = (m) => {
   } catch (err) {
     failed++;
     console.log(`  ✗ ${(err as Error).message}`);
+    await chromeLogs().catch(() => undefined);
   } finally {
     for (const id of launcher.runningIds()) await launcher.stopProfile(id).catch(() => undefined);
     await until(() => launcher.runningIds().length === 0, 15000);
