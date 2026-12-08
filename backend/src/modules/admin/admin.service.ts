@@ -237,32 +237,6 @@ export const changeEmail = async (id: string, email: string) => {
   return { signedOut: await revokeAllSessions(id) };
 };
 
-/**
- * Delete a customer account and everything in its workspace: profiles, proxies, groups, team,
- * invoices, tickets, keys, automations. Rows without a database link to the user go first.
- * Membership in other teams ends; those teams keep their data.
- */
-export const deleteCustomer = async (id: string) => {
-  const own = { ownerId: id };
-  await prisma.$transaction([
-    prisma.profileSession.deleteMany({ where: own }),
-    prisma.profileRevision.deleteMany({ where: own }),
-    prisma.profileSnapshot.deleteMany({ where: own }),
-    prisma.profileTemplate.deleteMany({ where: own }),
-    prisma.workspaceKey.deleteMany({ where: own }),
-    prisma.apiKey.deleteMany({ where: own }),
-    prisma.launchEvent.deleteMany({ where: own }),
-    prisma.webhook.deleteMany({ where: own }),
-    prisma.task.deleteMany({ where: own }),
-    prisma.run.deleteMany({ where: own }),
-    prisma.schedule.deleteMany({ where: own }),
-    prisma.flow.deleteMany({ where: own }),
-    prisma.loginEvent.deleteMany({ where: { userId: id } }),
-    prisma.clientError.deleteMany({ where: { userId: id } }),
-    prisma.user.delete({ where: { id } }),
-  ]);
-};
-
 // ─── Workspaces (an account with its profiles and team) ──────
 
 export const listWorkspaces = async (opts: { q?: string; paging: Paging }) => {

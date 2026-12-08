@@ -1,4 +1,5 @@
 import { pagingFrom } from "../../shared/utils/paging.js";
+import { deleteCustomer } from "../account/deleteAccount.service.js";
 import { Router, type Router as ExpressRouter, Request } from "express";
 import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
@@ -13,7 +14,6 @@ import {
   assertCanActOn,
   changeEmail,
   createCustomer,
-  deleteCustomer,
   getUser,
   listStaff,
   listUsers,

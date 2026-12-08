@@ -404,6 +404,7 @@ const invoiceFor = async (ownerId: string, q: Quote, couponCode?: string) => {
       data: {
         number: invoiceNumber(),
         userId: ownerId,
+        customerEmail: (await tx.user.findUnique({ where: { id: ownerId }, select: { email: true } }))?.email ?? "",
         planId: q.plan.id,
         interval: q.interval,
         kind: q.kind,
@@ -493,9 +494,12 @@ export type PayOptions = {
 
 /** Inside a transaction: the invoice is paid and the plan starts or extends */
 export const payInvoiceTx = async (tx: Prisma.TransactionClient, id: string, reference: string | null, provider: string, opts: PayOptions = {}) => {
-  const invoice = await tx.invoice.findUnique({ where: { id } });
-  if (!invoice) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");
-  if (invoice.status !== "open") throw new AppError(`This invoice is ${invoice.status}.`, 400, "INVOICE_NOT_OPEN");
+  const found = await tx.invoice.findUnique({ where: { id } });
+  if (!found) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");
+  if (found.status !== "open") throw new AppError(`This invoice is ${found.status}.`, 400, "INVOICE_NOT_OPEN");
+  // (open invoices go with a deleted account; only paid ones stay)
+  if (!found.userId) throw new AppError("This customer has deleted their account.", 400, "ACCOUNT_DELETED");
+  const invoice = { ...found, userId: found.userId };
   const now = new Date();
   if (opts.periodEnd && opts.periodEnd <= now) throw new AppError("The end date must be in the future.", 400, "INVALID_DATE");
   const interval = invoice.interval as Interval;
@@ -554,6 +558,7 @@ export const payInvoiceTx = async (tx: Prisma.TransactionClient, id: string, ref
 
 /** The "invoice.paid" webhook, after the transaction */
 export const emitInvoicePaid = (result: Awaited<ReturnType<typeof payInvoiceTx>>) =>
+  result.invoice.userId &&
   emitEvent(result.invoice.userId, "invoice.paid", {
     invoiceId: result.invoice.id,
     number: result.invoice.number,
@@ -576,7 +581,7 @@ export const refundInvoice = async (id: string, endSubscription: boolean) =>
     if (!invoice) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");
     if (invoice.status !== "paid") throw new AppError("Only a paid invoice can be refunded.", 400, "INVOICE_NOT_PAID");
     const refunded = await tx.invoice.update({ where: { id }, data: { status: "refunded", refundedAt: new Date() } });
-    if (endSubscription) {
+    if (endSubscription && invoice.userId) {
       await tx.subscription.updateMany({
         where: { userId: invoice.userId },
         data: { status: "canceled", currentPeriodEnd: new Date() },
@@ -634,11 +639,11 @@ export const setSubscription = async (
 export const listInvoices = async (opts: { status?: string; q?: string; paging: Paging }) => {
   const where: Prisma.InvoiceWhereInput = {};
   if (opts.status) where.status = opts.status;
-  if (opts.q) where.OR = [{ number: { contains: opts.q, mode: "insensitive" } }, { user: { email: { contains: opts.q, mode: "insensitive" } } }];
+  if (opts.q) where.OR = [{ number: { contains: opts.q, mode: "insensitive" } }, { customerEmail: { contains: opts.q, mode: "insensitive" } }, { user: { email: { contains: opts.q, mode: "insensitive" } } }];
   const [items, total] = await Promise.all([
     prisma.invoice.findMany({
       where,
-      select: { ...invoiceSelect, providerRef: true, user: { select: { id: true, email: true } } },
+      select: { ...invoiceSelect, providerRef: true, customerEmail: true, user: { select: { id: true, email: true } } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       ...pageArgs(opts.paging),
     }),

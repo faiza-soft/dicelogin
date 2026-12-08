@@ -454,8 +454,11 @@ model Subscription {
 model Invoice {
   id          String    @id @default(cuid())
   number      String    @unique
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// null once the customer deleted their account — paid invoices are kept for the books
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// who was billed, kept on the invoice so it still says so after the account is gone
+  customerEmail String  @default("")
   planId      String
   plan        Plan      @relation(fields: [planId], references: [id])
   interval    String // month | year

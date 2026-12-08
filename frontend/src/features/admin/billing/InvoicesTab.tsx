@@ -14,7 +14,7 @@ import Pagination from "@/components/common/Pagination";
 import { api, errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 
-type Row = Invoice & { providerRef: string | null; user: { id: string; email: string } };
+type Row = Invoice & { providerRef: string | null; customerEmail: string; user: { id: string; email: string } | null };
 type Act = { kind: "paid" | "refund" | "void"; invoice: Row };
 
 const selectCls = "h-9 rounded-md border border-input bg-card px-2.5 text-sm outline-none focus:border-foreground/40";
@@ -100,9 +100,15 @@ export default function InvoicesTab({ canWrite, onChange }: { canWrite: boolean;
                       <span className="text-xs text-muted-foreground">{formatDay(i.createdAt)}</span>
                     </td>
                     <td className="px-4 py-3">
-                      <Link href={`/admin/users/${i.user.id}`} className="text-foreground hover:text-primary tap">
-                        {i.user.email}
-                      </Link>
+                      {i.user ? (
+                        <Link href={`/admin/users/${i.user.id}`} className="text-foreground hover:text-primary tap">
+                          {i.user.email}
+                        </Link>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          {i.customerEmail || "—"} <span className="block text-xs">account deleted</span>
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {i.description}
@@ -148,7 +154,7 @@ export default function InvoicesTab({ canWrite, onChange }: { canWrite: boolean;
                   {act.kind === "paid" ? "Mark as paid" : act.kind === "refund" ? "Refund invoice" : "Void invoice"} {act.invoice.number}
                 </DialogTitle>
                 <DialogDescription>
-                  {act.invoice.user.email} · {formatMoney(act.invoice.total, act.invoice.currency)}
+                  {act.invoice.user?.email ?? act.invoice.customerEmail} · {formatMoney(act.invoice.total, act.invoice.currency)}
                   {act.kind === "paid" && " — only after the money has arrived. The plan starts right away."}
                   {act.kind === "refund" && " — send the money back first; this only records it."}
                   {act.kind === "void" && " — the customer shouldn't pay it any more."}

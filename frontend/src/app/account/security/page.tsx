@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import TwoFactorPanel from "@/features/account/TwoFactorPanel";
+import DeleteAccountPanel from "@/features/account/DeleteAccountPanel";
 import { LoginHistoryPanel, SecurityAlertsPanel } from "@/features/account/LoginHistoryPanel";
 import { api, errorMessage } from "@/lib/api";
 
@@ -69,11 +70,12 @@ function PasswordPanel() {
 export default function SecurityPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Security" description="Your password, two-step sign-in, security emails and sign-in history." />
+      <PageHeader title="Security" description="Your password, two-step sign-in, security emails, sign-in history, and deleting your account." />
       <PasswordPanel />
       <TwoFactorPanel />
       <SecurityAlertsPanel />
       <LoginHistoryPanel />
+      <DeleteAccountPanel />
     </div>
   );
 }

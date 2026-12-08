@@ -128,7 +128,7 @@ export const submitPayment = async (userId: string, invoiceId: string, input: Su
       alert,
       `Payment to check: ${invoice.number}`,
       "A customer sent a payment",
-      `${invoice.user.email} says they paid ${money(invoice.total, invoice.currency)} for invoice ${invoice.number}.`,
+      `${invoice.user?.email ?? invoice.customerEmail} says they paid ${money(invoice.total, invoice.currency)} for invoice ${invoice.number}.`,
       [`${method.coin} on ${NETWORKS[network].label}`, `TxID: ${txId}`],
       { path: "/admin/billing?tab=payments", label: "Open Admin → Billing → Payments" },
     );
@@ -180,7 +180,7 @@ export const listPayments = async (opts: { status?: string; q?: string; paging: 
       networkLabel: networkLabel(r.network),
       explorerUrl: explorerUrl(r.network, r.txId),
       // the end date staff see first in the approve dialog
-      suggestedPeriodEnd: r.status === "pending" && r.invoice.status === "open" ? (await periodFor(prisma, r.invoice)).end : null,
+      suggestedPeriodEnd: r.status === "pending" && r.invoice.status === "open" && r.invoice.userId ? (await periodFor(prisma, { ...r.invoice, userId: r.invoice.userId })).end : null,
     })),
   );
   return paged(items, total, opts.paging);

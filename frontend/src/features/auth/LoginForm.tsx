@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { KeyRound, Lock, Mail } from "lucide-react";
@@ -16,6 +17,8 @@ type LoginResult = { twoFactorRequired?: boolean; ticket?: string };
 
 export default function LoginForm() {
   const done = useAfterSignIn();
+  // after Account → Security → Delete account
+  const deleted = useSearchParams().get("deleted") === "1";
   const [ticket, setTicket] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [verifying, setVerifying] = useState(false);
@@ -100,6 +103,11 @@ export default function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      {deleted && (
+        <p role="status" className="rounded-lg border border-border bg-muted px-3 py-2.5 text-sm text-foreground">
+          Your account was deleted. We&apos;ve sent a confirmation to your email.
+        </p>
+      )}
       <AuthField
         label="Email"
         icon={Mail}

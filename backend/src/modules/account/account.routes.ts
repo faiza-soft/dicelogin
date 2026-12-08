@@ -6,6 +6,8 @@ import { withWorkspace } from "../../middlewares/workspace.js";
 import { validateBody } from "../../middlewares/validate.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { accountOverview, changePassword } from "./account.service.js";
+import { deleteOwnAccount, deletionSummary } from "./deleteAccount.service.js";
+import { clearCookies } from "../../shared/utils/cookies.js";
 import { alertSettings, loginHistory, securityAlert, setAlertSettings } from "./security.service.js";
 import { clientInfo } from "../../shared/utils/clientInfo.js";
 import { staffTwoFactorRequired } from "../../middlewares/staff.js";
@@ -24,6 +26,11 @@ const passwordSchema = z.object({
   newPassword: z.string().min(6, "Use at least 6 characters").max(200),
 });
 const codeSchema = z.object({ code: z.string().trim().min(6, "Enter the 6-digit code").max(20) });
+const deleteSchema = z.object({
+  password: z.string().min(1, "Enter your password").max(200),
+  code: z.string().trim().max(20).optional(),
+  confirm: z.string().trim().min(1, "Type your email").max(254),
+});
 const disableSchema = z.object({ password: z.string().min(1).max(200), code: z.string().trim().min(6).max(20) });
 
 const router: ExpressRouter = Router();
@@ -45,6 +52,23 @@ router.post(
     const from = clientInfo(req);
     securityAlert(req.user!.id, "password_changed", { Device: from.name, "IP address": from.ip });
     res.json({ success: true, message: "Password changed.", ...result });
+  }),
+);
+
+// Delete the account (with everything in its workspace)
+router.get(
+  "/delete",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, ...(await deletionSummary(req.user!.id)) });
+  }),
+);
+router.post(
+  "/delete",
+  validateBody(deleteSchema),
+  asyncHandler(async (req, res) => {
+    await deleteOwnAccount(req.user!.id, req.body);
+    clearCookies(res);
+    res.json({ success: true, message: "Your account was deleted." });
   }),
 );
 

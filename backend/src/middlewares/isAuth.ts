@@ -44,9 +44,8 @@ export const isAuth = async (
     });
 
     if (!user) {
-      return next(
-        new AppError("User not found", 404)
-      );
+      // the account was deleted: sign out like any other ended session
+      return next(new AppError("This account no longer exists.", 401, "ACCOUNT_DELETED"));
     }
 
     if (user.suspendedAt) {

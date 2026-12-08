@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
 description: What we collect, why, and your choices.
-date: 2026-11-30
+date: 2026-12-08
 order: 2
 ---
 
@@ -34,11 +34,11 @@ To provide and secure the Service, to bill you, to answer support requests, to s
 
 ## How long we keep it
 
-As long as your account is open. When you close it we delete your data within 30 days, except what we must keep by law (such as invoices).
+As long as your account is open. You can delete your account yourself in **Account → Security → Delete account**: your profiles, proxies, team, cloud backups and the rest are deleted at once, and leave our server backups within 30 days. Paid invoices are kept, as the law requires.
 
 ## Your rights
 
-You can see, correct, export or delete your data, and object to some uses. Email support@dicelogin.com — we'll answer within 30 days.
+You can see, correct, export or delete your data, and object to some uses. Delete your account in Account → Security, or email support@dicelogin.com for anything else — we'll answer within 30 days.
 
 ## Website cookies
 
