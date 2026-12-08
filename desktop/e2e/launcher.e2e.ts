@@ -30,7 +30,7 @@ const check = (label: string, ok: boolean, detail?: unknown) => {
   if (!ok) failed++;
   console.log(`${ok ? "  ✓" : "  ✗"} ${label}${!ok && detail !== undefined ? ` — got ${JSON.stringify(detail)}` : ""}`);
   void import("../electron/geo").then(({ cdpTrace }) => {
-    if (!ok) for (const line of cdpTrace.slice(Math.max(traceMark, cdpTrace.length - 60))) console.log(`      · ${line}`);
+    if (!ok) for (const line of cdpTrace.slice(Math.max(traceMark, cdpTrace.length - 250))) console.log(`      · ${line}`);
     traceMark = cdpTrace.length;
   });
 };
@@ -200,6 +200,8 @@ const cdpEval = (ws: string, expression: string, opts: { urlPart?: string; openU
         }
         if (!targetId) throw new Error("page not found");
         const { sessionId } = (await call("Target.attachToTarget", { targetId, flatten: true })) as { sessionId: string };
+        const { cdpTrace } = await import("../electron/geo");
+        cdpTrace.push(`test: ${opts.openUrl ? `opened ${opts.openUrl.slice(-30)} as` : "reads"} page ${targetId.slice(0, 6)}`);
         if (opts.openUrl) {
           // a new tab waits until DiceLogin has set it up (slow on CI); until then it shows its first,
           // empty page — measuring that would test about:blank, not the page
@@ -211,6 +213,8 @@ const cdpEval = (ws: string, expression: string, opts: { urlPart?: string; openU
             await wait(250);
           }
         }
+        const info = (await call("Target.getTargetInfo", { targetId })) as { targetInfo?: { url?: string } };
+        cdpTrace.push(`test: measuring ${targetId.slice(0, 6)} at ${String(info.targetInfo?.url ?? "?").slice(-40)}`);
         const r = (await call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId)) as { result?: { value?: unknown } };
         resolve(r.result?.value);
       } catch (err) {

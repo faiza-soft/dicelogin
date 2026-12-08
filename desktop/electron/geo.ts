@@ -338,11 +338,16 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
 
   const late: Promise<void>[] = [];
   cdp.onEvent((e) => {
+    if (process.env.DICELOGIN_CDP_TRACE && (e.method === "Target.detachedFromTarget" || e.method === "Target.targetCrashed" || e.method === "Inspector.detached")) {
+      trace(`${e.method} ${String(e.params.targetId ?? "").slice(0, 6)} ${String(e.params.reason ?? e.params.status ?? "")}`);
+    }
     if (e.method !== "Target.attachedToTarget") return;
     const sessionId = e.params.sessionId as string | undefined;
     const info = e.params.targetInfo as { type?: string; targetId?: string } | undefined;
     if (!sessionId) return;
-    trace(`attached ${info?.type} ${(info?.targetId ?? "?").slice(0, 6)} waiting=${e.params.waitingForDebugger} parent=${e.sessionId ? "session" : "browser"}`);
+    trace(
+      `attached ${info?.type} ${(info?.targetId ?? "?").slice(0, 6)} waiting=${e.params.waitingForDebugger} parent=${e.sessionId ? "session" : "browser"} url=${String((info as { url?: string } | undefined)?.url ?? "").slice(-40)}`,
+    );
     if (info?.targetId && existingIds.has(info.targetId)) {
       // already running — set up and reloaded below
       void cdp.send("Runtime.runIfWaitingForDebugger", {}, 5000, sessionId).catch(() => undefined);
