@@ -2,7 +2,7 @@ import bcrypt from "bcrypt";
 import crypto from "crypto";
 import AppError from "../../shared/errors/AppError.js";
 import { generateOTP } from "../../shared/utils/otp.js";
-import { sendEmail } from "../../shared/utils/sendEmail.js";
+import { sendAccountExistsEmail, sendEmail } from "../../shared/utils/sendEmail.js";
 import {
   signAccessToken,
   signRefreshToken,
@@ -106,16 +106,22 @@ export const sendOtpService = async (email: string) => {
   }
 
   const existing = await prisma.user.findUnique({ where: { email } });
+  // An account already lives here: never a sign-up code (it would set a new password and sign in
+  // without two-step). The owner gets a "you already have an account" email; the answer is the same.
+  if (existing?.isVerified) {
+    await sendAccountExistsEmail(email);
+    return;
+  }
   if (existing?.otpLockedUntil && existing.otpLockedUntil > new Date()) {
     throw new AppError("Too many wrong codes. Try again later.", 429, "OTP_LOCKED");
   }
 
   const otp = generateOTP();
+  // otpAttempts is NOT reset: wrong codes count across new codes until one is right or the lock starts
   const otpFields = {
     otp: sha256(otp),
     otpPurpose: "signup",
     otpExpiresAt: new Date(Date.now() + OTP_TTL_MS),
-    otpAttempts: 0,
     otpLockedUntil: null,
   };
 
@@ -136,7 +142,7 @@ const consumeOtp = async (email: string, otp: string, purpose: OtpPurpose) => {
     throw new AppError("Invalid code", 400, "INVALID_OTP");
   }
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !user.otp || !user.otpExpiresAt || user.otpPurpose !== purpose) {
+  if (!user || !user.otp || !user.otpExpiresAt || user.otpPurpose !== purpose || (purpose === "signup" && user.isVerified)) {
     throw new AppError("Invalid code", 400, "INVALID_OTP");
   }
   if (user.otpLockedUntil && user.otpLockedUntil > new Date()) {
@@ -200,7 +206,6 @@ export const forgotPasswordService = async (email: string) => {
       otp: sha256(otp),
       otpPurpose: "reset",
       otpExpiresAt: new Date(Date.now() + OTP_TTL_MS),
-      otpAttempts: 0,
       otpLockedUntil: null,
     },
   });

@@ -68,6 +68,52 @@ export const sendEmail = async (to: string, otp: string, purpose: OtpEmailPurpos
   });
 };
 
+/** Sign-up asked for an email that already has an account — no code, just how to get back in */
+export const sendAccountExistsEmail = async (to: string) => {
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
+  });
+  const site = siteUrl();
+  const body = "Someone — probably you — tried to create a DiceLogin account with this email. You already have one, so no new account was made.";
+  await transporter.sendMail({
+    from: process.env.EMAIL_FROM,
+    to,
+    subject: "You already have a DiceLogin account",
+    text: `${body}
+
+Sign in: ${site}/login
+Forgot your password? ${site}/forgot-password
+
+If it wasn't you, you can ignore this email.`,
+    html: `<!DOCTYPE html>
+<html>
+  <body style="margin:0;padding:0;background:#f6f6f7;font-family:'Segoe UI',Arial,sans-serif;color:#18181b;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f6f7;padding:32px 12px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;">
+          ${emailHeader()}
+          <tr><td style="padding:20px 32px 0;">
+            <h1 style="margin:0;font-size:20px;font-weight:600;">You already have an account</h1>
+            <p style="margin:8px 0 0;color:#52525b;font-size:14px;line-height:1.6;">${escapeHtml(body)}</p>
+          </td></tr>
+          <tr><td style="padding:20px 32px 28px;">
+            <p style="margin:0;"><a href="${escapeHtml(site)}/login" style="color:#e5000f;font-weight:600;font-size:14px;">Sign in</a>
+            <span style="color:#a1a1aa;">&nbsp;·&nbsp;</span>
+            <a href="${escapeHtml(site)}/forgot-password" style="color:#e5000f;font-weight:600;font-size:14px;">Reset your password</a></p>
+          </td></tr>
+          <tr><td style="padding:16px 32px 28px;color:#a1a1aa;font-size:12px;line-height:1.5;border-top:1px solid #e4e4e7;">
+            If it wasn't you, you can ignore this email — your account hasn't changed.
+          </td></tr>
+        </table>
+        <p style="color:#a1a1aa;font-size:12px;margin:16px 0 0;">© ${new Date().getFullYear()} DiceLogin</p>
+      </td></tr>
+    </table>
+  </body>
+</html>`,
+  });
+};
+
 // ─── Team invite ─────────────────────────────────────────────
 
 const ROLE_TEXT: Record<string, string> = {
