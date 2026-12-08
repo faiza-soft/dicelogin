@@ -26,13 +26,17 @@ let failed = 0;
 process.env.DICELOGIN_CDP_TRACE = "1";
 process.env.DICELOGIN_CHROME_LOG = "1";
 let traceMark = 0;
+// the trace array itself (geo.ts is loaded once the app is ready), so each check reads it right away, in order
+let trace: string[] | null = null;
+void app.whenReady().then(async () => {
+  trace = (await import("../electron/geo")).cdpTrace;
+});
 const check = (label: string, ok: boolean, detail?: unknown) => {
   if (!ok) failed++;
   console.log(`${ok ? "  ✓" : "  ✗"} ${label}${!ok && detail !== undefined ? ` — got ${JSON.stringify(detail)}` : ""}`);
-  void import("../electron/geo").then(({ cdpTrace }) => {
-    if (!ok) for (const line of cdpTrace.slice(Math.max(traceMark, cdpTrace.length - 250))) console.log(`      · ${line}`);
-    traceMark = cdpTrace.length;
-  });
+  if (!trace) return;
+  if (!ok) for (const line of trace.slice(Math.max(traceMark, trace.length - 250))) console.log(`      · ${line}`);
+  traceMark = trace.length;
 };
 
 /** the end of each Chrome log written in the last few minutes (Chrome's own words when it stops answering) */
