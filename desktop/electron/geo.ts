@@ -225,6 +225,9 @@ const trace = (line: string) => {
   if (process.env.DICELOGIN_CDP_TRACE) cdpTrace.push(`${((Date.now() - t0) / 1000).toFixed(2)}s ${line}`);
 };
 
+/** tabs and workers DiceLogin has set up and let run (until they close) — tests wait for a new tab to be here */
+export const setUpTargets = new Set<string>();
+
 /** a slow computer may take a while to start a tab's process; never let the tab run without protection */
 const PROTECTION_WAIT_MS = 30_000;
 
@@ -306,6 +309,7 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
         await cdp.send("Target.closeTarget", { targetId }, 5000).catch(() => undefined);
       } else {
         await step("Runtime.runIfWaitingForDebugger", {});
+        if (targetId) setUpTargets.add(targetId);
       }
     }
   };
@@ -338,6 +342,7 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
 
   const late: Promise<void>[] = [];
   cdp.onEvent((e) => {
+    if (e.method === "Target.detachedFromTarget" && e.params.targetId) setUpTargets.delete(String(e.params.targetId));
     if (process.env.DICELOGIN_CDP_TRACE && (e.method === "Target.detachedFromTarget" || e.method === "Target.targetCrashed" || e.method === "Inspector.detached")) {
       trace(`${e.method} ${String(e.params.targetId ?? "").slice(0, 6)} ${String(e.params.reason ?? e.params.status ?? "")}`);
     }

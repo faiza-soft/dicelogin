@@ -205,6 +205,10 @@ const cdpEval = (ws: string, expression: string, opts: { urlPart?: string; openU
         if (opts.openUrl) {
           // a new tab waits until DiceLogin has set it up (slow on CI); until then it shows its first,
           // empty page — measuring that would test about:blank, not the page
+          // …and until DiceLogin has set it up and let it run: a DevTools client can read a paused tab, and
+          // measuring before that would test the race, not the values
+          const { setUpTargets } = await import("../electron/geo");
+          for (let i = 0; i < 120 && !setUpTargets.has(targetId); i++) await wait(250);
           const want = opts.openUrl.split("/").pop()!;
           for (let i = 0; i < 40; i++) {
             const at = (await call("Runtime.evaluate", { expression: "location.href + ' ' + document.readyState", returnByValue: true }, sessionId)) as { result?: { value?: string } };
