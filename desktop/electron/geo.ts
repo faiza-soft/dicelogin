@@ -214,7 +214,12 @@ export type ChromeIdentity = {
   touch?: boolean;
   /** extra protection (protection.ts) — runs before any site code in pages, frames and workers */
   protectionScript?: string | null;
+  /** the protection script could not be put into a tab or worker — it was closed instead of running without it */
+  onProtectionFailed?: (type: string, error: string) => void;
 };
+
+/** a slow computer may take a while to start a tab's process; never let the tab run without protection */
+const PROTECTION_WAIT_MS = 30_000;
 
 export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, id?: ChromeIdentity) => {
   const needed = env.timezone || env.geolocation || env.language || id;
@@ -237,6 +242,16 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     const page = type === "page" || type === "iframe" || type === "tab";
     // each setting on its own: one that fails (e.g. a second session on the same tab) never skips the others
     const step = (method: string, params: Record<string, unknown>) => cdp.send(method, params, 5000, sessionId).catch(() => undefined);
+    // fail closed: without its protection a tab or worker would show the real canvas, graphics card and memory
+    let unprotected = "";
+    const protect = (method: string, params: Record<string, unknown>) =>
+      // (only when Chrome didn't take it — an exception inside the script is not a reason to close a site's worker)
+      cdp.send(method, params, PROTECTION_WAIT_MS, sessionId).then(
+        () => undefined,
+        (err: Error) => {
+          unprotected = err.message || "no answer";
+        },
+      );
     try {
       if (page) {
         // follow this target's own iframes / workers too
@@ -267,16 +282,21 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
         }
         // the protection script (runs before the page's own code: the target is still paused)
         if (id?.protectionScript && firstScript(targetId)) {
-          await step("Page.addScriptToEvaluateOnNewDocument", { source: id.protectionScript, runImmediately: true });
+          await protect("Page.addScriptToEvaluateOnNewDocument", { source: id.protectionScript, runImmediately: true });
         }
       } else if (id && (type === "worker" || type === "shared_worker" || type === "service_worker")) {
         // workers have their own navigator
         await step("Network.setUserAgentOverride", { userAgent: id.userAgent, platform: id.platform, ...(id.metadata ? { userAgentMetadata: id.metadata } : {}) });
         // the worker is still paused — the script runs before its own code
-        if (id.protectionScript && firstScript(targetId)) await step("Runtime.evaluate", { expression: id.protectionScript });
+        if (id.protectionScript && firstScript(targetId)) await protect("Runtime.evaluate", { expression: id.protectionScript });
       }
     } finally {
-      await step("Runtime.runIfWaitingForDebugger", {});
+      if (unprotected && targetId) {
+        id?.onProtectionFailed?.(type, unprotected);
+        await cdp.send("Target.closeTarget", { targetId }, 5000).catch(() => undefined);
+      } else {
+        await step("Runtime.runIfWaitingForDebugger", {});
+      }
     }
   };
 

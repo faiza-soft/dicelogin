@@ -1,6 +1,7 @@
 import net from "net";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { acceptLanguages, firefoxEnvironmentPrefs, languageForCountry, parseGeo, resolveEnvironment } from "./geo";
+import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, languageForCountry, parseGeo, resolveEnvironment } from "./geo";
+import type { CdpEvent, CdpPipe } from "./cdpPipe";
 import { tunnelTo } from "./proxyTunnel";
 
 const proxy = { type: "http", host: "127.0.0.1", port: 1, username: null, password: null };
@@ -173,4 +174,53 @@ describe("location lookup goes through the proxy", () => {
       proxy.close();
     }
   }, 60_000);
+});
+
+describe("extra protection in new tabs", () => {
+  // a DevTools connection that records commands; "addScript" can be made to fail
+  const fakeCdp = (failScript: boolean) => {
+    const sent: { method: string; sessionId?: string; params: Record<string, unknown> }[] = [];
+    const listeners: ((e: CdpEvent) => void)[] = [];
+    const cdp = {
+      send: async (method: string, params: Record<string, unknown> = {}, _t?: number, sessionId?: string) => {
+        sent.push({ method, sessionId, params });
+        if (method === "Target.getTargets") return { targetInfos: [] };
+        if (failScript && method === "Page.addScriptToEvaluateOnNewDocument") throw new Error("Chrome did not answer");
+        return {};
+      },
+      onEvent: (fn: (e: CdpEvent) => void) => {
+        listeners.push(fn);
+        return () => undefined;
+      },
+    } as unknown as CdpPipe;
+    const openTab = () =>
+      listeners.forEach((l) =>
+        l({ method: "Target.attachedToTarget", params: { sessionId: "S1", targetInfo: { type: "page", targetId: "T1" }, waitingForDebugger: true } }),
+      );
+    return { cdp, sent, openTab };
+  };
+  const id = { userAgent: "UA", platform: "Win32", protectionScript: "void 0" };
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+
+  it("a tab runs once its protection is in", async () => {
+    const f = fakeCdp(false);
+    await applyEnvironmentToChrome(f.cdp, { blockLocation: false, warnings: [] }, id);
+    f.openTab();
+    await settle();
+    const names = f.sent.map((x) => x.method);
+    expect(names.indexOf("Page.addScriptToEvaluateOnNewDocument")).toBeLessThan(names.indexOf("Runtime.runIfWaitingForDebugger"));
+    expect(names).not.toContain("Target.closeTarget");
+  });
+
+  it("a tab whose protection could not be added is closed, never run", async () => {
+    const f = fakeCdp(true);
+    const failed: string[] = [];
+    await applyEnvironmentToChrome(f.cdp, { blockLocation: false, warnings: [] }, { ...id, onProtectionFailed: (type, error) => failed.push(`${type}: ${error}`) });
+    f.openTab();
+    await settle();
+    const names = f.sent.map((x) => x.method);
+    expect(names).not.toContain("Runtime.runIfWaitingForDebugger");
+    expect(f.sent.find((x) => x.method === "Target.closeTarget")?.params).toEqual({ targetId: "T1" });
+    expect(failed).toEqual(["page: Chrome did not answer"]);
+  });
 });

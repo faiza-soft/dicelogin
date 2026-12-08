@@ -127,7 +127,7 @@ const cdp = (ws: string, method: string) =>
 const closeTab = (ws: string, urlPart: string) =>
   new Promise<void>((resolve, reject) => {
     const sock = new WebSocket(ws);
-    const timer = setTimeout(() => reject(new Error("CDP timeout")), 15000);
+    const timer = setTimeout(() => reject(new Error("CDP timeout")), 30000);
     sock.onopen = () => sock.send(JSON.stringify({ id: 1, method: "Target.getTargets" }));
     sock.onmessage = (m) => {
       const msg = JSON.parse(String(m.data));
@@ -160,7 +160,7 @@ const cdpEval = (ws: string, expression: string, opts: { urlPart?: string; openU
         pending.set(i, res);
         sock.send(JSON.stringify(sessionId ? { id: i, method, params, sessionId } : { id: i, method, params }));
       });
-    const timer = setTimeout(() => reject(new Error("CDP timeout")), 15000);
+    const timer = setTimeout(() => reject(new Error("CDP timeout")), 30000);
     sock.onmessage = (m) => {
       const msg = JSON.parse(String(m.data));
       if (msg.id && pending.has(msg.id)) {
@@ -174,13 +174,23 @@ const cdpEval = (ws: string, expression: string, opts: { urlPart?: string; openU
         let targetId: string | undefined;
         if (opts.openUrl) {
           targetId = (await call("Target.createTarget", { url: opts.openUrl })).targetId as string;
-          await wait(1500);
         } else {
           const { targetInfos } = (await call("Target.getTargets")) as { targetInfos: { targetId: string; type: string; url: string }[] };
           targetId = targetInfos.find((t) => t.type === "page" && t.url.includes(opts.urlPart ?? ""))?.targetId;
         }
         if (!targetId) throw new Error("page not found");
         const { sessionId } = (await call("Target.attachToTarget", { targetId, flatten: true })) as { sessionId: string };
+        if (opts.openUrl) {
+          // a new tab waits until DiceLogin has set it up (slow on CI); until then it shows its first,
+          // empty page — measuring that would test about:blank, not the page
+          const want = opts.openUrl.split("/").pop()!;
+          for (let i = 0; i < 40; i++) {
+            const at = (await call("Runtime.evaluate", { expression: "location.href + ' ' + document.readyState", returnByValue: true }, sessionId)) as { result?: { value?: string } };
+            const v = at.result?.value ?? "";
+            if (v.includes(want) && v.endsWith(" complete")) break;
+            await wait(250);
+          }
+        }
         const r = (await call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId)) as { result?: { value?: unknown } };
         resolve(r.result?.value);
       } catch (err) {

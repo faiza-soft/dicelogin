@@ -6,6 +6,7 @@ import { firefoxProtectionPrefs, protectionScript, readProtection } from "./prot
 import { applyChromePrefs, applyFirefoxPrefs, readPrefs } from "./browserPrefs";
 import { app, ipcMain, BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { isTrustedSender } from "./origins";
+import { recordAppError } from "./errorLog";
 import { spawn, type ChildProcess } from "child_process";
 import fs from "fs";
 import path from "path";
@@ -511,6 +512,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
   const warnings = [...(picked.warning ? [picked.warning] : []), ...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings, ...[osMismatchWarning(profile.os)].filter((w): w is string => !!w)];
 
   // Time zone / location / language in every tab — before any site opens
+  const shield = protectionScript(readProtection(profile.protection), profile.os);
   try {
     if (!cdp) throw new Error("DevTools pipe unavailable.");
     if (hw.blockMedia) {
@@ -531,13 +533,17 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
       screen: hw.screen,
       cores: hw.cores,
       touch: hw.touch,
-      protectionScript: protectionScript(readProtection(profile.protection), profile.os),
+      protectionScript: shield,
+      onProtectionFailed: (type, error) =>
+        recordAppError(`Extra protection could not be added to a ${type}; it was closed instead`, { engine: "chromium", type, error }),
     });
   } catch (err) {
-    if (env.timezone || env.geolocation) {
-      // fail closed: a profile with a proxy must not show the real time zone
+    if (env.timezone || env.geolocation || shield) {
+      // fail closed: a profile with a proxy must not show the real time zone, nor one with extra protection
+      // the real canvas and graphics card
       proc.kill();
-      throw new Error(`The profile's time zone and location could not be set: ${(err as Error).message}`);
+      const what = env.timezone || env.geolocation ? "time zone and location" : "extra protection";
+      throw new Error(`The profile's ${what} could not be set: ${(err as Error).message}`);
     }
   }
 
