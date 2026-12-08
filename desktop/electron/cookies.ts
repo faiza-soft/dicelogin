@@ -97,13 +97,28 @@ export const cookiesPending = (profileDir: string, raw: unknown) => {
 /** A browser that was just downloaded can be slow to answer on its first start (the antivirus scans it) */
 export const COOKIE_WAIT_MS = 60_000;
 
+/**
+ * Storage.setCookies, asked once more when Chrome didn't answer: a request is lost when Chrome's network
+ * service restarts (it can on a first start), and the restarted service answers the second one
+ */
+export const setCookiesRetrying = async (cdp: CdpPipe, cookies: ReturnType<typeof toCdp>[]) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await cdp.send("Storage.setCookies", { cookies }, COOKIE_WAIT_MS / 2);
+      return;
+    } catch (err) {
+      if (attempt >= 2 || !/did not answer/.test((err as Error).message)) throw err;
+    }
+  }
+};
+
 /** Cookie বসানো; সফল হলে marker লেখা — পরের বার আর বসানো হয় না */
 export const applyCookies = async (cdp: CdpPipe, profileDir: string, raw: string) => {
   const cookies = readCookies(raw);
   if (cookies.length) {
     // বড় list ভাগে ভাগে
     for (let i = 0; i < cookies.length; i += 500) {
-      await cdp.send("Storage.setCookies", { cookies: cookies.slice(i, i + 500).map(toCdp) }, COOKIE_WAIT_MS);
+      await setCookiesRetrying(cdp, cookies.slice(i, i + 500).map(toCdp));
     }
   }
   fs.writeFileSync(markerFile(profileDir), hashOf(raw), "utf8");

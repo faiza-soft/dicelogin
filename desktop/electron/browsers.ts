@@ -3,8 +3,9 @@
 //   Auto            → the newest engine here (the stable one is downloaded if there is none)
 // The Chrome / Firefox installed on the computer is used only when chosen in Settings (or for tests:
 // CHROMIUM_PATH / FIREFOX_PATH / DICELOGIN_SYSTEM_BROWSERS=1). Engines are kept up to date in the background.
+import path from "path";
 import { engineSettings, findChrome, findFirefox, readSettings } from "./appSettings";
-import { engineFor, installEngine, isInstalling, lastUsed, listAvailable, listInstalled, markUsed, removeEngine, type EngineKind } from "./engines";
+import { engineFor, grantSandboxAccess, installEngine, isInstalling, lastUsed, listAvailable, listInstalled, markUsed, removeEngine, type EngineKind } from "./engines";
 import { chromeVersion, firefoxVersion } from "./platform";
 
 export type Picked = { exe: string; version: string | null; warning?: string };
@@ -21,8 +22,10 @@ const systemBrowser = (engine: EngineKind): Picked | null => {
   return { exe, version: engine === "firefox" ? firefoxVersion(exe) : chromeVersion(exe) };
 };
 
-const fromEngine = (engine: EngineKind, e: { exe: string; version: string }): Picked => {
+const fromEngine = async (engine: EngineKind, e: { exe: string; version: string }): Promise<Picked> => {
   markUsed(engine, e.version);
+  // engines downloaded by older versions of DiceLogin get the sandbox's access at their next start
+  if (engine === "chromium") await grantSandboxAccess(path.dirname(e.exe));
   return { exe: e.exe, version: e.version };
 };
 

@@ -400,6 +400,7 @@ export const installEngine = (
       const target = path.join(root, offer.version);
       fs.rmSync(target, { recursive: true, force: true });
       fs.renameSync(staging, target);
+      if (engine === "chromium") await grantSandboxAccess(path.join(target, path.dirname(cftExecutable())));
       progress({ stage: "extract", percent: 100 });
       // older builds of the same major are replaced
       for (const old of listInstalled(false, engine).filter((e) => e.major === major && e.version !== offer.version)) removeEngine(old.version, engine);
@@ -414,6 +415,35 @@ export const installEngine = (
   installing.set(key, job);
   void job.finally(() => installing.delete(key)).catch(() => undefined);
   return job;
+};
+
+/**
+ * Windows: Chrome's sandboxed helpers (its network service) run in an app container that may only read
+ * folders allowing it. Chrome's own installer grants that; an unpacked DiceCore needs it too — without it
+ * the network service crashes at the first start, and requests sent to it then (the imported cookies) are lost.
+ * Once per engine folder (a marker file remembers it).
+ */
+export const grantSandboxAccess = async (dir: string) => {
+  if (hostOs() !== "windows") return;
+  const marker = path.join(dir, ".dicelogin-sandbox");
+  if (fs.existsSync(marker)) return;
+  await new Promise<void>((resolve) => {
+    // ALL APPLICATION PACKAGES and ALL RESTRICTED APPLICATION PACKAGES: read and run, this folder and everything in it
+    const p = spawn("icacls", [dir, "/grant", "*S-1-15-2-1:(OI)(CI)(RX)", "*S-1-15-2-2:(OI)(CI)(RX)", "/T", "/C", "/Q"], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    const timer = setTimeout(() => p.kill(), 60_000);
+    p.once("exit", (code) => {
+      clearTimeout(timer);
+      if (code === 0) fs.writeFileSync(marker, "");
+      resolve();
+    });
+    p.once("error", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 };
 
 export const isInstalling = (engine: EngineKind) => [...installing.keys()].some((k) => k.startsWith(`${engine}/`));

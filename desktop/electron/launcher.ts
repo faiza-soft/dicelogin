@@ -13,7 +13,7 @@ import path from "path";
 import { getStartPageHtml } from "./startPage";
 import { profilesRoot } from "./appSettings";
 import { CdpPipe } from "./cdpPipe";
-import { applyCookies, COOKIE_WAIT_MS, cookiesPending, readCookies, toCdp } from "./cookies";
+import { applyCookies, COOKIE_WAIT_MS, cookiesPending, readCookies, setCookiesRetrying, toCdp } from "./cookies";
 import { takePendingCookies } from "./syncState";
 import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
@@ -569,7 +569,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
       const list = readCookies(syncedCookies);
       await cdp.send("Storage.clearCookies", {}, COOKIE_WAIT_MS);
       for (let i = 0; i < list.length; i += 500) {
-        await cdp.send("Storage.setCookies", { cookies: list.slice(i, i + 500).map(toCdp) }, COOKIE_WAIT_MS);
+        await setCookiesRetrying(cdp, list.slice(i, i + 500).map(toCdp));
       }
     } catch (err) {
       proc.kill();
