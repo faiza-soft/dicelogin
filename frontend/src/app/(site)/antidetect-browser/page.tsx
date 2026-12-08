@@ -10,7 +10,7 @@ import type { Os } from "@/lib/platforms";
 import { breadcrumbLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "What is an antidetect browser? How it works and what it's for",
+  title: "What is an antidetect browser? How it works",
   description:
     "An antidetect browser runs many browser profiles, each with its own fingerprint, proxy and cookies, so your accounts stay apart. How it works, what it's for, and how to choose one.",
 };

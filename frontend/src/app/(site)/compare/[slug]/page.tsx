@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = COMPETITORS.find((x) => x.slug === slug);
   return c
     ? {
-        title: `DiceLogin vs ${c.name} — ${/^[AEIOU]/.test(c.name) ? "an" : "a"} ${c.name} alternative for teams`,
+        title: `DiceLogin vs ${c.name}: ${/^[AEIOU]/.test(c.name) ? "an" : "a"} ${c.name} alternative`,
         description: `${c.summary} Prices, team members, engines and automation side by side.`,
       }
     : {};

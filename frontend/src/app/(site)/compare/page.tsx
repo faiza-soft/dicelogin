@@ -9,7 +9,7 @@ import { getPricing } from "@/lib/plans";
 import { breadcrumbLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Antidetect browser comparison — DiceLogin vs Multilogin, GoLogin and AdsPower",
+  title: "DiceLogin vs Multilogin, GoLogin and AdsPower",
   description:
     "Compare antidetect browsers: prices for 300 and 1,000 profiles, team members, browser engines, systems and automation — DiceLogin, Multilogin, GoLogin and AdsPower.",
 };

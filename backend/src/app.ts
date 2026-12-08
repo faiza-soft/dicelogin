@@ -49,6 +49,9 @@ app.use(
   }),
 );
 
+// Security headers (API শুধু JSON দেয়, তাই default helmet নিয়ম যথেষ্ট) — before every route, the health check too
+app.use(helmet());
+
 // Health check for Docker / Coolify / uptime monitors: 200 while the API and the database answer
 app.get("/api/health", async (_req, res) => {
   try {
@@ -58,9 +61,6 @@ app.get("/api/health", async (_req, res) => {
     res.status(503).json({ ok: false });
   }
 });
-
-// Security headers (API শুধু JSON দেয়, তাই default helmet নিয়ম যথেষ্ট)
-app.use(helmet());
 // a payment sent by a customer carries its screenshot (up to 3 MB, base64 in JSON)
 app.post("/api/billing/invoices/:id/payment", express.json({ limit: "5mb" }));
 // a picture for website content (up to 3 MB, base64 in JSON)

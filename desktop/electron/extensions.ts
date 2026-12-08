@@ -103,14 +103,25 @@ export const crxPublicKey = (crx: Buffer, storeId: string) => {
   return null;
 };
 
-/** Zip খোলা — বাইরে লেখা ("..") extract-zip নিজেই আটকায় */
-const unzipTo = async (zip: Buffer, dir: string) => {
+/** A zip entry that is a link (Unix mode in the upper bits) — extensions never need one */
+export const isZipSymlink = (externalFileAttributes: number) => ((externalFileAttributes >>> 16) & 0o170000) === 0o120000;
+
+/**
+ * Zip খোলা — বাইরে লেখা ("..") extract-zip নিজেই আটকায়; links are refused too: extract-zip writes them as
+ * they are, and a link pointing outside followed by a file of the same name could write anywhere on the computer
+ */
+export const unzipTo = async (zip: Buffer, dir: string) => {
   const tmp = path.join(path.dirname(dir), `.${path.basename(dir)}-${crypto.randomUUID()}.zip`);
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   fs.writeFileSync(tmp, zip);
   try {
     fs.rmSync(dir, { recursive: true, force: true });
-    await extractZip(tmp, { dir });
+    await extractZip(tmp, {
+      dir,
+      onEntry: (entry) => {
+        if (isZipSymlink(entry.externalFileAttributes)) throw new Error(`The extension contains a link (${entry.fileName}) and wasn't added.`);
+      },
+    });
   } finally {
     fs.rmSync(tmp, { force: true });
   }

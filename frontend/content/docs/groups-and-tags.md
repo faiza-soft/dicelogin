@@ -1,5 +1,5 @@
 ---
-title: Groups and tags
+title: Using groups and tags
 description: Keep many profiles organised and control team access.
 section: Organise
 order: 5

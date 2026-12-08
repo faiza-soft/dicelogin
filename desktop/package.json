@@ -66,5 +66,10 @@
     "electron@41.2.1": true,
     "esbuild@0.27.7": true,
     "sharp@0.34.5": true
+  },
+  "pnpm": {
+    "overrides": {
+      "js-yaml@>=4.0.0 <4.3.2": "^4.3.3"
+    }
   }
 }

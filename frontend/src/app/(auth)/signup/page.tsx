@@ -4,7 +4,10 @@ import { Suspense } from "react";
 import AuthCard from "@/features/auth/AuthCard";
 import SignupForm from "@/features/auth/SignupForm";
 
-export const metadata: Metadata = { title: "Create your account" };
+export const metadata: Metadata = {
+  title: "Create your free account",
+  description: "Sign up for DiceLogin free: separate browser profiles, each with its own fingerprint, proxy and cookies, shared safely with your team.",
+};
 
 export default function SignupPage() {
   return (

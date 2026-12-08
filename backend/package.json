@@ -47,7 +47,8 @@
   "pnpm": {
     "overrides": {
       "ip-address": "^10.7.7",
-      "effect": "^3.22.1"
+      "effect": "^3.22.1",
+      "deepmerge-ts@<8.0.0": "^8.0.2"
     }
   }
 }
