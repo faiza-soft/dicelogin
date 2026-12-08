@@ -26,24 +26,19 @@ export default function Logo({ variant = "full", height = 32, className, priorit
         alt="DiceLogin"
         width={width}
         height={height}
-        priority={priority}
+        preload={priority}
         className={cn("shrink-0 select-none", className)}
       />
     );
   }
 
   const width = Math.round((height * logoLight.width) / logoLight.height);
+  const top = priority ? ({ fetchPriority: "high" } as const) : {};
   return (
     <span className={cn("inline-flex shrink-0 select-none", className)}>
-      <Image src={logoLight} alt="DiceLogin" width={width} height={height} priority={priority} className="dark:hidden" />
-      <Image
-        src={logoDark}
-        alt="DiceLogin"
-        width={width}
-        height={height}
-        priority={priority}
-        className="hidden dark:block"
-      />
+      {/* lazy, so only the logo that shows is fetched (a preload or "eager" would fetch both) */}
+      <Image src={logoLight} alt="DiceLogin" width={width} height={height} {...top} className="dark:hidden" />
+      <Image src={logoDark} alt="DiceLogin" width={width} height={height} {...top} className="hidden dark:block" />
     </span>
   );
 }
