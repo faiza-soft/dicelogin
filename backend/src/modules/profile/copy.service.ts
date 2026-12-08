@@ -79,6 +79,23 @@ export const profileToDto = (p: FullProfile, opts: { withCookies?: boolean; with
   };
 };
 
+/**
+ * PATCH: what was sent, on top of the profile as it is — a field left out stays as it was.
+ * `fingerprint` is merged field by field; `os`, `browser`, `proxy`, `tabs`, `platforms` are replaced whole.
+ * A new system or browser without a user agent gets a matching one (the old one would not match).
+ */
+export const mergeProfileDto = (current: FullProfile, patch: CreateProfileDto): CreateProfileDto => {
+  const base = profileToDto(current);
+  // left out → the server keeps the protection seed, the cookies and the backups as they are
+  delete base.protection;
+  delete base.cookie;
+  delete base.backupProxyIds;
+  if ((patch.os !== undefined || patch.browser !== undefined) && patch.userAgent === undefined) delete base.userAgent;
+  const merged: CreateProfileDto = { ...base, ...patch };
+  if (patch.fingerprint && base.fingerprint) merged.fingerprint = { ...base.fingerprint, ...patch.fingerprint };
+  return merged;
+};
+
 /** "Shop {n}" → "Shop 7"; "{name}" = the source name. No placeholder → " 7" is added. */
 export const nameFor = (pattern: string, n: number, sourceName: string, width: number) => {
   const num = String(n).padStart(width, "0");

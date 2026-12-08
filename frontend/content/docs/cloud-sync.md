@@ -43,7 +43,7 @@ Open **⋯ → Cloud backups** to see recent saves (time, computer, person, size
 
 ## Storage
 
-Each plan includes cloud storage for the whole team (shown in **Cloud backups**). The Free plan includes 100 MB to try it.
+Each paid plan includes cloud storage for the whole team (shown in **Cloud backups**); see [Pricing](/pricing) for how much. During the launch offer every account gets the largest plan's storage.
 
 ## Moving profiles between accounts
 

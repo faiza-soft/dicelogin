@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import AppError from "../../shared/errors/AppError.js";
 import { CreateProfileDto } from "./profile.types.js";
 import { emitEvent } from "../automation/webhook.service.js";
 import { cookieSummary, parseCookies } from "./cookies.js";
@@ -9,6 +10,7 @@ import { extensionsForProfile } from "../extension/extension.service.js";
 import { recordRevision } from "./history.service.js";
 import { backupConnections } from "../proxy/savedProxy.service.js";
 import { assertUnlocked } from "./pin.service.js";
+import { mergeProfileDto } from "./copy.service.js";
 import {
   createProfile,
   getProfiles,
@@ -69,7 +71,10 @@ export const updateProfileController = async (req: Request, res: Response, next:
   try {
     await assertProfilesVisible(req.ws!, [String(req.params.id)]);
     assertGroupAllowed(req.ws!, (req.body as CreateProfileDto)?.groupId);
-    const dto = req.body as CreateProfileDto;
+    const current = await getProfile(req.ws!.ownerId, String(req.params.id));
+    if (!current) throw new AppError("Profile not found", 404, "PROFILE_NOT_FOUND");
+    // fields left out stay as they are (the app sends every field; API callers send only what changes)
+    const dto = mergeProfileDto(current, (req.body ?? {}) as CreateProfileDto);
     await recordRevision(req.ws!.ownerId, String(req.params.id), req.user!.email);
     const profile = await updateProfile(req.ws!.ownerId, String(req.params.id), dto);
     audit(

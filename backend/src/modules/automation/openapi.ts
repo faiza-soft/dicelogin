@@ -118,7 +118,7 @@ export const openApiSpec = (serverUrl: string) => ({
     "/profiles/{id}": {
       parameters: [idParam],
       get: op("One profile with its secrets (423 PIN_REQUIRED if it has a PIN — unlock with /profiles/{id}/pin/verify and send X-Profile-Unlock)", "profiles:read"),
-      patch: op("Replace a profile's settings", "profiles:write", body(ref("ProfileInput"))),
+      patch: op("Change a profile — only the fields sent change (fingerprint field by field); null clears a field", "profiles:write", body(ref("ProfileInput"))),
       delete: op("Move a profile to the trash", "profiles:write"),
     },
     "/profiles/{id}/clone": { parameters: [idParam], post: op("Duplicate a profile", "profiles:write", body({ type: "object", properties: { count: { type: "integer" }, withCookies: { type: "boolean" }, namePattern: { type: "string" } } })) },
@@ -149,6 +149,7 @@ export const openApiSpec = (serverUrl: string) => ({
     },
     "/profiles/bulk-edit": { post: op("Change some settings of many profiles", "profiles:write") },
     "/profiles/bulk-delete": { post: op("Move many profiles to the trash", "profiles:write", body({ type: "object", properties: { ids: { type: "array", items: { type: "string" } } } })) },
+    "/profiles/bulk-update": { post: op("Move many profiles to a group, add or remove tags", "profiles:write", body({ type: "object", properties: { ids: { type: "array", items: { type: "string" } }, groupId: { type: ["string", "null"] }, addTags: { type: "array", items: { type: "string" } }, removeTags: { type: "array", items: { type: "string" } } } })) },
     "/profiles/tags": { get: op("All tags in use", "profiles:read") },
     "/profiles/{id}/activity": { parameters: [idParam], get: op("Opens, closes and failed opens of a profile (last 100)", "profiles:read") },
     "/profiles/{id}/pin/verify": { parameters: [idParam], post: op("Unlock a profile protected with a PIN — returns a token for X-Profile-Unlock (8 hours)", "profiles:read", body({ type: "object", properties: { pin: { type: "string" } } })) },

@@ -223,6 +223,12 @@ export const buildV1Router = (mounts: {
     }),
   );
 
+  // what the DiceLogin app reports about itself (locks, opens, launch results) — not for API keys,
+  // or a key could show a profile as open, or send made-up opens to the activity log and webhooks
+  v1.all(
+    ["/profiles/locks/heartbeat", "/profiles/:id/lock", "/profiles/:id/unlock", "/profiles/:id/opened", "/profiles/:id/launch-events", "/profiles/:id/cookies-event"],
+    (_req, _res, next) => next(new AppError("Not available with an API key.", 404, "NOT_FOUND")),
+  );
   v1.use("/profiles", readWrite("profiles"), mounts.profiles);
   v1.use("/templates", readWrite("profiles"), mounts.templates);
   v1.use("/usage", needScope("profiles:read"), mounts.usage);

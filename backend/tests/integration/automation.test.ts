@@ -167,6 +167,38 @@ describe.skipIf(!hasTestDb)("automation platform (P5)", () => {
     expect(rows.every((r) => r.tags.includes("api"))).toBe(true);
   });
 
+  it("PATCH changes only what was sent; a new browser gets a matching user agent", async () => {
+    const made = await v1(fullKey).post("/profiles", {
+      name: "Keep me",
+      tags: ["a"],
+      tabs: ["https://example.com"],
+      proxy: { setting: "custom", type: "socks5", host: "203.0.113.10", port: 1080, username: "u", password: "p" },
+      fingerprint: { webrtc: "protect", timezone: "proxy", language: "proxy", location: "proxy" },
+    });
+    const P = made.body.profile.id;
+    expect((await v1(fullKey).patch(`/profiles/${P}`, { remark: "hello", fingerprint: { webrtc: "default" } })).status).toBe(200);
+    const after = (await v1(fullKey).get(`/profiles/${P}`)).body.profile;
+    expect(after).toMatchObject({ name: "Keep me", remark: "hello", tags: ["a"], userAgent: made.body.profile.userAgent });
+    expect(after.tabs.map((t: { url: string }) => t.url)).toEqual(["https://example.com"]);
+    expect(after.proxy).toMatchObject({ host: "203.0.113.10", port: 1080, username: "u", password: "p" });
+    expect(after.fingerprint).toMatchObject({ webrtc: "default", timezone: "proxy" });
+
+    const fox = (await v1(fullKey).patch(`/profiles/${P}`, { browser: { type: "firefox" } })).body.profile;
+    expect(fox.browserType).toBe("firefox");
+    expect(fox.userAgent).toContain("Firefox/");
+    expect(fox.name).toBe("Keep me");
+    // null still clears
+    expect((await v1(fullKey).patch(`/profiles/${P}`, { proxy: null })).body.profile.proxy).toBeNull();
+  });
+
+  it("the app's own reports (locks, opens, launch results) can't be sent with a key", async () => {
+    const P = (await v1(fullKey).post("/profiles", { name: "No fakes" })).body.profile.id;
+    for (const path of [`/profiles/${P}/launch-events`, `/profiles/${P}/lock`, `/profiles/${P}/opened`, "/profiles/locks/heartbeat"]) {
+      expect((await v1(fullKey).post(path, { source: "app", result: "opened", deviceId: "abcdefgh12" })).status).toBe(404);
+    }
+    expect((await v1(fullKey).get(`/profiles/${P}/activity`)).body.items).toEqual([]);
+  });
+
   it("rate limit per key from the plan", async () => {
     await prisma.plan.update({ where: { id: "business" }, data: { apiRpm: 3 } });
     try {

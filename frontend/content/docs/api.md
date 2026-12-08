@@ -119,7 +119,7 @@ A key works in its team, with the owner's access, and only within its permission
 
 Delete a key and it stops working at once. Every change made with a key shows in the audit log as `owner@example.com (API key "name")`.
 
-**Limits:** Starter 60, Pro 120, Team 300, Business 600 requests a minute per key (600 during the launch offer). Every response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. Over the limit you get `429` with `Retry-After`.
+**Limits:** Starter 60, Pro 120, Team 300, Business 600 requests a minute per key (600 during the launch offer). Every response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. Over the limit you get `429` with `Retry-After`. Apart from that, one IP address may make 600 requests a minute in all (headers `RateLimit-*`) — if one server uses several keys, that is the limit that counts.
 
 ## Endpoints
 
@@ -130,21 +130,33 @@ Base URL: `https://api.dicelogin.com/api/v1`. The full description, for Postman,
 | GET | `/profiles` | all profiles (no passwords or cookies) |
 | POST | `/profiles` | create a profile |
 | GET | `/profiles/{id}` | one profile with its secrets |
-| PATCH | `/profiles/{id}` | replace its settings |
+| PATCH | `/profiles/{id}` | change it — only the fields you send |
 | DELETE | `/profiles/{id}` | move to the trash |
 | POST | `/profiles/{id}/clone` | duplicate |
 | POST | `/profiles/bulk-create` | create up to 500 at once, from settings or a template |
 | POST | `/profiles/bulk-edit` | change some settings of many |
+| POST | `/profiles/bulk-update` | move many to a group, add or remove tags |
+| POST | `/profiles/bulk-delete` | move many to the trash (`{ "ids": [...] }`) |
+| GET | `/profiles/tags` | every tag in use |
 | GET | `/profiles/{id}/activity` | opens, closes and failed opens |
+| POST | `/profiles/{id}/pin/verify` | unlock a profile with a PIN |
+| GET, POST | `/templates` | profile templates |
 | POST | `/profiles/{id}/launch` | open it on a computer |
 | POST | `/profiles/{id}/stop` | close it |
 | GET | `/devices` | computers you can open profiles on |
 | GET, POST | `/groups` | groups |
+| PATCH, DELETE | `/groups/{id}` | rename, recolour or delete a group (its profiles stay) |
 | GET, POST | `/proxies` | saved proxies |
+| GET, PATCH | `/proxies/{id}` | one saved proxy (with its password) / change it — every profile using it follows |
+| POST | `/proxies/import` | save a list of proxies, one per line |
+| POST | `/proxies/bulk-delete` | delete saved proxies |
 | POST | `/proxies/check` | check saved proxies |
 | POST | `/proxy/check-proxy` | check a proxy that isn't saved |
 | GET | `/usage?days=30` | usage statistics |
 | GET, POST | `/webhooks` | webhooks |
+| PATCH, DELETE | `/webhooks/{id}` | change (url, events, active) or delete |
+| POST | `/webhooks/{id}/test` | send a test ping now |
+| GET | `/webhooks/{id}/deliveries` | the last 50 deliveries |
 | GET, POST | `/runs` | runs: a flow, a script, open or close on many profiles ([Automation](/docs/automation)) |
 | GET | `/runs/{id}` | a run with each profile's result |
 | POST | `/runs/{id}/cancel` | stop what hasn't started |
@@ -256,6 +268,29 @@ echo $profile["id"], " ", $profile["userAgent"], "\n";
 | `list` | the proxies in `list`, in turn — one per line: `host:port`, `host:port:user:pass` or `socks5://user:pass@host:port` |
 
 When `settings` has no `userAgent`, every new profile gets its own. The answer lists `created` and `failed` (with the reason), and stops at the plan's profile limit.
+
+## Changing profiles
+
+`PATCH /profiles/{id}` changes only the fields you send; the rest stay as they are. Send `null` to clear one (`"proxy": null` removes the proxy).
+
+- `fingerprint` is changed field by field: `{ "fingerprint": { "webrtc": "protect" } }` leaves the time zone, language and the rest alone.
+- `os`, `browser`, `proxy`, `tabs`, `tags` and `platforms` are replaced as a whole — send the full list.
+- Change `os` or `browser` without a `userAgent` and the profile gets a new user agent that matches.
+
+```bash
+curl -X PATCH https://api.dicelogin.com/api/v1/profiles/$ID   -H "Authorization: Bearer $DICELOGIN_KEY"   -H "Content-Type: application/json"   -d '{ "remark": "Ready for checkout", "tags": ["shop", "paid"] }'
+```
+
+**Many at once:** `POST /profiles/bulk-edit` with `ids` (up to 500) and any of:
+
+| Field | Example |
+|---|---|
+| `remark` | `{ "mode": "replace", "text": "…" }` or `"mode": "append"` |
+| `proxy` | `{ "mode": "none" }` or `{ "mode": "saved", "savedProxyId": "…" }` |
+| `fingerprint` | `{ "webrtc": "protect", "timezone": "proxy", "language": "proxy", "location": "proxy" }` — only the fields sent |
+| `tabs` | `{ "mode": "append", "urls": ["https://example.com"] }` or `"mode": "replace"` |
+
+**Group and tags of many:** `POST /profiles/bulk-update` with `ids` and any of `groupId` (`null` takes them out of their group), `addTags`, `removeTags`.
 
 **Profiles with a PIN** answer `423 PIN_REQUIRED`. Unlock one with `POST /profiles/{id}/pin/verify { "pin": "1234" }`, then send the returned token as `X-Profile-Unlock` for the next 8 hours.
 
@@ -401,3 +436,5 @@ Answer with any `2xx` within 10 seconds. If you don't, DiceLogin tries again aft
 | 409 | `NO_DEVICE`, `CHOOSE_DEVICE`, `DEVICE_NOT_CONNECTED` | remote launch: no computer, or say which one |
 | 423 | `PIN_REQUIRED` | the profile has a PIN |
 | 429 | `RATE_LIMITED` | slow down (see `Retry-After`) |
+
+`POST /proxy/check-proxy` always answers `200`: a proxy that doesn't work gives `{ "success": false, "error": "…why…" }`.
