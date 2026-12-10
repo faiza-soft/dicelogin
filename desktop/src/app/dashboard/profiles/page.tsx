@@ -67,6 +67,8 @@ import { useClientPage } from "@/lib/useClientPage";
 // ─── Types (GET /api/profiles) ───────────────────────────────
 type Profile = {
   id: string;
+  /** #N — set once per account, also shown on the browser's taskbar icon */
+  number?: number;
   name: string;
   browserType: string;
   browserVersion: number;
@@ -191,6 +193,9 @@ function ProfilesPage() {
       if (tagFilter !== "all" && !p.tags?.some((t) => t.toLowerCase() === tagFilter.toLowerCase())) return false;
       if (statusFilter === "running" && run[p.id] !== "running") return false;
       if (!q) return true;
+      // "#12" or "12" finds profile #12 itself
+      if (/^#?\d+$/.test(q) && p.number === Number(q.replace("#", ""))) return true;
+      if (q.startsWith("#")) return false;
       return [p.name, p.id, p.remark, p.proxy?.host, p.group?.name, ...(p.tags ?? []), ...p.platforms.map((x) => x.platformKey)]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
@@ -517,7 +522,7 @@ function ProfilesPage() {
                         />
                       </td>
                       <td className="py-3 pr-3 text-muted-foreground tabular-nums @max-4xl:hidden">
-                        {firstRow + i + 1}
+                        {p.number || firstRow + i + 1}
                       </td>
                       <td className="py-3 pr-3">
                         <p className="flex items-center gap-1.5 font-medium text-foreground">

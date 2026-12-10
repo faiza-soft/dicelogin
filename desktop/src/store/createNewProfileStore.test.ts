@@ -65,10 +65,19 @@ describe("normalizeSite", () => {
 describe("browser customization in the payload", () => {
   it("sends null when nothing was changed, the settings when something was", async () => {
     const { buildPayload, defaultFormState, DEFAULT_BROWSER_PREFS } = await import("./createNewProfileStore");
-    const base = { ...defaultFormState(), userAgent: "Mozilla/5.0 Chrome/146.0.0.0" };
+    const base = { ...defaultFormState(), browserPrefs: DEFAULT_BROWSER_PREFS, userAgent: "Mozilla/5.0 Chrome/146.0.0.0" };
     expect(buildPayload(base).browserPrefs).toBeNull();
     const changed = { ...base, browserPrefs: { ...DEFAULT_BROWSER_PREFS, popups: "allow" as const } };
     expect(buildPayload(changed).browserPrefs).toMatchObject({ popups: "allow", startup: "pages" });
+  });
+});
+
+describe("a new profile's bookmarks", () => {
+  it("starts with the popular sites on the bookmarks bar", async () => {
+    const { buildPayload, defaultFormState, POPULAR_BOOKMARKS } = await import("./createNewProfileStore");
+    const sent = buildPayload({ ...defaultFormState(), userAgent: "Mozilla/5.0 Chrome/146.0.0.0" }).browserPrefs as { bookmarks: { name: string }[] };
+    expect(sent.bookmarks.map((b) => b.name)).toEqual(POPULAR_BOOKMARKS.map((b) => b.name));
+    expect(sent.bookmarks.map((b) => b.name)).toContain("Facebook");
   });
 });
 

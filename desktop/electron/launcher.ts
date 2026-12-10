@@ -10,12 +10,13 @@ import { recordAppError } from "./errorLog";
 import { spawn, type ChildProcess } from "child_process";
 import fs from "fs";
 import path from "path";
-import { getStartPageHtml } from "./startPage";
+import { getStartPageHtml, startPageHasSecrets, type StartPageContext } from "./startPage";
 import { profilesRoot } from "./appSettings";
 import { CdpPipe } from "./cdpPipe";
 import { applyCookies, COOKIE_WAIT_MS, cookiesPending, readCookies, setCookiesRetrying, toCdp } from "./cookies";
 import { takePendingCookies } from "./syncState";
 import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
+import { dockTileImage, dockTileResults, FIREFOX_BADGE_PREF, hideProfileIcon, iconArgs, planProfileIcon, showProfileIcon } from "./profileIcon";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
 import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, resolveEnvironment } from "./geo";
 import { clearProfileData, isClearMode } from "./profileClean";
@@ -36,6 +37,8 @@ import {
 
 type LaunchProfile = {
   id: string;
+  /** #N — shown on the browser's taskbar / Dock icon */
+  number?: number;
   name: string;
   remark: string;
   browserType: string;
@@ -48,7 +51,10 @@ type LaunchProfile = {
   proxy: { type: string; host: string; port: number; username: string | null; password: string | null } | null;
   /** saved proxies tried in order if the main one doesn’t answer */
   backupProxies?: { name?: string; type: string; host: string; port: number; username: string | null; password: string | null }[];
-  platforms: { platformKey: string }[];
+  /** accounts: the start page shows the username and a live 2FA code */
+  platforms: { platformKey: string; username?: string | null; twoFAKey?: string | null }[];
+  group?: { name: string } | null;
+  tags?: string[];
   tabs: { url: string; order: number }[];
   fingerprint: {
     webrtc?: string;
@@ -270,6 +276,14 @@ const validate = (raw: unknown): LaunchProfile => {
   return p as LaunchProfile;
 };
 
+/** a page with 2FA keys stays on disk only until the browser has read it */
+const START_PAGE_SECRET_MS = 30_000;
+
+const writeStartPage = (file: string, profile: LaunchProfile, ctx: StartPageContext) => {
+  fs.writeFileSync(file, getStartPageHtml(profile, ctx), "utf-8");
+  if (startPageHasSecrets(profile)) setTimeout(() => fs.rm(file, { force: true }, () => undefined), START_PAGE_SECRET_MS).unref();
+};
+
 const OS_NAME: Record<string, string> = { windows: "Windows", mac: "macOS", linux: "Linux" };
 
 /** A desktop profile set up as another system than this computer's — sites can notice (fonts, graphics, keyboard) */
@@ -305,7 +319,6 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   const fxProxy: FxProxy = localProxy ? { scheme: "http", host: "127.0.0.1", port: Number(new URL(localProxy.url).port) } : null;
 
   const startPage = path.join(dir, "start_page.html");
-  fs.writeFileSync(startPage, getStartPageHtml(profile), "utf-8");
   const userPrefs = readPrefs(profile.browserPrefs);
   // "Continue where I left off": Firefox reopens the last tabs by itself
   const urls = userPrefs?.startup === "continue" ? [] : [`file:///${startPage.replace(/\\/g, "/")}`, ...tabsOf(profile)];
@@ -325,10 +338,18 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   // Location and language matched to the proxy (stock Firefox can't change its time zone)
   const env = await resolveEnvironment(profile.fingerprint, profile.proxy);
   env.timezone = undefined;
+  // written now that the proxy's place is known (the page shows it)
+  writeStartPage(startPage, profile, {
+    engineVersion: picked.version ?? firefoxVersionOf(firefox),
+    place: env.place,
+    language: env.language,
+  });
 
   // automation: WebDriver BiDi on a port of 127.0.0.1 (Puppeteer, Selenium 4)
   const bidiPort = opts.automation ? await freePort() : null;
-  const extraArgs = [...(bidiPort ? [`--remote-debugging-port=${bidiPort}`] : []), ...(opts.headless ? ["-headless"] : [])];
+  // the profile's own taskbar / Dock icon (logo with its number)
+  const icon = await planProfileIcon(profile, "firefox", !!opts.headless);
+  const extraArgs = [...(bidiPort ? [`--remote-debugging-port=${bidiPort}`] : []), ...(opts.headless ? ["-headless"] : []), ...iconArgs(icon)];
   const bidiPrefs: [string, string | number | boolean][] = bidiPort
     ? [
         ["remote.active-protocols", 1],
@@ -348,14 +369,19 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
       ...customPrefs,
       ...firefoxProtectionPrefs(readProtection(profile.protection)),
       ...bidiPrefs,
+      // macOS: the number on the Dock icon (dicelogin.cfg in the engine reads it)
+      ...(icon?.label && process.platform === "darwin" ? [[FIREFOX_BADGE_PREF, icon.label] as [string, string]] : []),
     ], extraArgs);
   } catch (err) {
+    hideProfileIcon(icon, undefined);
     await closeProxy(localProxy);
     throw err;
   }
   running.set(profile.id, { proc, proxy: localProxy, engine: "firefox", headless: !!opts.headless });
   broadcast(profile.id, "running");
+  showProfileIcon(icon, proc.pid);
   proc.once("exit", () => {
+    hideProfileIcon(icon, proc.pid);
     const entry = running.get(profile.id);
     if (entry?.proc === proc) {
       running.delete(profile.id);
@@ -461,8 +487,11 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
   const userPrefs = readPrefs(profile.browserPrefs);
   const continueSession = userPrefs?.startup === "continue";
   const startPage = path.join(profileDir, "start_page.html");
-  fs.writeFileSync(startPage, getStartPageHtml(profile), "utf-8");
+  writeStartPage(startPage, profile, { engineVersion, place: env.place, timezone: env.timezone, language: env.language });
   // "Continue where I left off": Chrome restores the last tabs (--restore-last-session) and nothing else opens
+  // the profile's own taskbar / Dock icon (logo with its number)
+  const icon = await planProfileIcon(profile, "chromium", !!opts.headless);
+  args.push(...iconArgs(icon));
   if (!continueSession) args.push(`file:///${startPage.replace(/\\/g, "/")}`);
   // Chrome keeps the home page setting protected — it opens as the first start page instead
   const tabs = continueSession ? [] : [...(userPrefs?.homepage ? [userPrefs.homepage] : []), ...tabsOf(profile)];
@@ -473,16 +502,19 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     const proc = spawn(chrome, args, { stdio: ["ignore", "ignore", log, "pipe", "pipe"] });
     if (typeof log === "number") fs.closeSync(log); // the child has its own copy
     proc.once("error", async (err) => {
+      hideProfileIcon(icon, undefined);
       await closeProxy(localProxy);
       reject(new Error(`Chrome could not start: ${err.message}`));
     });
     proc.once("spawn", () => {
       running.set(profile.id, { proc, proxy: localProxy, engine: "chromium", headless: !!opts.headless });
       broadcast(profile.id, "running");
+      showProfileIcon(icon, proc.pid);
       resolve(proc);
     });
     // User নিজে Chrome বন্ধ করলেও UI ও proxy পরিষ্কার হয়
     proc.once("exit", () => {
+      hideProfileIcon(icon, proc.pid);
       const entry = running.get(profile.id);
       if (entry?.proc === proc) {
         running.delete(profile.id);
@@ -549,6 +581,15 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
       const what = env.timezone || env.geolocation ? "time zone and location" : "extra protection";
       throw new Error(`The profile's ${what} could not be set: ${(err as Error).message}`);
     }
+  }
+
+  // macOS: this browser's Dock icon becomes the profile's (after the set-up, which must go first)
+  const tile = dockTileImage(icon);
+  if (tile && cdp) {
+    await cdp.send("Browser.setDockTile", { image: tile }, 5000).then(
+      () => dockTileResults.set(profile.id, "ok"),
+      (err: Error) => dockTileResults.set(profile.id, err.message),
+    );
   }
 
   // Extension — site খোলার আগে (প্রতিবার; restart-এ নিজে থাকে না, তাই বাদ দিলে আপনিই চলে যায়)

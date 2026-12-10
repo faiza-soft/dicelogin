@@ -29,6 +29,8 @@ model User {
   password               String
   role                   Role                @default(USER)
   isVerified             Boolean             @default(false)
+  /// the last profile number handed out (#1, #2 …); only goes up, so a number is never reused
+  profileCounter         Int                 @default(0)
   otp                    String?
   otpPurpose             String?
   otpExpiresAt           DateTime?
@@ -86,6 +88,8 @@ model Profile {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  /// #N in the list and on the taskbar icon — per account, set once at creation
+  number         Int           @default(0)
   name           String        @default("")
   remark         String        @default("")
   cookie         String?       @db.Text
@@ -121,6 +125,7 @@ model Profile {
 
   @@index([userId, deletedAt])
   @@index([groupId])
+  @@index([userId, number])
 }
 
 /// Groups page — profile সাজানো (পরে team-এ group অনুযায়ী access)

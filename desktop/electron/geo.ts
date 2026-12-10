@@ -7,7 +7,20 @@ import tls from "tls";
 import type { CdpPipe } from "./cdpPipe";
 import { tunnelTo } from "./proxyTunnel";
 
-export type Geo = { ip: string; countryCode: string; timezone: string; latitude: number; longitude: number };
+export type Geo = {
+  ip: string;
+  countryCode: string;
+  timezone: string;
+  latitude: number;
+  longitude: number;
+  /** shown on the profile's start page ("" when the service doesn't say) */
+  country?: string;
+  region?: string;
+  city?: string;
+  postal?: string;
+};
+
+const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 80) : "");
 
 export type GeoProxy = { type: string; host: string; port: number; username: string | null; password: string | null };
 
@@ -28,6 +41,8 @@ export type Environment = {
   geolocation?: { latitude: number; longitude: number; accuracy: number };
   blockLocation: boolean;
   language?: string;
+  /** where the proxy's exit IP is (only when it was looked up) — for the start page */
+  place?: Geo;
   warnings: string[];
 };
 
@@ -125,14 +140,34 @@ const PROVIDERS: { url: string; parse: (j: Record<string, unknown>) => Geo | nul
     parse: (j) => {
       const tz = (j.timezone as { id?: string } | undefined)?.id;
       if (j.success === false || !isTimeZone(tz)) return null;
-      return { ip: String(j.ip ?? ""), countryCode: String(j.country_code ?? ""), timezone: tz, latitude: num(j.latitude), longitude: num(j.longitude) };
+      return {
+        ip: String(j.ip ?? ""),
+        countryCode: String(j.country_code ?? ""),
+        timezone: tz,
+        latitude: num(j.latitude),
+        longitude: num(j.longitude),
+        country: text(j.country),
+        region: text(j.region),
+        city: text(j.city),
+        postal: text(j.postal),
+      };
     },
   },
   {
     url: "https://ipapi.co/json/",
     parse: (j) => {
       if (j.error || !isTimeZone(j.timezone)) return null;
-      return { ip: String(j.ip ?? ""), countryCode: String(j.country_code ?? ""), timezone: j.timezone, latitude: num(j.latitude), longitude: num(j.longitude) };
+      return {
+        ip: String(j.ip ?? ""),
+        countryCode: String(j.country_code ?? ""),
+        timezone: j.timezone,
+        latitude: num(j.latitude),
+        longitude: num(j.longitude),
+        country: text(j.country_name),
+        region: text(j.region),
+        city: text(j.city),
+        postal: text(j.postal),
+      };
     },
   },
 ];
@@ -186,6 +221,7 @@ export const resolveEnvironment = async (fp: GeoSettings | null | undefined, pro
 
   try {
     const geo = await lookupGeo(proxy!);
+    env.place = geo;
     if (tzMode === "proxy") env.timezone = geo.timezone;
     if (locMode === "proxy") env.geolocation = { latitude: geo.latitude, longitude: geo.longitude, accuracy: 100 };
     if (langMode === "proxy" && geo.countryCode) env.language = languageForCountry(geo.countryCode);

@@ -18,7 +18,7 @@ app.on("window-all-closed", () => undefined); // window নেই — app যে
 // Proxy location without the internet: the launcher uses this instead of asking an IP-location service
 // the checks below use the Chrome / Firefox installed on the machine; the "own engines" part turns this off
 process.env.DICELOGIN_SYSTEM_BROWSERS = "1";
-process.env.DICELOGIN_TEST_GEO = JSON.stringify({ ip: "203.0.113.7", countryCode: "JP", timezone: "Asia/Tokyo", latitude: 35.68, longitude: 139.69 });
+process.env.DICELOGIN_TEST_GEO = JSON.stringify({ ip: "203.0.113.7", countryCode: "JP", timezone: "Asia/Tokyo", latitude: 35.68, longitude: 139.69, country: "Japan", region: "Tokyo", city: "Chiyoda", postal: "100-0001" });
 
 // ─── ছোট assertion helper ────────────────────────────────────
 let failed = 0;
@@ -103,6 +103,7 @@ const startProxy = async () => {
 
 const profile = (id: string, engine: "chromium" | "firefox", ua: string, proxyPort: number) => ({
   id,
+  number: 7,
   name: id,
   remark: "",
   browserType: engine,
@@ -111,7 +112,10 @@ const profile = (id: string, engine: "chromium" | "firefox", ua: string, proxyPo
   osVersion: "11",
   userAgent: ua,
   proxy: { type: "http", host: "127.0.0.1", port: proxyPort, username: PROXY_USER, password: PROXY_PASS },
-  platforms: [],
+  // the start page shows the username and a live 2FA code (RFC 6238 test key)
+  platforms: [{ platformKey: "facebook", username: "e2e@example.com", twoFAKey: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" }],
+  group: { name: "E2E group" },
+  tags: ["e2e"],
   tabs: [{ url: `http://${SITE}/check`, order: 1 }],
   fingerprint: {
     webrtc: "protect",
@@ -234,6 +238,37 @@ const cdpEval = (ws: string, expression: string, opts: { urlPart?: string; openU
     };
   });
 
+/** The browser shows the profile's own icon: the engine's logo with its number (#7) */
+const checkProfileIcon = async (engine: "chromium" | "firefox", id: string) => {
+  const png = path.join(userData, "profile-icons", `${engine === "firefox" ? "dicefox" : "dicecore"}-7-v1.png`);
+  const made = fs.existsSync(png) ? fs.statSync(png).size : 0;
+  check("the profile's icon (logo with #7) is made", made > 2000, made);
+  if (process.platform === "win32") {
+    const launcher = await import("../electron/launcher");
+    const { taskbarIds } = await import("../electron/taskbarWin");
+    const pid = launcher.runningPids().find((r) => r.id === id)?.pid;
+    const want = `DiceLogin.Profile.${id}`;
+    let ids: string[] = [];
+    const by = Date.now() + 20000;
+    while (Date.now() < by) {
+      ids = pid ? await taskbarIds(pid) : [];
+      if (ids.length && ids.every((x) => x === want)) break;
+      await wait(500);
+    }
+    check("its windows have the profile's own taskbar button and icon", ids.length > 0 && ids.every((x) => x === want), ids);
+  }
+  if (process.platform === "darwin" && engine === "chromium") {
+    const { dockTileResults } = await import("../electron/profileIcon");
+    check("its Dock tile is the profile's icon", dockTileResults.get(id) === "ok", dockTileResults.get(id));
+  }
+  if (process.platform === "linux") {
+    const { desktopEntryPath, windowClassOf } = await import("../electron/profileIcon");
+    const f = desktopEntryPath(windowClassOf(id));
+    const text = fs.existsSync(f) ? fs.readFileSync(f, "utf-8") : "";
+    check("a .desktop entry gives its windows the icon", text.includes(`StartupWMClass=${windowClassOf(id)}`) && text.includes(`Icon=${png}`), text);
+  }
+};
+
 const TZ_EXPR = "Intl.DateTimeFormat().resolvedOptions().timeZone + ' ' + new Date('2026-01-15T00:00:00Z').getTimezoneOffset()";
 
 app.whenReady().then(async () => {
@@ -248,6 +283,7 @@ app.whenReady().then(async () => {
     const t0 = Date.now();
     const result = await launcher.launchProfile(p, { automation });
     check("opens", launcher.isProfileRunning(id));
+    await checkProfileIcon(engine, id);
     const otherWarnings = result.warnings.filter((w) => !w.startsWith("This profile is set up as"));
     check("no extension warnings", otherWarnings.length === 0, otherWarnings);
 
@@ -297,6 +333,17 @@ app.whenReady().then(async () => {
         )) as string;
         const id = JSON.parse(ident) as Record<string, unknown>;
         check("navigator.platform and Client Hints say Windows 11", id.platform === "Win32" && id.ch === "Windows" && id.chv === "19.0.0", id);
+        const page = String(
+          await cdpEval(
+            a.wsEndpoint,
+            "new Promise((r) => setTimeout(() => r(JSON.stringify({ ip: document.getElementById('ip').textContent, place: document.getElementById('place').textContent, title: document.title, group: document.body.innerText.includes('E2E group'), user: document.body.innerText.includes('e2e@example.com'), code: (document.querySelector('.totp .code') || {}).textContent || '' })), 1500))",
+            { urlPart: "start_page.html" },
+          ),
+        );
+        const sp = JSON.parse(page) as { ip: string; place: string; title: string; group: boolean; user: boolean; code: string };
+        check("the start page shows the proxy's IP and place", sp.ip === "203.0.113.7" && sp.place === "Chiyoda, Tokyo, Japan", sp);
+        check("… the profile's number, group and account", sp.title.startsWith("#7 · ") && sp.group && sp.user, sp);
+        check("… and a live 2FA code", /^\d{3} \d{3}$/.test(sp.code), sp.code);
         check("Client Hints keep the browser's real brands", Array.isArray(id.brands) && (id.brands as string[]).includes("Google Chrome"), id.brands);
         check("screen 1600x900 at 1.25x", id.w === 1600 && id.h === 900 && id.dpr === 1.25, { w: id.w, h: id.h, dpr: id.dpr });
         check("6 CPU cores", id.cores === 6, id.cores);
@@ -314,6 +361,10 @@ app.whenReady().then(async () => {
     const s0 = Date.now();
     await launcher.stopProfile(id);
     const closed = await until(() => !launcher.isProfileRunning(id), 15000);
+    if (process.platform === "linux") {
+      const { desktopEntryPath, windowClassOf } = await import("../electron/profileIcon");
+      check("the profile's .desktop entry goes when it closes", !fs.existsSync(desktopEntryPath(windowClassOf(id))));
+    }
     const secs = (Date.now() - s0) / 1000;
     // CI machines are slower (and Windows CI has no interactive desktop for Firefox's close message)
     check(`closes cleanly (${secs.toFixed(1)}s)`, closed && secs < (process.env.CI ? 20 : 7), secs);

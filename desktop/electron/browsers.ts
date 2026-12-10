@@ -7,6 +7,7 @@ import path from "path";
 import { engineSettings, findChrome, findFirefox, readSettings } from "./appSettings";
 import { engineFor, grantSandboxAccess, installEngine, isInstalling, lastUsed, listAvailable, listInstalled, markUsed, removeEngine, type EngineKind } from "./engines";
 import { chromeVersion, firefoxVersion } from "./platform";
+import { installFirefoxDockScript } from "./firefoxDock";
 
 export type Picked = { exe: string; version: string | null; warning?: string };
 
@@ -26,6 +27,8 @@ const fromEngine = async (engine: EngineKind, e: { exe: string; version: string 
   markUsed(engine, e.version);
   // engines downloaded by older versions of DiceLogin get the sandbox's access at their next start
   if (engine === "chromium") await grantSandboxAccess(path.dirname(e.exe));
+  // DiceFox engines downloaded before the Dock badge get its script now (macOS)
+  if (engine === "firefox" && process.platform === "darwin") installFirefoxDockScript(path.join(path.dirname(e.exe), "..", "Resources"));
   return { exe: e.exe, version: e.version };
 };
 

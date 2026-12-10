@@ -222,6 +222,24 @@ export const DEFAULT_BROWSER_PREFS: BrowserPrefsForm = {
   popups: "block",
 };
 
+/** A new profile starts with the sites people use most on its bookmarks bar (they can remove them) */
+export const POPULAR_BOOKMARKS: BrowserPrefsForm["bookmarks"] = [
+  ["Google", "https://www.google.com/"],
+  ["Facebook", "https://www.facebook.com/"],
+  ["YouTube", "https://www.youtube.com/"],
+  ["Instagram", "https://www.instagram.com/"],
+  ["TikTok", "https://www.tiktok.com/"],
+  ["X", "https://x.com/"],
+  ["LinkedIn", "https://www.linkedin.com/"],
+  ["Amazon", "https://www.amazon.com/"],
+  ["PayPal", "https://www.paypal.com/"],
+  ["Discord", "https://discord.com/app"],
+  ["Gmail", "https://mail.google.com/"],
+  ["Outlook", "https://outlook.live.com/"],
+].map(([name, url]) => ({ name, url, folder: "" }));
+
+const NEW_PROFILE_BROWSER_PREFS: BrowserPrefsForm = { ...DEFAULT_BROWSER_PREFS, bookmarks: POPULAR_BOOKMARKS };
+
 /** This computer's system — new profiles start with it, so fonts and graphics match what the profile says */
 export const hostProfileOs = (): OS => {
   if (typeof navigator === "undefined") return "windows";
@@ -356,7 +374,7 @@ const initialState: FormState = {
   clearOnClose: "none",
   cloudSync: true,
   backupProxyIds: [],
-  browserPrefs: DEFAULT_BROWSER_PREFS,
+  browserPrefs: NEW_PROFILE_BROWSER_PREFS,
   protection: DEFAULT_PROTECTION,
   protectionSaved: false,
   screenMode: "real",

@@ -11,8 +11,12 @@ describe("parsing location answers", () => {
   it("reads ipwho.is", () => {
     expect(
       parseGeo(0, { success: true, ip: "1.2.3.4", country_code: "DE", latitude: 52.5, longitude: 13.4, timezone: { id: "Europe/Berlin" } }),
-    ).toEqual({ ip: "1.2.3.4", countryCode: "DE", timezone: "Europe/Berlin", latitude: 52.5, longitude: 13.4 });
+    ).toMatchObject({ ip: "1.2.3.4", countryCode: "DE", timezone: "Europe/Berlin", latitude: 52.5, longitude: 13.4 });
     expect(parseGeo(0, { success: false })).toBeNull();
+    // the start page shows the place
+    expect(
+      parseGeo(0, { success: true, ip: "1.2.3.4", country: "Germany", region: "Berlin", city: "Berlin", postal: "10115", latitude: 52.5, longitude: 13.4, timezone: { id: "Europe/Berlin" } }),
+    ).toMatchObject({ country: "Germany", region: "Berlin", city: "Berlin", postal: "10115" });
   });
   it("reads ipapi.co and refuses nonsense", () => {
     expect(parseGeo(1, { ip: "5.6.7.8", country_code: "US", latitude: 40.7, longitude: -74, timezone: "America/New_York" })?.timezone).toBe(

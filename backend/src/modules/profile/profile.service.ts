@@ -233,24 +233,34 @@ export const createProfile = async (userId: string, dto: CreateProfileDto) => {
   const platforms = platformsData(dto);
   const tabs = tabsData(dto);
   const fingerprint = fingerprintData(dto);
+  const backupProxyIds = (await ownedBackupIds(userId, dto.backupProxyIds)) ?? [];
 
-  return prisma.profile.create({
-    data: {
-      userId,
-      ...scalarData(dto),
-      ...browserPrefsData(dto.browserPrefs),
-      ...protectionData(dto.protection),
-      backupProxyIds: (await ownedBackupIds(userId, dto.backupProxyIds)) ?? [],
-      groupId,
-      tags,
-      cookie,
-      proxy: proxy ? { create: proxy } : undefined,
-      platforms: platforms.length ? { create: platforms } : undefined,
-      tabs: tabs.length ? { create: tabs } : undefined,
-      fingerprint: fingerprint ? { create: fingerprint } : undefined,
-    },
-    include: FULL_INCLUDE,
-    omit: { cookie: true },
+  // the counter goes up in one statement, so two profiles made at once never share a number
+  return prisma.$transaction(async (tx) => {
+    const { profileCounter: number } = await tx.user.update({
+      where: { id: userId },
+      data: { profileCounter: { increment: 1 } },
+      select: { profileCounter: true },
+    });
+    return tx.profile.create({
+      data: {
+        userId,
+        number,
+        ...scalarData(dto),
+        ...browserPrefsData(dto.browserPrefs),
+        ...protectionData(dto.protection),
+        backupProxyIds,
+        groupId,
+        tags,
+        cookie,
+        proxy: proxy ? { create: proxy } : undefined,
+        platforms: platforms.length ? { create: platforms } : undefined,
+        tabs: tabs.length ? { create: tabs } : undefined,
+        fingerprint: fingerprint ? { create: fingerprint } : undefined,
+      },
+      include: FULL_INCLUDE,
+      omit: { cookie: true },
+    });
   });
 };
 
@@ -276,7 +286,12 @@ export const getProfiles = async (userId: string) => {
 /** একটা profile (edit form-এর জন্য — নিজের profile, তাই secret সহ) */
 export const getProfile = async (userId: string, profileId: string) => {
   await findOwned(userId, profileId);
-  const profile = await prisma.profile.findUnique({ where: { id: profileId }, include: FULL_INCLUDE, omit: { pinHash: false } });
+  const profile = await prisma.profile.findUnique({
+    where: { id: profileId },
+    // the group name is shown on the browser's start page
+    include: { ...FULL_INCLUDE, group: { select: { id: true, name: true, color: true } } },
+    omit: { pinHash: false },
+  });
   if (!profile) return null;
   const { pinHash, ...rest } = profile;
   return { ...withDecryptedSecrets(rest), hasPin: !!pinHash };
@@ -406,6 +421,7 @@ export const getTrash = async (userId: string) =>
     where: { userId, deletedAt: { not: null } },
     select: {
       id: true,
+      number: true,
       name: true,
       remark: true,
       browserType: true,
