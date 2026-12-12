@@ -116,6 +116,32 @@ describe("Firefox", () => {
     expect(prefs["browser.places.importBookmarksHTML"]).toBe(true);
   });
 
+  it("a half-made database with no tables at all is deleted, so Firefox makes it again", () => {
+    const dir = tmp();
+    const { DatabaseSync } = (process as unknown as { getBuiltinModule: (id: string) => { DatabaseSync: new (f: string) => { exec: (q: string) => void; close: () => void } } }).getBuiltinModule("node:sqlite");
+    const file = path.join(dir, "places.sqlite");
+    // what Firefox leaves when it opened the file but never set it up: a header, no tables
+    const db = new DatabaseSync(file);
+    db.exec("PRAGMA page_size = 32768");
+    db.exec("PRAGMA journal_mode = WAL");
+    db.close();
+    expect(fs.existsSync(file)).toBe(true);
+    const prefs = Object.fromEntries(writeFirefoxBookmarks(dir, [{ name: "A", url: "https://a.example/", folder: "" }]));
+    expect(prefs["browser.places.importBookmarksHTML"]).toBe(true);
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
+  it("a database with tables is never deleted", () => {
+    const dir = tmp();
+    const { DatabaseSync } = (process as unknown as { getBuiltinModule: (id: string) => { DatabaseSync: new (f: string) => { exec: (q: string) => void; close: () => void } } }).getBuiltinModule("node:sqlite");
+    const file = path.join(dir, "places.sqlite");
+    const db = new DatabaseSync(file);
+    db.exec("CREATE TABLE moz_meta (key TEXT, value TEXT)");
+    db.close();
+    writeFirefoxBookmarks(dir, [{ name: "A", url: "https://a.example/", folder: "" }]);
+    expect(fs.existsSync(file)).toBe(true);
+  });
+
   it("a new profile gets a bookmarks.html to import on first start", () => {
     const dir = tmp();
     const prefs = Object.fromEntries(writeFirefoxBookmarks(dir, [{ name: "A & B", url: "https://a.example/?x=1&y=2", folder: "F" }]));

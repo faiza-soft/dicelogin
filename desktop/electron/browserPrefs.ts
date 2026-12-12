@@ -277,10 +277,12 @@ const FX_IMPORTED_FILE = "dicelogin-imported-bookmarks.json";
 export const writeFirefoxBookmarks = (dir: string, bookmarks: Bookmark[]): [string, string | boolean][] => {
   const dbFile = path.join(dir, "places.sqlite");
   // a database Firefox never finished setting up (closed right after its first start) counts as new
+  let empty = false;
   const ready = (() => {
     if (!fs.existsSync(dbFile)) return false;
     const db = new (sqlite().DatabaseSync)(dbFile);
     try {
+      empty = !(db.prepare("SELECT 1 FROM sqlite_master LIMIT 1").get());
       return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'moz_bookmarks'").get();
     } catch {
       return false;
@@ -288,6 +290,17 @@ export const writeFirefoxBookmarks = (dir: string, bookmarks: Bookmark[]): [stri
       db.close();
     }
   })();
+  // …and one with no tables at all holds nothing: delete it, so Firefox makes it again from the start
+  // instead of opening the half-made file (seen on Windows CI: then it didn't set it up at all)
+  if (empty) {
+    for (const f of [dbFile, `${dbFile}-wal`, `${dbFile}-shm`, `${dbFile}-journal`]) {
+      try {
+        fs.rmSync(f, { force: true });
+      } catch {
+        /* still held — Firefox handles it */
+      }
+    }
+  }
   if (!ready) {
     if (!bookmarks.length) return [];
     const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");

@@ -768,13 +768,18 @@ ws.onmessage = (m) => {
       const profileFiles = () => {
         const dir = path.dirname(placesFile);
         return fs.existsSync(dir)
-          ? fs.readdirSync(dir).filter((f) => /^(places|parent\.lock|lock|cookies|prefs|user)/.test(f)).map((f) => `${f} ${fs.statSync(path.join(dir, f)).size}`).join(", ")
+          ? fs
+              .readdirSync(dir)
+              .filter((f) => fs.statSync(path.join(dir, f)).isFile())
+              .map((f) => `${f} ${fs.statSync(path.join(dir, f)).size}`)
+              .join(", ")
           : "no profile folder";
       };
       const openClose = async (prefs: unknown) => {
         // a first start sets up Firefox's databases; a slow machine (CI) can close it before that is done —
         // DiceLogin then treats the profile as new on the next open, so open it again with more time
         for (let attempt = 1; attempt <= 3; attempt++) {
+          seen.length = 0;
           await launcher.launchProfile({ ...bp, browserPrefs: prefs }, { automation: true, headless: true });
           // wait until Firefox has started writing its bookmarks database (up to a minute on a slow machine),
           // then give it a moment to finish setting it up
@@ -787,7 +792,10 @@ ws.onmessage = (m) => {
           await until(() => !launcher.isProfileRunning(bp.id), 20000);
           await wait(1500);
           if (hasTable()) return;
-          console.log(`    (Firefox closed before its bookmarks database was ready: ${notReady}; files: ${profileFiles()} — opening again)`);
+          // did its page load at all (a visit makes Firefox open its history database)?
+          console.log(
+            `    (Firefox closed before its bookmarks database was ready: ${notReady}; its page ${seen.some((x) => x.ua) ? "loaded" : "never reached the proxy"}; files: ${profileFiles()} — opening again)`,
+          );
         }
       };
       await openClose({ bookmarks: [{ name: "FX first", url: "https://first.dicelogin.test/", folder: "" }] });
