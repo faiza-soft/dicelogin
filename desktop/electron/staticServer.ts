@@ -23,7 +23,19 @@ const MIME: Record<string, string> = {
   ".map": "application/json",
 };
 
-const handler = (root: string) => (req: http.IncomingMessage, res: http.ServerResponse) => {
+/**
+ * The file a URL path points to, or null when it would leave `root`. A plain prefix check isn't enough:
+ * with root ".../out", "/../out-old/x" lands in ".../out-old", which starts with the same letters.
+ */
+export const resolveInRoot = (root: string, pathname: string): string | null => {
+  if (pathname.includes("\0")) return null;
+  const file = path.resolve(root, `.${path.posix.sep}${pathname.replace(/^\/+/, "")}`);
+  const rel = path.relative(root, file);
+  if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return null;
+  return file;
+};
+
+export const handler = (root: string) => (req: http.IncomingMessage, res: http.ServerResponse) => {
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.writeHead(405).end();
     return;
@@ -36,8 +48,8 @@ const handler = (root: string) => (req: http.IncomingMessage, res: http.ServerRe
     return;
   }
   // path traversal আটকানো — root-এর বাইরে কিছু নয়
-  let file = path.normalize(path.join(root, pathname));
-  if (!file.startsWith(root)) {
+  let file = resolveInRoot(root, pathname);
+  if (!file) {
     res.writeHead(403).end();
     return;
   }
@@ -54,7 +66,9 @@ const handler = (root: string) => (req: http.IncomingMessage, res: http.ServerRe
     res.end();
     return;
   }
-  fs.createReadStream(file).pipe(res);
+  fs.createReadStream(file)
+    .on("error", () => res.destroy())
+    .pipe(res);
 };
 
 /** IPv4 ও IPv6 loopback দুটোতেই শোনে ("localhost" যেকোনোটায় resolve হতে পারে) */
