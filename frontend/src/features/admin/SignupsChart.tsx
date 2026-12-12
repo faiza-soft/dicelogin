@@ -28,23 +28,26 @@ export default function SignupsChart({ days }: { days: { day: string; signups: n
         <span>{label(days[0]?.day ?? "")}</span>
         <span>{label(days[days.length - 1]?.day ?? "")}</span>
       </div>
-      <table className="sr-only">
-        <caption>Sign-ups per day</caption>
-        <thead>
-          <tr>
-            <th>Day</th>
-            <th>Sign-ups</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((d) => (
-            <tr key={d.day}>
-              <td>{label(d.day)}</td>
-              <td>{d.signups}</td>
+      {/* sr-only on a table doesn't hide it (a table grows to fit its rows) and makes the page taller */}
+      <div className="sr-only">
+        <table>
+          <caption>Sign-ups per day</caption>
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th>Sign-ups</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {days.map((d) => (
+              <tr key={d.day}>
+                <td>{label(d.day)}</td>
+                <td>{d.signups}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

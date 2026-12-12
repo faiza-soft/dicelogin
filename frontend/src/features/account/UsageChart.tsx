@@ -33,25 +33,28 @@ export default function UsageChart({ days }: { days: { date: string; opens: numb
         <span>{label(days[0]?.date ?? "")}</span>
         <span>{label(days[days.length - 1]?.date ?? "")}</span>
       </div>
-      <table className="sr-only">
-        <caption>Hours profiles were open, per day</caption>
-        <thead>
-          <tr>
-            <th>Day</th>
-            <th>Hours</th>
-            <th>Opens</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((d) => (
-            <tr key={d.date}>
-              <td>{label(d.date)}</td>
-              <td>{d.hours}</td>
-              <td>{d.opens}</td>
+      {/* sr-only on a table doesn't hide it (a table grows to fit its rows) and makes the page taller */}
+      <div className="sr-only">
+        <table>
+          <caption>Hours profiles were open, per day</caption>
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th>Hours</th>
+              <th>Opens</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {days.map((d) => (
+              <tr key={d.date}>
+                <td>{label(d.date)}</td>
+                <td>{d.hours}</td>
+                <td>{d.opens}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
