@@ -153,6 +153,14 @@ describe.skipIf(!hasTestDb)("profile transfer", () => {
     expect(await prisma.profileTransfer.count()).toBe(0);
   });
 
+  it("tells before sending which profiles have no cloud backup", async () => {
+    const r = await as(alice).post("/api/transfers/check", { profileIds: [withCopy, plainOnly] });
+    expect(r.status).toBe(200);
+    expect(r.body.noCloudCopy).toEqual([plainOnly]);
+    expect((await as(eve).post("/api/transfers/check", { profileIds: [withCopy, plainOnly] })).body.noCloudCopy).toEqual([]);
+    expect((await as(mia, aliceId).post("/api/transfers/check", { profileIds: [withCopy] })).status).toBe(403);
+  });
+
   it("holds the profiles while waiting; the sender can cancel", async () => {
     const r = await send(alice, {});
     expect(r.status).toBe(201);

@@ -41,6 +41,12 @@ export const sendTransfer = async (input: { email: string; profileIds: string[];
   return data as { transfer: Transfer; noCloudCopy: string[] };
 };
 
+/** Before sending: which profiles have no cloud backup (only their settings would move) */
+export const checkTransfer = async (profileIds: string[]) => {
+  const { data } = await api.post("/transfers/check", { profileIds });
+  return (data.noCloudCopy ?? []) as string[];
+};
+
 export const answerTransfer = async (id: string, action: "accept" | "decline" | "cancel") => {
   const { data } = await api.post(`/transfers/${id}/${action}`);
   return data.transfer as Transfer;

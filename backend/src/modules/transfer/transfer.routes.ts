@@ -7,7 +7,7 @@ import { validateBody } from "../../middlewares/validate.js";
 import AppError from "../../shared/errors/AppError.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { audit } from "../audit/audit.service.js";
-import { acceptTransfer, cancelTransfer, declineTransfer, listTransfers, profilesInTransfer, profilesMovedAway, sendTransfer } from "./transfer.service.js";
+import { acceptTransfer, cancelTransfer, declineTransfer, listTransfers, profilesInTransfer, profilesMovedAway, profilesWithoutCopy, sendTransfer } from "./transfer.service.js";
 
 // Profile transfer — /api/transfers
 
@@ -75,6 +75,16 @@ router.post(
       names: names(t).slice(0, 20),
     });
     res.status(201).json({ success: true, ...result });
+  }),
+);
+
+// the send dialog warns before sending: these have no cloud backup, so only their settings would move
+router.post(
+  "/check",
+  requireRole(...CAN_MANAGE),
+  validateBody(z.object({ profileIds: z.array(z.string().min(1).max(40)).min(1).max(100) })),
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, noCloudCopy: await profilesWithoutCopy(req.ws!.ownerId, req.body.profileIds) });
   }),
 );
 

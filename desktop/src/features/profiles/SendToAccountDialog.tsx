@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
-import { Loader2, Send } from "lucide-react";
+import { Info, Loader2, Send } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { btn } from "@/components/common/buttons";
-import { sendTransfer } from "@/services/transfer.service";
+import { checkTransfer, sendTransfer } from "@/services/transfer.service";
 import { useTransfers } from "@/store/transferStore";
 
 const fieldCls = "h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-foreground/40";
@@ -29,6 +29,8 @@ export default function SendToAccountDialog({
   const [code, setCode] = useState("");
   const [needsCode, setNeedsCode] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** profiles with no cloud backup yet — null while checking */
+  const [noCopy, setNoCopy] = useState<string[] | null>(null);
   const refresh = useTransfers((s) => s.refresh);
 
   useEffect(() => {
@@ -40,7 +42,17 @@ export default function SendToAccountDialog({
     setCode("");
     setNeedsCode(false);
     setWithData(true);
+    setNoCopy(null);
+    let alive = true;
+    checkTransfer(profiles.map((p) => p.id))
+      .then((ids) => alive && setNoCopy(ids))
+      .catch(() => alive && setNoCopy([]));
+    return () => {
+      alive = false;
+    };
   }, [profiles]);
+
+  const noCopyNames = (noCopy ?? []).map((id) => profiles?.find((p) => p.id === id)?.name || "Untitled profile");
 
   const count = profiles?.length ?? 0;
   const what = count === 1 ? `“${profiles?.[0]?.name || "Untitled profile"}”` : `${count} profiles`;
@@ -57,14 +69,7 @@ export default function SendToAccountDialog({
         password,
         code: code.trim() || undefined,
       });
-      const missing = res.noCloudCopy.length;
       toast.success(`Sent to ${res.transfer.toEmail}. The profiles move when they accept.`);
-      if (missing) {
-        toast(
-          `${missing === 1 ? "One profile has" : `${missing} profiles have`} no cloud backup yet, so only the settings will move. Open and close ${missing === 1 ? "it" : "them"} once (with cloud sync on) to send the browser data too.`,
-          { duration: 9000 },
-        );
-      }
       void refresh();
       onSent();
       onClose();
@@ -115,6 +120,26 @@ export default function SendToAccountDialog({
               </span>
             </span>
           </label>
+          {withData && noCopyNames.length > 0 && (
+            <div className="flex gap-2.5 rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
+              <Info size={14} className="mt-0.5 shrink-0 text-warning" />
+              <p>
+                {count === 1 ? (
+                  <>This profile has no cloud backup yet</>
+                ) : (
+                  <>
+                    {noCopyNames.length === count ? "None of these profiles has" : `${noCopyNames.length} of these profiles have`} a cloud
+                    backup yet
+                    {noCopyNames.length < count && (
+                      <span className="text-muted-foreground"> ({noCopyNames.slice(0, 5).join(", ")}{noCopyNames.length > 5 ? "…" : ""})</span>
+                    )}
+                  </>
+                )}
+                , so only {noCopyNames.length === 1 ? "its" : "their"} settings will move — not the signed-in sites or history. To send the
+                browser data too, open and close {noCopyNames.length === 1 ? "it" : "them"} once with cloud sync on, then transfer.
+              </p>
+            </div>
+          )}
           <label className="block space-y-1.5">
             <span className="text-sm font-medium text-foreground">Your password</span>
             <input

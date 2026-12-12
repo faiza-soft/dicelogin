@@ -97,6 +97,17 @@ const verifyActor = async (actorId: string, password: string, code?: string) => 
 
 // ─── Sender ──────────────────────────────────────────────────
 
+/** Before sending: which of these profiles have no cloud backup (only their settings would move) */
+export const profilesWithoutCopy = async (ownerId: string, profileIds: string[]) => {
+  const ids = [...new Set(profileIds)].slice(0, MAX_PROFILES);
+  const [mine, copies] = await Promise.all([
+    prisma.profile.findMany({ where: { id: { in: ids }, userId: ownerId, deletedAt: null }, select: { id: true } }),
+    prisma.profileSnapshot.findMany({ where: { ownerId, profileId: { in: ids }, status: "ready" }, select: { profileId: true }, distinct: ["profileId"] }),
+  ]);
+  const withCopy = new Set(copies.map((c) => c.profileId));
+  return mine.map((p) => p.id).filter((id) => !withCopy.has(id));
+};
+
 export const sendTransfer = async (
   ws: Workspace,
   actor: Me,
