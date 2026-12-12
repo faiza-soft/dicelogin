@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { btn } from "@/components/common/buttons";
 import { checkTransfer, sendTransfer } from "@/services/transfer.service";
 import { useTransfers } from "@/store/transferStore";
+import { noBackupNotice } from "./transferNotice";
 
 const fieldCls = "h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-foreground/40";
 
@@ -55,6 +56,7 @@ export default function SendToAccountDialog({
   const noCopyNames = (noCopy ?? []).map((id) => profiles?.find((p) => p.id === id)?.name || "Untitled profile");
 
   const count = profiles?.length ?? 0;
+  const notice = noBackupNotice(count, noCopyNames);
   const what = count === 1 ? `“${profiles?.[0]?.name || "Untitled profile"}”` : `${count} profiles`;
 
   const submit = async (e: React.FormEvent) => {
@@ -120,23 +122,13 @@ export default function SendToAccountDialog({
               </span>
             </span>
           </label>
-          {withData && noCopyNames.length > 0 && (
+          {withData && notice && (
             <div className="flex gap-2.5 rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
               <Info size={14} className="mt-0.5 shrink-0 text-warning" />
               <p>
-                {count === 1 ? (
-                  <>This profile has no cloud backup yet</>
-                ) : (
-                  <>
-                    {noCopyNames.length === count ? "None of these profiles has" : `${noCopyNames.length} of these profiles have`} a cloud
-                    backup yet
-                    {noCopyNames.length < count && (
-                      <span className="text-muted-foreground"> ({noCopyNames.slice(0, 5).join(", ")}{noCopyNames.length > 5 ? "…" : ""})</span>
-                    )}
-                  </>
-                )}
-                , so only {noCopyNames.length === 1 ? "its" : "their"} settings will move — not the signed-in sites or history. To send the
-                browser data too, open and close {noCopyNames.length === 1 ? "it" : "them"} once with cloud sync on, then transfer.
+                {notice.which}
+                {notice.list && <span className="text-muted-foreground"> ({notice.list})</span>}
+                {notice.rest}
               </p>
             </div>
           )}

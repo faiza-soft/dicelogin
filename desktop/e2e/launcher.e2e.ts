@@ -597,6 +597,36 @@ ws.onmessage = (m) => {
         );
       }
 
+      // a profile moved to another account: its browser data leaves this computer — but never while it's open
+      console.log("Profile moved to another account");
+      {
+        const { forgetProfiles } = await import("../electron/sync");
+        const { profilesRoot } = await import("../electron/appSettings");
+        const mp = profile("e2emovedaway0001", "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort);
+        const chromeDir = path.join(profilesRoot(), mp.id);
+        const firefoxDir = path.join(profilesRoot(), `${mp.id}-firefox`);
+        await launcher.launchProfile(mp, { automation: true, headless: true });
+        fs.mkdirSync(firefoxDir, { recursive: true });
+        fs.writeFileSync(path.join(firefoxDir, "prefs.js"), "// e2e");
+        const whileOpen = await forgetProfiles([mp.id]);
+        check("an open profile's data stays (deleted after it closes)", whileOpen.length === 0 && fs.existsSync(chromeDir) && fs.existsSync(firefoxDir), whileOpen);
+        await launcher.stopProfile(mp.id);
+        await until(() => !launcher.isProfileRunning(mp.id), 15000);
+        // Chrome may hold a file a moment after it exits (Windows): the app tries again on its next look
+        let removed: string[] = [];
+        for (let i = 0; i < 20 && (fs.existsSync(chromeDir) || !removed.length); i++) {
+          removed = await forgetProfiles([mp.id]).catch(() => []);
+          if (fs.existsSync(chromeDir)) await wait(500);
+        }
+        check("a closed profile's data is deleted (DiceCore and DiceFox folders)", removed.includes(mp.id) && !fs.existsSync(chromeDir) && !fs.existsSync(firefoxDir), {
+          removed,
+          chrome: fs.existsSync(chromeDir),
+          firefox: fs.existsSync(firefoxDir),
+        });
+        const again = await forgetProfiles([mp.id]);
+        check("deleting again is harmless", again.includes(mp.id), again);
+      }
+
       // browser customization: Chrome keeps what DiceLogin wrote (it rewrites both files when it closes)
       console.log("DiceCore browser settings");
       const dlDir = path.join(userData, "downloads-e2e");
