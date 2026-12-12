@@ -7,6 +7,7 @@ import { sidebarSections } from "@/constants/data";
 import Logo from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 import { useCan, useWorkspace } from "@/store/workspaceStore";
+import { useTransfers } from "@/store/transferStore";
 import WorkspaceSwitcher from "./WorkspaceSwitcher";
 import { centerNarrow, hideNarrow, onlyNarrow, setSidebarMode, useSidebarMode } from "./sidebarMode";
 
@@ -17,6 +18,7 @@ export default function Sidebar() {
   const pathname = usePathname().replace(/\/+$/, "") || "/";
   const can = useCan();
   const invitations = useWorkspace((s) => s.ctx?.invitations.length ?? 0);
+  const transfers = useTransfers((s) => s.waiting);
   const mode = useSidebarMode();
 
   return (
@@ -96,14 +98,19 @@ export default function Sidebar() {
                     >
                       <Icon size={18} strokeWidth={1.75} className="shrink-0" />
                       <span className={cn("flex-1", hideNarrow)}>{item.label}</span>
-                      {item.id === "members" && invitations > 0 && (
-                        <span
-                          className="rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground group-data-[mode=narrow]/side:absolute group-data-[mode=narrow]/side:right-1 group-data-[mode=narrow]/side:top-0.5 max-xl:group-data-[mode=auto]/side:absolute max-xl:group-data-[mode=auto]/side:right-1 max-xl:group-data-[mode=auto]/side:top-0.5"
-                          title={`${invitations} invitation${invitations === 1 ? "" : "s"}`}
-                        >
-                          {invitations}
-                        </span>
-                      )}
+                      {(() => {
+                        const n = item.id === "members" ? invitations : item.id === "profiles" ? transfers : 0;
+                        if (n <= 0) return null;
+                        const what = item.id === "members" ? "invitation" : "profile transfer";
+                        return (
+                          <span
+                            className="rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground group-data-[mode=narrow]/side:absolute group-data-[mode=narrow]/side:right-1 group-data-[mode=narrow]/side:top-0.5 max-xl:group-data-[mode=auto]/side:absolute max-xl:group-data-[mode=auto]/side:right-1 max-xl:group-data-[mode=auto]/side:top-0.5"
+                            title={`${n} ${what}${n === 1 ? "" : "s"} waiting`}
+                          >
+                            {n}
+                          </span>
+                        );
+                      })()}
                     </Link>
                   </li>
                 );

@@ -1,6 +1,7 @@
 import prisma from "../../database/prisma.js";
 import { assertCanOpenProfiles } from "../billing/billing.service.js";
 import AppError from "../../shared/errors/AppError.js";
+import { assertNotInTransfer } from "../transfer/transfer.guard.js";
 
 // Running state — কোন profile কোন PC-তে খোলা।
 // Desktop app খোলার আগে lock নেয়, খোলা থাকলে ৩০ সেকেন্ড পরপর heartbeat পাঠায়, বন্ধ হলে ছাড়ে।
@@ -60,6 +61,8 @@ export const acquireLock = async (
   const { lock, name } = await ownedProfile(userId, profileId);
   // every open goes through here (app, local API, remote launch): the workspace needs a plan with profiles
   await assertCanOpenProfiles(userId);
+  // waiting to move to another account (or moving): not now
+  await assertNotInTransfer([profileId]);
   if (lock && lock.deviceId !== device.deviceId && isFresh(lock.heartbeatAt) && !force) {
     throw new AppError(`This profile is open on ${lock.deviceName}.`, 409, "PROFILE_LOCKED", {
       deviceName: lock.deviceName,

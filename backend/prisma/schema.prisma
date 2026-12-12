@@ -971,3 +971,29 @@ model ContentMedia {
 
   @@index([createdAt])
 }
+
+/// A move of profiles to another account: the recipient accepts, then the profiles (and,
+/// with withData, their newest cloud copy re-encrypted with the recipient's key) change owner.
+model ProfileTransfer {
+  id         String    @id @default(cuid())
+  createdAt  DateTime  @default(now())
+  fromUserId String // sending workspace
+  fromEmail  String
+  createdBy  String    @default("") // email of the member who sent it
+  toUserId   String
+  toEmail    String
+  /// pending | moving | done | declined | cancelled | expired | failed
+  status     String    @default("pending")
+  /// move the newest cloud copy of each profile too
+  withData   Boolean   @default(true)
+  profileIds String[]
+  /// [{ id, name, number }] as they were when sent — for the lists and emails
+  profiles   Json
+  expiresAt  DateTime
+  finishedAt DateTime?
+  error      String    @default("")
+
+  @@index([fromUserId, status])
+  @@index([toUserId, status])
+  @@index([status, expiresAt])
+}

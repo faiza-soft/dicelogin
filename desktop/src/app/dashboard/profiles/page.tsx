@@ -32,6 +32,8 @@ import {
   Lock,
   Activity,
   Workflow,
+  Send,
+  ArrowRightLeft,
 } from "lucide-react";
 import PinSettingsDialog from "@/features/pin/PinSettingsDialog";
 import ActivityDialog from "@/features/profiles/ActivityDialog";
@@ -61,6 +63,9 @@ import CreateManyDialog from "@/features/profiles/CreateManyDialog";
 import BackupsDialog from "@/features/profiles/BackupsDialog";
 import HistoryDialog from "@/features/profiles/HistoryDialog";
 import { ExportFileDialog, ImportFileDialog } from "@/features/profiles/TransferFileDialogs";
+import SendToAccountDialog from "@/features/profiles/SendToAccountDialog";
+import TransfersDialog from "@/features/profiles/TransfersDialog";
+import { useTransfers } from "@/store/transferStore";
 import Pagination from "@/components/common/Pagination";
 import { useClientPage } from "@/lib/useClientPage";
 
@@ -154,6 +159,11 @@ function ProfilesPage() {
   const [historyOf, setHistoryOf] = useState<{ id: string; name: string } | null>(null);
   const [exportIds, setExportIds] = useState<string[] | null>(null);
   const [importing, setImporting] = useState(false);
+  const [sendOf, setSendOf] = useState<{ id: string; name: string }[] | null>(null);
+  const [showTransfers, setShowTransfers] = useState(false);
+  const inTransferIds = useTransfers((s) => s.inTransfer);
+  const transfersWaiting = useTransfers((s) => s.waiting);
+  const inTransfer = useMemo(() => new Set(inTransferIds), [inTransferIds]);
   const [myDeviceId, setMyDeviceId] = useState<string | null>(null);
   const can = useCan();
 
@@ -257,6 +267,10 @@ function ProfilesPage() {
       toast.error("Stop the running browser first.");
       return;
     }
+    if (ids.some((id) => inTransfer.has(id))) {
+      toast.error("A profile is waiting to move to another account. Cancel the transfer first (Transfers).");
+      return;
+    }
     const one = profiles.find((p) => p.id === ids[0]);
     setPendingDelete({
       ids,
@@ -282,6 +296,22 @@ function ProfilesPage() {
     }
   };
 
+  const askTransfer = (ids: string[]) => {
+    if (ids.some((id) => (run[id] ?? "idle") !== "idle")) {
+      toast.error("Stop the running browser first.");
+      return;
+    }
+    if (ids.some((id) => inTransfer.has(id))) {
+      toast.error("A profile is already waiting to move. See Transfers.");
+      return;
+    }
+    if (ids.length > 100) {
+      toast.error("Up to 100 profiles at a time.");
+      return;
+    }
+    setSendOf(ids.map((id) => ({ id, name: profiles.find((p) => p.id === id)?.name ?? "" })));
+  };
+
   const copyId = async (id: string) => {
     await navigator.clipboard.writeText(id);
     setCopiedId(id);
@@ -297,19 +327,29 @@ function ProfilesPage() {
           loading ? "Loading…" : `${profiles.length} profile${profiles.length === 1 ? "" : "s"} · ${runningCount} running`
         }
         actions={
-          can.edit && (
-            <>
-              <button onClick={() => setImporting(true)} className={btn.secondary} title="Import a .dicelogin file">
-                <FileUp size={16} /> Import
-              </button>
-              <button onClick={() => setCreatingMany(true)} className={btn.secondary}>
-                <Layers3 size={16} /> Create many
-              </button>
-              <Link href="/dashboard/new-profiles" className={btn.primary}>
-                <Plus size={16} /> New profile
-              </Link>
-            </>
-          )
+          <>
+            <button onClick={() => setShowTransfers(true)} className={cn(btn.secondary, "relative")} title="Profiles moving between accounts">
+              <ArrowRightLeft size={16} /> Transfers
+              {transfersWaiting > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">
+                  {transfersWaiting}
+                </span>
+              )}
+            </button>
+            {can.edit && (
+              <>
+                <button onClick={() => setImporting(true)} className={btn.secondary} title="Import a .dicelogin file">
+                  <FileUp size={16} /> Import
+                </button>
+                <button onClick={() => setCreatingMany(true)} className={btn.secondary}>
+                  <Layers3 size={16} /> Create many
+                </button>
+                <Link href="/dashboard/new-profiles" className={btn.primary}>
+                  <Plus size={16} /> New profile
+                </Link>
+              </>
+            )}
+          </>
         }
       />
 
@@ -423,6 +463,14 @@ function ProfilesPage() {
                 >
                   <FileDown size={14} /> Export
                 </button>
+                {can.manage && (
+                  <button
+                    onClick={() => askTransfer([...selected])}
+                    className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
+                  >
+                    <Send size={14} /> Transfer
+                  </button>
+                )}
                 <button
                   onClick={() => askDelete([...selected])}
                   className="inline-flex items-center gap-1.5 font-medium text-destructive hover:underline"
@@ -648,8 +696,18 @@ function ProfilesPage() {
                               <span className="truncate">Open on {p.lock.deviceName}</span>
                             </span>
                           )}
+                          {state === "idle" && inTransfer.has(p.id) && (
+                            <button
+                              onClick={() => setShowTransfers(true)}
+                              className="inline-flex items-center gap-1.5 text-xs font-medium text-warning hover:underline"
+                              title="Waiting to move to another account. It can't be opened until the transfer is cancelled or declined."
+                            >
+                              <ArrowRightLeft size={12} /> Transferring
+                            </button>
+                          )}
                           <RunButton
                             state={state}
+                            blocked={state === "idle" && inTransfer.has(p.id)}
                             onOpen={() => openProfile(p.id, { name: p.name })}
                             onStop={() => stopProfile(p.id)}
                           />
@@ -664,6 +722,7 @@ function ProfilesPage() {
                               onBackups={() => setBackupsOf({ id: p.id, name: p.name, browserType: p.browserType })}
                               onHistory={() => setHistoryOf({ id: p.id, name: p.name })}
                               onExport={() => setExportIds([p.id])}
+                              onTransfer={can.manage ? () => askTransfer([p.id]) : undefined}
                               hasPin={!!p.hasPin}
                               onActivity={() => setActivityOf({ id: p.id, name: p.name })}
                               onPin={() => setPinOf({ id: p.id, name: p.name, hasPin: !!p.hasPin })}
@@ -715,6 +774,8 @@ function ProfilesPage() {
         <HistoryDialog profile={historyOf} running={run[historyOf.id] === "running"} onClose={() => setHistoryOf(null)} onRestored={() => void load()} />
       )}
       <ExportFileDialog ids={exportIds} onClose={() => setExportIds(null)} />
+      <SendToAccountDialog profiles={sendOf} onClose={() => setSendOf(null)} onSent={() => setSelected(new Set())} />
+      <TransfersDialog open={showTransfers} onClose={() => setShowTransfers(false)} onChanged={() => void load()} />
       <ImportFileDialog open={importing} onClose={() => setImporting(false)} onDone={() => void load()} />
       {backupsOf && <BackupsDialog profile={backupsOf} running={run[backupsOf.id] === "running"} onClose={() => setBackupsOf(null)} />}
       <CreateManyDialog open={creatingMany} groups={groups} onClose={() => setCreatingMany(false)} onDone={() => void load()} />
@@ -744,10 +805,12 @@ function RowMenu({
   onBackups,
   onHistory,
   onExport,
+  onTransfer,
   hasPin,
   onPin,
   onActivity,
 }: {
+  onTransfer?: () => void;
   onActivity: () => void;
   hasPin: boolean;
   onPin: () => void;
@@ -801,6 +864,11 @@ function RowMenu({
         <DropdownMenuItem onSelect={onPin}>
           <KeyRound size={14} /> {hasPin ? "Change PIN" : "Protect with PIN"}
         </DropdownMenuItem>
+        {onTransfer && (
+          <DropdownMenuItem onSelect={onTransfer} disabled={disabled}>
+            <Send size={14} /> Transfer to another account
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={onDelete} disabled={disabled}>
           <Trash2 size={14} /> Delete
@@ -813,7 +881,7 @@ function RowMenu({
 const formatBytes = (n: number) =>
   n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(0)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`;
 
-function RunButton({ state, onOpen, onStop }: { state: RunState; onOpen: () => void; onStop: () => void }) {
+function RunButton({ state, blocked, onOpen, onStop }: { state: RunState; blocked?: boolean; onOpen: () => void; onStop: () => void }) {
   if (state === "starting" || state === "stopping") {
     return (
       <button disabled className="inline-flex h-8 w-20 items-center justify-center gap-1.5 rounded-md border border-border text-xs font-medium text-muted-foreground">
@@ -835,7 +903,8 @@ function RunButton({ state, onOpen, onStop }: { state: RunState; onOpen: () => v
   return (
     <button
       onClick={onOpen}
-      className="inline-flex h-8 w-20 items-center justify-center gap-1.5 rounded-md bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+      disabled={blocked}
+      className="inline-flex h-8 w-20 items-center justify-center gap-1.5 rounded-md bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50"
     >
       <Play size={12} /> Open
     </button>

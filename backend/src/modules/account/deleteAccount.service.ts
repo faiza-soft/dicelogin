@@ -40,6 +40,10 @@ export const deleteCustomer = async (id: string) => {
     prisma.profileSession.deleteMany({ where: own }),
     prisma.profileRevision.deleteMany({ where: own }),
     prisma.profileSnapshot.deleteMany({ where: own }),
+    prisma.profileTransfer.updateMany({
+      where: { OR: [{ fromUserId: id }, { toUserId: id }], status: "pending" },
+      data: { status: "cancelled", finishedAt: new Date() },
+    }),
     prisma.profileTemplate.deleteMany({ where: own }),
     prisma.workspaceKey.deleteMany({ where: own }),
     prisma.apiKey.deleteMany({ where: own }),

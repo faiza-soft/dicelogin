@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { Readable } from "stream";
+import { pipeline } from "stream/promises";
 import { presignS3, type S3Config } from "./sigv4.js";
 
 // Where encrypted snapshots live.
@@ -93,3 +95,37 @@ const s3Driver: Driver = {
 };
 
 export const storage = (): Driver => (process.env.STORAGE_DRIVER === "s3" ? s3Driver : localDriver);
+
+// ─── Server-side copy (profile transfer re-encrypts a snapshot) ──
+
+/** Read a stored file as a stream */
+export const openRead = async (key: string): Promise<Readable> => {
+  if (storage().name === "local") return fs.createReadStream(localPath(key));
+  const res = await fetch(presignS3(s3Config(), "GET", key, URL_TTL_SECONDS));
+  if (!res.ok || !res.body) throw new Error(`Storage read failed (${res.status})`);
+  return Readable.fromWeb(res.body as import("stream/web").ReadableStream<Uint8Array>);
+};
+
+/** Write `size` bytes from a stream to a new file (S3 needs the length up front) */
+export const writeFrom = async (key: string, src: Readable, size: number) => {
+  if (storage().name === "local") {
+    const file = localPath(key);
+    await fs.promises.mkdir(path.dirname(file), { recursive: true });
+    const tmp = `${file}.part`;
+    try {
+      await pipeline(src, fs.createWriteStream(tmp));
+      await fs.promises.rename(tmp, file);
+    } catch (err) {
+      await fs.promises.rm(tmp, { force: true });
+      throw err;
+    }
+    return;
+  }
+  const res = await fetch(presignS3(s3Config(), "PUT", key, URL_TTL_SECONDS), {
+    method: "PUT",
+    headers: { "content-length": String(size) },
+    body: Readable.toWeb(src) as unknown as BodyInit,
+    duplex: "half",
+  } as RequestInit);
+  if (!res.ok) throw new Error(`Storage write failed (${res.status})`);
+};

@@ -12,6 +12,7 @@ import { findOwnedGroup } from "../group/group.service.js";
 import { parseCookies } from "./cookies.js";
 import { DEFAULT_OS_VERSION, asEngine, asOs, buildUserAgent, engineVersion } from "./userAgent.js";
 import { LOCK_TTL_MS, activeLock } from "./lock.service.js";
+import { assertNotInTransfer } from "../transfer/transfer.guard.js";
 
 // ─── Groups & Tags ───────────────────────────────────────────
 
@@ -355,6 +356,7 @@ export const deleteProfiles = async (userId: string, ids: string[]) => {
     throw new AppError("Choose between 1 and 500 profiles.", 400, "INVALID_SELECTION");
   }
   await assertNoneOpen(unique);
+  await assertNotInTransfer(unique);
   const { count } = await prisma.profile.updateMany({
     where: { id: { in: unique }, userId, deletedAt: null },
     data: { deletedAt: new Date() },

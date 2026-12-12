@@ -31,6 +31,7 @@ import { adminDownloadsRouter, downloadsRouter } from "./modules/system/download
 import { ciRouter } from "./modules/system/ci.routes.js";
 import { adminContentRouter, contentPublicRouter } from "./modules/content/content.routes.js";
 import { adminErrorRouter, clientErrorRouter } from "./modules/clientError/clientError.routes.js";
+import transferRoutes from "./modules/transfer/transfer.routes.js";
 const app:Express= express();
 
 // Behind a reverse proxy (nginx, Cloudflare): TRUST_PROXY=1 so req.ip is the visitor, not the proxy
@@ -102,6 +103,7 @@ app.use("/api/team", teamRoutes);
 app.use("/api/audit", auditRoutes);
 app.use("/api/extensions", extensionRoutes);
 app.use("/api/profiles", profileRoutes);
+app.use("/api/transfers", transferRoutes);
 app.use("/api/templates", templatesRouter);
 app.use("/api/usage", usageRoutes);
 app.use("/api/client-errors", clientErrorRouter);

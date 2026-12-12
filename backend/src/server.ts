@@ -5,6 +5,7 @@ import { assertEnv } from "./config/env.js";
 import { connectDB, prisma } from "./config/db.js";
 import { assertEncryptionKey } from "./shared/utils/secretBox.js";
 import { startScheduler } from "./modules/automation/schedule.service.js";
+import { startTransferSweeper } from "./modules/transfer/transfer.service.js";
 
 const PORT = Number(process.env.PORT) || 5000;
 
@@ -18,6 +19,8 @@ async function startServer() {
   });
   // schedules → tasks every 30 seconds
   startScheduler();
+  // profile transfers: finish moves a restart cut short, expire old offers
+  startTransferSweeper();
 
   // Docker / Coolify stop the container with SIGTERM: finish open requests, then close the database
   const shutdown = (signal: string) => {

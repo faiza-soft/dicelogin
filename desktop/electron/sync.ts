@@ -138,6 +138,26 @@ export const discardSnapshot = (handle: string) => {
   fs.rmSync(path.dirname(p.file), { recursive: true, force: true });
 };
 
+/**
+ * A profile moved to another account: its browser data leaves this computer too.
+ * Skips a profile whose browser is open (the next app start tries again).
+ */
+export const forgetProfiles = async (ids: string[]) => {
+  const removed: string[] = [];
+  for (const id of ids) {
+    if (isProfileRunning(id)) continue;
+    try {
+      await withProfileBusy(id, async () => {
+        for (const engine of ["chromium", "firefox"] as const) await fs.promises.rm(dirOf(id, engine), { recursive: true, force: true });
+      });
+      removed.push(id);
+    } catch {
+      // busy (a backup or restore running): next time
+    }
+  }
+  return removed;
+};
+
 // ─── IPC ─────────────────────────────────────────────────────
 
 const guarded =
@@ -169,6 +189,13 @@ export function registerSyncIpc() {
   ipcMain.handle("sync:prepare", guarded((id, engine, key) => prepareSnapshot(checkId(id), engineOf(engine), String(key))));
   ipcMain.handle("sync:upload", guarded((handle, url) => uploadSnapshot(String(handle), String(url))));
   ipcMain.handle("sync:discard", guarded((handle) => discardSnapshot(String(handle))));
+  ipcMain.handle(
+    "sync:forget",
+    guarded((ids) => {
+      if (!Array.isArray(ids) || ids.length > 500) throw new Error("Invalid profiles.");
+      return forgetProfiles(ids.map(checkId));
+    }),
+  );
   ipcMain.handle(
     "sync:done",
     guarded((id, engine, snapshotId) => writeMarker(checkId(id), engineOf(engine), { snapshotId: String(snapshotId), dirty: false })),

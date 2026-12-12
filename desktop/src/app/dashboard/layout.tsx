@@ -9,6 +9,7 @@ import ServiceNotice from "@/features/update/ServiceNotice";
 import { useLocalApiBridge } from "@/features/localApi/useLocalApiBridge";
 import { useEngineProgress } from "@/features/engines/useEngineProgress";
 import { useWorkspace } from "@/store/workspaceStore";
+import { startTransferPolling } from "@/store/transferStore";
 import { flushAppErrors } from "@/lib/errorReports";
 import { remoteControlEnabled, startRemoteControl } from "@/lib/remoteControl";
 import { readWorkerSettings, startTaskWorker } from "@/lib/taskWorker";
@@ -37,6 +38,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     if (user) void loadWorkspace();
   }, [user, loadWorkspace]);
+  // profile transfers: offers waiting for me (badge), profiles waiting to move
+  useEffect(() => (user ? startTransferPolling() : undefined), [user]);
   // remote control (cloud API launch / stop) — only while it's on in Settings
   useEffect(() => {
     if (!user || !window.dicelogin) return;

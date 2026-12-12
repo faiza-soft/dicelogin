@@ -237,3 +237,7 @@ export const deleteSnapshot = async (ownerId: string, profileId: string, id: str
 /** Profile deleted for good — its backups go too */
 export const deleteProfileSnapshots = async (profileIds: string[]) =>
   dropRows(await prisma.profileSnapshot.findMany({ where: { profileId: { in: profileIds } }, select: { id: true, storageKey: true } }));
+
+/** One workspace's backups of these profiles (a profile moved to another account leaves its old ones behind) */
+export const deleteOwnerSnapshots = async (ownerId: string, profileIds: string[]) =>
+  dropRows(await prisma.profileSnapshot.findMany({ where: { ownerId, profileId: { in: profileIds } }, select: { id: true, storageKey: true } }));

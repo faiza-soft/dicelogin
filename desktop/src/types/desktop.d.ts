@@ -88,6 +88,7 @@ interface DiceLoginSyncApi {
   prepare: (id: string, engine: string, key: string) => Promise<IpcResult<{ handle: string; sizeBytes: number; sha256: string }>>;
   upload: (handle: string, url: string) => Promise<IpcResult<void>>;
   discard: (handle: string) => Promise<IpcResult<void>>;
+  forget: (ids: string[]) => Promise<IpcResult<string[]>>;
   done: (id: string, engine: string, snapshotId: string) => Promise<IpcResult<unknown>>;
 }
 

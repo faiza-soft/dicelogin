@@ -138,6 +138,8 @@ contextBridge.exposeInMainWorld("dicelogin", {
     prepare: (id: string, engine: string, key: string) => ipcRenderer.invoke("sync:prepare", id, engine, key),
     upload: (handle: string, url: string) => ipcRenderer.invoke("sync:upload", handle, url),
     discard: (handle: string) => ipcRenderer.invoke("sync:discard", handle),
+    /** profiles moved to another account: delete their browser data on this computer */
+    forget: (ids: string[]) => ipcRenderer.invoke("sync:forget", ids),
     done: (id: string, engine: string, snapshotId: string) => ipcRenderer.invoke("sync:done", id, engine, snapshotId),
   },
 });
