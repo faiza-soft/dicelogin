@@ -576,6 +576,16 @@ ws.onmessage = (m) => {
         [p1.renderer, plain.renderer],
       );
       check("no globals left behind", p1.globals.length === 0, p1.globals);
+      // Chrome rarely starts a new tab without the script it accepted: DiceLogin sees it and reloads the page
+      process.env.DICELOGIN_TEST_DROP_PROTECTION = "e2eprotectdrop01"; // the probe tab's address has the profile id
+      const dropped = await probe("e2eprotectdrop01", { ...shield, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" });
+      delete process.env.DICELOGIN_TEST_DROP_PROTECTION;
+      const tabLog = dropped.tabLog as string[];
+      check(
+        "a tab that started without protection is reloaded with it",
+        tabLog.some((l) => l.includes("protection script left out")) && tabLog.some((l) => l.includes("ran without protection: reloaded")) && dropped.a === p1.a && dropped.mem === 2,
+        { memory: dropped.mem, sameAsProtected: dropped.a === p1.a, log: tabLog.filter((l) => /protection/.test(l)) },
+      );
       // the start page itself (it loads before DiceLogin attaches, then is reloaded with everything set).
       // Compared with the start page of a profile without protection: on Linux the first tab draws text a
       // little differently from later tabs, so comparing it with a new tab would test Chrome, not DiceLogin.

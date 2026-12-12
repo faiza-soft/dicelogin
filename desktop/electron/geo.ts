@@ -267,6 +267,11 @@ export const setUpTargets = new Set<string>();
 /** a slow computer may take a while to start a tab's process; never let the tab run without protection */
 const PROTECTION_WAIT_MS = 30_000;
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** pages the protection script runs on (Chrome's own and extension pages don't get it) */
+const SITE_URL = /^(https?|file):/i;
+
 export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, id?: ChromeIdentity) => {
   const needed = env.timezone || env.geolocation || env.language || id;
   if (env.blockLocation) {
@@ -284,7 +289,73 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     return true;
   };
 
-  const applyTo = async (sessionId: string, type: string, targetId?: string) => {
+  // Rarely (seen on slow Windows machines) Chrome starts a new tab's page without the script it accepted.
+  // The script always swaps Function.prototype.toString for a Proxy: DevTools sees that, the page can't.
+  // A site page found without it is reloaded (the script is in place for the new document); if it's still
+  // missing, the tab is closed — the same as when the script can't be put in at all.
+  const pageInfo = async (sessionId: string) => {
+    const r = await cdp.send<{ result?: { value?: string } }>(
+      "Runtime.evaluate",
+      { expression: "location.href", returnByValue: true },
+      5000,
+      sessionId,
+    );
+    return r.result?.value ?? "";
+  };
+  const protectionRan = async (sessionId: string) => {
+    const r = await cdp.send<{ result?: { subtype?: string } }>("Runtime.evaluate", { expression: "Function.prototype.toString" }, 5000, sessionId);
+    return r.result?.subtype === "proxy";
+  };
+  const reloadAndWait = async (sessionId: string) => {
+    await cdp.send("Page.enable", {}, 5000, sessionId).catch(() => undefined);
+    const loaded = new Promise<void>((resolve) => {
+      const timer = setTimeout(done, 8000);
+      const off = cdp.onEvent((e) => {
+        if (e.sessionId === sessionId && e.method === "Page.loadEventFired") done();
+      });
+      function done() {
+        clearTimeout(timer);
+        off();
+        resolve();
+      }
+    });
+    await cdp.send("Page.reload", {}, 5000, sessionId).catch(() => undefined);
+    await loaded;
+  };
+  /** true = protected (or nothing to check), false = closed. `reregister` puts the script in again before the reload */
+  const verifyProtected = async (sessionId: string, targetId: string, tag: string, reregister: () => Promise<void>) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      // the tab's own page, not the empty one it starts with
+      let url = "";
+      for (let i = 0; i < 40; i++) {
+        url = await pageInfo(sessionId).catch(() => "");
+        if (url && url !== "about:blank") break;
+        await sleep(250);
+      }
+      if (!SITE_URL.test(url)) return true;
+      if (await protectionRan(sessionId).catch(() => true)) return true;
+      trace(`${tag} page ran without protection${attempt ? " after a reload: closed" : ": reloaded"}`);
+      if (!attempt) {
+        await reregister().catch(() => undefined);
+        await reloadAndWait(sessionId);
+      }
+    }
+    id?.onProtectionFailed?.("page", "the page started without its protection");
+    await cdp.send("Target.closeTarget", { targetId }, 5000).catch(() => undefined);
+    return false;
+  };
+
+  /** the protection script for each new document of a page; returns Chrome's id for it ("" = failed) */
+  const addScript = (sessionId: string, source: string, onFail: (err: string) => void) =>
+    cdp.send<{ identifier?: string }>("Page.addScriptToEvaluateOnNewDocument", { source, runImmediately: true }, PROTECTION_WAIT_MS, sessionId).then(
+      (r) => r.identifier ?? "",
+      (err: Error) => {
+        onFail(err.message || "no answer");
+        return "";
+      },
+    );
+
+  const applyTo = async (sessionId: string, type: string, targetId?: string, verify = false, url = "") => {
     const page = type === "page" || type === "iframe" || type === "tab";
     // each setting on its own: one that fails (e.g. a second session on the same tab) never skips the others
     const tag = `${type} ${(targetId ?? "?").slice(0, 6)}`;
@@ -292,6 +363,8 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
       cdp.send(method, params, 5000, sessionId).catch((err: Error) => trace(`${tag} ${method} failed: ${err.message}`));
     // fail closed: without its protection a tab or worker would show the real canvas, graphics card and memory
     let unprotected = "";
+    let scriptAdded = false;
+    let scriptId = "";
     const protect = (method: string, params: Record<string, unknown>) =>
       // (only when Chrome didn't take it — an exception inside the script is not a reason to close a site's worker)
       cdp.send(method, params, PROTECTION_WAIT_MS, sessionId).then(
@@ -330,7 +403,15 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
         }
         // the protection script (runs before the page's own code: the target is still paused)
         if (id?.protectionScript && firstScript(targetId)) {
-          await protect("Page.addScriptToEvaluateOnNewDocument", { source: id.protectionScript, runImmediately: true });
+          const drop = process.env.DICELOGIN_TEST_DROP_PROTECTION;
+          if (verify && type === "page" && drop && url.includes(drop)) {
+            // tests only: act as if Chrome lost the script (the rare case verifyProtected recovers from)
+            delete process.env.DICELOGIN_TEST_DROP_PROTECTION;
+            trace(`${tag} test: protection script left out`);
+          } else {
+            scriptId = await addScript(sessionId, id.protectionScript, (err) => (unprotected = err));
+          }
+          scriptAdded = !unprotected;
         }
       } else if (id && (type === "worker" || type === "shared_worker" || type === "service_worker")) {
         // workers have their own navigator
@@ -345,7 +426,16 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
         await cdp.send("Target.closeTarget", { targetId }, 5000).catch(() => undefined);
       } else {
         await step("Runtime.runIfWaitingForDebugger", {});
-        if (targetId) setUpTargets.add(targetId);
+        if (verify && scriptAdded && targetId && type === "page") {
+          // checked in the background: the tab runs on; tests wait for setUpTargets until it's checked
+          const source = id!.protectionScript!;
+          const reregister = async () => {
+            // the old registration (if Chrome still has it) goes first: the script must never run twice
+            if (scriptId) await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: scriptId }, 5000, sessionId).catch(() => undefined);
+            scriptId = await addScript(sessionId, source, () => undefined);
+          };
+          void verifyProtected(sessionId, targetId, tag, reregister).then((ok) => ok && setUpTargets.add(targetId));
+        } else if (targetId) setUpTargets.add(targetId);
       }
     }
   };
@@ -360,20 +450,7 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
   // and wait until the new page has loaded, so nothing reads the old one (without the values / protection)
   const applyAndReload = async (sessionId: string, targetId: string) => {
     await applyTo(sessionId, "page", targetId);
-    await cdp.send("Page.enable", {}, 5000, sessionId).catch(() => undefined);
-    const loaded = new Promise<void>((resolve) => {
-      const timer = setTimeout(done, 8000);
-      const off = cdp.onEvent((e) => {
-        if (e.sessionId === sessionId && e.method === "Page.loadEventFired") done();
-      });
-      function done() {
-        clearTimeout(timer);
-        off();
-        resolve();
-      }
-    });
-    await cdp.send("Page.reload", {}, 5000, sessionId).catch(() => undefined);
-    await loaded;
+    await reloadAndWait(sessionId);
   };
 
   const late: Promise<void>[] = [];
@@ -400,7 +477,7 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
       late.push(applyAndReload(sessionId, info.targetId).catch(() => undefined));
       return;
     }
-    void applyTo(sessionId, info?.type ?? "", info?.targetId);
+    void applyTo(sessionId, info?.type ?? "", info?.targetId, true, String((info as { url?: string } | undefined)?.url ?? ""));
   });
 
   await cdp.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
