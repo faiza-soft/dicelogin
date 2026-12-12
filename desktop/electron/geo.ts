@@ -365,6 +365,7 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     let unprotected = "";
     let scriptAdded = false;
     let scriptId = "";
+    let dropAlways = false;
     const protect = (method: string, params: Record<string, unknown>) =>
       // (only when Chrome didn't take it — an exception inside the script is not a reason to close a site's worker)
       cdp.send(method, params, PROTECTION_WAIT_MS, sessionId).then(
@@ -403,10 +404,14 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
         }
         // the protection script (runs before the page's own code: the target is still paused)
         if (id?.protectionScript && firstScript(targetId)) {
-          const drop = process.env.DICELOGIN_TEST_DROP_PROTECTION;
-          if (verify && type === "page" && drop && url.includes(drop)) {
-            // tests only: act as if Chrome lost the script (the rare case verifyProtected recovers from)
+          // tests only: act as if Chrome lost the script (the rare case verifyProtected recovers from);
+          // "always:<part of the address>" leaves it out after the reload too (the tab must then close)
+          const drop = process.env.DICELOGIN_TEST_DROP_PROTECTION ?? "";
+          const always = drop.startsWith("always:");
+          const marker = always ? drop.slice("always:".length) : drop;
+          if (verify && type === "page" && marker && url.includes(marker)) {
             delete process.env.DICELOGIN_TEST_DROP_PROTECTION;
+            dropAlways = always;
             trace(`${tag} test: protection script left out`);
           } else {
             scriptId = await addScript(sessionId, id.protectionScript, (err) => (unprotected = err));
@@ -430,6 +435,10 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
           // checked in the background: the tab runs on; tests wait for setUpTargets until it's checked
           const source = id!.protectionScript!;
           const reregister = async () => {
+            if (dropAlways) {
+              trace(`${tag} test: protection script left out again`);
+              return;
+            }
             // the old registration (if Chrome still has it) goes first: the script must never run twice
             if (scriptId) await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: scriptId }, 5000, sessionId).catch(() => undefined);
             scriptId = await addScript(sessionId, source, () => undefined);

@@ -588,6 +588,56 @@ ws.onmessage = (m) => {
         tabLog.some((l) => l.includes("protection script left out")) && tabLog.some((l) => l.includes("ran without protection: reloaded")) && dropped.mem === 2 && dropped.worker === 2 && dropped.a === dropped.b,
         { memory: dropped.mem, worker: dropped.worker, sameDrawingTwice: dropped.a === dropped.b, log: tabLog.filter((l) => /protection/.test(l)) },
       );
+      // …and if it's still missing after the reload, the tab is closed (never left running without it)
+      {
+        const gp = { ...profile("e2eprotectgone01", "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort), protection: { ...shield, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" } };
+        const r = await launcher.launchProfile(gp, { automation: true, headless: true });
+        const { profilesRoot } = await import("../electron/appSettings");
+        const startFile = `file:///${path.join(profilesRoot(), gp.id, "start_page.html").replace(/\\/g, "/")}`;
+        const mark = trace?.length ?? 0;
+        process.env.DICELOGIN_TEST_DROP_PROTECTION = `always:${gp.id}`;
+        const sock = new WebSocket(r.automation!.wsEndpoint);
+        await new Promise((res, rej) => {
+          sock.onopen = res;
+          sock.onerror = () => rej(new Error("CDP connection failed"));
+        });
+        let seq = 0;
+        const replies = new Map<number, (v: Record<string, unknown>) => void>();
+        sock.onmessage = (m) => {
+          const msg = JSON.parse(String(m.data));
+          replies.get(msg.id)?.(msg.result ?? {});
+          replies.delete(msg.id);
+        };
+        const call = (method: string, params: Record<string, unknown> = {}) =>
+          new Promise<Record<string, unknown>>((res) => {
+            replies.set(++seq, res);
+            sock.send(JSON.stringify({ id: seq, method, params }));
+          });
+        const { targetId } = (await call("Target.createTarget", { url: startFile })) as { targetId: string };
+        const open = async () => ((await call("Target.getTargets")).targetInfos as { targetId: string }[]).some((t) => t.targetId === targetId);
+        let closed = false;
+        for (let i = 0; i < 160 && !closed; i++) {
+          closed = !(await open());
+          if (!closed) await wait(250);
+        }
+        sock.close();
+        delete process.env.DICELOGIN_TEST_DROP_PROTECTION;
+        const log = (trace ?? []).slice(mark).filter((l) => /protection/.test(l));
+        const reports = (() => {
+          try {
+            return JSON.parse(fs.readFileSync(path.join(userData, "error-reports.json"), "utf8")) as { message: string; details: Record<string, unknown> }[];
+          } catch {
+            return [];
+          }
+        })();
+        check(
+          "a tab still without protection after the reload is closed (and the error is noted)",
+          closed && log.some((l) => l.includes("after a reload: closed")) && reports.some((e) => e.message.includes("could not be added to a page")),
+          { closed, log, reports: reports.map((e) => e.message).slice(-3) },
+        );
+        await launcher.stopProfile(gp.id);
+        await until(() => !launcher.isProfileRunning(gp.id), 15000);
+      }
       // the start page itself (it loads before DiceLogin attaches, then is reloaded with everything set).
       // Compared with the start page of a profile without protection: on Linux the first tab draws text a
       // little differently from later tabs, so comparing it with a new tab would test Chrome, not DiceLogin.
