@@ -583,8 +583,10 @@ ws.onmessage = (m) => {
       const tabLog = dropped.tabLog as string[];
       check(
         "a tab that started without protection is reloaded with it",
-        tabLog.some((l) => l.includes("protection script left out")) && tabLog.some((l) => l.includes("ran without protection: reloaded")) && dropped.a === p1.a && dropped.mem === 2,
-        { memory: dropped.mem, sameAsProtected: dropped.a === p1.a, log: tabLog.filter((l) => /protection/.test(l)) },
+        // memory 2 comes only from the script; the drawing isn't compared with p1's: on Linux a reloaded tab draws
+        // text a little differently from a new one (that would test Chrome, not DiceLogin)
+        tabLog.some((l) => l.includes("protection script left out")) && tabLog.some((l) => l.includes("ran without protection: reloaded")) && dropped.mem === 2 && dropped.worker === 2 && dropped.a === dropped.b,
+        { memory: dropped.mem, worker: dropped.worker, sameDrawingTwice: dropped.a === dropped.b, log: tabLog.filter((l) => /protection/.test(l)) },
       );
       // the start page itself (it loads before DiceLogin attaches, then is reloaded with everything set).
       // Compared with the start page of a profile without protection: on Linux the first tab draws text a
