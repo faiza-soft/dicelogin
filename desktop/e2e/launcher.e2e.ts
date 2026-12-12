@@ -521,6 +521,8 @@ ws.onmessage = (m) => {
         const worker = await new Promise((res) => { const w = new Worker(URL.createObjectURL(new Blob(["postMessage(navigator.deviceMemory)"]))); w.onmessage = (e) => res(e.data); setTimeout(() => res("timeout"), 5000); });
         return JSON.stringify({
           a: ${DRAW}, b: ${DRAW},
+          // the pixels read straight back (getImageData) — tells "the script didn't run" from "the export missed it"
+          px: (() => { const c = document.createElement("canvas"); c.width = 220; c.height = 40; const x = c.getContext("2d"); x.fillStyle = "#f60"; x.fillRect(10, 5, 120, 25); x.fillStyle = "#069"; x.font = "16px Arial"; x.fillText("DiceLogin 123 <canvas>", 4, 22); let s = 0; const d = x.getImageData(0, 0, 220, 40).data; for (let i = 0; i < d.length; i++) s = (s * 31 + d[i]) >>> 0; return s; })(),
           ts: Function.prototype.toString.call(HTMLCanvasElement.prototype.toDataURL),
           tsts: Function.prototype.toString.toString(),
           name: HTMLCanvasElement.prototype.toDataURL.name, len: CanvasRenderingContext2D.prototype.getImageData.length,
@@ -536,7 +538,10 @@ ws.onmessage = (m) => {
         // a secure page (file://) — navigator.deviceMemory exists only on those
         const { profilesRoot } = await import("../electron/appSettings");
         const startFile = `file:///${path.join(profilesRoot(), id, "start_page.html").replace(/\\/g, "/")}`;
+        const mark = trace?.length ?? 0;
         const out = JSON.parse((await cdpEval(r.automation!.wsEndpoint, PROBE, { openUrl: startFile })) as string);
+        // how this probe's tab was set up — printed if a check below fails (by then the trace has moved on)
+        out.tabLog = (trace ?? []).slice(mark);
         await launcher.stopProfile(id);
         await until(() => !launcher.isProfileRunning(id), 15000);
         return out;
@@ -549,7 +554,18 @@ ws.onmessage = (m) => {
       const hsh = (v: string) => (v ? crypto.createHash("sha1").update(v).digest("hex").slice(0, 8) : "-");
       const shapes = { plain: [hsh(plain.a), hsh(plain.b)], p1: [hsh(p1.a), hsh(p1.b)], p1again: [hsh(p1again.a), hsh(p1again.b)], p2: [hsh(p2.a), hsh(p2.b)] };
       check("canvas: the same drawing gives the same result in a profile", p1.a === p1.b && p1.a === p1again.a, shapes);
-      check("canvas: different from the real one and from another profile", p1.a !== plain.a && p1.a !== p2.a && p2.a !== plain.a, shapes);
+      const differs = p1.a !== plain.a && p1.a !== p2.a && p2.a !== plain.a;
+      check("canvas: different from the real one and from another profile", differs, {
+        ...shapes,
+        // per profile: the protection ran (memory 2) and noised getImageData — or not
+        ran: { p1: [p1.mem, p1.px !== plain.px], p1again: [p1again.mem, p1again.px !== plain.px], p2: [p2.mem, p2.px !== plain.px] },
+      });
+      if (!differs) {
+        for (const [name, pr] of [["p1", p1], ["p2", p2]] as const) {
+          console.log(`      ${name}'s tab:`);
+          for (const line of pr.tabLog as string[]) console.log(`        · ${line}`);
+        }
+      }
       check("without protection nothing changes", plain.a === plain.b && typeof plain.mem === "number" && plain.globals.length === 0, plain.mem);
       check("wrapped functions still look native", p1.ts === "function toDataURL() { [native code] }" && p1.tsts === "function toString() { [native code] }" && p1.name === "toDataURL" && p1.len === plain.len, [p1.ts, p1.tsts]);
       check("device memory, in pages and workers", p1.mem === 2 && p1.worker === 2, [p1.mem, p1.worker]);

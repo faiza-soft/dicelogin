@@ -183,50 +183,59 @@ const SCRIPT = String.raw`(() => {
         return img;
       });
     }
-    // a noisy copy for exports (the page's own canvas isn't changed)
-    const noisyCopy = (canvas) => {
+    // a noisy copy for exports (the page's own canvas isn't changed). Two ways to make it — a canvas element
+    // (pages) and an OffscreenCanvas (workers, convertToBlob) — each tried if the other fails: when no copy
+    // can be made the real pixels would go out, so one failing step must not decide that.
+    // willReadFrequently keeps the copy in memory: reading it back never depends on the graphics card.
+    const makers = {
+      element: (w, hgt) => {
+        if (typeof document === "undefined") return null;
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = hgt;
+        return c;
+      },
+      offscreen: (w, hgt) => (typeof OffscreenCanvas === "function" ? new OffscreenCanvas(w, hgt) : null),
+    };
+    const noisyCopy = (canvas, order) => {
       const w = canvas.width, hgt = canvas.height;
       if (!w || !hgt || w * hgt > 16777216) return null;
-      try {
-        const copy = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(w, hgt) : null;
-        if (!copy) return null;
-        const ctx = copy.getContext("2d");
-        ctx.drawImage(canvas, 0, 0);
-        const img = ctx.getImageData(0, 0, w, hgt); // already noisy (wrapped above)
-        ctx.putImageData(img, 0, 0);
-        return copy;
-      } catch (e) {
-        return null;
+      for (const kind of order) {
+        try {
+          const copy = makers[kind](w, hgt);
+          if (!copy) continue;
+          const ctx = copy.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(canvas, 0, 0);
+          ctx.putImageData(ctx.getImageData(0, 0, w, hgt), 0, 0); // getImageData is wrapped above: noisy
+          return { kind, copy };
+        } catch (e) {}
       }
+      return null;
     };
     const HCE = G.HTMLCanvasElement && G.HTMLCanvasElement.prototype;
     if (HCE) {
       const toDataURL = HCE.toDataURL;
       const toBlob = HCE.toBlob;
-      method(HCE, "toDataURL", () => (t, self, args) => {
-        const copy = noisyCopy(self);
-        if (!copy) return Reflect.apply(t, self, args);
-        // OffscreenCanvas has no toDataURL — draw the copy on a temporary canvas element
-        const tmp = document.createElement("canvas");
-        tmp.width = self.width;
-        tmp.height = self.height;
-        tmp.getContext("2d").drawImage(copy, 0, 0);
-        return Reflect.apply(toDataURL, tmp, args);
-      });
-      method(HCE, "toBlob", () => (t, self, args) => {
-        const copy = noisyCopy(self);
-        if (!copy) return Reflect.apply(t, self, args);
-        const tmp = document.createElement("canvas");
-        tmp.width = self.width;
-        tmp.height = self.height;
-        tmp.getContext("2d").drawImage(copy, 0, 0);
-        return Reflect.apply(toBlob, tmp, args);
-      });
+      /** a canvas element holding the noisy copy (an OffscreenCanvas copy is drawn onto one) */
+      const asElement = (self) => {
+        const made = noisyCopy(self, ["element", "offscreen"]);
+        if (!made) return null;
+        if (made.kind === "element") return made.copy;
+        try {
+          const tmp = makers.element(self.width, self.height);
+          tmp.getContext("2d").drawImage(made.copy, 0, 0);
+          return tmp;
+        } catch (e) {
+          return null;
+        }
+      };
+      method(HCE, "toDataURL", () => (t, self, args) => Reflect.apply(toDataURL, asElement(self) || self, args));
+      method(HCE, "toBlob", () => (t, self, args) => Reflect.apply(toBlob, asElement(self) || self, args));
     }
     const OC = G.OffscreenCanvas && G.OffscreenCanvas.prototype;
     method(OC, "convertToBlob", () => (t, self, args) => {
-      const copy = noisyCopy(self);
-      return Reflect.apply(t, copy || self, args);
+      const made = noisyCopy(self, ["offscreen"]);
+      return Reflect.apply(t, made ? made.copy : self, args);
     });
   }
 
