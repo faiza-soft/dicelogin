@@ -67,13 +67,25 @@ const upload = (url: string, file: string) =>
       (res) => {
         res.resume();
         if ((res.statusCode ?? 0) >= 300) reject(new Error(`Upload failed (${res.statusCode})`));
-        else res.on("end", () => resolve());
+        // wait for the file to be closed too — on Windows an open file can't be deleted yet
+        else res.on("end", () => (closed ? resolve() : src.once("close", () => resolve())));
       },
     );
     req.setTimeout(300_000, () => req.destroy(new Error("Upload timed out")));
     req.on("error", reject);
-    fs.createReadStream(file).on("error", reject).pipe(req);
+    let closed = false;
+    const src = fs.createReadStream(file).on("error", reject).on("close", () => (closed = true));
+    src.pipe(req);
   });
+
+/** The temp copy is ours; a failed delete (Windows may still hold it a moment) must not fail the backup */
+const removeTemp = (file: string) => {
+  try {
+    fs.rmSync(path.dirname(file), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    // left in the system temp folder
+  }
+};
 
 // ─── steps the renderer calls ────────────────────────────────
 
@@ -127,7 +139,7 @@ export const uploadSnapshot = async (handle: string, url: string) => {
     await upload(url, p.file);
   } finally {
     prepared.delete(handle);
-    fs.rmSync(path.dirname(p.file), { recursive: true, force: true });
+    removeTemp(p.file);
   }
 };
 
@@ -135,7 +147,7 @@ export const discardSnapshot = (handle: string) => {
   const p = prepared.get(handle);
   if (!p) return;
   prepared.delete(handle);
-  fs.rmSync(path.dirname(p.file), { recursive: true, force: true });
+  removeTemp(p.file);
 };
 
 /**
