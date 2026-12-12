@@ -206,17 +206,15 @@ export type Plan = {
   members: number;
   /** add-ons inside the plan, in dollars a month: a pack of `profileStep` profiles, one more member (0 = not sold) */
   addons: { profileStep: number; profilePack: number; member: number };
+  /** the most it grows to with add-ons, counting what it includes (0 = no limit); past it: a Custom plan */
+  max?: { profiles: number; members: number };
   highlight?: boolean;
   features: string[];
 };
 
-const ADDONS = { profileStep: 20, profilePack: 1, member: 2 };
-
 export const PLANS: Plan[] = [
-  { id: "solo", name: "Starter", monthly: 5, yearly: 50, description: "For one person with many accounts.", profiles: 50, members: 0, addons: ADDONS, features: ["50 profiles", "Every feature, API and automation included", "Cloud sync (5 GB)", "Email support"] },
-  { id: "pro", name: "Pro", monthly: 15, yearly: 150, description: "For people who run many accounts every day.", profiles: 300, members: 3, addons: ADDONS, highlight: true, features: ["300 profiles", "3 team members", "Every feature, API and automation included", "Cloud sync (20 GB)", "Email support"] },
-  { id: "team", name: "Team", monthly: 39, yearly: 390, description: "For teams that share profiles.", profiles: 1000, members: 10, addons: ADDONS, features: ["1,000 profiles", "10 team members", "Every feature, API and automation included", "Cloud sync (100 GB)", "Priority support"] },
-  { id: "business", name: "Business", monthly: 99, yearly: 990, description: "For agencies and large teams.", profiles: 5000, members: 30, addons: ADDONS, features: ["5,000 profiles", "30 team members", "Every feature, API and automation included", "Cloud sync (500 GB)", "Priority support"] },
+  { id: "free", name: "Free", monthly: 0, yearly: 0, description: "Try every feature on a few accounts.", profiles: 5, members: 0, addons: { profileStep: 0, profilePack: 0, member: 0 }, features: ["5 profiles", "Every feature, API and automation included", "Cloud sync (500 MB)", "Email support"] },
+  { id: "business", name: "Business", monthly: 5, yearly: 50, description: "Choose the profiles and team you need — the price follows.", profiles: 50, members: 0, addons: { profileStep: 50, profilePack: 1, member: 2 }, max: { profiles: 5000, members: 30 }, highlight: true, features: ["50 to 5,000 profiles", "Up to 30 team members", "Every feature, API and automation included", "Cloud sync (50 GB)", "Priority support"] },
 ];
 
 export const FAQ: { q: string; a: string }[] = [

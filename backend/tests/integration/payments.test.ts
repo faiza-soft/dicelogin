@@ -70,7 +70,7 @@ describe.skipIf(!hasTestDb)("crypto payments", () => {
   });
 
   it("the customer sends TxID + screenshot; bad ones are refused", async () => {
-    const invoice = (await as(buyer).post("/api/billing/checkout", { planId: "solo", interval: "month" })).body.invoice;
+    const invoice = (await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month" })).body.invoice;
     const send = (body: Record<string, unknown>, who = buyer, id = invoice.id) => as(who).post(`/api/billing/invoices/${id}/payment`, body);
 
     expect((await send({ methodId: tron, txId: "not-a-tx-id", screenshot: png })).body.error.code).toBe("INVALID_TXID");
@@ -94,7 +94,7 @@ describe.skipIf(!hasTestDb)("crypto payments", () => {
     expect((await send({ methodId: bsc, txId: tx(2), screenshot: png })).body.error.code).toBe("PAYMENT_PENDING");
     // while it's checked the invoice can't be cancelled and no new invoice can be made
     expect((await as(buyer).post(`/api/billing/invoices/${invoice.id}/cancel`)).body.error.code).toBe("PAYMENT_PENDING");
-    expect((await as(buyer).post("/api/billing/checkout", { planId: "team", interval: "month" })).body.error.code).toBe("PAYMENT_PENDING");
+    expect((await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraMembers: 1 })).body.error.code).toBe("PAYMENT_PENDING");
 
     const overview = await as(buyer).get("/api/billing");
     expect(overview.body.openInvoice.payment).toMatchObject({ status: "pending", networkLabel: "Tron (TRC20)" });
@@ -142,14 +142,14 @@ describe.skipIf(!hasTestDb)("crypto payments", () => {
     expect(new Date(ok.body.subscription.currentPeriodEnd).getTime()).toBe(until.getTime());
 
     const overview = await as(buyer).get("/api/billing");
-    expect(overview.body.plan.id).toBe("solo");
+    expect(overview.body.plan.id).toBe("business");
     expect(overview.body.openInvoice).toBeNull();
 
     // revenue counts what arrived
     expect((await as(finance).get("/api/admin/billing/summary")).body).toMatchObject({ revenue30: 850, pendingPayments: 0 });
 
     // the same TxID can't pay another invoice
-    const next = (await as(buyer).post("/api/billing/checkout", { planId: "solo", interval: "month" })).body.invoice;
+    const next = (await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month" })).body.invoice;
     const reuse = await as(buyer).post(`/api/billing/invoices/${next.id}/payment`, { methodId: bsc, txId: `0x${tx(1)}`, screenshot: png });
     expect(reuse.body.error.code).toBe("TXID_USED");
 
@@ -164,7 +164,7 @@ describe.skipIf(!hasTestDb)("crypto payments", () => {
   });
 
   it("voiding an invoice rejects a waiting payment; removing a used method only turns it off", async () => {
-    const inv = (await as(buyer).post("/api/billing/checkout", { planId: "team", interval: "year" })).body.invoice;
+    const inv = (await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "year" })).body.invoice;
     const sent = await as(buyer).post(`/api/billing/invoices/${inv.id}/payment`, { methodId: bsc, txId: tx(4), screenshot: png });
     expect((await as(finance).post(`/api/admin/billing/invoices/${inv.id}/void`)).status).toBe(200);
     expect((await prisma.paymentSubmission.findUniqueOrThrow({ where: { id: sent.body.payment.id } })).status).toBe("rejected");

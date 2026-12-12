@@ -423,6 +423,9 @@ model Plan {
   addonProfileStep  Int @default(20)
   addonProfilePrice Int @default(100)
   addonMemberPrice  Int @default(200)
+  /// the most the plan grows to with add-ons, counting what it includes (0 = no limit); past it: a Custom plan
+  maxProfiles   Int      @default(0)
+  maxMembers    Int      @default(0)
   features      String[] @default([])
   highlight     Boolean  @default(false)
   isPublic      Boolean  @default(true)

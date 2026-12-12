@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 import { Layers, Loader2, Users } from "lucide-react";
 import { formatDay } from "@/components/common/Panel";
 import { api, errorMessage } from "@/lib/api";
-import { dollars, fromApi, MAX_EXTRA_MEMBERS, MAX_EXTRA_PROFILES, sellsMembers, sellsProfiles } from "@/lib/addons";
+import { dollars, fromApi, maxMembersOf, maxProfilesOf, sellsMembers, sellsProfiles } from "@/lib/addons";
 import { formatMoney, type ApiPlan } from "@/lib/money";
 import Stepper from "@/features/site/Stepper";
 import QuoteLines from "./QuoteLines";
@@ -70,7 +70,7 @@ export default function AddToPlan({
                 label="Profiles"
                 value={plan.profiles + profiles}
                 min={plan.profiles + subscription.extraProfiles}
-                max={plan.profiles + MAX_EXTRA_PROFILES}
+                max={maxProfilesOf(plan)}
                 step={plan.addons.profileStep}
                 onChange={(n) => setProfiles(n - plan.profiles)}
               />
@@ -88,7 +88,7 @@ export default function AddToPlan({
                 label="Team members"
                 value={plan.members + members}
                 min={plan.members + subscription.extraMembers}
-                max={plan.members + MAX_EXTRA_MEMBERS}
+                max={maxMembersOf(plan)}
                 step={1}
                 format={(n) => (n === 0 ? "Just you" : `You + ${n}`)}
                 onChange={(n) => setMembers(n - plan.members)}

@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import toast from "react-hot-toast";
 import { Layers, Loader2, Users } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
-import { dollars, fromApi, MAX_EXTRA_MEMBERS, MAX_EXTRA_PROFILES, perMonth, sellsMembers, sellsProfiles, type Extras } from "@/lib/addons";
+import { dollars, fromApi, maxMembersOf, maxProfilesOf, perMonth, sellsMembers, sellsProfiles, type Extras } from "@/lib/addons";
 import { formatMoney, type ApiPlan } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import Stepper from "@/features/site/Stepper";
@@ -134,7 +135,7 @@ export default function ChoosePlan({
                   label="Profiles"
                   value={plan.profiles + e.profiles}
                   min={plan.profiles}
-                  max={plan.profiles + MAX_EXTRA_PROFILES}
+                  max={maxProfilesOf(plan)}
                   step={Math.max(1, plan.addons.profileStep)}
                   disabled={!sellsProfiles(plan)}
                   onChange={(n) => setE({ profiles: n - plan.profiles })}
@@ -151,7 +152,7 @@ export default function ChoosePlan({
                   label="Team members"
                   value={plan.members + e.members}
                   min={plan.members}
-                  max={plan.members + MAX_EXTRA_MEMBERS}
+                  max={maxMembersOf(plan)}
                   step={1}
                   disabled={!sellsMembers(plan)}
                   format={(n) => (n === 0 ? "Just you" : `You + ${n}`)}
@@ -159,6 +160,15 @@ export default function ChoosePlan({
                 />
               </div>
             </div>
+            {(plan.max?.profiles || plan.max?.members) && (
+              <p className="text-xs text-muted-foreground">
+                {plan.name} goes up to {[plan.max.profiles ? `${plan.max.profiles.toLocaleString("en-US")} profiles` : "", plan.max.members ? `${plan.max.members} team members` : ""].filter(Boolean).join(" and ")}. Need more?{" "}
+                <Link href="/contact" className="font-medium text-primary hover:underline">
+                  Ask us about a Custom plan
+                </Link>
+                .
+              </p>
+            )}
             <label className="block space-y-1.5">
               <span className="block text-sm font-medium text-foreground">Coupon (optional)</span>
               <span className="flex gap-2">

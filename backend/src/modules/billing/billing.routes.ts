@@ -233,6 +233,8 @@ const planSchema = z
     addonProfileStep: z.number().int().min(1).max(10_000),
     addonProfilePrice: z.number().int().min(0).max(1_000_000),
     addonMemberPrice: z.number().int().min(0).max(1_000_000),
+    maxProfiles: z.number().int().min(0).max(1_000_000),
+    maxMembers: z.number().int().min(0).max(10_000),
     features: z.array(z.string().trim().min(1).max(80)).max(12),
     highlight: z.boolean(),
     isPublic: z.boolean(),

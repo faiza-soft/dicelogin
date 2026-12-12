@@ -13,7 +13,7 @@ import { softwareLd } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Antidetect browser pricing",
   description:
-    "Every feature in every plan, for less than other antidetect browsers. Free during the launch offer.",
+    "Free, Business or Custom: every feature in each. Choose the profiles and team members you need on Business and the price follows.",
 };
 
 export const revalidate = 300;
@@ -34,7 +34,7 @@ const EVERY_PLAN = [
 const faq = [
   {
     q: "Is it really free right now?",
-    a: "Yes. During the launch offer every account gets unlimited profiles and every feature, with no payment details. When it ends you choose a plan; your profiles stay.",
+    a: "Yes. During the launch offer every account gets unlimited profiles and every feature, with no payment details. When it ends you stay on the Free plan or choose Business; your profiles stay.",
   },
   {
     q: "Can I change plans later?",
@@ -43,6 +43,10 @@ const faq = [
   {
     q: "What happens if I go over my profile limit?",
     a: "Your existing profiles keep working. You just can't create new ones until you remove some, add more profiles to your plan, or move to a bigger plan.",
+  },
+  {
+    q: "What if I need more than Business?",
+    a: "Talk to us about a Custom plan: more profiles and team members than Business goes to, with storage, API limits and payment terms to suit you.",
   },
   {
     q: "Do team members need their own plan?",
@@ -76,26 +80,37 @@ const addonsFaq = (plans: Plan[]) => {
 
 export default async function PricingPage() {
   const { plans, launchPromoUntil } = await getPricing();
+  // the table's columns: the plans, then Custom (past the biggest plan's maximum)
+  const count = (n: number) => n.toLocaleString("en-US");
+  const top = plans.filter((p) => p.max?.profiles || p.max?.members).at(-1);
+  const columns = [...plans.map((p) => p.name), "Custom"];
   const rows: { label: string; values: string[] }[] = [
     {
       label: "Price",
-      values: plans.map((p) => `$${p.monthly} / mo`),
+      values: [
+        ...plans.map((p) =>
+          p.monthly === 0 ? "Free" : `${p.addons.profilePack > 0 || p.addons.member > 0 ? "From " : ""}${dollars(p.monthly)} / mo`,
+        ),
+        "Let's talk",
+      ],
     },
     {
       label: "Profiles",
-      values: plans.map((p) => p.profiles.toLocaleString("en-US")),
+      values: [
+        ...plans.map((p) => (p.max?.profiles ? `${count(p.profiles)} to ${count(p.max.profiles)}` : count(p.profiles))),
+        top?.max?.profiles ? `More than ${count(top.max.profiles)}` : "Any number",
+      ],
     },
     {
       label: "Team members",
-      values: plans.map((p) =>
-        p.members === 0 ? "Just you" : `You + ${p.members}`,
-      ),
+      values: [
+        ...plans.map((p) => (p.max?.members ? `Up to ${p.max.members}` : p.members === 0 ? "Just you" : `You + ${p.members}`)),
+        top?.max?.members ? `More than ${top.max.members}` : "Any number",
+      ],
     },
     {
       label: "Support",
-      values: plans.map(
-        (p) => p.features.find((f) => /support|help/i.test(f)) ?? "—",
-      ),
+      values: [...plans.map((p) => p.features.find((f) => /support|help/i.test(f)) ?? "—"), "A person to talk to"],
     },
   ];
 
@@ -119,7 +134,7 @@ export default async function PricingPage() {
                 Plans from {firstPaidDay(launchPromoUntil)}
               </h2>
               <p className="mt-2 text-muted-foreground">
-                Every feature in every plan — pick one and add the profiles and seats you need.
+                Every feature in each — choose the profiles and team members you need on Business.
               </p>
             </div>
             <PricingTable plans={plans} paidFrom={firstPaidDay(launchPromoUntil)} />
@@ -129,8 +144,8 @@ export default async function PricingPage() {
         <>
           <PageHero
             eyebrow="Pricing"
-            title="Every feature in every plan, for less"
-            text="Pick a plan and add the profiles and seats you need — nothing is locked behind a bigger one."
+            title="Free, Business or Custom"
+            text="Every feature in each. On Business, choose the profiles and team members you need — the price follows. Need more? We'll make you a Custom plan."
           />
           <section className="site-container py-16">
             <PricingTable plans={plans} />
@@ -148,12 +163,12 @@ export default async function PricingPage() {
               <thead>
                 <tr className="bg-muted">
                   <th className="px-4 py-3 font-medium text-muted-foreground" />
-                  {plans.map((p) => (
+                  {columns.map((name) => (
                     <th
-                      key={p.id}
+                      key={name}
                       className="px-4 py-3 text-center font-semibold text-foreground"
                     >
-                      {p.name}
+                      {name}
                     </th>
                   ))}
                 </tr>

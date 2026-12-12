@@ -79,14 +79,16 @@ describe.skipIf(!hasTestDb)("automation platform (P5)", () => {
   });
 
   // ─── API keys ───
-  it("the Free plan has no API (after the launch offer)", async () => {
+  it("a plan without the API gets no keys (after the launch offer)", async () => {
     await prisma.systemSetting.update({ where: { key: "launchPromo" }, data: { value: { until: null } } });
     clearSettingsCache();
+    await prisma.plan.update({ where: { id: "free" }, data: { apiRpm: 0 } });
     try {
       const res = await as(free).post("/api/api-keys", { name: "x", scopes: ["profiles:read"] });
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe("PLAN_NO_API");
     } finally {
+      await prisma.plan.update({ where: { id: "free" }, data: { apiRpm: 30 } });
       await prisma.systemSetting.update({ where: { key: "launchPromo" }, data: { value: { until: "2099-01-01T00:00:00.000Z" } } });
       clearSettingsCache();
     }

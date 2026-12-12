@@ -12,13 +12,16 @@ export type AddonPrices = {
   addonMemberPrice: number;
 };
 
+/** what the plan includes and the most it grows to with add-ons (0 = no limit) */
+export type PlanSize = { profileLimit: number; memberLimit: number; maxProfiles: number; maxMembers: number };
+
 export const MAX_EXTRA_PROFILES = 100_000;
 export const MAX_EXTRA_MEMBERS = 500;
 
 export const NO_EXTRAS: Extras = { profiles: 0, members: 0 };
 
 /** Why these add-ons can't be bought on this plan, or null when they can */
-export const extrasProblem = (plan: AddonPrices & { name: string }, extras: Extras): string | null => {
+export const extrasProblem = (plan: AddonPrices & Partial<PlanSize> & { name: string }, extras: Extras): string | null => {
   const { profiles, members } = extras;
   if (!Number.isInteger(profiles) || !Number.isInteger(members) || profiles < 0 || members < 0) return "Choose how many profiles and members to add.";
   if (profiles > 0 && (plan.addonProfilePrice <= 0 || plan.addonProfileStep <= 0)) return `Extra profiles can't be added to the ${plan.name} plan.`;
@@ -26,6 +29,10 @@ export const extrasProblem = (plan: AddonPrices & { name: string }, extras: Extr
   if (profiles % Math.max(1, plan.addonProfileStep)) return `Extra profiles come in packs of ${plan.addonProfileStep}.`;
   if (profiles > MAX_EXTRA_PROFILES) return `At most ${MAX_EXTRA_PROFILES.toLocaleString("en-US")} extra profiles — talk to us for more.`;
   if (members > MAX_EXTRA_MEMBERS) return `At most ${MAX_EXTRA_MEMBERS} extra team members — talk to us for more.`;
+  if (plan.maxProfiles && (plan.profileLimit ?? 0) + profiles > plan.maxProfiles)
+    return `${plan.name} goes up to ${plan.maxProfiles.toLocaleString("en-US")} profiles — talk to us about a Custom plan for more.`;
+  if (plan.maxMembers && (plan.memberLimit ?? 0) + members > plan.maxMembers)
+    return `${plan.name} goes up to ${plan.maxMembers} team members — talk to us about a Custom plan for more.`;
   return null;
 };
 

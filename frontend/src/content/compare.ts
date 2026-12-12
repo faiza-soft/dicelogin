@@ -60,9 +60,9 @@ export const COMPETITORS: Competitor[] = [
     weDoBetter: [
       "A lower price at every size: 50 profiles on DiceLogin cost less than 10 on Multilogin.",
       "A Firefox-based engine (DiceFox) as well as a Chromium one, so profiles don't all look like one browser.",
-      "Higher API limits: 60–600 requests a minute per key, where its plans list 50–100.",
+      "Higher API limits: 300 requests a minute per key on Business, where its plans list 50–100.",
       "No-code flows, a recorder, scripts and schedules come with every plan.",
-      "Small teams don't need the biggest plan: add a member for $2 a month on any plan with a team.",
+      "Small teams don't need a bigger plan: add a team member for $2 a month.",
     ],
   },
   {
@@ -88,8 +88,8 @@ export const COMPETITORS: Competitor[] = [
       "Higher API limits on its biggest plans.",
     ],
     weDoBetter: [
-      "Far more for the money: 300 profiles and 3 members for $15 a month, where its Business plan is $99 for 300 profiles and 1 member.",
-      "Team members included in mid-size plans, and $2 a month for each one more.",
+      "Far more for the money: 300 profiles and 3 members for $16 a month, where its Business plan is $99 for 300 profiles and 1 member.",
+      "Team members for $2 a month each.",
       "Two engines — DiceCore (Chromium) and DiceFox (Firefox).",
       "No-code flows, a recorder, scripts and schedules on your own computers, in every plan.",
     ],
@@ -99,7 +99,7 @@ export const COMPETITORS: Competitor[] = [
     name: "AdsPower",
     pricingUrl: "https://www.adspower.com/pricing",
     fitIf: "a window synchronizer or ready-made RPA automations",
-    summary: "AdsPower is popular with marketers for its RPA robot and window synchronizer. DiceLogin is simpler to price: fixed plans with members included, and the Local API in every paid plan.",
+    summary: "AdsPower is popular with marketers for its RPA robot and window synchronizer. DiceLogin is simpler to price: one plan you size yourself, team members at $2 a month, and the Local API in every plan.",
     facts: {
       free: "2 profiles, no team members, no Local API",
       entry: "Professional, from 10 profiles (price shown by profile count)",
@@ -117,9 +117,9 @@ export const COMPETITORS: Competitor[] = [
       "Mobile apps.",
     ],
     weDoBetter: [
-      "Team members cost $2 a month, not $5 — and mid-size plans include some.",
-      "Fixed plans that are easy to predict: 300 profiles for $15 a month.",
-      "The Local API, cloud API, no-code flows and scripts are in every paid plan.",
+      "Team members cost $2 a month, not $5.",
+      "A price that's easy to predict: 300 profiles for $10 a month.",
+      "The Local API, cloud API, no-code flows and scripts are in every plan, the free one too.",
     ],
   },
 ];

@@ -20,6 +20,9 @@ export type ApiPlan = {
   addonProfileStep: number;
   addonProfilePrice: number;
   addonMemberPrice: number;
+  /** the most the plan grows to with add-ons, counting what it includes (0 = no limit); past it: a Custom plan */
+  maxProfiles?: number;
+  maxMembers?: number;
   features: string[];
   highlight: boolean;
 };

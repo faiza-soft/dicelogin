@@ -44,6 +44,8 @@ const planSelect = {
   addonProfileStep: true,
   addonProfilePrice: true,
   addonMemberPrice: true,
+  maxProfiles: true,
+  maxMembers: true,
   features: true,
   highlight: true,
   isPublic: true,
@@ -62,7 +64,8 @@ export const UNLIMITED = 1_000_000;
  * Not a row in the database — it exists only while the offer runs.
  */
 const launchPlan = async (until: Date): Promise<Plan> => {
-  const top = await prisma.plan.findFirst({ where: { active: true }, orderBy: [{ priceMonthly: "desc" }] });
+  // the plans on sale (old ones kept for their subscribers don't count)
+  const top = await prisma.plan.findFirst({ where: { active: true, isPublic: true }, orderBy: [{ priceMonthly: "desc" }] });
   return {
     id: "launch",
     name: "Launch offer",
@@ -78,6 +81,8 @@ const launchPlan = async (until: Date): Promise<Plan> => {
     addonProfileStep: 0,
     addonProfilePrice: 0,
     addonMemberPrice: 0,
+    maxProfiles: 0,
+    maxMembers: 0,
     features: [],
     highlight: false,
     isPublic: false,
@@ -254,7 +259,7 @@ export const myInvoices = async (ownerId: string, paging: Paging) => {
 };
 
 export const billingOverview = async (ownerId: string) => {
-  const [{ plan, subscription, promoUntil }, profiles, members, invoices, plans, paymentMethods] = await Promise.all([
+  const [{ plan, subscription, promoUntil }, profiles, members, invoices, onSale, paymentMethods] = await Promise.all([
     effectivePlan(ownerId),
     prisma.profile.count({ where: { userId: ownerId, deletedAt: null } }),
     prisma.teamMember.count({ where: { ownerId, status: { in: ["active", "pending"] } } }),
@@ -263,6 +268,11 @@ export const billingOverview = async (ownerId: string) => {
     activePaymentMethods(),
   ]);
   const active = subscription && plan.id === subscription.planId ? subscription : null;
+  // a plan no longer sold stays choosable for the workspace on it (to renew it or add to it)
+  const kept = subscription && !onSale.some((p) => p.id === subscription.planId)
+    ? await prisma.plan.findFirst({ where: { id: subscription.planId, active: true }, select: planSelect })
+    : null;
+  const plans = kept ? [...onSale, kept] : onSale;
   const open = invoices.find((i) => i.status === "open") ?? null;
   const lastPayment = open
     ? await prisma.paymentSubmission.findFirst({ where: { invoiceId: open.id }, select: paymentSelect, orderBy: { createdAt: "desc" } })
@@ -327,7 +337,9 @@ const runningSubscription = async (ownerId: string, now = new Date()) => {
  * ones start as soon as this is paid, so the days left in the current period are added too.
  */
 export const quotePlan = async (ownerId: string, planId: string, interval: Interval, extras: Extras = NO_EXTRAS): Promise<Quote> => {
-  const plan = await prisma.plan.findFirst({ where: { id: planId, active: true, isPublic: true } });
+  // a plan on sale, or one no longer sold that this workspace is on (it can still be renewed)
+  const current = await prisma.subscription.findUnique({ where: { userId: ownerId }, select: { planId: true } });
+  const plan = await prisma.plan.findFirst({ where: { id: planId, active: true, ...(current?.planId === planId ? {} : { isPublic: true }) } });
   if (!plan) throw new AppError("That plan isn't available.", 400, "PLAN_NOT_FOUND");
   const base = priceOf(plan, interval);
   if (base <= 0) throw new AppError("The Free plan doesn't need an invoice — cancel your subscription instead.", 400, "FREE_PLAN");

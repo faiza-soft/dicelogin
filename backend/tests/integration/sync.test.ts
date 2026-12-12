@@ -108,7 +108,7 @@ describe.skipIf(!hasTestDb)("cloud sync", () => {
     await setLaunchPromo(true);
     await givePlan("sync@test.dev", "team");
     const usage = await as(owner).get("/api/sync/usage");
-    expect(usage.body.limitBytes).toBe(512000 * 1024 * 1024); // the launch offer gives the biggest plan's storage
+    expect(usage.body.limitBytes).toBe(51200 * 1024 * 1024); // the launch offer gives the biggest plan's storage (of those on sale)
   });
 
   it("restore makes an older backup the newest; delete removes the file when unused", async () => {

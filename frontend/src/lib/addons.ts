@@ -12,6 +12,10 @@ export const MAX_EXTRA_MEMBERS = 500;
 export const sellsProfiles = (p: Plan) => p.addons.profilePack > 0 && p.addons.profileStep > 0;
 export const sellsMembers = (p: Plan) => p.addons.member > 0;
 
+/** The most profiles / members a plan can be sized to (its maximum, or the add-on limit) */
+export const maxProfilesOf = (p: Plan) => (p.max?.profiles ? p.max.profiles : p.profiles + MAX_EXTRA_PROFILES);
+export const maxMembersOf = (p: Plan) => (p.max?.members ? p.max.members : p.members + MAX_EXTRA_MEMBERS);
+
 /** Dollars a month for these add-ons on this plan */
 export const addonsMonthly = (p: Plan, e: Extras) =>
   (sellsProfiles(p) ? Math.ceil(e.profiles / p.addons.profileStep) * p.addons.profilePack : 0) + (sellsMembers(p) ? e.members * p.addons.member : 0);
@@ -32,6 +36,7 @@ export const fromApi = (p: ApiPlan): Plan => ({
   profiles: p.profileLimit,
   members: p.memberLimit,
   addons: { profileStep: p.addonProfileStep, profilePack: p.addonProfilePrice / 100, member: p.addonMemberPrice / 100 },
+  max: { profiles: p.maxProfiles ?? 0, members: p.maxMembers ?? 0 },
   highlight: p.highlight,
   features: p.features,
 });

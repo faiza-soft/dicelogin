@@ -7,6 +7,7 @@ import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, SectionTitle } from "@/components/site/Section";
 import { FAQ, FEATURES, USE_CASES } from "@/content/site";
 import LaunchOffer from "@/features/site/LaunchOffer";
+import PricingTable from "@/features/site/PricingTable";
 import { highlight } from "@/lib/highlight";
 import { firstPaidDay, lastFreeDay } from "@/lib/launchOffer";
 import { getPricing } from "@/lib/plans";
@@ -289,7 +290,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Pricing teaser */}
+      {/* Pricing */}
       <section className="site-container py-20">
         {/* during the launch offer: the free offer, then the plans with their prices after it */}
         {launchPromoUntil && (
@@ -297,48 +298,18 @@ export default async function HomePage() {
             <LaunchOffer until={launchPromoUntil} />
           </div>
         )}
-        {
-          <>
-            <SectionTitle
-              eyebrow="Pricing"
-              title={
-                launchPromoUntil
-                  ? `Plans from ${firstPaidDay(launchPromoUntil)}`
-                  : "Every feature in every plan, for less"
-              }
-            />
-            <div className="mx-auto mt-12 grid max-w-4xl gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {plans.map((p) => (
-                <div
-                  key={p.id}
-                  className={
-                    p.highlight
-                      ? "rounded-xl border-2 border-primary bg-card p-5 text-center"
-                      : "rounded-xl border border-border bg-card p-5 text-center"
-                  }
-                >
-                  <p className="text-sm font-semibold text-foreground">
-                    {p.name}
-                  </p>
-                  <p className="mt-2 text-3xl font-semibold text-foreground">
-                    ${p.monthly}
-                    <span className="text-sm font-normal text-muted-foreground">
-                      /mo
-                    </span>
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {p.profiles.toLocaleString("en-US")} profiles
-                  </p>
-                </div>
-              ))}
-            </div>
-            <div className="mt-8 text-center">
-              <Link href="/pricing" className="btn-secondary">
-                Compare plans
-              </Link>
-            </div>
-          </>
-        }
+        <SectionTitle
+          eyebrow="Pricing"
+          title={launchPromoUntil ? `Plans from ${firstPaidDay(launchPromoUntil)}` : "Free, Business or Custom — every feature in each"}
+        />
+        <div className="mt-12">
+          <PricingTable plans={plans} paidFrom={launchPromoUntil ? firstPaidDay(launchPromoUntil) : undefined} />
+        </div>
+        <div className="mt-8 text-center">
+          <Link href="/pricing" className="btn-secondary">
+            Compare plans
+          </Link>
+        </div>
       </section>
 
       {/* FAQ */}
