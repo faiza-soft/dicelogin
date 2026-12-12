@@ -10,6 +10,7 @@
 // macOS signing / notarization: set CSC_LINK + CSC_KEY_PASSWORD and APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD +
 // APPLE_TEAM_ID. Without them the Mac app is unsigned (fine for testing, not for customers).
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 
 // CI passes secrets that aren't set as empty strings; electron-builder would read an empty CSC_LINK as
 // "this folder" and fail with "not a file", so empty values are removed
@@ -20,7 +21,7 @@ for (const name of ["CSC_LINK", "CSC_KEY_PASSWORD", "CSC_NAME", "WIN_CSC_LINK", 
 const url = (process.env.DICELOGIN_UPDATE_URL ?? "").trim();
 const target =
   process.platform === "win32" ? ["--win", "nsis"] : process.platform === "darwin" ? ["--mac", "dmg", "zip", "--arm64", "--x64"] : ["--linux", "AppImage", "deb"];
-const args = ["electron-builder", ...target, "--publish", "never"];
+const args = [...target, "--publish", "never"];
 
 if (url) {
   if (!/^https:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(url)) {
@@ -49,5 +50,8 @@ if (process.platform === "darwin") {
   console.log(`macOS notarization: ${signing && notarizing ? "on" : "off"}`);
 }
 
-const result = spawnSync("npx", args, { stdio: "inherit", shell: process.platform === "win32" });
+// electron-builder's own CLI, run with this Node — not through npx: on the Windows runner npx began to look for
+// it in the repository root ("Cannot find module …/electron-builder/cli.js")
+const cli = createRequire(import.meta.url).resolve("electron-builder/cli.js");
+const result = spawnSync(process.execPath, [cli, ...args], { stdio: "inherit" });
 process.exit(result.status ?? 1);
