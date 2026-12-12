@@ -1,5 +1,6 @@
 import { Router, type Router as ExpressRouter, Request } from "express";
 import { z } from "zod";
+import rateLimit from "express-rate-limit";
 import { isAuth } from "../../middlewares/isAuth.js";
 import { CAN_MANAGE, requireRole, withWorkspace } from "../../middlewares/workspace.js";
 import { validateBody } from "../../middlewares/validate.js";
@@ -29,6 +30,32 @@ const updateSchema = z.object({
   role: z.enum(ROLES),
   groupIds: z.array(z.string()).max(500).default([]),
 });
+
+// Each invite emails someone, and removing then inviting again sends another — so invites are limited.
+// Only sent ones count (a refused or duplicate invite emails nobody).
+const tooMany = (message: string) => ({ success: false, message, error: { code: "RATE_LIMITED" } });
+const inviteLimiter = [
+  /** 30 invites per team per hour */
+  rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 30,
+    skipFailedRequests: true,
+    keyGenerator: (req) => `invite|${req.ws!.ownerId}`,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: tooMany("Too many invites from this team. Try again in an hour."),
+  }),
+  /** the same address 3 times a day from one team */
+  rateLimit({
+    windowMs: 24 * 60 * 60 * 1000,
+    limit: 3,
+    skipFailedRequests: true,
+    keyGenerator: (req) => `invite|${req.ws!.ownerId}|${String(req.body?.email ?? "").trim().toLowerCase()}`,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: tooMany("This address was invited too many times today. Try again tomorrow."),
+  }),
+];
 
 const me = (req: Request) => ({ id: req.user!.id, email: req.user!.email });
 const pid = (req: Request) => String(req.params.id);
@@ -82,6 +109,7 @@ router.post(
   "/members",
   ...manage,
   validateBody(inviteSchema),
+  ...inviteLimiter,
   asyncHandler(async (req, res) => {
     const result = await inviteMember(req.ws!, req.body);
     audit(req, "member.invite", { type: "member", id: result.member.id, name: result.member.email }, { role: req.body.role });

@@ -106,4 +106,20 @@ describe.skipIf(!hasTestDb)("team roles and group access", () => {
     // their own workspace is untouched and separate
     expect((await as(member).get("/api/profiles")).body.profiles).toEqual([]);
   });
+
+  it("the same address can't be invited over and over (invite, remove, invite again …)", async () => {
+    const invite = () => as(owner).post("/api/team/members", { email: "Spam@Test.dev", role: "MEMBER" });
+    for (let i = 0; i < 3; i++) {
+      const res = await invite();
+      expect(res.status).toBe(201);
+      // a refused duplicate sends no email, so it doesn't use up one of the three
+      if (i === 0) expect((await invite()).status).toBe(409);
+      expect((await as(owner).delete(`/api/team/members/${res.body.member.id}`)).status).toBe(200);
+    }
+    const res = await invite();
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe("RATE_LIMITED");
+    // another address is still fine
+    expect((await as(owner).post("/api/team/members", { email: "other-person@test.dev", role: "MEMBER" })).status).toBe(201);
+  });
 });
