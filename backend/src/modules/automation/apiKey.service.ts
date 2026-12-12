@@ -2,6 +2,7 @@ import crypto from "crypto";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 import { effectivePlan } from "../billing/billing.service.js";
+import { isBlocked } from "../../shared/utils/suspension.js";
 
 // Cloud REST API keys. The full key is shown once; only its sha256 is kept.
 // A key acts as the workspace owner, limited to its scopes.
@@ -87,8 +88,8 @@ export const authenticateKey = async (token: string, ip: string | null) => {
   const row = await prisma.apiKey.findUnique({ where: { hash: sha256(token) } });
   if (!row || row.revokedAt) throw new AppError("This API key isn't valid.", 401, "INVALID_API_KEY");
   if (row.expiresAt && row.expiresAt < new Date()) throw new AppError("This API key has expired.", 401, "API_KEY_EXPIRED");
-  const owner = await prisma.user.findUnique({ where: { id: row.ownerId }, select: { id: true, email: true, suspendedAt: true } });
-  if (!owner || owner.suspendedAt) throw new AppError("This account can't use the API.", 403, "ACCOUNT_SUSPENDED");
+  const owner = await prisma.user.findUnique({ where: { id: row.ownerId }, select: { id: true, email: true, suspendedAt: true, suspendedUntil: true } });
+  if (!owner || (await isBlocked(owner))) throw new AppError("This account can't use the API.", 403, "ACCOUNT_SUSPENDED");
   const { plan } = await effectivePlan(owner.id);
   if (!plan.apiRpm) throw new AppError(`The ${plan.name} plan doesn't include the API.`, 403, "PLAN_NO_API");
   const now = Date.now();

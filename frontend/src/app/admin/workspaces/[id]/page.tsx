@@ -110,7 +110,7 @@ export default function AdminWorkspacePage() {
       />
 
       <div className="flex flex-wrap gap-2">
-        {owner.suspendedAt ? <Pill tone="danger">Owner suspended</Pill> : <Pill tone="success">Active</Pill>}
+        {owner.suspendedAt ? <Pill tone="danger">Owner blocked</Pill> : <Pill tone="success">Active</Pill>}
         <Pill tone={planLive ? "primary" : "neutral"}>{planLive && sub ? `${sub.plan.name} until ${formatDay(sub.currentPeriodEnd)}` : "Free plan"}</Pill>
       </div>
 

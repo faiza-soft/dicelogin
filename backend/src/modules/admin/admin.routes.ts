@@ -38,7 +38,15 @@ import {
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
 const pid = (req: Request) => String(req.params.id);
 
-const suspendSchema = z.object({ reason: z.string().trim().min(3, "Write a short reason").max(500) });
+const suspendSchema = z.object({
+  reason: z.string().trim().min(3, "Write a short reason").max(500),
+  // empty = blocked until staff unblock it
+  until: z.coerce
+    .date()
+    .nullable()
+    .optional()
+    .refine((d) => !d || (d.getTime() > Date.now() && d.getTime() < Date.now() + 366 * 86400_000), "Pick a time within the next year"),
+});
 const staffSchema = z.object({
   email: z.string().trim().email("Enter a valid email").max(254),
   role: z.enum(["SUPER_ADMIN", "ADMIN", "SUPPORT", "FINANCE"]),
@@ -119,7 +127,7 @@ router.post(
     const target = await assertCanActOn(req.user!, pid(req));
     const user = await getUser(target.id);
     if (!user.isVerified) throw new AppError("This account isn't verified yet — mark it verified first.", 400, "NOT_VERIFIED");
-    if (user.suspendedAt) throw new AppError("This account is suspended — lift the suspension first.", 400, "SUSPENDED");
+    if (user.suspendedAt) throw new AppError("This account is blocked — unblock it first.", 400, "SUSPENDED");
     try {
       await forgotPasswordService(target.email);
     } catch (err) {
@@ -137,8 +145,8 @@ router.post(
   validateBody(suspendSchema),
   asyncHandler(async (req, res) => {
     const target = await assertCanActOn(req.user!, pid(req));
-    const result = await suspendUser(target.id, req.body.reason);
-    await adminAudit(req, "user.suspend", { type: "user", id: target.id, label: target.email }, { reason: req.body.reason });
+    const result = await suspendUser(target.id, req.body.reason, req.body.until);
+    await adminAudit(req, "user.suspend", { type: "user", id: target.id, label: target.email }, { reason: req.body.reason, until: req.body.until ?? null });
     res.json({ success: true, ...result });
   }),
 );

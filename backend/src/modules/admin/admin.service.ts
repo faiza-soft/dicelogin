@@ -5,6 +5,7 @@ import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 import { isStaffRole, type StaffRole } from "../../middlewares/staff.js";
 import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
+import { liftExpiredBlocks } from "../../shared/utils/suspension.js";
 
 // Admin area — DiceLogin staff look after customer accounts.
 // Staff never see passwords, cookies, proxy passwords or 2FA secrets: every select below is explicit.
@@ -14,6 +15,7 @@ const DAY = 24 * 60 * 60 * 1000;
 // ─── Dashboard ───────────────────────────────────────────────
 
 export const adminStats = async () => {
+  await liftExpiredBlocks();
   const now = Date.now();
   const d7 = new Date(now - 7 * DAY);
   const d30 = new Date(now - 30 * DAY);
@@ -58,6 +60,7 @@ const userListSelect = {
   isVerified: true,
   createdAt: true,
   suspendedAt: true,
+  suspendedUntil: true,
   twoFactorEnabledAt: true,
   _count: { select: { profiles: { where: { deletedAt: null } }, teamMembers: { where: { status: "active" } } } },
 } as const;
@@ -76,6 +79,7 @@ const userOrder = (sort: UserSort | undefined): Prisma.UserOrderByWithRelationIn
 };
 
 export const listUsers = async (opts: { q?: string; status?: string; role?: string; sort?: UserSort; paging: Paging }) => {
+  await liftExpiredBlocks();
   const where: Prisma.UserWhereInput = {};
   if (opts.q) where.email = { contains: opts.q, mode: "insensitive" };
   if (opts.status === "suspended") where.suspendedAt = { not: null };
@@ -100,6 +104,7 @@ export const listUsers = async (opts: { q?: string; status?: string; role?: stri
 /** Finance looks after money: it doesn't see where and on what a customer signs in */
 export const getUser = async (id: string, viewerRole?: string) => {
   const seesSignIns = viewerRole !== "FINANCE";
+  await liftExpiredBlocks();
   const since = new Date(Date.now() - 30 * DAY);
   const user = await prisma.user.findUnique({
     where: { id },
@@ -112,6 +117,7 @@ export const getUser = async (id: string, viewerRole?: string) => {
       updatedAt: true,
       suspendedAt: true,
       suspendReason: true,
+      suspendedUntil: true,
       twoFactorEnabledAt: true,
       subscription: {
         select: {
@@ -192,14 +198,15 @@ const revokeAllSessions = async (userId: string) => {
   return devices.count;
 };
 
-export const suspendUser = async (id: string, reason: string) => {
-  await prisma.user.update({ where: { id }, data: { suspendedAt: new Date(), suspendReason: reason } });
+/** Block an account: for good (until staff unblock it), or until a set time */
+export const suspendUser = async (id: string, reason: string, until?: Date | null) => {
+  await prisma.user.update({ where: { id }, data: { suspendedAt: new Date(), suspendReason: reason, suspendedUntil: until ?? null } });
   // sign-out everywhere; profile locks expire by themselves
   return { signedOut: await revokeAllSessions(id) };
 };
 
 export const unsuspendUser = async (id: string) => {
-  await prisma.user.update({ where: { id }, data: { suspendedAt: null, suspendReason: null } });
+  await prisma.user.update({ where: { id }, data: { suspendedAt: null, suspendReason: null, suspendedUntil: null } });
 };
 
 export const signOutEverywhere = async (id: string) => ({ signedOut: await revokeAllSessions(id) });
@@ -329,6 +336,7 @@ export const signOutOneDevice = async (userId: string, deviceId: string) => {
 // ─── Workspaces (an account with its profiles and team) ──────
 
 export const listWorkspaces = async (opts: { q?: string; paging: Paging }) => {
+  await liftExpiredBlocks();
   const where: Prisma.UserWhereInput = {
     isVerified: true,
     OR: [{ profiles: { some: { deletedAt: null } } }, { teamMembers: { some: { status: "active" } } }],
@@ -363,6 +371,7 @@ export const listWorkspaces = async (opts: { q?: string; paging: Paging }) => {
 
 /** One workspace: its owner, team (with invites), groups and newest profiles */
 export const getWorkspace = async (ownerId: string) => {
+  await liftExpiredBlocks();
   const owner = await prisma.user.findUnique({
     where: { id: ownerId },
     select: {

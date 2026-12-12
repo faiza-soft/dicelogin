@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import prisma from "../database/prisma.js";
 import AppError from "../shared/errors/AppError.js";
 import { readAccessToken } from "../shared/utils/authTransport.js";
+import { isBlocked } from "../shared/utils/suspension.js";
 
 interface JwtPayloadWithId extends jwt.JwtPayload {
   id: string;
@@ -39,6 +40,7 @@ export const isAuth = async (
         role: true,
         isVerified: true,
         suspendedAt: true,
+        suspendedUntil: true,
         twoFactorEnabledAt: true,
       },
     });
@@ -48,7 +50,7 @@ export const isAuth = async (
       return next(new AppError("This account no longer exists.", 401, "ACCOUNT_DELETED"));
     }
 
-    if (user.suspendedAt) {
+    if (await isBlocked(user)) {
       return next(new AppError("This account is suspended. Contact support@dicelogin.com.", 403, "ACCOUNT_SUSPENDED"));
     }
 

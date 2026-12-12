@@ -45,6 +45,8 @@ model User {
   /// Suspended by staff — cannot sign in
   suspendedAt            DateTime?
   suspendReason          String?
+  /// a timed block ends here (null = until staff unblock it)
+  suspendedUntil         DateTime?
   /// email on new-device sign-in, password change, 2FA off, many failed sign-ins
   securityAlerts         Boolean             @default(true)
   createdAt              DateTime            @default(now())

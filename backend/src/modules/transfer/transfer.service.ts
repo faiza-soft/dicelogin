@@ -12,6 +12,7 @@ import { deleteOwnerSnapshots, syncUsage, workspaceKey } from "../sync/sync.serv
 import { LOCK_TTL_MS } from "../profile/lock.service.js";
 import { reencryptStream } from "./reencrypt.js";
 import { ACTIVE, assertNotInTransfer, openNow } from "./transfer.guard.js";
+import { isBlocked } from "../../shared/utils/suspension.js";
 
 // Profile transfer — move profiles to another DiceLogin account.
 // The sender (Owner / Admin, password and 2FA again) picks profiles and the other account's email.
@@ -120,9 +121,9 @@ export const sendTransfer = async (
   const email = input.email.trim().toLowerCase();
   const to = await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" } },
-    select: { id: true, email: true, role: true, isVerified: true, suspendedAt: true },
+    select: { id: true, email: true, role: true, isVerified: true, suspendedAt: true, suspendedUntil: true },
   });
-  if (!to || to.role !== "USER" || !to.isVerified || to.suspendedAt) {
+  if (!to || to.role !== "USER" || !to.isVerified || (await isBlocked(to))) {
     throw new AppError("No DiceLogin account uses this email. Ask them to sign up first.", 404, "RECIPIENT_NOT_FOUND");
   }
   if (to.id === ws.ownerId) throw new AppError("These profiles are already in this account.", 400, "SAME_ACCOUNT");

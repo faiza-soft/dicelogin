@@ -60,7 +60,7 @@ export default function AdminWorkspacesPage() {
                       </Link>
                       {w.suspendedAt && (
                         <span className="ml-2">
-                          <Pill tone="danger">Suspended</Pill>
+                          <Pill tone="danger">Blocked</Pill>
                         </span>
                       )}
                     </td>

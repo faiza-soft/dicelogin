@@ -14,7 +14,7 @@ import { usePaged } from "@/lib/usePaged";
 import Pagination from "@/components/common/Pagination";
 import { PLATFORM_ROLE_LABEL, type PlatformRole } from "@/lib/roles";
 import { CreateUserDialog } from "@/features/admin/UserAccountDialogs";
-import { SuspendDialog, UserRowMenu, runUserAction, userPermissions } from "@/features/admin/UserActions";
+import { BlockDialog, UserRowMenu, blockedLabel, runUserAction, userPermissions } from "@/features/admin/UserActions";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/provider/authProvider";
@@ -26,6 +26,7 @@ type Row = {
   isVerified: boolean;
   createdAt: string;
   suspendedAt: string | null;
+  suspendedUntil: string | null;
   twoFactor: boolean;
   profiles: number;
   members: number;
@@ -100,7 +101,7 @@ export default function AdminUsersPage() {
     <div className="space-y-6">
       <PageHeader
         title="Users"
-        description="Every DiceLogin account. Use ⋯ on a row for its actions, or tick several to act on them together."
+        description="Every DiceLogin account. Use ⋯ on a row to view, edit, block or delete it, or tick several to act on them together."
         actions={
           canAdd && (
             <button onClick={() => setAdding(true)} className="btn-primary">
@@ -125,7 +126,7 @@ export default function AdminUsersPage() {
         <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectCls}>
           <option value="">Any status</option>
           <option value="active">Active</option>
-          <option value="suspended">Suspended</option>
+          <option value="suspended">Blocked</option>
           <option value="unverified">Not verified</option>
         </select>
         <select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)} className={selectCls}>
@@ -148,12 +149,12 @@ export default function AdminUsersPage() {
           )}
           {bulkCan.suspend && chosen.some((u) => u.suspendedAt) && (
             <button disabled={bulkBusy} onClick={() => setBulk("unsuspend")} className="btn-secondary h-8">
-              <ShieldCheck size={14} /> Lift suspension
+              <ShieldCheck size={14} /> Unblock
             </button>
           )}
           {bulkCan.suspend && chosen.some((u) => !u.suspendedAt) && (
             <button disabled={bulkBusy} onClick={() => setBulk("suspend")} className="btn-secondary h-8 text-destructive">
-              <Ban size={14} /> Suspend
+              <Ban size={14} /> Block
             </button>
           )}
           <button onClick={() => setSelected(new Set())} className="btn-ghost h-8">
@@ -222,7 +223,7 @@ export default function AdminUsersPage() {
                         {me?.id === u.id && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}
                       </td>
                       <td className="px-4 py-3">
-                        {u.suspendedAt ? <Pill tone="danger">Suspended</Pill> : u.isVerified ? <Pill tone="success">Active</Pill> : <Pill>Not verified</Pill>}
+                        {u.suspendedAt ? <Pill tone="danger">{blockedLabel(u)}</Pill> : u.isVerified ? <Pill tone="success">Active</Pill> : <Pill>Not verified</Pill>}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums text-foreground">{u.profiles.toLocaleString()}</td>
                       <td className="px-4 py-3 text-right tabular-nums text-foreground">{u.members}</td>
@@ -245,19 +246,19 @@ export default function AdminUsersPage() {
         <ConfirmDialog
           open
           onOpenChange={(o) => !o && setBulk(null)}
-          title={bulk === "sign-out" ? `Sign out ${chosen.length} accounts everywhere?` : `Lift the suspension of ${bulkTargets(bulk).length} accounts?`}
+          title={bulk === "sign-out" ? `Sign out ${chosen.length} accounts everywhere?` : `Unblock ${bulkTargets(bulk).length} accounts?`}
           description={bulk === "sign-out" ? "Every device signed in to these accounts will be signed out." : "They can sign in again."}
-          confirmLabel={bulk === "sign-out" ? "Sign out everywhere" : "Lift suspension"}
+          confirmLabel={bulk === "sign-out" ? "Sign out everywhere" : "Unblock"}
           busy={bulkBusy}
           onConfirm={() => void runBulk(bulk)}
         />
       )}
       {bulk === "suspend" && (
-        <SuspendDialog
+        <BlockDialog
           who={`${bulkTargets("suspend").length} accounts`}
           busy={bulkBusy}
           onClose={() => setBulk(null)}
-          onSuspend={(reason) => void runBulk("suspend", { reason })}
+          onBlock={(reason, until) => void runBulk("suspend", { reason, until })}
         />
       )}
     </div>

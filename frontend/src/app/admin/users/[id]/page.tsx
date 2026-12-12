@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowLeft, AtSign, Ban, CheckCircle2, Globe, KeyRound, LockKeyhole, LogOut, Monitor, Trash2 } from "lucide-react";
+import { ArrowLeft, Ban, Globe, KeyRound, LockKeyhole, LogOut, Monitor, Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import Pill from "@/components/common/Badge";
@@ -15,7 +15,7 @@ import { api, errorMessage } from "@/lib/api";
 import { PLATFORM_ROLE_LABEL, WORKSPACE_ROLE_LABEL, type PlatformRole, type WorkspaceRole } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
 import SetPlanDialog from "@/features/admin/SetPlanDialog";
-import { useUserActions, userPermissions } from "@/features/admin/UserActions";
+import { blockedLabel, useUserActions, userPermissions } from "@/features/admin/UserActions";
 import { formatMoney } from "@/lib/money";
 
 type Detail = {
@@ -26,6 +26,7 @@ type Detail = {
   createdAt: string;
   suspendedAt: string | null;
   suspendReason: string | null;
+  suspendedUntil: string | null;
   twoFactor: boolean;
   twoFactorEnabledAt: string | null;
   subscription: {
@@ -53,8 +54,6 @@ type Related = {
   log: { id: string; action: string; actorEmail: string; createdAt: string }[] | null;
 };
 
-const ROLE_CHOICES: PlatformRole[] = ["USER", "SUPPORT", "FINANCE", "ADMIN", "SUPER_ADMIN"];
-const selectCls = "h-8 rounded-md border border-input bg-card px-2 text-sm outline-none focus:border-foreground/40";
 const TONE: Record<string, "success" | "warning" | "danger" | "neutral" | "primary"> = {
   open: "warning",
   pending: "neutral",
@@ -80,7 +79,7 @@ export default function AdminUserPage() {
     void reload();
     void related.reload();
   };
-  const actions = useUserActions(data?.user ?? null, { onDone: refresh, onDeleted: () => router.replace("/admin/users") });
+  const actions = useUserActions(data?.user ?? null, me, { onDone: refresh, onDeleted: () => router.replace("/admin/users") });
 
   if (loading && !data) return <Loading />;
   // a deleted user or an old link: trying again won't help, so offer the way back instead
@@ -114,8 +113,6 @@ export default function AdminUserPage() {
       setBusy(false);
     }
   };
-  const setRole = (next: PlatformRole) =>
-    void call(() => api(`/admin/staff/${u.id}`, { method: "PATCH", body: { role: next }, noWorkspace: true }), `${u.email} is now ${PLATFORM_ROLE_LABEL[next]}.`);
   const rel = related.data;
 
   return (
@@ -145,51 +142,36 @@ export default function AdminUserPage() {
                 )}
               </>
             )}
-            {can.suspend && (
-              <button onClick={() => actions.open("email")} className="btn-secondary">
-                <AtSign size={14} /> Change email
-              </button>
-            )}
-            {can.suspend && !u.isVerified && (
-              <button onClick={() => actions.open("verify")} className="btn-secondary">
-                <CheckCircle2 size={14} /> Mark verified
+            {(can.suspend || can.setRole || can.billing) && (
+              <button onClick={() => actions.open("edit")} className="btn-secondary">
+                <Pencil size={14} /> Edit user
               </button>
             )}
             {can.suspend &&
               (u.suspendedAt ? (
                 <button onClick={() => actions.open("unsuspend")} className="btn-secondary">
-                  Lift suspension
+                  <ShieldCheck size={14} /> Unblock
                 </button>
               ) : (
                 <button onClick={() => actions.open("suspend")} className="btn-secondary text-destructive">
-                  <Ban size={14} /> Suspend
+                  <Ban size={14} /> Block
                 </button>
               ))}
-            {can.remove && (
-              <button onClick={() => actions.open("delete")} className="btn-secondary text-destructive">
-                <Trash2 size={14} /> Delete
-              </button>
-            )}
+            <button
+              onClick={() => actions.open("delete")}
+              disabled={!can.remove}
+              title={can.removeBlocked ?? undefined}
+              className="btn-secondary text-destructive disabled:opacity-50"
+            >
+              <Trash2 size={14} /> Delete
+            </button>
           </>
         }
       />
 
       <div className="flex flex-wrap gap-2">
-        {can.setRole ? (
-          <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            Role
-            <select aria-label="Role" value={u.role} disabled={busy} onChange={(e) => setRole(e.target.value as PlatformRole)} className={selectCls}>
-              {ROLE_CHOICES.map((r) => (
-                <option key={r} value={r}>
-                  {r === "USER" ? "Customer (no staff role)" : PLATFORM_ROLE_LABEL[r]}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          u.role !== "USER" && <Pill tone="primary">{PLATFORM_ROLE_LABEL[u.role]}</Pill>
-        )}
-        {u.suspendedAt ? <Pill tone="danger">Suspended</Pill> : u.isVerified ? <Pill tone="success">Active</Pill> : <Pill>Not verified</Pill>}
+        {u.role !== "USER" && <Pill tone="primary">{PLATFORM_ROLE_LABEL[u.role]}</Pill>}
+        {u.suspendedAt ? <Pill tone="danger">{blockedLabel(u)}</Pill> : u.isVerified ? <Pill tone="success">Active</Pill> : <Pill>Not verified</Pill>}
         <Pill tone={u.twoFactor ? "success" : "neutral"}>2FA {u.twoFactor ? "on" : "off"}</Pill>
         <Pill tone={planLive ? "primary" : "neutral"}>
           {planLive && sub ? `${sub.plan.name} until ${formatDay(sub.currentPeriodEnd)}` : "Free plan"}
@@ -203,7 +185,8 @@ export default function AdminUserPage() {
 
       {u.suspendedAt && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-foreground">
-          Suspended {formatDateTime(u.suspendedAt)} — {u.suspendReason || "no reason given"}
+          Blocked {formatDateTime(u.suspendedAt)}
+          {u.suspendedUntil ? `, unblocked by itself on ${formatDateTime(u.suspendedUntil)}` : " until someone unblocks it"} — {u.suspendReason || "no reason given"}
         </div>
       )}
 

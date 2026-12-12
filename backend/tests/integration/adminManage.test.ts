@@ -96,6 +96,39 @@ describe.skipIf(!hasTestDb)("admin area — managing", () => {
     expect(log).toContain("user.sign-out-device");
   });
 
+  it("blocks for good or until a set time; a timed block ends by itself", async () => {
+    await createUser("blocked@test.dev");
+    const id = (await prisma.user.findUniqueOrThrow({ where: { email: "blocked@test.dev" } })).id;
+    const past = new Date(Date.now() - 1000).toISOString();
+    expect((await as(admin).post(`/api/admin/users/${id}/suspend`, { reason: "Spam", until: past })).status).toBe(400);
+
+    const until = new Date(Date.now() + 7 * 86400_000).toISOString();
+    expect((await as(admin).post(`/api/admin/users/${id}/suspend`, { reason: "Spam", until })).status).toBe(200);
+    expect((await request(app).post("/api/auth/login").send({ email: "blocked@test.dev", password: "Passw0rd!" })).body.error.code).toBe("ACCOUNT_SUSPENDED");
+    const shown = (await as(admin).get(`/api/admin/users/${id}`)).body.user;
+    expect(shown.suspendedUntil).toBe(until);
+    expect((await as(admin).get("/api/admin/users?status=suspended")).body.items.map((u: { email: string }) => u.email)).toContain("blocked@test.dev");
+
+    // the time runs out: the account can sign in again and isn't listed as blocked
+    await prisma.user.update({ where: { id }, data: { suspendedUntil: new Date(Date.now() - 1000) } });
+    expect((await as(admin).get("/api/admin/users?status=suspended")).body.items.map((u: { email: string }) => u.email)).not.toContain("blocked@test.dev");
+    expect((await request(app).post("/api/auth/login").send({ email: "blocked@test.dev", password: "Passw0rd!" })).status).toBe(200);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id } })).toMatchObject({ suspendedAt: null, suspendReason: null, suspendedUntil: null });
+
+    // signed in, then the timed block ends while the session is open: the next request works
+    const s = await login("blocked@test.dev");
+    await as(admin).post(`/api/admin/users/${id}/suspend`, { reason: "Again", until });
+    expect((await as(s).get("/api/auth/me")).status).not.toBe(200);
+    await prisma.user.update({ where: { id }, data: { suspendedUntil: new Date(Date.now() - 1000) } });
+    const again = await login("blocked@test.dev");
+    expect((await as(again).get("/api/profiles")).status).toBe(200);
+
+    // without a time: blocked until unblocked
+    expect((await as(admin).post(`/api/admin/users/${id}/suspend`, { reason: "For good" })).status).toBe(200);
+    expect((await as(admin).get(`/api/admin/users/${id}`)).body.user.suspendedUntil).toBeNull();
+    expect((await as(admin).post(`/api/admin/users/${id}/unsuspend`)).status).toBe(200);
+  });
+
   it("opens a workspace and removes a member or an invite", async () => {
     const mateId = (await prisma.user.findUniqueOrThrow({ where: { email: "mate@test.dev" } })).id;
     const member = await prisma.teamMember.create({

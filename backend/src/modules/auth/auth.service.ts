@@ -14,6 +14,7 @@ import {
 import prisma from "../../database/prisma.js";
 import { checkSecondFactor } from "../account/twoFactor.service.js";
 import { recordLogin, securityAlert } from "../account/security.service.js";
+import { isBlocked } from "../../shared/utils/suspension.js";
 
 // Phase 0 schema (migration 20261129000000): OTP ও refresh token hash করে রাখা হয়,
 // refresh token family + মেয়াদ + reuse detection, ভুল OTP-তে attempt গোনা ও lock।
@@ -93,8 +94,8 @@ const issueTokens = async (
 };
 
 /** Suspended by DiceLogin staff — no sign-in, no refresh */
-const assertNotSuspended = (user: { suspendedAt: Date | null }) => {
-  if (user.suspendedAt) {
+const assertNotSuspended = async (user: { id: string; suspendedAt: Date | null; suspendedUntil?: Date | null }) => {
+  if (await isBlocked(user)) {
     throw new AppError("This account is suspended. Contact support@dicelogin.com.", 403, "ACCOUNT_SUSPENDED");
   }
 };
@@ -240,8 +241,8 @@ export const loginService = async (email: string, password: string, info: Client
     await recordLogin({ userId: user?.id ?? null, email, result: "wrong_password", info });
     throw new AppError("Invalid email or password", 401, "INVALID_CREDENTIALS");
   }
-  if (user.suspendedAt) await recordLogin({ userId: user.id, email, result: "blocked", info });
-  assertNotSuspended(user);
+  if (await isBlocked(user)) await recordLogin({ userId: user.id, email, result: "blocked", info });
+  await assertNotSuspended(user);
 
   // Two-step sign-in on: no session yet — a short ticket for /auth/login/2fa
   if (user.twoFactorEnabledAt) {
@@ -266,7 +267,7 @@ export const loginTwoFactorService = async (ticket: unknown, code: unknown, ip?:
   if (!user || !user.twoFactorEnabledAt) {
     throw new AppError("This sign-in has expired. Please log in again.", 401, "2FA_TICKET_EXPIRED");
   }
-  assertNotSuspended(user);
+  await assertNotSuspended(user);
   const info = { name: t.dn, client: t.cl, ip };
   let result;
   try {
@@ -306,9 +307,9 @@ export const refreshService = async (oldToken: string, ip?: string | null) => {
     throw new AppError("Session expired. Please log in again.", 401, "REFRESH_EXPIRED");
   }
 
-  const user = await prisma.user.findUnique({ where: { id: tokenDoc.userId }, select: { id: true, role: true, suspendedAt: true } });
+  const user = await prisma.user.findUnique({ where: { id: tokenDoc.userId }, select: { id: true, role: true, suspendedAt: true, suspendedUntil: true } });
   if (!user) throw new AppError("User not found", 401, "INVALID_REFRESH");
-  assertNotSuspended(user);
+  await assertNotSuspended(user);
 
   // অন্য device থেকে sign out করানো হয়েছে
   if (tokenDoc.deviceId) {
