@@ -34,11 +34,12 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
   const pc = { deviceId: "pc1-aaaaaaaaaaaa", deviceName: "OFFICE-PC" };
   let firstProfile: string;
 
-  it("lists the plans on sale without signing in: Free and Business (the old ones are hidden)", async () => {
+  it("lists the plans on sale without signing in: Free, Pro and Business (the old ones are hidden)", async () => {
     const res = await request(app).get("/api/public/plans");
     expect(res.status).toBe(200);
-    expect(res.body.plans.map((p: { id: string }) => p.id)).toEqual(["free", "business"]);
-    expect(res.body.plans[1]).toMatchObject({ priceMonthly: 500, profileLimit: 50, addonProfileStep: 50, maxProfiles: 5000, maxMembers: 30 });
+    expect(res.body.plans.map((p: { id: string }) => p.id)).toEqual(["free", "pro", "business"]);
+    expect(res.body.plans[1]).toMatchObject({ priceMonthly: 300, profileLimit: 10, addonProfileStep: 10, maxProfiles: 90, maxMembers: 2 });
+    expect(res.body.plans[2]).toMatchObject({ priceMonthly: 1000, profileLimit: 100, memberLimit: 3, addonProfileStep: 50, maxProfiles: 5000, maxMembers: 30 });
     expect(res.body.launchPromoUntil).toBe("2099-01-01T00:00:00.000Z");
   });
 
@@ -88,22 +89,22 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     const bad = await as(buyer).post("/api/billing/coupon", { planId: "business", interval: "month", coupon: "WRONG" });
     expect(bad.status).toBe(400);
     const ok = await as(buyer).post("/api/billing/coupon", { planId: "business", interval: "month", coupon: "launch20" });
-    expect(ok.body).toMatchObject({ subtotal: 500, discount: 100, total: 400 });
+    expect(ok.body).toMatchObject({ subtotal: 1000, discount: 200, total: 800 });
   });
 
   it("checkout makes one open invoice; paying it starts the plan", async () => {
     // the old plans can't be bought any more
     expect((await as(buyer).post("/api/billing/checkout", { planId: "team", interval: "month" })).body.error.code).toBe("PLAN_NOT_FOUND");
     // Business is sized up to its maximum; past it, it's a Custom plan
-    const tooBig = await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraProfiles: 5000 });
+    const tooBig = await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraProfiles: 4950 });
     expect(tooBig.body.error.message).toMatch(/up to 5,000 profiles.*Custom/);
-    expect((await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraMembers: 31 })).body.error.message).toMatch(/up to 30 team members/);
+    expect((await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraMembers: 28 })).body.error.message).toMatch(/up to 30 team members/);
 
     const first = await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month" });
     expect(first.status).toBe(201);
-    // 50 + 950 profiles (19 packs) and 10 members: $5 + $19 + $20, less 20%
-    const second = await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraProfiles: 950, extraMembers: 10, coupon: "LAUNCH20" });
-    expect(second.body.invoice.total).toBe(3520);
+    // 100 + 900 profiles (18 packs) and 3 + 7 members: $10 + $18 + $14, less 20%
+    const second = await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraProfiles: 900, extraMembers: 7, coupon: "LAUNCH20" });
+    expect(second.body.invoice.total).toBe(3360);
     // the earlier open invoice was voided
     expect((await prisma.invoice.findUniqueOrThrow({ where: { id: first.body.invoice.id } })).status).toBe("void");
 
@@ -132,7 +133,7 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
 
   it("paying the same plan again extends it from the current end", async () => {
     const before = await prisma.subscription.findFirstOrThrow({ where: { user: { email: "buyer@test.dev" } } });
-    const inv = await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraProfiles: 950, extraMembers: 10 });
+    const inv = await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraProfiles: 900, extraMembers: 7 });
     await as(finance).post(`/api/admin/billing/invoices/${inv.body.invoice.id}/paid`, { reference: "TRX-2" });
     const after = await prisma.subscription.findFirstOrThrow({ where: { user: { email: "buyer@test.dev" } } });
     expect(after.currentPeriodEnd.getTime()).toBeGreaterThan(before.currentPeriodEnd.getTime() + 27 * 86400000);
@@ -141,39 +142,39 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
   it("add-ons: more profiles and members on the running plan, paid for the time left", async () => {
     const before = await prisma.subscription.findFirstOrThrow({ where: { user: { email: "buyer@test.dev" } } });
     // only whole packs of 50
-    expect((await as(buyer).post("/api/billing/addons", { extraProfiles: 980, extraMembers: 10 })).body.error.code).toBe("INVALID_ADDONS");
+    expect((await as(buyer).post("/api/billing/addons", { extraProfiles: 930, extraMembers: 7 })).body.error.code).toBe("INVALID_ADDONS");
 
     // 100 more profiles (2 packs, $2) and 2 more members ($4) a month
-    const quote = await as(buyer).post("/api/billing/quote", { kind: "addons", extraProfiles: 1050, extraMembers: 12 });
+    const quote = await as(buyer).post("/api/billing/quote", { kind: "addons", extraProfiles: 1000, extraMembers: 9 });
     expect(quote.status).toBe(200);
     // $2 + $4 a month; the period was renewed early, so a bit under two months are left
     const monthsLeft = (before.currentPeriodEnd.getTime() - Date.now()) / (30 * 86400000);
     expect(quote.body.total).toBeGreaterThan(Math.floor(600 * monthsLeft) - 2);
     expect(quote.body.total).toBeLessThanOrEqual(Math.ceil(600 * monthsLeft) + 2);
 
-    const inv = await as(buyer).post("/api/billing/addons", { extraProfiles: 1050, extraMembers: 12 });
+    const inv = await as(buyer).post("/api/billing/addons", { extraProfiles: 1000, extraMembers: 9 });
     expect(inv.status).toBe(201);
-    expect(inv.body.invoice).toMatchObject({ kind: "addons", extraProfiles: 1050, extraMembers: 12, total: quote.body.total });
+    expect(inv.body.invoice).toMatchObject({ kind: "addons", extraProfiles: 1000, extraMembers: 9, total: quote.body.total });
     expect((await as(finance).post(`/api/admin/billing/invoices/${inv.body.invoice.id}/paid`, { reference: "TRX-ADD" })).status).toBe(200);
 
     // the limits grew right away; the renewal date stayed
     const after = await prisma.subscription.findFirstOrThrow({ where: { user: { email: "buyer@test.dev" } } });
-    expect(after).toMatchObject({ extraProfiles: 1050, extraMembers: 12, planId: "business" });
+    expect(after).toMatchObject({ extraProfiles: 1000, extraMembers: 9, planId: "business" });
     expect(after.currentPeriodEnd.getTime()).toBe(before.currentPeriodEnd.getTime());
     const overview = await as(buyer).get("/api/account/overview");
     expect(overview.body.workspace.plan).toMatchObject({ profileLimit: 1100, memberLimit: 12 });
 
     // fewer add-ons wait for the renewal
-    expect((await as(buyer).post("/api/billing/addons", { extraProfiles: 1000, extraMembers: 12 })).body.error.code).toBe("ADDONS_DECREASE");
+    expect((await as(buyer).post("/api/billing/addons", { extraProfiles: 950, extraMembers: 9 })).body.error.code).toBe("ADDONS_DECREASE");
 
     // renewing at the same size costs the plan plus its add-ons, with nothing extra for the current period
-    const renew = await as(buyer).post("/api/billing/quote", { kind: "plan", planId: "business", interval: "month", extraProfiles: 1050, extraMembers: 12 });
-    expect(renew.body.subtotal).toBe(500 + 2100 + 2400);
+    const renew = await as(buyer).post("/api/billing/quote", { kind: "plan", planId: "business", interval: "month", extraProfiles: 1000, extraMembers: 9 });
+    expect(renew.body.subtotal).toBe(1000 + 2000 + 1800);
     expect(renew.body.lines).toHaveLength(2);
     // renewing bigger also pays the new add-ons for the time left now
-    const bigger = await as(buyer).post("/api/billing/quote", { kind: "plan", planId: "business", interval: "month", extraProfiles: 1100, extraMembers: 12 });
+    const bigger = await as(buyer).post("/api/billing/quote", { kind: "plan", planId: "business", interval: "month", extraProfiles: 1050, extraMembers: 9 });
     expect(bigger.body.lines).toHaveLength(3);
-    expect(bigger.body.subtotal).toBeGreaterThan(500 + 2200 + 2400);
+    expect(bigger.body.subtotal).toBeGreaterThan(1000 + 2100 + 1800);
   });
 
   it("cancel keeps the plan until the period ends; resume undoes it", async () => {
@@ -227,8 +228,8 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     expect(renew.status).toBe(200);
     expect(renew.body.subtotal).toBe(3900);
     // the billing page offers it next to the plans on sale
-    expect((await as(buyer).get("/api/billing")).body.plans.map((p: { id: string }) => p.id)).toEqual(["free", "business", "team"]);
-    expect((await as(buyer).post("/api/billing/quote", { kind: "plan", planId: "pro", interval: "month" })).body.error.code).toBe("PLAN_NOT_FOUND");
+    expect((await as(buyer).get("/api/billing")).body.plans.map((p: { id: string }) => p.id)).toEqual(["free", "pro", "business", "team"]);
+    expect((await as(buyer).post("/api/billing/quote", { kind: "plan", planId: "pro_classic", interval: "month" })).body.error.code).toBe("PLAN_NOT_FOUND");
   });
 
   it("only a super admin edits plans, and Free stays free", async () => {
@@ -236,6 +237,6 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     expect((await as(root).patch("/api/admin/billing/plans/business", { priceMonthly: 1000, maxProfiles: 10000 })).status).toBe(200);
     expect((await as(root).patch("/api/admin/billing/plans/free", { priceMonthly: 500 })).status).toBe(400);
     // plans outlive resetDb: put the price back so the next run starts from the real one
-    await prisma.plan.update({ where: { id: "business" }, data: { priceMonthly: 500, maxProfiles: 5000 } });
+    await prisma.plan.update({ where: { id: "business" }, data: { priceMonthly: 1000, maxProfiles: 5000 } });
   });
 });

@@ -300,7 +300,7 @@ export default async function HomePage() {
         )}
         <SectionTitle
           eyebrow="Pricing"
-          title={launchPromoUntil ? `Plans from ${firstPaidDay(launchPromoUntil)}` : "Free, Business or Custom — every feature in each"}
+          title={launchPromoUntil ? `Plans from ${firstPaidDay(launchPromoUntil)}` : "Free, Pro, Business or Custom — every feature in each"}
         />
         <div className="mt-12">
           <PricingTable plans={plans} paidFrom={launchPromoUntil ? firstPaidDay(launchPromoUntil) : undefined} />

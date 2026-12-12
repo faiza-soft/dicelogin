@@ -88,7 +88,7 @@ export const COMPETITORS: Competitor[] = [
       "Higher API limits on its biggest plans.",
     ],
     weDoBetter: [
-      "Far more for the money: 300 profiles and 3 members for $16 a month, where its Business plan is $99 for 300 profiles and 1 member.",
+      "Far more for the money: 300 profiles and 3 members for $14 a month, where its Business plan is $99 for 300 profiles and 1 member.",
       "Team members for $2 a month each.",
       "Two engines — DiceCore (Chromium) and DiceFox (Firefox).",
       "No-code flows, a recorder, scripts and schedules on your own computers, in every plan.",
@@ -118,7 +118,7 @@ export const COMPETITORS: Competitor[] = [
     ],
     weDoBetter: [
       "Team members cost $2 a month, not $5.",
-      "A price that's easy to predict: 300 profiles for $10 a month.",
+      "A price that's easy to predict: 300 profiles and 3 team members for $14 a month.",
       "The Local API, cloud API, no-code flows and scripts are in every plan, the free one too.",
     ],
   },

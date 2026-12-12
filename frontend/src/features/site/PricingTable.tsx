@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, Check, Layers, MessageSquare, Users } from "lucide-react";
 import type { Plan } from "@/content/site";
-import { addonsMonthly, dollars, maxMembersOf, maxProfilesOf, NO_EXTRAS, perMonth, sellsMembers, sellsProfiles, type Extras } from "@/lib/addons";
+import { addonsMonthly, dollars, maxMembersOf, maxProfilesOf, perMonth, sellsMembers, sellsProfiles } from "@/lib/addons";
 import { cn } from "@/lib/utils";
 import Stepper from "./Stepper";
 
@@ -12,21 +12,49 @@ import Stepper from "./Stepper";
 const perProfile = (n: number) => `$${n >= 0.1 ? n.toFixed(2) : n.toFixed(3).replace(/0$/, "")}`;
 const count = (n: number) => n.toLocaleString("en-US");
 
+/** a size picked on a card: profiles and team members in all (what the plan includes plus add-ons) */
+type Size = { profiles: number; members: number };
+/** this size is within the plan's maximum */
+const fits = (p: Plan, s: Size) => (!p.max?.profiles || s.profiles <= p.max.profiles) && (!p.max?.members || s.members <= p.max.members);
+/** the size as the plan sells it: at least what it includes, whole packs of profiles, at most its maximum */
+const snapInto = (p: Plan, s: Size): Size => {
+  const step = Math.max(1, p.addons.profileStep);
+  return {
+    profiles: Math.min(maxProfilesOf(p), p.profiles + Math.ceil(Math.max(0, s.profiles - p.profiles) / step) * step),
+    members: Math.min(maxMembersOf(p), Math.max(p.members, s.members)),
+  };
+};
+
 /**
- * Free, the plans you size yourself (Business: choose the profiles and team members, the price follows, up to
- * the plan's maximum), and Custom for anything bigger — a talk with us, not a price.
+ * Free, the plans you size yourself (choose the profiles and team members, the price follows, up to each
+ * plan's maximum), and Custom for anything bigger — a talk with us, not a price.
+ * The sized plans follow on from each other (Pro ends where Business starts): going past one plan's size on
+ * its card moves the choice to the plan that fits — up from Pro to Business, or back down — for profiles and
+ * team members alike.
  * `paidFrom` (e.g. "1 January 2027") is set during the launch offer: the prices are the prices after the
  * offer, and every button starts a free account instead of a payment.
  */
 export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidFrom?: string }) {
   const [yearly, setYearly] = useState(true);
-  const [extras, setExtras] = useState<Record<string, Extras>>({});
+  /** the size asked for on each card; shown snapped to the plan (a plan's included members count as asked for none) */
+  const [asks, setAsks] = useState<Record<string, Size>>({});
+  /** the card the last size went to, and the card it came from when the size moved it */
+  const [selected, setSelected] = useState<{ id: string; from?: string } | null>(null);
   const sorted = useMemo(() => [...plans].sort((a, b) => a.monthly - b.monthly), [plans]);
-  const extrasOf = (p: Plan) => extras[p.id] ?? NO_EXTRAS;
-  const setFor = (p: Plan, e: Partial<Extras>) => setExtras((all) => ({ ...all, [p.id]: { ...extrasOf(p), ...e } }));
+  const resizable = sorted.filter((p) => sellsProfiles(p) || sellsMembers(p));
   // where Custom starts: past the biggest plan's maximum
-  const sized = sorted.filter((p) => p.max?.profiles || p.max?.members);
-  const top = sized.at(-1);
+  const top = resizable.at(-1);
+  const lowest = { profiles: Math.min(...resizable.map((p) => p.profiles)), members: Math.min(...resizable.map((p) => p.members)) };
+  const highest = { profiles: Math.max(...resizable.map(maxProfilesOf)), members: Math.max(...resizable.map(maxMembersOf)) };
+  const askOf = (p: Plan): Size => asks[p.id] ?? { profiles: p.profiles, members: Math.min(p.members, lowest.members) };
+
+  /** a size asked for on a card: it goes to the first plan it fits (this one, or the next / previous one) */
+  const resize = (from: Plan, want: Size) => {
+    const target = resizable.find((q) => fits(q, want)) ?? from;
+    const snapped = snapInto(target, want);
+    setAsks((all) => ({ ...all, [target.id]: { profiles: snapped.profiles, members: Math.min(want.members, maxMembersOf(target)) } }));
+    setSelected({ id: target.id, from: target.id === from.id ? undefined : from.name });
+  };
   const toCustom = () => document.getElementById("plan-custom")?.scrollIntoView({ behavior: "smooth", block: "center" });
 
   return (
@@ -55,17 +83,24 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
         {paidFrom && <p className="text-center text-xs text-muted-foreground">These prices start on {paidFrom}. Until then, every plan is free.</p>}
       </div>
 
-      <div className="mx-auto mt-10 grid max-w-6xl gap-5 lg:grid-cols-3">
+      <div className="mx-auto mt-10 grid max-w-7xl gap-5 md:grid-cols-2 xl:grid-cols-4">
         {sorted.map((p) => {
-          const e = extrasOf(p);
+          const ask = askOf(p);
+          const { profiles, members } = snapInto(p, ask);
+          const e = { profiles: profiles - p.profiles, members: members - p.members };
           const isFree = p.monthly === 0;
           const startsFree = isFree || !!paidFrom;
           const add = addonsMonthly(p, e);
           const price = perMonth(p, e, yearly);
-          const profiles = p.profiles + e.profiles;
-          const members = p.members + e.members;
-          const resizable = sellsProfiles(p) || sellsMembers(p);
-          const atMax = (!!p.max?.profiles && profiles >= p.max.profiles) || (!!p.max?.members && members >= p.max.members);
+          const canResize = resizable.includes(p);
+          // the steppers reach into the next / previous plan when the size can move there
+          const others = resizable.filter((q) => q !== p);
+          const minProfiles = others.some((q) => q.profiles < p.profiles && fits(q, { profiles: q.profiles, members: ask.members })) ? lowest.profiles : p.profiles;
+          const maxProfiles = others.some((q) => maxProfilesOf(q) > maxProfilesOf(p)) ? highest.profiles : maxProfilesOf(p);
+          const minMembers = others.some((q) => q.members < p.members && fits(q, { profiles, members: q.members })) ? lowest.members : p.members;
+          const maxMembers = others.some((q) => maxMembersOf(q) > maxMembersOf(p)) ? highest.members : maxMembersOf(p);
+          const atMax = p === top && ((!!p.max?.profiles && profiles >= p.max.profiles) || (!!p.max?.members && members >= p.max.members));
+          const isSelected = selected ? selected.id === p.id : !!p.highlight;
           const query = new URLSearchParams({ plan: p.id, interval: yearly ? "year" : "month" });
           if (e.profiles) query.set("profiles", String(e.profiles));
           if (e.members) query.set("members", String(e.members));
@@ -76,11 +111,13 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
               id={`plan-${p.id}`}
               className={cn(
                 "relative flex scroll-mt-24 flex-col rounded-2xl bg-card p-6",
-                p.highlight ? "border-2 border-primary shadow-lg shadow-primary/10" : "border border-border",
+                isSelected ? "border-2 border-primary shadow-lg shadow-primary/10" : "border border-border",
               )}
             >
-              {p.highlight && (
-                <span className="absolute -top-3 left-6 rounded-full bg-primary px-2.5 py-0.5 text-xs font-medium text-primary-foreground">Most popular</span>
+              {(p.highlight || (isSelected && selected)) && (
+                <span className="absolute -top-3 left-6 rounded-full bg-primary px-2.5 py-0.5 text-xs font-medium text-primary-foreground">
+                  {isSelected && selected ? "Fits your size" : "Most popular"}
+                </span>
               )}
               <h3 className="text-lg font-semibold text-foreground">{p.name}</h3>
               <p className="mt-1 min-h-10 text-sm text-muted-foreground">{p.description}</p>
@@ -99,7 +136,7 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
                       : "billed monthly"}
               </p>
 
-              {resizable ? (
+              {canResize ? (
                 <div className="mt-5 space-y-4 rounded-xl bg-muted/50 p-4">
                   <div>
                     <p className="mb-2 flex items-center justify-between gap-2 text-sm font-medium text-foreground">
@@ -111,11 +148,11 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
                     <Stepper
                       label="Profiles"
                       value={profiles}
-                      min={p.profiles}
-                      max={maxProfilesOf(p)}
+                      min={minProfiles}
+                      max={maxProfiles}
                       step={Math.max(1, p.addons.profileStep)}
                       disabled={!sellsProfiles(p)}
-                      onChange={(n) => setFor(p, { profiles: n - p.profiles })}
+                      onChange={(n) => resize(p, { profiles: n, members: ask.members })}
                     />
                     {sellsProfiles(p) && (
                       <input
@@ -125,7 +162,7 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
                         max={maxProfilesOf(p)}
                         step={Math.max(1, p.addons.profileStep)}
                         value={profiles}
-                        onChange={(ev) => setFor(p, { profiles: Number(ev.target.value) - p.profiles })}
+                        onChange={(ev) => resize(p, { profiles: Number(ev.target.value), members: ask.members })}
                         className="mt-3 w-full accent-primary"
                       />
                     )}
@@ -146,12 +183,12 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
                     <Stepper
                       label="Team members"
                       value={members}
-                      min={p.members}
-                      max={maxMembersOf(p)}
+                      min={minMembers}
+                      max={maxMembers}
                       step={1}
                       disabled={!sellsMembers(p)}
                       format={(n) => (n === 0 ? "Just you" : `You + ${n}`)}
-                      onChange={(n) => setFor(p, { members: n - p.members })}
+                      onChange={(n) => resize(p, { profiles, members: n })}
                     />
                   </div>
                 </div>
@@ -172,7 +209,11 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
                 </dl>
               )}
 
-              {atMax ? (
+              {isSelected && selected?.from ? (
+                <p className="mt-3 text-xs font-medium text-primary" role="status">
+                  Moved here from {selected.from}: {p.name} fits this size.
+                </p>
+              ) : atMax ? (
                 <button type="button" onClick={toCustom} className="mt-3 flex items-center gap-1 text-left text-xs font-medium text-primary hover:underline tap">
                   That&apos;s the most {p.name} goes to — need more? Custom plan <ArrowRight size={12} />
                 </button>

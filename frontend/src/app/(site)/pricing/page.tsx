@@ -13,7 +13,7 @@ import { softwareLd } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Antidetect browser pricing",
   description:
-    "Free, Business or Custom: every feature in each. Choose the profiles and team members you need on Business and the price follows.",
+    "Free, Pro, Business or Custom: every feature in each. Choose the profiles and team members you need and the price follows.",
 };
 
 export const revalidate = 300;
@@ -34,7 +34,7 @@ const EVERY_PLAN = [
 const faq = [
   {
     q: "Is it really free right now?",
-    a: "Yes. During the launch offer every account gets unlimited profiles and every feature, with no payment details. When it ends you stay on the Free plan or choose Business; your profiles stay.",
+    a: "Yes. During the launch offer every account gets unlimited profiles and every feature, with no payment details. When it ends you stay on the Free plan or choose Pro or Business; your profiles stay.",
   },
   {
     q: "Can I change plans later?",
@@ -104,7 +104,9 @@ export default async function PricingPage() {
     {
       label: "Team members",
       values: [
-        ...plans.map((p) => (p.max?.members ? `Up to ${p.max.members}` : p.members === 0 ? "Just you" : `You + ${p.members}`)),
+        ...plans.map((p) =>
+          p.max?.members ? (p.members ? `${p.members} to ${p.max.members}` : `Up to ${p.max.members}`) : p.members === 0 ? "Just you" : `You + ${p.members}`,
+        ),
         top?.max?.members ? `More than ${top.max.members}` : "Any number",
       ],
     },
@@ -134,7 +136,7 @@ export default async function PricingPage() {
                 Plans from {firstPaidDay(launchPromoUntil)}
               </h2>
               <p className="mt-2 text-muted-foreground">
-                Every feature in each — choose the profiles and team members you need on Business.
+                Every feature in each — choose the profiles and team members you need.
               </p>
             </div>
             <PricingTable plans={plans} paidFrom={firstPaidDay(launchPromoUntil)} />
@@ -144,8 +146,8 @@ export default async function PricingPage() {
         <>
           <PageHero
             eyebrow="Pricing"
-            title="Free, Business or Custom"
-            text="Every feature in each. On Business, choose the profiles and team members you need — the price follows. Need more? We'll make you a Custom plan."
+            title="Free, Pro, Business or Custom"
+            text="Every feature in each. Choose the profiles and team members you need — the price follows, and we pick the plan that fits. Need more? We'll make you a Custom plan."
           />
           <section className="site-container py-16">
             <PricingTable plans={plans} />

@@ -50,6 +50,10 @@ export default function ChoosePlan({
   const api_ = paid.find((p) => p.id === planId);
   const plan = api_ ? fromApi(api_) : null;
   const e = extras[planId] ?? { profiles: 0, members: 0 };
+  // the next plan up that goes further (Pro → Business); none: a Custom plan
+  const bigger = plan
+    ? paid.map(fromApi).filter((q) => q.id !== plan.id && q.monthly > plan.monthly && (!q.max?.profiles || q.max.profiles > (plan.max?.profiles ?? 0))).sort((x, y) => x.monthly - y.monthly)[0]
+    : undefined;
   const setE = (next: Partial<Extras>) => setExtras((all) => ({ ...all, [planId]: { ...e, ...next } }));
 
   const body = plan ? { kind: "plan", planId: plan.id, interval, extraProfiles: e.profiles, extraMembers: e.members, ...(appliedCoupon ? { coupon: appliedCoupon } : {}) } : null;
@@ -163,9 +167,15 @@ export default function ChoosePlan({
             {(plan.max?.profiles || plan.max?.members) && (
               <p className="text-xs text-muted-foreground">
                 {plan.name} goes up to {[plan.max.profiles ? `${plan.max.profiles.toLocaleString("en-US")} profiles` : "", plan.max.members ? `${plan.max.members} team members` : ""].filter(Boolean).join(" and ")}. Need more?{" "}
-                <Link href="/contact" className="font-medium text-primary hover:underline">
-                  Ask us about a Custom plan
-                </Link>
+                {bigger ? (
+                  <button type="button" onClick={() => setPlanId(bigger.id)} className="font-medium text-primary hover:underline">
+                    Choose {bigger.name}
+                  </button>
+                ) : (
+                  <Link href="/contact" className="font-medium text-primary hover:underline">
+                    Ask us about a Custom plan
+                  </Link>
+                )}
                 .
               </p>
             )}
