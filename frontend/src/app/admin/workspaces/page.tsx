@@ -40,7 +40,7 @@ export default function AdminWorkspacesPage() {
           <EmptyState icon={Building2} title="No workspaces found" />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
+            <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="bg-muted text-xs text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Owner</th>
@@ -48,13 +48,14 @@ export default function AdminWorkspacesPage() {
                   <th className="px-4 py-2.5 text-right font-medium">People</th>
                   <th className="px-4 py-2.5 text-right font-medium">Groups</th>
                   <th className="px-4 py-2.5 font-medium">Since</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {list.items.map((w) => (
                   <tr key={w.id} className="border-t border-border hover:bg-accent/50">
                     <td className="px-4 py-3">
-                      <Link href={`/admin/users/${w.id}`} className="font-medium text-foreground hover:text-primary tap">
+                      <Link href={`/admin/workspaces/${w.id}`} className="font-medium text-foreground hover:text-primary tap">
                         {w.email}
                       </Link>
                       {w.suspendedAt && (
@@ -67,6 +68,14 @@ export default function AdminWorkspacesPage() {
                     <td className="px-4 py-3 text-right tabular-nums">{w.members}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{w.groups}</td>
                     <td className="px-4 py-3 text-muted-foreground">{formatDay(w.createdAt)}</td>
+                    <td className="px-4 py-2 text-right whitespace-nowrap">
+                      <Link href={`/admin/workspaces/${w.id}`} className="btn-ghost h-8 px-2.5 text-xs">
+                        Manage
+                      </Link>
+                      <Link href={`/admin/users/${w.id}`} className="btn-ghost h-8 px-2.5 text-xs">
+                        Owner
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>

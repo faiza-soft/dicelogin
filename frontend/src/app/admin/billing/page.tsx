@@ -79,7 +79,7 @@ function AdminBillingPage() {
       </div>
 
       {tab === "payments" && <PaymentsTab canWrite={canWrite} onChange={() => void summary.reload()} />}
-      {tab === "invoices" && <InvoicesTab canWrite={canWrite} onChange={() => void summary.reload()} />}
+      {tab === "invoices" && <InvoicesTab canWrite={canWrite} onChange={() => void summary.reload()} initialQuery={params.get("q")?.slice(0, 254) ?? ""} />}
       {tab === "subscriptions" && <SubscriptionsTab canWrite={canWrite} />}
       {tab === "coupons" && <CouponsTab canWrite={canWrite} />}
       {tab === "methods" && <PaymentMethodsTab canWrite={canWrite} />}

@@ -8,6 +8,7 @@ import { validateBody } from "../../middlewares/validate.js";
 import AppError from "../../shared/errors/AppError.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { sendSecurityEmail } from "../../shared/utils/sendEmail.js";
+import { forgotPasswordService } from "../auth/auth.service.js";
 import { adminAudit, listAdminLog } from "./adminAudit.js";
 import {
   adminStats,
@@ -15,15 +16,20 @@ import {
   changeEmail,
   createCustomer,
   getUser,
+  getUserRelated,
+  getWorkspace,
   listStaff,
   listUsers,
   listWorkspaces,
   markVerified,
+  removeWorkspaceMember,
   resetTwoFactor,
   setStaffRole,
   signOutEverywhere,
+  signOutOneDevice,
   suspendUser,
   unsuspendUser,
+  USER_SORTS,
 } from "./admin.service.js";
 
 // Admin area — /api/admin (DiceLogin staff only, two-step sign-in required).
@@ -72,6 +78,7 @@ router.get(
         q: str(req.query.q, 254),
         status: str(req.query.status, 20),
         role: str(req.query.role, 20),
+        sort: USER_SORTS.find((s) => s === req.query.sort),
         paging: pagingFrom(req.query),
       })),
     });
@@ -81,7 +88,46 @@ router.get(
 router.get(
   "/users/:id",
   asyncHandler(async (req, res) => {
-    res.json({ success: true, user: await getUser(pid(req)) });
+    res.json({ success: true, user: await getUser(pid(req), req.user!.role) });
+  }),
+);
+
+// profiles, tickets, billing and admin log of one account (what each part shows depends on the staff role)
+router.get(
+  "/users/:id/related",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, ...(await getUserRelated(pid(req), req.user!)) });
+  }),
+);
+
+router.post(
+  "/users/:id/devices/:deviceId/sign-out",
+  allow("SUPER_ADMIN", "ADMIN", "SUPPORT"),
+  asyncHandler(async (req, res) => {
+    const target = await assertCanActOn(req.user!, pid(req));
+    const device = await signOutOneDevice(target.id, String(req.params.deviceId));
+    await adminAudit(req, "user.sign-out-device", { type: "user", id: target.id, label: target.email }, { device: device.name });
+    res.json({ success: true });
+  }),
+);
+
+// the same reset code the customer gets from "Forgot password" — staff never see or set the password
+router.post(
+  "/users/:id/password-reset",
+  allow("SUPER_ADMIN", "ADMIN", "SUPPORT"),
+  asyncHandler(async (req, res) => {
+    const target = await assertCanActOn(req.user!, pid(req));
+    const user = await getUser(target.id);
+    if (!user.isVerified) throw new AppError("This account isn't verified yet — mark it verified first.", 400, "NOT_VERIFIED");
+    if (user.suspendedAt) throw new AppError("This account is suspended — lift the suspension first.", 400, "SUSPENDED");
+    try {
+      await forgotPasswordService(target.email);
+    } catch (err) {
+      console.error("Password reset email failed:", err);
+      throw new AppError("The email couldn't be sent — check the email settings (Admin → System).", 502, "EMAIL_FAILED");
+    }
+    await adminAudit(req, "user.password-reset", { type: "user", id: target.id, label: target.email });
+    res.json({ success: true });
   }),
 );
 
@@ -196,6 +242,28 @@ router.get(
   "/workspaces",
   asyncHandler(async (req, res) => {
     res.json({ success: true, ...(await listWorkspaces({ q: str(req.query.q, 254), paging: pagingFrom(req.query) })) });
+  }),
+);
+
+router.get(
+  "/workspaces/:id",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, ...(await getWorkspace(pid(req))) });
+  }),
+);
+
+router.delete(
+  "/workspaces/:id/members/:memberId",
+  allow("SUPER_ADMIN", "ADMIN"),
+  asyncHandler(async (req, res) => {
+    const owner = await getUser(pid(req));
+    const member = await removeWorkspaceMember(owner.id, String(req.params.memberId));
+    await adminAudit(req, member.status === "pending" ? "workspace.invite-cancel" : "workspace.member-remove", {
+      type: "workspace",
+      id: owner.id,
+      label: owner.email,
+    }, { member: member.email, role: member.role });
+    res.json({ success: true });
   }),
 );
 

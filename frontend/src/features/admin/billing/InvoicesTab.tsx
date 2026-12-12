@@ -19,10 +19,11 @@ type Act = { kind: "paid" | "refund" | "void"; invoice: Row };
 
 const selectCls = "h-9 rounded-md border border-input bg-card px-2.5 text-sm outline-none focus:border-foreground/40";
 
-export default function InvoicesTab({ canWrite, onChange }: { canWrite: boolean; onChange: () => void }) {
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("open");
+export default function InvoicesTab({ canWrite, onChange, initialQuery = "" }: { canWrite: boolean; onChange: () => void; initialQuery?: string }) {
+  const [q, setQ] = useState(initialQuery);
+  const [query, setQuery] = useState(initialQuery);
+  // opened for one customer (from their account page): every invoice of theirs, not only the open ones
+  const [status, setStatus] = useState(initialQuery ? "" : "open");
   const list = usePaged<Row>("/admin/billing/invoices", { q: query, status });
   const [act, setAct] = useState<Act | null>(null);
   const [reference, setReference] = useState("");

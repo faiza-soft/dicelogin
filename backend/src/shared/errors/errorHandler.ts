@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
 import AppError from "./AppError.js";
 
@@ -34,6 +35,15 @@ export const errorHandler = (
         message: firstMessage,
         details,
       },
+    });
+  }
+
+  // update/delete of a row that isn't there (deleted meanwhile, or an old link): not found, not a server fault
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
+    return res.status(404).json({
+      success: false,
+      message: "Not found — it may have been deleted already.",
+      error: { code: "NOT_FOUND", message: "Not found — it may have been deleted already." },
     });
   }
 

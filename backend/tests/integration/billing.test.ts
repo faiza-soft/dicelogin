@@ -215,5 +215,7 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     expect((await as(finance).patch("/api/admin/billing/plans/solo", { priceMonthly: 1000 })).status).toBe(403);
     expect((await as(root).patch("/api/admin/billing/plans/solo", { priceMonthly: 1000 })).status).toBe(200);
     expect((await as(root).patch("/api/admin/billing/plans/free", { priceMonthly: 500 })).status).toBe(400);
+    // plans outlive resetDb: put the price back so the next run starts from the real one
+    await prisma.plan.update({ where: { id: "solo" }, data: { priceMonthly: 500 } });
   });
 });

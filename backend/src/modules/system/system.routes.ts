@@ -201,7 +201,13 @@ adminSystemRouter.delete(
 );
 
 // Releases and the minimum desktop version
-const releaseLink = z.string().trim().url("Enter the installer's https link").max(500).or(z.literal(""));
+// https only: .url() alone also takes javascript: and other schemes, and these links end up on the download page
+const releaseLink = z
+  .string()
+  .trim()
+  .max(500)
+  .regex(/^https:\/\/[^\s]+$/i, "Enter the installer's https link")
+  .or(z.literal(""));
 /** The installer for each system; empty ones are left out */
 export const DOWNLOAD_KEYS = ["windows", "macArm64", "macX64", "linuxAppImage", "linuxDeb"] as const;
 const downloadsSchema = z
@@ -247,6 +253,26 @@ adminSystemRouter.post(
     res.status(201).json({ success: true, release: r });
   }),
 );
+// notes and installer links can be fixed later; the version number stays
+const releaseEditSchema = z
+  .object({ notes: z.string().trim().max(5000), downloadUrl: releaseLink.default(""), downloads: downloadsSchema })
+  .transform((r) => {
+    const downloads = { ...r.downloads };
+    if (r.downloadUrl && !downloads.windows) downloads.windows = r.downloadUrl;
+    return { ...r, downloadUrl: r.downloadUrl || downloads.windows || "", downloads };
+  });
+
+adminSystemRouter.put(
+  "/releases/:id",
+  ADMINS,
+  validateBody(releaseEditSchema),
+  asyncHandler(async (req, res) => {
+    const r = await prisma.appRelease.update({ where: { id: pid(req) }, data: req.body });
+    await adminAudit(req, "release.update", { type: "system", id: r.id, label: r.version });
+    res.json({ success: true, release: r });
+  }),
+);
+
 adminSystemRouter.delete(
   "/releases/:id",
   ADMINS,

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Loader2, Package, Trash2 } from "lucide-react";
+import { Loader2, Package, Pencil, Trash2 } from "lucide-react";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import NoAccess from "@/components/common/RoleGate";
@@ -39,6 +41,8 @@ export default function AdminReleasesPage() {
   const [notes, setNotes] = useState("");
   const [minimum, setMinimum] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<Release | null>(null);
+  const [removing, setRemoving] = useState<Release | null>(null);
 
   const { pageItems, pager } = useClientPage(data?.releases ?? [], "admin-releases");
 
@@ -178,11 +182,10 @@ export default function AdminReleasesPage() {
                   })}
                   {r.notes && <p className="mt-1 whitespace-pre-line text-sm text-foreground/85">{r.notes}</p>}
                 </div>
-                <button
-                  aria-label={`Remove ${r.version}`}
-                  onClick={() => void call(() => api(`/admin/system/releases/${r.id}`, { method: "DELETE", noWorkspace: true }), "Removed.")}
-                  className="btn-ghost h-8 px-2 hover:text-destructive"
-                >
+                <button onClick={() => setEditing(r)} className="btn-ghost h-8 px-2">
+                  <Pencil size={14} /> Edit
+                </button>
+                <button aria-label={`Remove ${r.version}`} onClick={() => setRemoving(r)} className="btn-ghost h-8 px-2 hover:text-destructive">
                   <Trash2 size={14} />
                 </button>
               </li>
@@ -191,6 +194,100 @@ export default function AdminReleasesPage() {
         )}
         <Pagination {...pager} />
       </div>
+
+      {editing && (
+        <EditReleaseDialog
+          release={editing}
+          onClose={() => setEditing(null)}
+          onSave={(body) =>
+            call(() => api(`/admin/system/releases/${editing.id}`, { method: "PUT", body, noWorkspace: true }), `${editing.version} saved.`).then((ok) => {
+              if (ok) setEditing(null);
+              return ok;
+            })
+          }
+        />
+      )}
+
+      <ConfirmDialog
+        open={!!removing}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title={`Remove ${removing?.version ?? ""} from the list?`}
+        description={
+          removing?.version === latest
+            ? "This is the newest listed version — after removing it, the one before it becomes the latest."
+            : "It's no longer offered for download. Installed apps keep working."
+        }
+        confirmLabel="Remove release"
+        busy={busy}
+        onConfirm={() => {
+          const r = removing;
+          if (r) void call(() => api(`/admin/system/releases/${r.id}`, { method: "DELETE", noWorkspace: true }), "Removed.").then((ok) => ok && setRemoving(null));
+        }}
+      />
     </div>
+  );
+}
+
+/** Fix a listed version's notes or installer links; the version number itself stays */
+function EditReleaseDialog({
+  release,
+  onClose,
+  onSave,
+}: {
+  release: Release;
+  onClose: () => void;
+  onSave: (body: { notes: string; downloads: Downloads }) => Promise<boolean>;
+}) {
+  const [notes, setNotes] = useState(release.notes);
+  const [links, setLinks] = useState<Downloads>(() => ({
+    ...(release.downloadUrl ? { windows: release.downloadUrl } : {}),
+    ...(release.downloads ?? {}),
+  }));
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="sm:max-w-xl">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            const downloads = Object.fromEntries(Object.entries(links).filter(([, v]) => v?.trim()).map(([k, v]) => [k, v!.trim()])) as Downloads;
+            await onSave({ notes: notes.trim(), downloads });
+            setBusy(false);
+          }}
+          className="space-y-3"
+        >
+          <DialogHeader>
+            <DialogTitle>Edit {release.version}</DialogTitle>
+            <DialogDescription>Installer links must start with https://. Leave a system empty if there&apos;s no installer for it.</DialogDescription>
+          </DialogHeader>
+          {FILES.map((f) => (
+            <label key={f.key} className="block">
+              <span className="mb-1 block text-xs text-muted-foreground">
+                {f.system} — {f.label}
+              </span>
+              <input
+                value={links[f.key] ?? ""}
+                onChange={(e) => setLinks((l) => ({ ...l, [f.key]: e.target.value }))}
+                type="url"
+                pattern="https://.+"
+                placeholder="https://… (optional)"
+                className={`${field} h-9`}
+              />
+            </label>
+          ))}
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} maxLength={5000} placeholder="What's new" aria-label="Notes" className={`${field} py-2`} />
+          <DialogFooter>
+            <button type="button" onClick={onClose} className="btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" disabled={busy} className="btn-primary">
+              {busy && <Loader2 size={14} className="animate-spin" />} Save
+            </button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

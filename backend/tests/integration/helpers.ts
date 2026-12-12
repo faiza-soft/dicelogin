@@ -10,7 +10,7 @@ export const hasTestDb = !!process.env.TEST_DATABASE_URL;
 
 /** সব data মুছে শুরু — User মুছলে cascade-এ বাকি সব */
 export const resetDb = async () => {
-  await prisma.$executeRawUnsafe('TRUNCATE TABLE "User", "LoginEvent", "ProfileSession", "ClientError", "ApiKey", "LaunchEvent", "Webhook", "ProfileTemplate", "ProfileRevision", "ProfileSnapshot", "WorkspaceKey", "Flow", "Run", "Schedule", "PaymentMethod", "SystemSetting", "ContentPage", "ContentMedia", "Invoice", "ProfileTransfer" CASCADE');
+  await prisma.$executeRawUnsafe('TRUNCATE TABLE "User", "LoginEvent", "ProfileSession", "ClientError", "ApiKey", "LaunchEvent", "Webhook", "ProfileTemplate", "ProfileRevision", "ProfileSnapshot", "WorkspaceKey", "Flow", "Run", "Schedule", "PaymentMethod", "SystemSetting", "ContentPage", "ContentMedia", "Invoice", "ProfileTransfer", "Coupon", "AppRelease", "Announcement", "AdminAuditLog" CASCADE');
   // like production during the launch offer: every workspace unlimited (billing tests end it themselves)
   await prisma.systemSetting.create({ data: { key: "launchPromo", value: { until: "2099-01-01T00:00:00.000Z" }, updatedBy: "test" } });
   clearSettingsCache();

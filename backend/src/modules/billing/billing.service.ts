@@ -734,3 +734,36 @@ export const createCoupon = async (data: {
 };
 
 export const setCouponActive = (id: string, active: boolean) => prisma.coupon.update({ where: { id }, data: { active } });
+
+/** Change a coupon's terms (its code stays: customers may already have it) */
+export const updateCoupon = async (
+  id: string,
+  data: { description: string; percentOff?: number | null; amountOff?: number | null; maxRedemptions?: number | null; expiresAt?: Date | null; planIds: string[] },
+) => {
+  if (!data.percentOff === !data.amountOff) throw new AppError("Set either a percentage or an amount off.", 400, "INVALID_COUPON");
+  const current = await prisma.coupon.findUnique({ where: { id }, select: { redemptions: true } });
+  if (!current) throw new AppError("Coupon not found", 404, "COUPON_NOT_FOUND");
+  if (data.maxRedemptions != null && data.maxRedemptions < current.redemptions) {
+    throw new AppError(`It has been used ${current.redemptions} times already — the limit can't be lower.`, 400, "INVALID_COUPON");
+  }
+  return prisma.coupon.update({
+    where: { id },
+    data: {
+      description: data.description,
+      percentOff: data.percentOff ?? null,
+      amountOff: data.amountOff ?? null,
+      maxRedemptions: data.maxRedemptions ?? null,
+      expiresAt: data.expiresAt ?? null,
+      planIds: data.planIds,
+    },
+  });
+};
+
+/** Only a coupon nobody used can be deleted; a used one is turned off (its invoices keep the code) */
+export const deleteCoupon = async (id: string) => {
+  const current = await prisma.coupon.findUnique({ where: { id }, select: { id: true, code: true, redemptions: true } });
+  if (!current) throw new AppError("Coupon not found", 404, "COUPON_NOT_FOUND");
+  if (current.redemptions > 0) throw new AppError("This coupon has been used — turn it off instead.", 400, "COUPON_USED");
+  await prisma.coupon.delete({ where: { id } });
+  return current;
+};

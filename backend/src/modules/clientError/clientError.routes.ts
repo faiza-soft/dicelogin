@@ -8,6 +8,7 @@ import { validateBody } from "../../middlewares/validate.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import prisma from "../../database/prisma.js";
 import { topLaunchErrors } from "../automation/launch.service.js";
+import { adminAudit } from "../admin/adminAudit.js";
 
 // Error reports from the desktop app (only when the person allows it in Settings):
 //  launch — a profile that failed to open; crash — a part of the app stopped unexpectedly.
@@ -56,15 +57,20 @@ clientErrorRouter.post(
 export const adminErrorRouter: ExpressRouter = Router();
 adminErrorRouter.use(isAuth, requireStaff, allow("SUPER_ADMIN", "ADMIN", "SUPPORT"));
 
+/** The list's filter: kind (launch / crash) and words in the message */
+const errorFilter = (query: Record<string, unknown>) => {
+  const kind = query.kind === "launch" || query.kind === "crash" ? query.kind : undefined;
+  const q = typeof query.q === "string" ? query.q.trim().slice(0, 200) : "";
+  return {
+    ...(kind ? { kind } : {}),
+    ...(q ? { message: { contains: q, mode: "insensitive" as const } } : {}),
+  };
+};
+
 adminErrorRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const kind = req.query.kind === "launch" || req.query.kind === "crash" ? req.query.kind : undefined;
-    const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 200) : "";
-    const where = {
-      ...(kind ? { kind } : {}),
-      ...(q ? { message: { contains: q, mode: "insensitive" as const } } : {}),
-    };
+    const where = errorFilter(req.query);
     const since = new Date(Date.now() - 7 * 86400_000);
     const paging = pagingFrom(req.query, 50);
     const [items, total, lastWeek, byVersion, launchErrors] = await Promise.all([
@@ -95,5 +101,27 @@ adminErrorRouter.get(
       // every customer's failed opens (reported for all, not only those who allow error reports)
       launchErrors,
     });
+  }),
+);
+
+// Fixed or not worth keeping: delete one report, or every report the list shows (same filter)
+adminErrorRouter.delete(
+  "/:id",
+  allow("SUPER_ADMIN", "ADMIN"),
+  asyncHandler(async (req, res) => {
+    const e = await prisma.clientError.delete({ where: { id: String(req.params.id) }, select: { id: true, kind: true, message: true } });
+    await adminAudit(req, "errors.delete", { type: "system", id: e.id, label: e.message.slice(0, 120) }, { kind: e.kind });
+    res.json({ success: true });
+  }),
+);
+
+adminErrorRouter.delete(
+  "/",
+  allow("SUPER_ADMIN", "ADMIN"),
+  asyncHandler(async (req, res) => {
+    const where = errorFilter(req.query);
+    const { count } = await prisma.clientError.deleteMany({ where });
+    await adminAudit(req, "errors.clear", { type: "system", label: "App errors" }, { ...where, deleted: count });
+    res.json({ success: true, deleted: count });
   }),
 );

@@ -26,6 +26,8 @@ import {
   refundInvoice,
   setCancelAtPeriodEnd,
   setCouponActive,
+  updateCoupon,
+  deleteCoupon,
   setSubscription,
   updatePlan,
   voidInvoice,
@@ -360,6 +362,32 @@ adminBillingRouter.post(
       amountOff: coupon.amountOff,
     });
     res.status(201).json({ success: true, coupon });
+  }),
+);
+
+adminBillingRouter.put(
+  "/coupons/:id",
+  write,
+  validateBody(couponSchema.omit({ code: true })),
+  asyncHandler(async (req, res) => {
+    const coupon = await updateCoupon(pid(req), req.body);
+    await adminAudit(req, "coupon.update", { type: "system", id: coupon.id, label: coupon.code }, {
+      percentOff: coupon.percentOff,
+      amountOff: coupon.amountOff,
+      maxRedemptions: coupon.maxRedemptions,
+      expiresAt: coupon.expiresAt,
+    });
+    res.json({ success: true, coupon });
+  }),
+);
+
+adminBillingRouter.delete(
+  "/coupons/:id",
+  write,
+  asyncHandler(async (req, res) => {
+    const coupon = await deleteCoupon(pid(req));
+    await adminAudit(req, "coupon.delete", { type: "system", id: coupon.id, label: coupon.code });
+    res.json({ success: true });
   }),
 );
 

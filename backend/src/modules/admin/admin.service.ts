@@ -62,7 +62,20 @@ const userListSelect = {
   _count: { select: { profiles: { where: { deletedAt: null } }, teamMembers: { where: { status: "active" } } } },
 } as const;
 
-export const listUsers = async (opts: { q?: string; status?: string; role?: string; paging: Paging }) => {
+/** Column order for the users list: "email", "createdAt" or "profiles", "-" first for newest/largest first */
+export const USER_SORTS = ["email", "-email", "createdAt", "-createdAt", "profiles", "-profiles"] as const;
+type UserSort = (typeof USER_SORTS)[number];
+
+const userOrder = (sort: UserSort | undefined): Prisma.UserOrderByWithRelationInput[] => {
+  const s = sort ?? "-createdAt";
+  const dir = s.startsWith("-") ? "desc" : "asc";
+  const key = s.replace(/^-/, "");
+  const first: Prisma.UserOrderByWithRelationInput =
+    key === "email" ? { email: dir } : key === "profiles" ? { profiles: { _count: dir } } : { createdAt: dir };
+  return [first, { id: dir }];
+};
+
+export const listUsers = async (opts: { q?: string; status?: string; role?: string; sort?: UserSort; paging: Paging }) => {
   const where: Prisma.UserWhereInput = {};
   if (opts.q) where.email = { contains: opts.q, mode: "insensitive" };
   if (opts.status === "suspended") where.suspendedAt = { not: null };
@@ -72,7 +85,7 @@ export const listUsers = async (opts: { q?: string; status?: string; role?: stri
   else if (opts.role && opts.role in Role) where.role = opts.role as Role;
 
   const [rows, total] = await Promise.all([
-    prisma.user.findMany({ where, select: userListSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }], ...pageArgs(opts.paging) }),
+    prisma.user.findMany({ where, select: userListSelect, orderBy: userOrder(opts.sort), ...pageArgs(opts.paging) }),
     prisma.user.count({ where }),
   ]);
   const items = rows.map(({ _count, twoFactorEnabledAt, ...u }) => ({
@@ -84,7 +97,9 @@ export const listUsers = async (opts: { q?: string; status?: string; role?: stri
   return paged(items, total, opts.paging);
 };
 
-export const getUser = async (id: string) => {
+/** Finance looks after money: it doesn't see where and on what a customer signs in */
+export const getUser = async (id: string, viewerRole?: string) => {
+  const seesSignIns = viewerRole !== "FINANCE";
   const since = new Date(Date.now() - 30 * DAY);
   const user = await prisma.user.findUnique({
     where: { id },
@@ -137,16 +152,18 @@ export const getUser = async (id: string) => {
     },
   });
   if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
-  const { _count, twoFactorEnabledAt, teamMembers, memberships, ...rest } = user;
-  const loginEvents = await prisma.loginEvent.findMany({
-    where: { userId: id },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-    select: { id: true, result: true, twoFactor: true, ip: true, device: true, client: true, createdAt: true },
-  });
+  const { _count, twoFactorEnabledAt, teamMembers, memberships, devices, ...rest } = user;
+  const loginEvents = seesSignIns
+    ? await prisma.loginEvent.findMany({
+        where: { userId: id },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        select: { id: true, result: true, twoFactor: true, ip: true, device: true, client: true, createdAt: true },
+      })
+    : undefined;
   return {
     ...rest,
-    loginEvents,
+    ...(seesSignIns ? { devices, loginEvents } : {}),
     twoFactor: !!twoFactorEnabledAt,
     twoFactorEnabledAt,
     usage: { profiles: _count.profiles, groups: _count.profileGroups, proxies: _count.savedProxies, extensions: _count.extensions },
@@ -237,6 +254,78 @@ export const changeEmail = async (id: string, email: string) => {
   return { signedOut: await revokeAllSessions(id) };
 };
 
+/** What else this account has: profiles, and — per staff role — tickets, billing and the admin log about it */
+export const getUserRelated = async (id: string, viewer: { id: string; role: string }) => {
+  const exists = await prisma.user.findUnique({ where: { id }, select: { id: true } });
+  if (!exists) throw new AppError("User not found", 404, "USER_NOT_FOUND");
+  const role = viewer.role;
+  const seesTickets = ["SUPER_ADMIN", "ADMIN", "SUPPORT"].includes(role);
+  const seesBilling = ["SUPER_ADMIN", "ADMIN", "FINANCE"].includes(role);
+  const seesLog = ["SUPER_ADMIN", "ADMIN"].includes(role);
+  const [profiles, tickets, invoices, payments, log] = await Promise.all([
+    prisma.profile.findMany({
+      where: { userId: id, deletedAt: null },
+      select: {
+        id: true,
+        number: true,
+        name: true,
+        browserType: true,
+        os: true,
+        lastOpenedAt: true,
+        createdAt: true,
+        group: { select: { name: true } },
+      },
+      orderBy: [{ lastOpenedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+      take: 100,
+    }),
+    seesTickets
+      ? prisma.supportTicket.findMany({
+          where: { userId: id },
+          select: { id: true, number: true, subject: true, status: true, priority: true, lastMessageAt: true },
+          orderBy: { lastMessageAt: "desc" },
+          take: 20,
+        })
+      : null,
+    seesBilling
+      ? prisma.invoice.findMany({
+          where: { userId: id },
+          select: { id: true, number: true, description: true, total: true, currency: true, status: true, createdAt: true, paidAt: true },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        })
+      : null,
+    seesBilling
+      ? prisma.paymentSubmission.findMany({
+          where: { userId: id },
+          select: { id: true, coin: true, network: true, txId: true, status: true, amountReceived: true, createdAt: true, invoice: { select: { number: true } } },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        })
+      : null,
+    seesLog
+      ? prisma.adminAuditLog.findMany({
+          // an admin sees only their own actions in the admin log, here too
+          where: { targetId: id, ...(role === "SUPER_ADMIN" ? {} : { actorId: viewer.id }) },
+          select: { id: true, action: true, actorEmail: true, details: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        })
+      : null,
+  ]);
+  return { profiles, tickets, invoices, payments, log };
+};
+
+export const signOutOneDevice = async (userId: string, deviceId: string) => {
+  const now = new Date();
+  const device = await prisma.device.findFirst({ where: { id: deviceId, userId, revokedAt: null }, select: { id: true, name: true } });
+  if (!device) throw new AppError("That device is already signed out.", 404, "DEVICE_NOT_FOUND");
+  await prisma.$transaction([
+    prisma.device.update({ where: { id: device.id }, data: { revokedAt: now } }),
+    prisma.refreshToken.updateMany({ where: { deviceId: device.id, revokedAt: null }, data: { revokedAt: now } }),
+  ]);
+  return device;
+};
+
 // ─── Workspaces (an account with its profiles and team) ──────
 
 export const listWorkspaces = async (opts: { q?: string; paging: Paging }) => {
@@ -270,6 +359,58 @@ export const listWorkspaces = async (opts: { q?: string; paging: Paging }) => {
     groups: _count.profileGroups,
   }));
   return paged(items, total, opts.paging);
+};
+
+/** One workspace: its owner, team (with invites), groups and newest profiles */
+export const getWorkspace = async (ownerId: string) => {
+  const owner = await prisma.user.findUnique({
+    where: { id: ownerId },
+    select: {
+      id: true,
+      email: true,
+      createdAt: true,
+      suspendedAt: true,
+      subscription: { select: { status: true, currentPeriodEnd: true, plan: { select: { name: true } } } },
+      _count: { select: { profiles: { where: { deletedAt: null } }, profileGroups: true, savedProxies: true } },
+    },
+  });
+  if (!owner) throw new AppError("Workspace not found", 404, "WORKSPACE_NOT_FOUND");
+  const [members, groups, profiles] = await Promise.all([
+    prisma.teamMember.findMany({
+      where: { ownerId },
+      select: { id: true, userId: true, email: true, role: true, status: true, invitedAt: true, joinedAt: true, _count: { select: { groups: true } } },
+      orderBy: [{ status: "asc" }, { invitedAt: "asc" }],
+      take: 500,
+    }),
+    prisma.profileGroup.findMany({
+      where: { userId: ownerId },
+      select: { id: true, name: true, color: true, _count: { select: { profiles: { where: { deletedAt: null } } } } },
+      orderBy: { name: "asc" },
+      take: 500,
+    }),
+    prisma.profile.findMany({
+      where: { userId: ownerId, deletedAt: null },
+      select: { id: true, number: true, name: true, browserType: true, os: true, lastOpenedAt: true, group: { select: { name: true } } },
+      orderBy: [{ lastOpenedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+      take: 100,
+    }),
+  ]);
+  const { _count, ...o } = owner;
+  return {
+    owner: o,
+    usage: { profiles: _count.profiles, groups: _count.profileGroups, proxies: _count.savedProxies },
+    members: members.map(({ _count: c, ...m }) => ({ ...m, groups: c.groups })),
+    groups: groups.map(({ _count: c, ...g }) => ({ ...g, profiles: c.profiles })),
+    profiles,
+  };
+};
+
+/** Remove someone from a workspace's team, or take back an invite */
+export const removeWorkspaceMember = async (ownerId: string, memberId: string) => {
+  const member = await prisma.teamMember.findFirst({ where: { id: memberId, ownerId }, select: { id: true, email: true, status: true, role: true } });
+  if (!member) throw new AppError("That person isn't in this team any more.", 404, "MEMBER_NOT_FOUND");
+  await prisma.teamMember.delete({ where: { id: member.id } });
+  return member;
 };
 
 // ─── Staff ───────────────────────────────────────────────────

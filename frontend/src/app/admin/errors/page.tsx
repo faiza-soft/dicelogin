@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Bug, ChevronDown, ChevronRight, Search } from "lucide-react";
+import toast from "react-hot-toast";
+import { Bug, ChevronDown, ChevronRight, Search, Trash2 } from "lucide-react";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
+import { api, errorMessage } from "@/lib/api";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import NoAccess from "@/components/common/RoleGate";
@@ -49,12 +52,49 @@ export default function AdminErrorsPage() {
   const [perPage, setPerPage] = useState(50);
   const params = new URLSearchParams({ ...(kind ? { kind } : {}), ...(query ? { q: query } : {}), page: String(page), perPage: String(perPage) }).toString();
   const { data, error, loading, reload } = useApiData<Data>(allowed ? `/admin/errors${params ? `?${params}` : ""}` : null);
+  // support can read the reports; admins tidy them up
+  const canDelete = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
+  const [deleting, setDeleting] = useState<ClientError | "shown" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const filterQuery = new URLSearchParams({ ...(kind ? { kind } : {}), ...(query ? { q: query } : {}) }).toString();
+
+  const remove = async () => {
+    if (!deleting) return;
+    setBusy(true);
+    try {
+      if (deleting === "shown") {
+        const res = await api<{ deleted: number }>(`/admin/errors${filterQuery ? `?${filterQuery}` : ""}`, { method: "DELETE", noWorkspace: true });
+        toast.success(`${res.deleted.toLocaleString()} report${res.deleted === 1 ? "" : "s"} deleted.`);
+        setPage(1);
+      } else {
+        await api(`/admin/errors/${deleting.id}`, { method: "DELETE", noWorkspace: true });
+        toast.success("Report deleted.");
+      }
+      setDeleting(null);
+      await reload();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (!allowed) return <NoAccess />;
 
   return (
     <div className="space-y-6">
-      <PageHeader title="App errors" description="Profiles that failed to open and app crashes, from people who allow error reports. Kept 90 days." />
+      <PageHeader
+        title="App errors"
+        description="Profiles that failed to open and app crashes, from people who allow error reports. Kept 90 days."
+        actions={
+          canDelete &&
+          !!data?.total && (
+            <button onClick={() => setDeleting("shown")} className="btn-secondary text-destructive">
+              <Trash2 size={14} /> {kind || query ? `Delete these ${data.total.toLocaleString()}` : `Delete all ${data.total.toLocaleString()}`}
+            </button>
+          )
+        }
+      />
 
       {data && (
         <div className="grid gap-4 sm:grid-cols-3">
@@ -120,23 +160,34 @@ export default function AdminErrorsPage() {
           <ul className="divide-y divide-border">
             {data.items.map((e) => (
               <li key={e.id}>
-                <button
-                  onClick={() => setOpen(open === e.id ? null : e.id)}
-                  className="flex w-full items-start gap-3 px-5 py-3 text-left text-sm hover:bg-accent/60"
-                  aria-expanded={open === e.id}
-                >
-                  {open === e.id ? <ChevronDown size={15} className="mt-0.5 shrink-0" /> : <ChevronRight size={15} className="mt-0.5 shrink-0" />}
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <Pill tone={e.kind === "crash" ? "danger" : "warning"}>{e.kind === "crash" ? "Crash" : "Failed open"}</Pill>
-                      <span className="truncate text-foreground">{e.message}</span>
+                <div className="flex items-start hover:bg-accent/60">
+                  <button
+                    onClick={() => setOpen(open === e.id ? null : e.id)}
+                    className="flex min-w-0 flex-1 items-start gap-3 px-5 py-3 text-left text-sm"
+                    aria-expanded={open === e.id}
+                  >
+                    {open === e.id ? <ChevronDown size={15} className="mt-0.5 shrink-0" /> : <ChevronRight size={15} className="mt-0.5 shrink-0" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <Pill tone={e.kind === "crash" ? "danger" : "warning"}>{e.kind === "crash" ? "Crash" : "Failed open"}</Pill>
+                        <span className="truncate text-foreground">{e.message}</span>
+                      </span>
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {formatDateTime(e.createdAt)} · {e.appVersion ? `v${e.appVersion}` : "unknown version"} · {e.os || "unknown OS"}
+                        {e.userEmail ? ` · ${e.userEmail}` : ""}
+                      </span>
                     </span>
-                    <span className="mt-1 block text-xs text-muted-foreground">
-                      {formatDateTime(e.createdAt)} · {e.appVersion ? `v${e.appVersion}` : "unknown version"} · {e.os || "unknown OS"}
-                      {e.userEmail ? ` · ${e.userEmail}` : ""}
-                    </span>
-                  </span>
-                </button>
+                  </button>
+                  {canDelete && (
+                    <button
+                      aria-label="Delete this report"
+                      onClick={() => setDeleting(e)}
+                      className="m-2 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-destructive"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
                 {open === e.id && (
                   <pre className="mx-5 mb-3 overflow-x-auto whitespace-pre-wrap rounded-md bg-muted p-3 font-mono text-xs text-foreground">
                     {e.message}
@@ -163,6 +214,22 @@ export default function AdminErrorsPage() {
           />
         </Panel>
       )}
+
+      <ConfirmDialog
+        open={!!deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title={deleting === "shown" ? `Delete ${data?.total.toLocaleString() ?? ""} reports?` : "Delete this report?"}
+        description={
+          deleting === "shown"
+            ? kind || query
+              ? "Every report matching the filter above is deleted, on all pages — not only this one."
+              : "Every error report is deleted. New ones keep coming in as people send them."
+            : "Delete it once the problem is fixed or it isn't useful. Other reports stay."
+        }
+        confirmLabel="Delete"
+        busy={busy}
+        onConfirm={() => void remove()}
+      />
     </div>
   );
 }
