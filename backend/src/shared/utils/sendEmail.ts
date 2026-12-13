@@ -252,3 +252,63 @@ export const sendNoticeEmail = async (
 </html>`,
   });
 };
+
+/** A letter from DiceLogin staff (Admin → Emails, or an email to one customer): plain text, a blank line between paragraphs */
+export const messageEmailHtml = (subject: string, body: string, unsubscribeUrl?: string) => {
+  const paragraph = (p: string) =>
+    escapeHtml(p)
+      .replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)]/g, (u) => `<a href="${u}" style="color:#e5000f;">${u}</a>`)
+      .replace(/\n/g, "<br>");
+  const paragraphs = body
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => `<p style="margin:0 0 14px;color:#3f3f46;font-size:14px;line-height:1.65;">${paragraph(p)}</p>`)
+    .join("");
+  const footer = unsubscribeUrl
+    ? `You get news from DiceLogin because you have an account. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#71717a;">Unsubscribe</a>`
+    : "You get this email because you have a DiceLogin account.";
+  return `<!DOCTYPE html>
+<html>
+  <body style="margin:0;padding:0;background:#f6f6f7;font-family:'Segoe UI',Arial,sans-serif;color:#18181b;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f6f7;padding:32px 12px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px;">
+          ${emailHeader()}
+          <tr><td style="padding:24px 32px 6px;">
+            <h1 style="margin:0 0 16px;font-size:20px;font-weight:600;">${escapeHtml(subject)}</h1>
+            ${paragraphs}
+          </td></tr>
+          <tr><td style="padding:14px 32px 24px;color:#a1a1aa;font-size:12px;line-height:1.5;border-top:1px solid #e4e4e7;">
+            ${footer}
+          </td></tr>
+        </table>
+        <p style="color:#a1a1aa;font-size:12px;margin:16px 0 0;">© ${new Date().getFullYear()} DiceLogin</p>
+      </td></tr>
+    </table>
+  </body>
+</html>`;
+};
+
+/** Send a staff letter. Tests never send: the letters wait in testOutbox instead. */
+export const testOutbox: { to: string; subject: string; text: string }[] = [];
+export const sendMessageEmail = async (to: string, subject: string, body: string, unsubscribeUrl?: string) => {
+  const text = unsubscribeUrl ? `${body}\n\n—\nUnsubscribe from DiceLogin news: ${unsubscribeUrl}` : body;
+  if (process.env.NODE_ENV === "test") {
+    if (to.startsWith("bounce")) throw new Error("Mailbox not found");
+    testOutbox.push({ to, subject, text });
+    return;
+  }
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
+  });
+  await transporter.sendMail({
+    from: process.env.EMAIL_FROM,
+    to,
+    subject,
+    text,
+    html: messageEmailHtml(subject, body, unsubscribeUrl),
+    ...(unsubscribeUrl ? { list: { unsubscribe: unsubscribeUrl } } : {}),
+  });
+};

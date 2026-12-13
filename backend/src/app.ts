@@ -6,6 +6,7 @@ import authRoutes from "./modules/auth/auth.routes.js";
 import accountRoutes from "./modules/account/account.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
 import { adminBillingRouter, billingRouter, publicRouter } from "./modules/billing/billing.routes.js";
+import { emailsPublicRouter } from "./modules/admin/emails.routes.js";
 import { adminTicketsRouter, supportRouter } from "./modules/support/support.routes.js";
 import { adminSystemRouter, announcementsRouter, systemPublicRouter } from "./modules/system/system.routes.js";
 import { maintenanceGate } from "./modules/system/settings.js";
@@ -47,6 +48,8 @@ app.use(
   cors({
     origin: (origin, cb) => cb(null, !origin || allowedOrigins.includes(origin)),
     credentials: true,
+    // the website reads a CSV download's file name from it
+    exposedHeaders: ["Content-Disposition"],
   }),
 );
 
@@ -82,7 +85,7 @@ app.use(globalLimiter);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/account", accountRoutes);
-app.use("/api/public", publicRouter, systemPublicRouter, contentPublicRouter);
+app.use("/api/public", publicRouter, systemPublicRouter, contentPublicRouter, emailsPublicRouter);
 app.use("/api/announcements", announcementsRouter);
 app.use("/api/support", supportRouter);
 // signed upload / download links of the local storage driver (no session)

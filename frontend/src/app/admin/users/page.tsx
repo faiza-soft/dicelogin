@@ -18,6 +18,7 @@ import { useAuth } from "@/provider/authProvider";
 import DataTable, { type Column } from "@/features/admin/ui/DataTable";
 import { FilterSelect, ListToolbar } from "@/features/admin/ui/ListToolbar";
 import { useUrlFilters } from "@/features/admin/ui/useUrlFilters";
+import ExportButton from "@/features/admin/ui/ExportButton";
 
 type Row = {
   id: string;
@@ -151,6 +152,7 @@ export default function AdminUsersPage() {
             { value: "staff", label: "Staff" },
           ]}
         />
+        {(me?.role === "SUPER_ADMIN" || me?.role === "ADMIN") && <ExportButton kind="users" filters={{ q: f.q, status: f.status, role: f.role }} />}
       </ListToolbar>
 
       {list.error && <ErrorNote message={list.error} onRetry={list.reload} />}

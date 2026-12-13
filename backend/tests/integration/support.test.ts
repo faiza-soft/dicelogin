@@ -4,7 +4,7 @@ import { encryptSecret } from "../../src/shared/utils/secretBox.js";
 import { currentStep, generateTotpSecret, totpAt } from "../../src/shared/utils/totp.js";
 import { clearSettingsCache, compareVersions } from "../../src/modules/system/settings.js";
 
-const staff = async (email: string, role: "SUPPORT" | "ADMIN" | "SUPER_ADMIN"): Promise<Session> => {
+const staff = async (email: string, role: "SUPPORT" | "ADMIN" | "SUPER_ADMIN" | "FINANCE"): Promise<Session> => {
   await createUser(email);
   const secret = generateTotpSecret();
   await prisma.user.update({ where: { email }, data: { role, twoFactorSecret: encryptSecret(secret), twoFactorEnabledAt: new Date() } });
@@ -82,6 +82,36 @@ describe.skipIf(!hasTestDb)("support, announcements, releases, abuse and mainten
     expect((await as(support).patch(`/api/admin/tickets/${ticketId}`, { assignedToId: customerId })).status).toBe(400);
   });
 
+  it("tickets go to anyone on the support team; lists filter by unassigned", async () => {
+    const staffList = await as(support).get("/api/admin/tickets/staff");
+    expect(staffList.body.staff.map((s: { email: string }) => s.email).sort()).toEqual(["help@test.dev", "ops@test.dev", "root@test.dev"]);
+    const finance = await staff("money@test.dev", "FINANCE");
+    const financeId = (await prisma.user.findUniqueOrThrow({ where: { email: "money@test.dev" } })).id;
+    expect((await as(support).patch(`/api/admin/tickets/${ticketId}`, { assignedToId: financeId })).status).toBe(400);
+    expect((await as(finance).get("/api/admin/tickets/staff")).status).toBe(403);
+    const adminId = (await prisma.user.findUniqueOrThrow({ where: { email: "ops@test.dev" } })).id;
+    expect((await as(support).patch(`/api/admin/tickets/${ticketId}`, { assignedToId: adminId })).status).toBe(200);
+    expect((await as(admin).get("/api/admin/tickets?mine=1")).body.items.map((t: { id: string }) => t.id)).toContain(ticketId);
+    expect((await as(admin).get("/api/admin/tickets?assigned=none")).body.items.map((t: { id: string }) => t.id)).not.toContain(ticketId);
+    await as(support).patch(`/api/admin/tickets/${ticketId}`, { assignedToId: null });
+    expect((await as(admin).get("/api/admin/tickets?assigned=none")).body.items.map((t: { id: string }) => t.id)).toContain(ticketId);
+  });
+
+  it("saved replies: shared ones for everyone, private ones for the writer", async () => {
+    const shared = await as(support).post("/api/admin/tickets/saved-replies", { title: "Reset link", body: "Hi {{name}}, use the reset link." });
+    expect(shared.status).toBe(201);
+    const mine = await as(support).post("/api/admin/tickets/saved-replies", { title: "My draft", body: "Just mine", shared: false });
+    expect((await as(support).get("/api/admin/tickets/saved-replies")).body.replies).toHaveLength(2);
+    expect((await as(admin).get("/api/admin/tickets/saved-replies")).body.replies.map((r: { title: string }) => r.title)).toEqual(["Reset link"]);
+    // an admin may edit a shared one; nobody else sees a private one
+    expect((await as(admin).patch(`/api/admin/tickets/saved-replies/${shared.body.reply.id}`, { title: "Password reset" })).status).toBe(200);
+    expect((await as(admin).delete(`/api/admin/tickets/saved-replies/${mine.body.reply.id}`)).status).toBe(404);
+    const helper = await staff("help2@test.dev", "SUPPORT");
+    expect((await as(helper).patch(`/api/admin/tickets/saved-replies/${shared.body.reply.id}`, { body: "changed" })).status).toBe(403);
+    expect((await as(support).delete(`/api/admin/tickets/saved-replies/${mine.body.reply.id}`)).status).toBe(200);
+    expect(await prisma.adminAuditLog.count({ where: { action: { startsWith: "saved-reply." } } })).toBe(4);
+  });
+
   it("announcements show for their audience and time", async () => {
     expect((await as(support).post("/api/admin/system/announcements", { title: "Hello", body: "Text" })).status).toBe(403);
     await as(admin).post("/api/admin/system/announcements", { title: "New version", body: "0.2 is out", audience: "desktop" });
@@ -115,6 +145,21 @@ describe.skipIf(!hasTestDb)("support, announcements, releases, abuse and mainten
     expect(list.body.items[0].targetUserId).toBeTruthy();
     const upd = await as(support).patch(`/api/admin/system/abuse/${list.body.items[0].id}`, { status: "resolved", resolution: "Warned the user" });
     expect(upd.body.report.handledBy).toBe("help@test.dev");
+    // blocking from a report resolves it and the log links them
+    const second = await request(app)
+      .post("/api/public/abuse")
+      .send({ reporterEmail: "victim@example.com", targetEmail: "other@test.dev", category: "spam", details: "Still sending spam from many profiles every day." });
+    const reportId = (await as(support).get("/api/admin/system/abuse?status=new")).body.items[0].id;
+    expect(second.status).toBe(201);
+    const otherId = (await prisma.user.findUniqueOrThrow({ where: { email: "other@test.dev" } })).id;
+    const custId = (await prisma.user.findUniqueOrThrow({ where: { email: "cust@test.dev" } })).id;
+    expect((await as(admin).post(`/api/admin/users/${custId}/block`, { reason: "Abuse report", abuseReportId: reportId })).status).toBe(400);
+    const blocked = await as(admin).post(`/api/admin/users/${otherId}/block`, { reason: `Abuse report #${reportId.slice(-6)}`, abuseReportId: reportId });
+    expect(blocked.status).toBe(200);
+    expect((await prisma.abuseReport.findUniqueOrThrow({ where: { id: reportId } })).status).toBe("resolved");
+    const log = await prisma.adminAuditLog.findFirstOrThrow({ where: { action: "user.block" }, orderBy: { createdAt: "desc" } });
+    expect(JSON.stringify(log.details)).toContain(reportId);
+    await as(admin).post(`/api/admin/users/${otherId}/unblock`);
   });
 
   it("maintenance mode stops customer features but not sign-in, support or admin", async () => {

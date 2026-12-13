@@ -9,6 +9,7 @@ import SetPlanDialog from "@/features/admin/SetPlanDialog";
 import { usePaged } from "@/lib/usePaged";
 import DataTable, { type Column } from "@/features/admin/ui/DataTable";
 import { ListToolbar } from "@/features/admin/ui/ListToolbar";
+import ExportButton from "@/features/admin/ui/ExportButton";
 
 type Row = {
   id: string;
@@ -64,7 +65,9 @@ export default function SubscriptionsTab({ canWrite }: { canWrite: boolean }) {
 
   return (
     <div className="space-y-4">
-      <ListToolbar query={query} onSearch={setQuery} placeholder="Customer email (press Enter)" />
+      <ListToolbar query={query} onSearch={setQuery} placeholder="Customer email (press Enter)">
+        <ExportButton kind="subscriptions" filters={{ q: query }} />
+      </ListToolbar>
       {list.error && <ErrorNote message={list.error} onRetry={list.reload} />}
       <DataTable
         rows={list.items}

@@ -13,6 +13,7 @@ import { api, errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 import DataTable, { type Column } from "@/features/admin/ui/DataTable";
 import { FilterSelect, ListToolbar } from "@/features/admin/ui/ListToolbar";
+import ExportButton from "@/features/admin/ui/ExportButton";
 
 type Row = Payment & {
   amountReceived: number | null;
@@ -191,6 +192,7 @@ export default function PaymentsTab({ canWrite, onChange }: { canWrite: boolean;
             { value: "", label: "All" },
           ]}
         />
+        <ExportButton kind="payments" filters={{ q: query, status }} />
       </ListToolbar>
 
       {list.error && <ErrorNote message={list.error} onRetry={list.reload} />}

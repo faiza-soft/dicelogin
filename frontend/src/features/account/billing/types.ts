@@ -7,8 +7,8 @@ export type Invoice = {
   number: string;
   planId: string;
   interval: Interval;
-  /** plan = a plan for a full period; addons = more add-ons for the rest of the period */
-  kind: "plan" | "addons";
+  /** plan = a plan for a full period; addons = more add-ons for the rest of the period; custom = made by us at its own price */
+  kind: "plan" | "addons" | "custom";
   extraProfiles: number;
   extraMembers: number;
   description: string;
@@ -23,6 +23,10 @@ export type Invoice = {
   paidAt: string | null;
   refundedAt: string | null;
   voidedAt: string | null;
+  /** pay by (invoices we made for you) */
+  dueAt: string | null;
+  /** a note from us on the invoice */
+  note: string;
   createdAt: string;
 };
 
@@ -68,6 +72,8 @@ export type Billing = {
     /** add-ons bought on top of the plan */
     extraProfiles: number;
     extraMembers: number;
+    /** a price kept for them when they renew this plan (cents; null: the plan's price) */
+    priceLock: { monthly: number | null; yearly: number | null; until: string | null } | null;
   } | null;
   usage: { profiles: number; members: number };
   invoices: Invoice[];

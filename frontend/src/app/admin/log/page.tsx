@@ -82,6 +82,24 @@ const ACTIONS: Record<string, string> = {
   "settings.site": "Changed site settings",
   "maintenance.on": "Turned maintenance on",
   "maintenance.off": "Turned maintenance off",
+  "invoice.create": "Made an invoice for",
+  "subscription.price-lock": "Kept a price for",
+  "subscription.price-unlock": "Removed the kept price of",
+  "plan.price-lock": "Kept the price for everyone on",
+  "plan.custom-create": "Made a Custom plan for",
+  "lead.update": "Updated the Custom plan request of",
+  "user.send-email": "Emailed",
+  "saved-reply.create": "Added the saved reply",
+  "saved-reply.update": "Changed the saved reply",
+  "saved-reply.delete": "Deleted the saved reply",
+  "email.create": "Wrote the email",
+  "email.delete": "Deleted the draft email",
+  "email.send": "Sent the email",
+  "export.users": "Exported users:",
+  "export.invoices": "Exported invoices:",
+  "export.payments": "Exported payments:",
+  "export.subscriptions": "Exported subscriptions:",
+  "images.move": "Started moving stored pictures to",
 };
 
 /** The areas the log can be narrowed to (an action starts with one of these) */
@@ -96,6 +114,11 @@ const AREAS: { prefix: string; label: string }[] = [
   { prefix: "subscription.", label: "Subscriptions" },
   { prefix: "coupon.", label: "Coupons" },
   { prefix: "plan.", label: "Plans" },
+  { prefix: "lead.", label: "Sales" },
+  { prefix: "email.", label: "Emails" },
+  { prefix: "saved-reply.", label: "Saved replies" },
+  { prefix: "export.", label: "Exports" },
+  { prefix: "images.", label: "Pictures" },
   { prefix: "payment_method.", label: "Payment methods" },
   { prefix: "launch_promo.", label: "Launch offer" },
   { prefix: "announcement.", label: "Announcements" },
@@ -114,7 +137,9 @@ const targetHref = (r: Row) =>
 
 const detailText = (d: Record<string, unknown> | null) => {
   if (!d) return "";
-  if (typeof d.reason === "string") return `“${d.reason}”`;
+  if (typeof d.reason === "string") return `“${d.reason}”${typeof d.abuseReportId === "string" ? " (from an abuse report)" : ""}`;
+  if (typeof d.subject === "string") return `“${d.subject}”`;
+  if (typeof d.total === "number" && typeof d.kind === "string") return `to ${d.total.toLocaleString()} ${d.total === 1 ? "person" : "people"}`;
   if (d.from && d.to) return `${String(d.from)} → ${String(d.to)}`;
   return "";
 };

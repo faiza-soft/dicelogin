@@ -52,6 +52,8 @@ export default function InvoicePage() {
         <section className="mt-8">
           <p className="text-xs font-medium uppercase tracking-wide text-subtle-foreground">Billed to</p>
           <p className="mt-1 text-sm text-foreground">{i.user.email}</p>
+          {i.dueAt && i.status === "open" && <p className="mt-3 text-sm font-medium text-foreground">Please pay by {formatDay(i.dueAt)}</p>}
+          {i.note && <p className="mt-3 text-sm text-muted-foreground">{i.note}</p>}
         </section>
 
         <table className="mt-8 w-full text-left text-sm">

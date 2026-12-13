@@ -30,8 +30,8 @@ type Row = TicketSummary & { user: { id: string; email: string }; assignedTo: { 
 export default function AdminTicketsPage() {
   const { user } = useAuth();
   const allowed = canOpen(user?.role, "tickets");
-  const [filters, setFilters] = useUrlFilters({ status: "open", mine: "", q: "" });
-  const { status, mine, q: query } = filters;
+  const [filters, setFilters] = useUrlFilters({ status: "open", assigned: "", q: "" });
+  const { status, assigned, q: query } = filters;
   const list = usePaged<Row>(allowed ? "/admin/tickets" : "/admin/me", filters);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -68,11 +68,12 @@ export default function AdminTicketsPage() {
         />
         <FilterSelect
           label="Assigned"
-          value={mine}
-          onChange={(v) => setFilters({ mine: v })}
+          value={assigned}
+          onChange={(v) => setFilters({ assigned: v })}
           options={[
             { value: "", label: "Anyone" },
-            { value: "1", label: "Assigned to me" },
+            { value: "me", label: "Assigned to me" },
+            { value: "none", label: "Not assigned" },
           ]}
         />
       </ListToolbar>

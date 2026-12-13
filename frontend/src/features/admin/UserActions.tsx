@@ -115,13 +115,15 @@ export function BlockDialog({
   busy,
   onClose,
   onBlock,
+  defaultReason = "",
 }: {
   who: string;
   busy: boolean;
   onClose: () => void;
   onBlock: (reason: string, until: string | null) => void;
+  defaultReason?: string;
 }) {
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(defaultReason);
   const [duration, setDuration] = useState("forever");
   const ms = DURATIONS.find((d) => d.id === duration)?.ms ?? null;
   // the moment the dialog opened: the preview of when the block ends counts from it

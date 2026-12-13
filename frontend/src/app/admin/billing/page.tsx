@@ -58,7 +58,7 @@ function AdminBillingPage() {
         <Stat label="Payments to check" value={s?.pendingPayments ?? "—"} hint={s ? `${s.openInvoices} unpaid invoices` : undefined} />
       </div>
 
-      <div role="tablist" className="custom-scrollbar flex gap-1 overflow-x-auto border-b border-border">
+      <div role="tablist" className="custom-scrollbar flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
         {TABS.map((t) => (
           <button
             key={t.id}

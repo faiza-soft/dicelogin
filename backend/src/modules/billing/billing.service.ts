@@ -63,7 +63,7 @@ const withDiscount = async <T extends object>(plans: T[]) => {
 };
 
 export const publicPlans = async () =>
-  withDiscount(await prisma.plan.findMany({ where: { isPublic: true, active: true }, select: planSelect, orderBy: { sortOrder: "asc" } }));
+  withDiscount(await prisma.plan.findMany({ where: { isPublic: true, active: true, ownerId: null }, select: planSelect, orderBy: { sortOrder: "asc" } }));
 
 /** "Unlimited" in numbers: shown as Unlimited wherever it appears */
 export const UNLIMITED = 1_000_000;
@@ -97,6 +97,7 @@ const launchPlan = async (until: Date): Promise<Plan> => {
     isPublic: false,
     active: true,
     sortOrder: -1,
+    ownerId: null,
     createdAt: new Date(0),
     updatedAt: new Date(0),
   };
@@ -164,6 +165,18 @@ export const assertMemberRoom = async (ownerId: string) => {
 
 // ─── Prices and coupons ──────────────────────────────────────
 
+/** A subscription's kept price (Admin → price lock): the fields that matter */
+type PriceLock = { planId: string; priceMonthlyLock: number | null; priceYearlyLock: number | null; priceLockUntil: Date | null };
+/** Dropped when the account moves to another plan (a kept price is for the plan it was given on) */
+export const NO_PRICE_LOCK = { priceMonthlyLock: null, priceYearlyLock: null, priceLockUntil: null, priceLockReason: "" } as const;
+
+/** The kept price for this plan and period, if the subscription has one that still runs; else null */
+export const keptPrice = (plan: { id: string }, interval: Interval, sub: PriceLock | null | undefined, now = new Date()) => {
+  if (!sub || sub.planId !== plan.id) return null;
+  if (sub.priceLockUntil && sub.priceLockUntil <= now) return null;
+  return (interval === "year" ? sub.priceYearlyLock : sub.priceMonthlyLock) ?? null;
+};
+
 export const priceOf = (plan: { priceMonthly: number; priceYearly: number }, interval: Interval) =>
   interval === "year" ? plan.priceYearly : plan.priceMonthly;
 
@@ -188,7 +201,7 @@ const addInterval = (from: Date, interval: Interval) => {
   return d;
 };
 
-const invoiceNumber = () => {
+export const invoiceNumber = () => {
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   return `DL-${date}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 };
@@ -214,6 +227,8 @@ const invoiceSelect = {
   paidAt: true,
   refundedAt: true,
   voidedAt: true,
+  dueAt: true,
+  note: true,
   createdAt: true,
 } as const;
 
@@ -285,7 +300,11 @@ export const billingOverview = async (ownerId: string) => {
   const kept = subscription && !onSale.some((p) => p.id === subscription.planId)
     ? await prisma.plan.findFirst({ where: { id: subscription.planId, active: true }, select: planSelect })
     : null;
-  const plans = kept ? [...onSale, ...(await withDiscount([kept]))] : onSale;
+  // Custom plans made for this account (Admin → Sales) are theirs to buy
+  const custom = await prisma.plan.findMany({ where: { ownerId, active: true }, select: planSelect, orderBy: { createdAt: "desc" } });
+  const extra = [...(kept ? [kept] : []), ...custom.filter((c) => c.id !== kept?.id)];
+  const plans = [...onSale, ...(await withDiscount(extra)).map((p) => ({ ...p, custom: custom.some((c) => c.id === p.id) }))];
+  const lockRuns = !!active && (active.priceMonthlyLock !== null || active.priceYearlyLock !== null) && (!active.priceLockUntil || active.priceLockUntil > new Date());
   const open = invoices.find((i) => i.status === "open") ?? null;
   const lastPayment = open
     ? await prisma.paymentSubmission.findFirst({ where: { invoiceId: open.id }, select: paymentSelect, orderBy: { createdAt: "desc" } })
@@ -303,6 +322,10 @@ export const billingOverview = async (ownerId: string) => {
           cancelAtPeriodEnd: active.cancelAtPeriodEnd,
           extraProfiles: active.extraProfiles,
           extraMembers: active.extraMembers,
+          /** a price kept for them when they renew this plan */
+          priceLock: lockRuns
+            ? { monthly: active.priceMonthlyLock, yearly: active.priceYearlyLock, until: active.priceLockUntil }
+            : null,
         }
       : null,
     usage: { profiles, members },
@@ -349,17 +372,31 @@ const runningSubscription = async (ownerId: string, now = new Date()) => {
  * A plan for a full period, with its add-ons. When the same plan is still running with fewer add-ons, the new
  * ones start as soon as this is paid, so the days left in the current period are added too.
  */
-export const quotePlan = async (ownerId: string, planId: string, interval: Interval, extras: Extras = NO_EXTRAS): Promise<Quote> => {
-  // a plan on sale, or one no longer sold that this workspace is on (it can still be renewed)
-  const current = await prisma.subscription.findUnique({ where: { userId: ownerId }, select: { planId: true } });
-  const plan = await prisma.plan.findFirst({ where: { id: planId, active: true, ...(current?.planId === planId ? {} : { isPublic: true }) } });
+export const quotePlan = async (
+  ownerId: string,
+  planId: string,
+  interval: Interval,
+  extras: Extras = NO_EXTRAS,
+  opts: { staff?: boolean } = {},
+): Promise<Quote> => {
+  // a plan on sale, one no longer sold that this workspace is on (it can still be renewed), or a Custom plan
+  // made for this account; staff (making an invoice by hand) can use any plan that is on
+  const current = await prisma.subscription.findUnique({ where: { userId: ownerId } });
+  const plan = await prisma.plan.findFirst({
+    where: {
+      id: planId,
+      active: true,
+      ...(opts.staff || current?.planId === planId ? {} : { OR: [{ isPublic: true, ownerId: null }, { ownerId }] }),
+    },
+  });
   if (!plan) throw new AppError("That plan isn't available.", 400, "PLAN_NOT_FOUND");
-  const base = priceOf(plan, interval);
+  const kept = keptPrice(plan, interval, current);
+  const base = kept ?? priceOf(plan, interval);
   if (base <= 0) throw new AppError("The Free plan doesn't need an invoice — cancel your subscription instead.", 400, "FREE_PLAN");
   const problem = extrasProblem(plan, extras);
   if (problem) throw new AppError(problem, 400, "INVALID_ADDONS");
 
-  const lines: QuoteLine[] = [{ label: `${plan.name} — ${periodWords(interval)}`, amount: base }];
+  const lines: QuoteLine[] = [{ label: `${plan.name} — ${periodWords(interval)}${kept !== null ? " (your kept price)" : ""}`, amount: base }];
   const year = await monthsInYear();
   const addons = addonsPrice(plan, interval, extras, year);
   if (addons > 0) lines.push({ label: `${addedWords(extras)} — ${periodWords(interval)}`, amount: addons });
@@ -579,6 +616,7 @@ export const payInvoiceTx = async (tx: Prisma.TransactionClient, id: string, ref
       ...extras,
       provider,
       providerRef: reference,
+      ...(current && current.planId !== invoice.planId ? NO_PRICE_LOCK : {}),
     },
   });
   return { invoice: paid, subscription };
@@ -655,19 +693,26 @@ export const setSubscription = async (
     extraProfiles: input.extraProfiles ?? 0,
     extraMembers: input.extraMembers ?? 0,
   };
+  const current = await prisma.subscription.findUnique({ where: { userId }, select: { planId: true } });
   const subscription = await prisma.subscription.upsert({
     where: { userId },
     create: { userId, currentPeriodStart: new Date(), ...data },
-    update: data,
+    update: { ...data, ...(current && current.planId !== plan.id ? NO_PRICE_LOCK : {}) },
   });
   return { user, subscription };
 };
 
 
-export const listInvoices = async (opts: { status?: string; q?: string; paging: Paging }) => {
+/** The invoices list's filters (the CSV export uses the same) */
+export const invoicesWhere = (opts: { status?: string; q?: string }) => {
   const where: Prisma.InvoiceWhereInput = {};
   if (opts.status) where.status = opts.status;
   if (opts.q) where.OR = [{ number: { contains: opts.q, mode: "insensitive" } }, { customerEmail: { contains: opts.q, mode: "insensitive" } }, { user: { email: { contains: opts.q, mode: "insensitive" } } }];
+  return where;
+};
+
+export const listInvoices = async (opts: { status?: string; q?: string; paging: Paging }) => {
+  const where = invoicesWhere(opts);
   const [items, total] = await Promise.all([
     prisma.invoice.findMany({
       where,
@@ -680,8 +725,11 @@ export const listInvoices = async (opts: { status?: string; q?: string; paging: 
   return paged(items, total, opts.paging);
 };
 
+export const subscriptionsWhere = (opts: { q?: string }): Prisma.SubscriptionWhereInput =>
+  opts.q ? { user: { email: { contains: opts.q, mode: "insensitive" } } } : {};
+
 export const listSubscriptions = async (opts: { q?: string; paging: Paging }) => {
-  const where: Prisma.SubscriptionWhereInput = opts.q ? { user: { email: { contains: opts.q, mode: "insensitive" } } } : {};
+  const where = subscriptionsWhere(opts);
   const [items, total] = await Promise.all([
     prisma.subscription.findMany({
       where,
@@ -714,7 +762,8 @@ export const billingSummary = async () => {
   const year = await monthsInYear();
   const mrr = active.reduce((s, sub) => {
     const extras = { profiles: sub.extraProfiles, members: sub.extraMembers };
-    return s + (sub.interval === "year" ? Math.round((sub.plan.priceYearly + addonsPrice(sub.plan, "year", extras, year)) / 12) : sub.plan.priceMonthly + addonsPrice(sub.plan, "month", extras));
+    const base = (i: Interval) => keptPrice(sub.plan, i, sub, now) ?? priceOf(sub.plan, i);
+    return s + (sub.interval === "year" ? Math.round((base("year") + addonsPrice(sub.plan, "year", extras, year)) / 12) : base("month") + addonsPrice(sub.plan, "month", extras));
   }, 0);
   const byPlan: Record<string, number> = {};
   for (const sub of active) byPlan[sub.plan.name] = (byPlan[sub.plan.name] ?? 0) + 1;
@@ -729,7 +778,19 @@ export const billingSummary = async () => {
 };
 
 // Plans and coupons (staff)
-export const allPlans = async () => withDiscount(await prisma.plan.findMany({ orderBy: { sortOrder: "asc" } }));
+export const allPlans = async () => {
+  const now = new Date();
+  const plans = await prisma.plan.findMany({
+    orderBy: [{ ownerId: { sort: "asc", nulls: "first" } }, { sortOrder: "asc" }, { createdAt: "asc" }],
+    include: { _count: { select: { subscriptions: { where: { status: "active", currentPeriodEnd: { gt: now } } } } } },
+  });
+  // whose Custom plan it is
+  const ownerIds = plans.flatMap((p) => (p.ownerId ? [p.ownerId] : []));
+  const owners = ownerIds.length ? await prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, email: true } }) : [];
+  return withDiscount(
+    plans.map(({ _count, ...p }) => ({ ...p, subscriberCount: _count.subscriptions, owner: owners.find((o) => o.id === p.ownerId) ?? null })),
+  );
+};
 
 /**
  * A new yearly discount. With `repriceYears`, every paid plan on sale gets a yearly price of twelve months less the
@@ -751,7 +812,39 @@ export const updatePlan = async (id: string, data: Prisma.PlanUpdateInput) => {
   if (id === "free" && (data.active === false || data.priceMonthly || data.priceYearly || data.addonProfilePrice || data.addonMemberPrice)) {
     throw new AppError("The Free plan must stay free and active.", 400, "FREE_PLAN");
   }
+  // the most with add-ons can't be less than what the plan includes (0 = no limit)
+  const n = (v: unknown, fallback: number) => (typeof v === "number" ? v : fallback);
+  const profiles = n(data.profileLimit, exists.profileLimit);
+  const members = n(data.memberLimit, exists.memberLimit);
+  const maxProfiles = n(data.maxProfiles, exists.maxProfiles);
+  const maxMembers = n(data.maxMembers, exists.maxMembers);
+  if (maxProfiles && maxProfiles < profiles) {
+    throw new AppError(`The most profiles (${maxProfiles}) can't be less than the plan includes (${profiles}).`, 400, "INVALID_PLAN");
+  }
+  if (maxMembers && maxMembers < members) {
+    throw new AppError(`The most team members (${maxMembers}) can't be less than the plan includes (${members}).`, 400, "INVALID_PLAN");
+  }
   return prisma.plan.update({ where: { id }, data });
+};
+
+/** A copy of a plan to start a new one from: hidden and off (nobody can buy it) until it's ready */
+export const duplicatePlan = async (id: string) => {
+  const from = await prisma.plan.findUnique({ where: { id } });
+  if (!from) throw new AppError("Plan not found", 404, "PLAN_NOT_FOUND");
+  if (from.ownerId) throw new AppError("A Custom plan is made for one account — make a new one from Sales.", 400, "CUSTOM_PLAN");
+  const { createdAt: _c, updatedAt: _u, ...rest } = from;
+  const base = from.id.replace(/-copy-[0-9a-f]+$/, "").slice(0, 24);
+  return prisma.plan.create({
+    data: {
+      ...rest,
+      id: `${base}-copy-${crypto.randomBytes(2).toString("hex")}`,
+      name: `${from.name} (copy)`.slice(0, 40),
+      isPublic: false,
+      active: false,
+      highlight: false,
+      sortOrder: from.sortOrder + 1,
+    },
+  });
 };
 
 export const listCoupons = () => prisma.coupon.findMany({ orderBy: { createdAt: "desc" }, take: 500 });

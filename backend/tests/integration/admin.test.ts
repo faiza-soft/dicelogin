@@ -65,6 +65,59 @@ describe.skipIf(!hasTestDb)("admin area", () => {
     expect((await as(s).get("/api/admin/stats")).status).toBe(200);
   });
 
+  it("dashboard: what waits for each role, and the money only for finance roles", async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const before = (await as(admin).get("/api/admin/counts")).body.counts;
+    const moneyBefore = (await as(finance).get("/api/admin/stats")).body.money;
+    const supportId = (await prisma.user.findUniqueOrThrow({ where: { email: "support@test.dev" } })).id;
+    const plan = await prisma.plan.findFirstOrThrow({ where: { priceMonthly: { gt: 0 } } });
+    const inv = (number: string, data: Record<string, unknown>) =>
+      prisma.invoice.create({
+        data: { number, userId: customerId, customerEmail: "customer@test.dev", planId: plan.id, interval: "month", description: "Dash", subtotal: 1000, total: 1000, ...data },
+      });
+    const open = await inv("INV-DASH-OPEN", {});
+    await inv("INV-DASH-PAID", { status: "paid", paidAt: new Date(), amountPaid: 900 });
+    await inv("INV-DASH-OLD", { status: "paid", paidAt: new Date(Date.now() - 40 * DAY), amountPaid: 500 });
+    await inv("INV-DASH-REF", { status: "refunded", paidAt: new Date(Date.now() - 50 * DAY), refundedAt: new Date(), amountPaid: 300 });
+    await prisma.paymentSubmission.create({
+      data: { invoiceId: open.id, userId: customerId, coin: "USDT", network: "trc20", address: "T-dash", txId: "dash-tx", screenshotType: "image/png" },
+    });
+    await prisma.supportTicket.create({ data: { userId: customerId, subject: "dash unassigned" } });
+    await prisma.supportTicket.create({ data: { userId: customerId, subject: "dash mine", assignedToId: supportId } });
+    await prisma.supportTicket.create({ data: { userId: customerId, subject: "dash closed", status: "closed" } });
+    await prisma.abuseReport.create({ data: { reporterEmail: "x@test.dev", details: "dash" } });
+    await prisma.clientError.create({ data: { kind: "crash", message: "dash" } });
+
+    const after = (await as(admin).get("/api/admin/counts")).body.counts;
+    expect(after.payments - before.payments).toBe(1);
+    expect(after.tickets - before.tickets).toBe(2);
+    expect(after.ticketsUnassigned - before.ticketsUnassigned).toBe(1);
+    expect(after.abuse - before.abuse).toBe(1);
+    expect(after.errors24h - before.errors24h).toBe(1);
+
+    // each role gets only its own sections
+    const sup = (await as(support).get("/api/admin/counts")).body.counts;
+    expect(sup.payments).toBeUndefined();
+    expect(sup.ticketsMine).toBeGreaterThanOrEqual(1);
+    const fin = (await as(finance).get("/api/admin/counts")).body.counts;
+    expect(Object.keys(fin)).toEqual(["payments", "leads"]);
+
+    // money: support never sees it; finance sees 900 in and 300 refunded today; 500 (40 days ago) and 300 (paid 50 days ago) fall in the 30 days before
+    const supStats = (await as(support).get("/api/admin/stats")).body;
+    expect(supStats.money).toBeUndefined();
+    expect(supStats.work.tickets).toBe(sup.tickets);
+    const money = (await as(finance).get("/api/admin/stats")).body.money;
+    expect(money.revenue).toHaveLength(30);
+    expect(money.revenue30 - moneyBefore.revenue30).toBe(600);
+    expect(money.revenue.at(-1).amount - moneyBefore.revenue.at(-1).amount).toBe(600);
+    expect(money.revenuePrev30 - moneyBefore.revenuePrev30).toBe(800);
+    expect(money.paidInvoices30 - moneyBefore.paidInvoices30).toBe(1);
+    expect(money.openInvoices - moneyBefore.openInvoices).toBe(1);
+
+    // customers can't ask
+    expect((await as(customer).get("/api/admin/counts")).status).toBe(404);
+  });
+
   it("dashboard and user list never include secrets", async () => {
     const stats = await as(finance).get("/api/admin/stats");
     expect(stats.status).toBe(200);

@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import {
+  Mail,
   Activity,
   Bug,
   Building2,
   CreditCard,
   FileText,
+  Handshake,
   Flag,
   History,
   Layers,
@@ -25,6 +27,7 @@ import { useAuth } from "@/provider/authProvider";
 import { useApiData } from "@/lib/useApiData";
 import { Loading } from "@/components/common/Panel";
 import { canOpen, PLATFORM_ROLE_LABEL, type AdminSection } from "@/lib/roles";
+import { useAdminCounts } from "./useAdminCounts";
 
 // Each page shows only to the staff roles that can open it (the backend checks again)
 const items: (NavItem & { section: AdminSection; group?: string })[] = [
@@ -34,8 +37,10 @@ const items: (NavItem & { section: AdminSection; group?: string })[] = [
   { href: "/admin/tickets", label: "Support tickets", icon: LifeBuoy, section: "tickets", group: "Customers" },
   { href: "/admin/abuse", label: "Abuse reports", icon: Flag, section: "abuse", group: "Customers" },
   { href: "/admin/billing", label: "Billing", icon: CreditCard, section: "billing", group: "Money" },
+  { href: "/admin/sales", label: "Sales", icon: Handshake, section: "sales", group: "Money" },
   { href: "/admin/plans", label: "Plans", icon: Layers, section: "plans", group: "Money" },
   { href: "/admin/content", label: "Content", icon: FileText, section: "content", group: "Product" },
+  { href: "/admin/emails", label: "Emails", icon: Mail, section: "emails", group: "Customers" },
   { href: "/admin/announcements", label: "Announcements", icon: Megaphone, section: "announcements", group: "Product" },
   { href: "/admin/releases", label: "Releases", icon: Package, section: "releases", group: "Product" },
   { href: "/admin/settings", label: "Settings", icon: Settings, section: "settings", group: "DiceLogin" },
@@ -66,7 +71,16 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const { user } = useAuth();
   // two-step sign-in is required only when Admin → Settings says so
   const staffRule = useApiData<{ twoFactorRequired: boolean }>(user && !user.twoFactorEnabled ? "/admin/me" : null);
-  const visible = items.filter((i) => canOpen(user?.role, i.section));
+  const ready = !!user && (user.twoFactorEnabled || staffRule.data?.twoFactorRequired === false);
+  const counts = useAdminCounts(ready);
+  const badges: Partial<Record<AdminSection, NavItem["badge"]>> = {
+    billing: { count: counts.payments ?? 0, label: "payments to check" },
+    tickets: { count: counts.tickets ?? 0, label: "tickets waiting for a reply" },
+    abuse: { count: counts.abuse ?? 0, label: "new reports" },
+    sales: { count: counts.leads ?? 0, label: "new Custom plan requests" },
+    errors: { count: counts.errors24h ?? 0, label: "error reports in 24 hours", tone: "muted" },
+  };
+  const visible = items.filter((i) => canOpen(user?.role, i.section)).map((i) => ({ ...i, badge: badges[i.section] }));
   const groups = [...new Set(visible.map((i) => i.group))];
   const nav: NavGroup[] = groups.map((g) => ({ title: g, items: visible.filter((i) => i.group === g) }));
 
@@ -87,7 +101,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </>
       }
     >
-      {user?.twoFactorEnabled || staffRule.data?.twoFactorRequired === false ? children : staffRule.data || staffRule.error ? <TwoFactorGate /> : <Loading />}
+      {ready ? children : staffRule.data || staffRule.error ? <TwoFactorGate /> : <Loading />}
     </AppShell>
   );
 }

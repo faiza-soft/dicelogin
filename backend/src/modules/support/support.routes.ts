@@ -9,14 +9,19 @@ import { adminAudit } from "../admin/adminAudit.js";
 import { alertStaff } from "../system/staffAlerts.js";
 import {
   CATEGORIES,
+  createSavedReply,
   createTicket,
   customerClose,
+  deleteSavedReply,
   customerReply,
   getMyTicket,
   getTicket,
   listMyTickets,
+  listSavedReplies,
   listTickets,
   staffReply,
+  ticketStaff,
+  updateSavedReply,
   updateTicket,
 } from "./support.service.js";
 
@@ -96,13 +101,62 @@ adminTicketsRouter.get(
       success: true,
       ...(await listTickets({
         status: str(req.query.status, 20),
-        mine: req.query.mine === "1" ? req.user!.id : undefined,
+        // ?assigned=me | none (?mine=1 is the old spelling of "me")
+        mine: req.query.assigned === "me" || req.query.mine === "1" ? req.user!.id : undefined,
+        unassigned: req.query.assigned === "none",
         q: str(req.query.q, 200),
         paging: pagingFrom(req.query),
       })),
     });
   }),
 );
+// These come before "/:id" so the words are not read as a ticket id.
+adminTicketsRouter.get(
+  "/staff",
+  asyncHandler(async (_req, res) => {
+    res.json({ success: true, staff: await ticketStaff() });
+  }),
+);
+
+const staffOf = (req: Request) => ({ id: req.user!.id, email: req.user!.email, role: String(req.user!.role) });
+const replySchema = z.object({
+  title: z.string().trim().min(2, "Give it a short name").max(80),
+  body: z.string().trim().min(2, "Write the reply").max(10_000),
+  shared: z.boolean().default(true),
+});
+adminTicketsRouter.get(
+  "/saved-replies",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, replies: await listSavedReplies(staffOf(req)) });
+  }),
+);
+adminTicketsRouter.post(
+  "/saved-replies",
+  validateBody(replySchema),
+  asyncHandler(async (req, res) => {
+    const reply = await createSavedReply(staffOf(req), req.body);
+    await adminAudit(req, "saved-reply.create", { type: "system", id: reply.id, label: reply.title }, {});
+    res.status(201).json({ success: true, reply });
+  }),
+);
+adminTicketsRouter.patch(
+  "/saved-replies/:id",
+  validateBody(replySchema.partial()),
+  asyncHandler(async (req, res) => {
+    const reply = await updateSavedReply(staffOf(req), pid(req), req.body);
+    await adminAudit(req, "saved-reply.update", { type: "system", id: reply.id, label: reply.title }, {});
+    res.json({ success: true, reply });
+  }),
+);
+adminTicketsRouter.delete(
+  "/saved-replies/:id",
+  asyncHandler(async (req, res) => {
+    const reply = await deleteSavedReply(staffOf(req), pid(req));
+    await adminAudit(req, "saved-reply.delete", { type: "system", id: reply.id, label: reply.title }, {});
+    res.json({ success: true });
+  }),
+);
+
 adminTicketsRouter.get(
   "/:id",
   asyncHandler(async (req, res) => {

@@ -122,3 +122,23 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
 /** Readable message for a toast */
 export const errorMessage = (err: unknown, fallback = "Something went wrong. Please try again.") =>
   err instanceof ApiError || err instanceof Error ? err.message || fallback : fallback;
+
+/** Download a file the API makes (a CSV export): signed in by cookie, saved under the name the server gives */
+export async function apiDownload(path: string, query?: Options["query"]) {
+  const get = () => fetch(buildUrl(path, query), { credentials: "include" });
+  let res: Response;
+  try {
+    res = await get();
+    if (res.status === 401 && (await refreshSession())) res = await get();
+  } catch {
+    throw new ApiError("Can't reach DiceLogin right now. Check your connection and try again.", 0, "NETWORK");
+  }
+  if (!res.ok) throw await toError(res);
+  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "export.csv";
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

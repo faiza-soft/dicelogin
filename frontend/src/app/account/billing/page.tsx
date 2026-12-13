@@ -76,6 +76,19 @@ function BillingPage() {
               .
             </p>
           )}
+          {subscription?.priceLock && (
+            <p className="mt-3 rounded-md bg-primary-soft px-3 py-2 text-sm text-foreground">
+              Your price:{" "}
+              {[
+                subscription.priceLock.monthly !== null ? `${formatMoney(subscription.priceLock.monthly)} a month` : "",
+                subscription.priceLock.yearly !== null ? `${formatMoney(subscription.priceLock.yearly)} a year` : "",
+              ]
+                .filter(Boolean)
+                .join(" or ")}{" "}
+              when you renew {plan.name}
+              {subscription.priceLock.until ? `, until ${formatDay(subscription.priceLock.until)}` : ""}.
+            </p>
+          )}
           {subscription?.cancelAtPeriodEnd && (
             <p className="mt-3 rounded-md bg-warning/10 px-3 py-2 text-sm text-foreground">
               Cancelled — you&apos;ll move to Free on {formatDay(subscription.currentPeriodEnd)}. Your profiles stay.
@@ -112,6 +125,8 @@ function BillingPage() {
           <Panel title="Waiting for payment" description={`Invoice ${openInvoice.number}`}>
             <p className="text-3xl font-semibold text-foreground">{formatMoney(openInvoice.total, openInvoice.currency)}</p>
             <p className="mt-1 text-sm text-muted-foreground">{openInvoice.description}</p>
+            {openInvoice.dueAt && <p className="mt-1 text-sm font-medium text-foreground">Please pay by {formatDay(openInvoice.dueAt)}</p>}
+            {openInvoice.note && <p className="mt-3 rounded-md bg-muted/60 px-3 py-2 text-sm text-foreground">{openInvoice.note}</p>}
             <p className="mt-4 text-sm text-muted-foreground">
               {openInvoice.payment?.status === "pending"
                 ? "We're checking the payment you sent."

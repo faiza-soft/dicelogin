@@ -6,6 +6,7 @@ import { connectDB, prisma } from "./config/db.js";
 import { assertEncryptionKey } from "./shared/utils/secretBox.js";
 import { startScheduler } from "./modules/automation/schedule.service.js";
 import { startTransferSweeper } from "./modules/transfer/transfer.service.js";
+import { resumeCampaigns } from "./modules/admin/emails.service.js";
 
 const PORT = Number(process.env.PORT) || 5000;
 
@@ -21,6 +22,10 @@ async function startServer() {
   startScheduler();
   // profile transfers: finish moves a restart cut short, expire old offers
   startTransferSweeper();
+  // customer emails a restart cut short carry on
+  resumeCampaigns()
+    .then((n) => n && console.log(`Carrying on with ${n} email(s) being sent`))
+    .catch((err) => console.error("Couldn't carry on sending emails:", err));
 
   // Docker / Coolify stop the container with SIGTERM: finish open requests, then close the database
   const shutdown = (signal: string) => {

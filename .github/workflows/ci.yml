@@ -135,6 +135,96 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://localhost:3000/ > /dev/null && break; sleep 1; done
           pnpm test:responsive
 
+  # the admin area end to end in real Chrome (Playwright): the API on a throwaway database, the built website,
+  # a super admin signs in and works through users, tickets, abuse, emails, plans and sales; every admin page on a phone
+  admin-e2e:
+    name: Admin — end to end
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dicelogin_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/dicelogin_e2e
+      E2E_ADMIN_EMAIL: admin@e2e.test
+      E2E_ADMIN_PASSWORD: E2e-Admin-Pass-123
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            backend/pnpm-lock.yaml
+            frontend/pnpm-lock.yaml
+
+      # throwaway keys for this run only
+      - name: Keys for this run
+        run: |
+          echo "JWT_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
+          echo "REFRESH_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
+          echo "DATA_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
+      - name: API — install, database, build
+        working-directory: backend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec prisma generate
+          pnpm exec prisma migrate deploy
+          pnpm build
+          ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" node dist/scripts/create-admin.js "$E2E_ADMIN_EMAIL"
+
+      # NODE_ENV=test: emails stay in memory, no Cloudinary, no rate limits
+      - name: API — start
+        working-directory: backend
+        run: |
+          NODE_ENV=test PORT=5000 CLIENT_URL=http://localhost:3000 node dist/server.js > /tmp/api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:5000/api/health > /dev/null && break; sleep 1; done
+          curl -sf http://localhost:5000/api/health
+
+      - name: Website — install, build, start
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm start > /tmp/next.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/login > /dev/null && break; sleep 1; done
+
+      # GitHub's Ubuntu image ships Google Chrome: Playwright uses it, nothing to download
+      - name: Admin E2E
+        working-directory: frontend
+        run: pnpm test:e2e
+
+      - name: Logs and report (on failure)
+        if: failure()
+        run: |
+          tail -n 100 /tmp/api.log || true
+          tail -n 100 /tmp/next.log || true
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-e2e-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
+
   windows:
     name: Windows — real browsers and installer
     runs-on: windows-latest

@@ -7,7 +7,7 @@ import PageHeader from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import TwoFactorPanel from "@/features/account/TwoFactorPanel";
 import DeleteAccountPanel from "@/features/account/DeleteAccountPanel";
-import { LoginHistoryPanel, SecurityAlertsPanel } from "@/features/account/LoginHistoryPanel";
+import { LoginHistoryPanel, NewsEmailsPanel, SecurityAlertsPanel } from "@/features/account/LoginHistoryPanel";
 import { api, errorMessage } from "@/lib/api";
 
 const input =
@@ -70,10 +70,11 @@ function PasswordPanel() {
 export default function SecurityPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Security" description="Your password, two-step sign-in, security emails, sign-in history, and deleting your account." />
+      <PageHeader title="Security" description="Your password, two-step sign-in, the emails we send you, sign-in history, and deleting your account." />
       <PasswordPanel />
       <TwoFactorPanel />
       <SecurityAlertsPanel />
+      <NewsEmailsPanel />
       <LoginHistoryPanel />
       <DeleteAccountPanel />
     </div>

@@ -49,6 +49,8 @@ model User {
   suspendedUntil         DateTime?
   /// email on new-device sign-in, password change, 2FA off, many failed sign-ins
   securityAlerts         Boolean             @default(true)
+  /// no news or offers by email (Admin → Emails); account and billing emails still go
+  marketingOptOut        Boolean             @default(false)
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
   devices                Device[]
@@ -62,6 +64,7 @@ model User {
   extensions             Extension[]
   subscription           Subscription?
   invoices               Invoice[]
+  assignedLeads          SalesLead[]         @relation("LeadAssignee")
   paymentSubmissions     PaymentSubmission[]
   tickets                SupportTicket[]     @relation("TicketOwner")
   assignedTickets        SupportTicket[]     @relation("TicketAssignee")
@@ -431,11 +434,16 @@ model Plan {
   isPublic      Boolean  @default(true)
   active        Boolean  @default(true)
   sortOrder     Int      @default(0)
+  /// a Custom plan made for one account (a User id): only that account can buy it (never on sale). No foreign
+  /// key on purpose: plans stay when the account goes (its paid invoices point at the plan)
+  ownerId       String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   subscriptions Subscription[]
   invoices      Invoice[]
+
+  @@index([ownerId])
 }
 
 model Subscription {
@@ -455,6 +463,12 @@ model Subscription {
   provider           String   @default("manual")
   providerRef        String?
   note               String   @default("")
+  /// a price kept for this account when renewing the same plan (cents; null = the plan's price), until
+  /// priceLockUntil (null = for as long as they stay on the plan). Changing plan drops it.
+  priceMonthlyLock   Int?
+  priceYearlyLock    Int?
+  priceLockUntil     DateTime?
+  priceLockReason    String   @default("")
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -472,8 +486,15 @@ model Invoice {
   planId      String
   plan        Plan      @relation(fields: [planId], references: [id])
   interval    String // month | year
-  /// plan = a plan for a full period (with its add-ons); addons = more add-ons for the rest of the paid period
+  /// plan = a plan for a full period (with its add-ons); addons = more add-ons for the rest of the paid period;
+  /// custom = made by staff (its own amount; paid like a plan)
   kind          String @default("plan")
+  /// the staff member who made it by hand (null: the customer did)
+  createdById   String?
+  /// pay by (shown to the customer; nothing happens on its own)
+  dueAt         DateTime?
+  /// shown to the customer on the invoice
+  note          String @default("")
   /// the add-ons this invoice pays for (kind plan: the whole new size; kind addons: the new total)
   extraProfiles Int    @default(0)
   extraMembers  Int    @default(0)
@@ -1012,4 +1033,90 @@ model ProfileTransfer {
   @@index([fromUserId, status])
   @@index([toUserId, status])
   @@index([status, expiresAt])
+}
+
+/// Someone who asked for a Custom plan (pricing page) — Admin → Sales
+model SalesLead {
+  id           String   @id @default(cuid())
+  email        String
+  name         String   @default("")
+  company      String   @default("")
+  profiles     Int      @default(0)
+  members      Int      @default(0)
+  message      String   @default("") @db.Text
+  source       String   @default("pricing-custom") // pricing-custom | contact
+  status       String   @default("new") // new | contacted | won | lost
+  assignedToId String?
+  assignedTo   User?    @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  /// the account with this email, when there is one
+  userId       String?
+  notes        String   @default("") @db.Text
+  ip           String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([email])
+}
+
+/// A ready answer staff insert into a ticket reply; {{name}}, {{email}}, {{number}} are filled in
+model SavedReply {
+  id             String   @id @default(cuid())
+  title          String
+  body           String   @db.Text
+  /// the staff member who wrote it (no foreign key: it stays if they leave)
+  createdById    String
+  createdByEmail String
+  /// everyone's (true) or only theirs
+  shared         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([createdById])
+}
+
+/// An email to many customers at once (Admin → Emails). Sent slowly in the background; a restart carries on.
+model EmailCampaign {
+  id             String    @id @default(cuid())
+  subject        String
+  /// plain text; a blank line starts a paragraph, {{email}} is filled in
+  body           String    @db.Text
+  /// who gets it: { plans?: string[], verified?: boolean, activeDays?: number, userIds?: string[] }
+  audience       Json      @default("{}")
+  /// news (people who opted out are skipped, with an unsubscribe link) | service (everyone, e.g. terms changes)
+  kind           String    @default("news")
+  status         String    @default("draft") // draft | sending | sent | failed
+  total          Int       @default(0)
+  sentCount      Int       @default(0)
+  failedCount    Int       @default(0)
+  createdById    String
+  createdByEmail String
+  startedAt      DateTime?
+  sentAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  logs EmailLog[]
+
+  @@index([status])
+}
+
+/// Every email sent to a customer by the admin area: campaigns and staff emails to one person
+model EmailLog {
+  id         String         @id @default(cuid())
+  to         String
+  userId     String?
+  subject    String
+  type       String // campaign | direct
+  campaignId String?
+  campaign   EmailCampaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  status     String // sent | failed
+  error      String         @default("")
+  sentBy     String         @default("")
+  createdAt  DateTime       @default(now())
+
+  /// a campaign reaches each account once (a restart skips those done)
+  @@unique([campaignId, userId])
+  @@index([createdAt])
+  @@index([to])
 }

@@ -13,6 +13,7 @@ import { api, errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 import DataTable, { type Column } from "@/features/admin/ui/DataTable";
 import { FilterSelect, ListToolbar } from "@/features/admin/ui/ListToolbar";
+import ExportButton from "@/features/admin/ui/ExportButton";
 
 type Row = Invoice & { providerRef: string | null; customerEmail: string; user: { id: string; email: string } | null };
 type Act = { kind: "paid" | "refund" | "void"; invoice: Row };
@@ -113,6 +114,7 @@ export default function InvoicesTab({ canWrite, onChange, initialQuery = "" }: {
             { value: "void", label: "Cancelled" },
           ]}
         />
+        <ExportButton kind="invoices" filters={{ q: query, status }} />
       </ListToolbar>
 
       {list.error && <ErrorNote message={list.error} onRetry={list.reload} />}

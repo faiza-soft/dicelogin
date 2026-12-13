@@ -32,6 +32,7 @@ import {
   deleteCoupon,
   setSubscription,
   updatePlan,
+  duplicatePlan,
   voidInvoice,
   voidOwnInvoice,
 } from "./billing.service.js";
@@ -52,6 +53,8 @@ import {
 import { NETWORK_IDS } from "./paymentNetworks.js";
 import { MAX_EXTRA_MEMBERS, MAX_EXTRA_PROFILES } from "./addons.js";
 import { activePromoUntil, getSetting, setSetting } from "../system/settings.js";
+import rateLimit from "express-rate-limit";
+import { createCustomPlan, createLead, createStaffInvoice, listLeads, lockCurrentSubscribers, setPriceLock, updateLead } from "./sales.service.js";
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
 const pid = (req: Request) => String(req.params.id);
@@ -237,6 +240,10 @@ const planSchema = z
     addonMemberPrice: z.number().int().min(0).max(1_000_000),
     maxProfiles: z.number().int().min(0).max(1_000_000),
     maxMembers: z.number().int().min(0).max(10_000),
+    syncStorageMb: z.number().int().min(0).max(10_000_000),
+    snapshotsKept: z.number().int().min(0).max(1000),
+    apiRpm: z.number().int().min(0).max(100_000),
+    sortOrder: z.number().int().min(0).max(10_000),
     features: z.array(z.string().trim().min(1).max(80)).max(12),
     highlight: z.boolean(),
     isPublic: z.boolean(),
@@ -344,6 +351,17 @@ adminBillingRouter.patch(
     const plan = await updatePlan(pid(req), req.body);
     await adminAudit(req, "plan.update", { type: "system", id: plan.id, label: plan.name }, req.body);
     res.json({ success: true, plan });
+  }),
+);
+
+// a copy to start a new plan from: hidden and off until it's ready
+adminBillingRouter.post(
+  "/plans/:id/duplicate",
+  allow("SUPER_ADMIN"),
+  asyncHandler(async (req, res) => {
+    const plan = await duplicatePlan(pid(req));
+    await adminAudit(req, "plan.duplicate", { type: "system", id: plan.id, label: plan.name }, { from: pid(req) });
+    res.status(201).json({ success: true, plan });
   }),
 );
 
@@ -569,5 +587,170 @@ adminBillingRouter.put(
     await setSetting("launchPromo", { until }, req.user!.email);
     await adminAudit(req, until ? "launch_promo.set" : "launch_promo.end", { type: "system", label: "Launch offer" }, { until });
     res.json({ success: true, until, active: !!(await activePromoUntil()) });
+  }),
+);
+
+// ─── Sales: Custom plan requests, kept prices, Custom plans, invoices made by hand ───
+
+/** A Custom plan request from the website — a few an hour from one address */
+const leadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === "test",
+  message: { success: false, message: "Too many requests. Please try again later or email us." },
+});
+const leadSchema = z.object({
+  email: z.string().trim().email("Enter your email").max(254),
+  name: z.string().trim().max(100).default(""),
+  company: z.string().trim().max(120).default(""),
+  profiles: z.number().int().min(0).max(1_000_000).default(0),
+  members: z.number().int().min(0).max(10_000).default(0),
+  message: z.string().trim().max(5000).default(""),
+  source: z.enum(["pricing-custom", "contact"]).default("pricing-custom"),
+});
+
+publicRouter.post(
+  "/sales-leads",
+  leadLimiter,
+  validateBody(leadSchema),
+  asyncHandler(async (req, res) => {
+    await createLead(req.body, (req.ip ?? "").slice(0, 64) || null);
+    res.status(201).json({ success: true });
+  }),
+);
+
+const cents = z.number().int().min(1).max(10_000_000);
+const priceLockSchema = z.object({
+  monthly: cents.nullable(),
+  yearly: cents.nullable(),
+  until: z.coerce.date().nullable().default(null),
+  reason: z.string().trim().max(200).default(""),
+});
+
+adminBillingRouter.put(
+  "/subscriptions/:id/price-lock",
+  write,
+  validateBody(priceLockSchema),
+  asyncHandler(async (req, res) => {
+    const { subscription, user, plan } = await setPriceLock(pid(req), req.body);
+    await adminAudit(req, "subscription.price-lock", { type: "user", id: user.id, label: user.email }, { plan: plan.name, ...req.body });
+    res.json({ success: true, subscription });
+  }),
+);
+
+adminBillingRouter.delete(
+  "/subscriptions/:id/price-lock",
+  write,
+  asyncHandler(async (req, res) => {
+    const { subscription, user, plan } = await setPriceLock(pid(req), null);
+    await adminAudit(req, "subscription.price-unlock", { type: "user", id: user.id, label: user.email }, { plan: plan.name });
+    res.json({ success: true, subscription });
+  }),
+);
+
+adminBillingRouter.post(
+  "/plans/:id/lock-current-subscribers",
+  allow("SUPER_ADMIN"),
+  validateBody(priceLockSchema.extend({ replace: z.boolean().default(false) })),
+  asyncHandler(async (req, res) => {
+    const { plan, count } = await lockCurrentSubscribers(pid(req), req.body);
+    await adminAudit(req, "plan.price-lock", { type: "system", id: plan.id, label: plan.name }, { ...req.body, count });
+    res.json({ success: true, count });
+  }),
+);
+
+const customPlanSchema = z.object({
+  userId: z.string().min(1).max(40),
+  name: z.string().trim().min(1).max(40),
+  description: z.string().trim().max(200).default(""),
+  profileLimit: z.number().int().min(1).max(1_000_000),
+  memberLimit: z.number().int().min(0).max(10_000),
+  syncStorageMb: z.number().int().min(0).max(10_000_000),
+  snapshotsKept: z.number().int().min(0).max(1000),
+  apiRpm: z.number().int().min(0).max(100_000),
+  priceMonthly: z.number().int().min(0).max(10_000_000),
+  priceYearly: z.number().int().min(0).max(100_000_000),
+  features: z.array(z.string().trim().min(1).max(80)).max(12).default([]),
+  invoice: z
+    .object({ interval, note: z.string().trim().max(500).default(""), dueAt: z.coerce.date().nullable().default(null) })
+    .nullable()
+    .default(null),
+  leadId: z.string().max(40).nullable().default(null),
+});
+
+adminBillingRouter.post(
+  "/custom-plans",
+  write,
+  validateBody(customPlanSchema),
+  asyncHandler(async (req, res) => {
+    const { plan, invoice, user } = await createCustomPlan(req.body, req.user!.id);
+    await adminAudit(req, "plan.custom-create", { type: "user", id: user.id, label: user.email }, {
+      plan: plan.name,
+      profiles: plan.profileLimit,
+      members: plan.memberLimit,
+      priceMonthly: plan.priceMonthly,
+      priceYearly: plan.priceYearly,
+      invoice: invoice?.number ?? null,
+    });
+    res.status(201).json({ success: true, plan, invoice });
+  }),
+);
+
+const staffInvoiceSchema = z.object({
+  userId: z.string().min(1).max(40),
+  planId: z.string().min(1).max(40),
+  interval,
+  extraProfiles,
+  extraMembers,
+  amount: cents.nullable().default(null),
+  description: z.string().trim().max(200).default(""),
+  note: z.string().trim().max(500).default(""),
+  dueAt: z.coerce.date().nullable().default(null),
+});
+
+adminBillingRouter.post(
+  "/invoices",
+  write,
+  validateBody(staffInvoiceSchema),
+  asyncHandler(async (req, res) => {
+    const { invoice, user } = await createStaffInvoice(req.body, req.user!.id);
+    await adminAudit(req, "invoice.create", { type: "user", id: user.id, label: user.email }, {
+      number: invoice.number,
+      total: invoice.total,
+      planId: invoice.planId,
+      interval: invoice.interval,
+    });
+    res.status(201).json({ success: true, invoice });
+  }),
+);
+
+adminBillingRouter.get(
+  "/leads",
+  allow("SUPER_ADMIN", "ADMIN", "FINANCE", "SUPPORT"),
+  asyncHandler(async (req, res) => {
+    const mine = req.query.mine === "1" ? req.user!.id : undefined;
+    res.json({ success: true, ...(await listLeads({ status: str(req.query.status, 20), q: str(req.query.q, 120), mine, paging: pagingFrom(req.query) })) });
+  }),
+);
+
+adminBillingRouter.patch(
+  "/leads/:id",
+  read,
+  validateBody(
+    z
+      .object({
+        status: z.enum(["new", "contacted", "won", "lost"]),
+        notes: z.string().trim().max(5000),
+        assignedToId: z.string().max(40).nullable(),
+      })
+      .partial()
+      .strict(),
+  ),
+  asyncHandler(async (req, res) => {
+    const lead = await updateLead(pid(req), req.body);
+    await adminAudit(req, "lead.update", { type: "system", id: lead.id, label: lead.email }, { status: req.body.status, assignedToId: req.body.assignedToId });
+    res.json({ success: true, lead });
   }),
 );

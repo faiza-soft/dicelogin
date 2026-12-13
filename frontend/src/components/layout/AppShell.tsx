@@ -18,7 +18,14 @@ import {
 import { useAuth } from "@/provider/authProvider";
 import { cn } from "@/lib/utils";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean };
+export type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  exact?: boolean;
+  /** a count beside the label (things waiting); hidden at 0 */
+  badge?: { count: number; label: string; tone?: "danger" | "muted" };
+};
 export type NavGroup = { title?: string; items: NavItem[] };
 
 const isActive = (pathname: string, item: NavItem) =>
@@ -77,7 +84,20 @@ export default function AppShell({
                 )}
               >
                 <Icon size={16} className="shrink-0" />
-                {item.label}
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {!!item.badge?.count && (
+                  <span
+                    title={`${item.badge.count.toLocaleString()} ${item.badge.label}`}
+                    className={cn(
+                      "ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-5 tabular-nums",
+                      item.badge.tone === "muted" ? "bg-muted text-muted-foreground" : "bg-primary text-primary-foreground",
+                    )}
+                  >
+                    <span className="sr-only">, </span>
+                    {item.badge.count > 99 ? "99+" : item.badge.count}
+                    <span className="sr-only"> {item.badge.label}</span>
+                  </span>
+                )}
               </Link>
             );
           })}

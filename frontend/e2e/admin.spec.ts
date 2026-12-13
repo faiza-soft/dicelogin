@@ -1,0 +1,163 @@
+import { expect, test, type APIRequestContext } from "@playwright/test";
+import { ADMIN, API, apiAs, newCustomer, settled, uid } from "./helpers";
+
+// The admin area end to end, the way staff use it: the pages, the dialogs and what the server keeps.
+
+let admin: APIRequestContext;
+test.beforeAll(async () => {
+  admin = await apiAs(ADMIN.email, ADMIN.password);
+});
+test.afterAll(async () => {
+  await admin.dispose();
+});
+
+test("dashboard and sidebar", async ({ page }) => {
+  await page.goto("/admin");
+  await settled(page);
+  await expect(page.getByText("Waiting for staff")).toBeVisible();
+  for (const name of ["Users", "Support tickets", "Emails", "Billing", "Sales", "Plans", "Admin log"]) {
+    await expect(page.getByRole("link", { name, exact: false }).first()).toBeVisible();
+  }
+});
+
+test("users: search, open, export CSV", async ({ page }) => {
+  const c = await newCustomer(admin, "find");
+  await page.goto("/admin/users");
+  await settled(page);
+  await page.getByLabel("Search").fill(c.email);
+  await page.getByLabel("Search").press("Enter");
+  await expect(page.getByText(c.email).filter({ visible: true })).toBeVisible();
+
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export CSV" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^dicelogin-users-\d{4}-\d{2}-\d{2}\.csv$/);
+  const text = await (await download.createReadStream()).toArray().then((chunks) => Buffer.concat(chunks).toString("utf8"));
+  const lines = text.replace(/^﻿/, "").trim().split("\r\n");
+  expect(lines[0]).toBe("id,email,role,verified,blocked,two_step,profiles,plan,joined");
+  expect(lines).toHaveLength(2); // the search is part of the export
+  expect(lines[1]).toContain(c.email);
+
+  await page.getByText(c.email).filter({ visible: true }).first().click();
+  await expect(page.getByRole("heading", { name: c.email })).toBeVisible();
+  await page.getByRole("button", { name: "Send email" }).click();
+  await expect(page.getByRole("dialog")).toContainText(`Email ${c.email}`);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await c.api.dispose();
+});
+
+test("tickets: assign, saved reply, answer", async ({ page }) => {
+  const c = await newCustomer(admin, "ticket");
+  const subject = `Profile won't start ${uid()}`;
+  const made = await c.api.post(`${API}/support/tickets`, { data: { subject, category: "technical", body: "It shows an error when I open it." } });
+  expect(made.ok()).toBeTruthy();
+
+  await page.goto("/admin/tickets?status=&assigned=none");
+  await settled(page);
+  await expect(page.getByText(subject).filter({ visible: true })).toBeVisible();
+  await page.getByText(subject).filter({ visible: true }).first().click();
+  await expect(page.getByRole("heading", { name: subject })).toBeVisible();
+
+  await page.getByLabel("Assigned to").selectOption({ label: `${ADMIN.email} (you)` });
+  await expect(page.getByLabel("Assigned to")).toHaveValue(/.+/);
+
+  const title = `Fixed ${uid()}`;
+  await page.getByRole("button", { name: "Saved replies" }).click();
+  await page.getByRole("menuitem", { name: "New saved reply" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Name").fill(title);
+  await dlg.getByLabel("Reply").fill("Hi {{name}}, ticket {{number}} is fixed now.");
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await expect(dlg).toBeHidden();
+  // saving the reply must not send anything to the customer
+  await expect(page.getByText("is fixed now")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Saved replies" }).click();
+  await page.getByRole("menuitem", { name: title }).click();
+  await expect(page.getByPlaceholder("Reply to the customer")).toHaveValue(/^Hi Ticket, ticket #\d+ is fixed now\.$/);
+  await page.getByRole("button", { name: "Send reply" }).click();
+  await expect(page.locator("main").getByText(/ticket #\d+ is fixed now/)).toBeVisible();
+
+  const mine = await (await c.api.get(`${API}/support/tickets`)).json();
+  expect(mine.items[0]).toMatchObject({ subject, status: "pending" });
+  await c.api.dispose();
+});
+
+test("abuse report: block from the report", async ({ page, request }) => {
+  const c = await newCustomer(admin, "spammer");
+  const sent = await request.post(`${API}/public/abuse`, {
+    data: { reporterEmail: "victim@e2e.test", targetEmail: c.email, category: "spam", details: `Spam from many profiles every day ${uid()}` },
+  });
+  expect(sent.ok()).toBeTruthy();
+
+  await page.goto("/admin/abuse?status=new");
+  await settled(page);
+  const report = page.locator("li").filter({ hasText: c.email });
+  await report.getByRole("button", { name: "Block account" }).click();
+  const dlg = page.getByRole("dialog");
+  await expect(dlg.getByRole("textbox")).toHaveValue(/^Abuse report #\w{6} \(Spam\)$/);
+  await dlg.getByRole("button", { name: "Block" }).click();
+  await expect(page.getByText(`${c.email} is blocked and the report is resolved.`)).toBeVisible();
+
+  const user = await (await admin.get(`${API}/admin/users/${c.id}`)).json();
+  expect(user.user.suspendedAt).toBeTruthy();
+  const resolved = await (await admin.get(`${API}/admin/system/abuse?status=resolved&perPage=100`)).json();
+  expect(resolved.items.some((r: { targetEmail: string }) => r.targetEmail === c.email)).toBeTruthy();
+  await admin.post(`${API}/admin/users/${c.id}/unblock`);
+  await c.api.dispose();
+});
+
+test("emails: write, count, preview, save and delete a draft", async ({ page }) => {
+  const subject = `News ${uid()}`;
+  await page.goto("/admin/emails");
+  await settled(page);
+  await page.getByRole("button", { name: "New email" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Subject").fill(subject);
+  await dlg.getByLabel("Email", { exact: true }).fill("Hi {{name}},\n\nWe added saved replies. See https://dicelogin.com/changelog");
+  await expect(dlg.getByText(/\d+ (people|person) would get it/)).toBeVisible();
+  await dlg.getByRole("button", { name: "Preview" }).click();
+  await expect(dlg.frameLocator("iframe").getByText("Hi Jane,")).toBeVisible();
+  await expect(dlg.frameLocator("iframe").getByRole("link", { name: "Unsubscribe" })).toBeVisible();
+  await dlg.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Draft saved.")).toBeVisible();
+  await dlg.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").filter({ hasText: "Delete this draft?" }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Draft deleted.")).toBeVisible();
+  await expect(page.getByText(subject).filter({ visible: true })).toHaveCount(0);
+});
+
+test("plans: the editor opens on every tab", async ({ page }) => {
+  await page.goto("/admin/plans");
+  await settled(page);
+  await page.getByRole("button", { name: "Actions for Business", exact: true }).filter({ visible: true }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const dlg = page.getByRole("dialog");
+  for (const tab of ["Size and limits", "Features", "Display", "Price"]) {
+    await dlg.getByRole("tab", { name: tab }).click();
+    await expect(dlg.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+  }
+  await dlg.getByRole("button", { name: "Cancel" }).click();
+  await expect(dlg).toBeHidden();
+});
+
+test("sales: a Custom plan request from the website reaches Sales", async ({ page }) => {
+  const company = `Agency ${uid()}`;
+  await page.goto("/contact?plan=custom&profiles=6000&members=40#custom");
+  await page.getByLabel("Your email").fill(`buyer-${uid()}@e2e.test`);
+  await page.getByLabel("Company (optional)").fill(company);
+  await expect(page.getByLabel("Profiles you need")).toHaveValue("6000");
+  await page.getByRole("button", { name: "Ask for a price" }).click();
+  await expect(page.getByText("We usually answer within one business day with a price")).toBeVisible();
+
+  await page.goto("/admin/sales");
+  await settled(page);
+  await expect(page.getByText(company).filter({ visible: true })).toBeVisible();
+  await page.locator("tr, li").filter({ hasText: company, visible: true }).getByRole("button", { name: "Open" }).click();
+  await expect(page.getByRole("dialog")).toContainText("6,000");
+});
+
+test("admin log names what happened", async ({ page }) => {
+  await page.goto("/admin/log");
+  await settled(page);
+  await expect(page.getByText("Blocked").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText("Exported users:").filter({ visible: true }).first()).toBeVisible();
+});

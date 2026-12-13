@@ -25,9 +25,9 @@ const userListSelect = {
 
 /** Column order for the users list: "email", "createdAt" or "profiles", "-" first for newest/largest first */
 export const USER_SORTS = ["email", "-email", "createdAt", "-createdAt", "profiles", "-profiles"] as const;
-type UserSort = (typeof USER_SORTS)[number];
+export type UserSort = (typeof USER_SORTS)[number];
 
-const userOrder = (sort: UserSort | undefined): Prisma.UserOrderByWithRelationInput[] => {
+export const userOrder = (sort: UserSort | undefined): Prisma.UserOrderByWithRelationInput[] => {
   const s = sort ?? "-createdAt";
   const dir = s.startsWith("-") ? "desc" : "asc";
   const key = s.replace(/^-/, "");
@@ -36,8 +36,8 @@ const userOrder = (sort: UserSort | undefined): Prisma.UserOrderByWithRelationIn
   return [first, { id: dir }];
 };
 
-export const listUsers = async (opts: { q?: string; status?: string; role?: string; sort?: UserSort; paging: Paging }) => {
-  await liftExpiredBlocks();
+/** The users list's filters (the CSV export uses the same) */
+export const usersWhere = (opts: { q?: string; status?: string; role?: string }) => {
   const where: Prisma.UserWhereInput = {};
   if (opts.q) where.email = { contains: opts.q, mode: "insensitive" };
   if (opts.status === "suspended") where.suspendedAt = { not: null };
@@ -45,6 +45,12 @@ export const listUsers = async (opts: { q?: string; status?: string; role?: stri
   if (opts.status === "active") where.AND = [{ suspendedAt: null }, { isVerified: true }];
   if (opts.role === "staff") where.role = { not: "USER" };
   else if (opts.role && opts.role in Role) where.role = opts.role as Role;
+  return where;
+};
+
+export const listUsers = async (opts: { q?: string; status?: string; role?: string; sort?: UserSort; paging: Paging }) => {
+  await liftExpiredBlocks();
+  const where = usersWhere(opts);
 
   const [rows, total] = await Promise.all([
     prisma.user.findMany({ where, select: userListSelect, orderBy: userOrder(opts.sort), ...pageArgs(opts.paging) }),
@@ -79,13 +85,18 @@ export const getUser = async (id: string, viewerRole?: string) => {
       twoFactorEnabledAt: true,
       subscription: {
         select: {
+          id: true,
           planId: true,
           interval: true,
           status: true,
           currentPeriodEnd: true,
           cancelAtPeriodEnd: true,
           note: true,
-          plan: { select: { name: true } },
+          priceMonthlyLock: true,
+          priceYearlyLock: true,
+          priceLockUntil: true,
+          priceLockReason: true,
+          plan: { select: { name: true, priceMonthly: true, priceYearly: true } },
         },
       },
       devices: {

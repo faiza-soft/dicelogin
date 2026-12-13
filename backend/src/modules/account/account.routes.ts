@@ -10,6 +10,7 @@ import { deleteOwnAccount, deletionSummary } from "./deleteAccount.service.js";
 import { clearCookies } from "../../shared/utils/cookies.js";
 import { alertSettings, loginHistory, securityAlert, setAlertSettings } from "./security.service.js";
 import { clientInfo } from "../../shared/utils/clientInfo.js";
+import prisma from "../../database/prisma.js";
 import { staffTwoFactorRequired } from "../../middlewares/staff.js";
 import {
   confirmTwoFactorSetup,
@@ -128,6 +129,23 @@ router.put(
   validateBody(z.object({ enabled: z.boolean() })),
   asyncHandler(async (req, res) => {
     res.json({ success: true, enabled: (await setAlertSettings(req.user!.id, req.body.enabled)).securityAlerts });
+  }),
+);
+
+// news and offers by email (Admin → Emails); account, security and billing emails always go
+router.get(
+  "/news-emails",
+  asyncHandler(async (req, res) => {
+    const user = await prisma.user.findUnique({ where: { id: req.user!.id }, select: { marketingOptOut: true } });
+    res.json({ success: true, enabled: !user?.marketingOptOut });
+  }),
+);
+router.put(
+  "/news-emails",
+  validateBody(z.object({ enabled: z.boolean() })),
+  asyncHandler(async (req, res) => {
+    await prisma.user.update({ where: { id: req.user!.id }, data: { marketingOptOut: !req.body.enabled } });
+    res.json({ success: true, enabled: req.body.enabled });
   }),
 );
 

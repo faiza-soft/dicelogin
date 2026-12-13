@@ -27,4 +27,6 @@ export type ApiPlan = {
   highlight: boolean;
   /** paying yearly takes this much off twelve months, add-ons included (Admin → Plans) */
   yearlyDiscountPercent?: number;
+  /** a Custom plan made for this account (their billing page only) */
+  custom?: boolean;
 };

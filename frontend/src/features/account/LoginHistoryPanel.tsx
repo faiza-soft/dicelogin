@@ -132,3 +132,46 @@ export function SecurityAlertsPanel() {
     </Panel>
   );
 }
+
+/** News and offers by email (an email's unsubscribe link turns this off). Account and billing emails always go. */
+export function NewsEmailsPanel() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api<{ enabled: boolean }>("/account/news-emails", { noWorkspace: true })
+      .then((r) => setEnabled(r.enabled))
+      .catch(() => setEnabled(true));
+  }, []);
+
+  const toggle = async (on: boolean) => {
+    setBusy(true);
+    try {
+      const r = await api<{ enabled: boolean }>("/account/news-emails", { method: "PUT", body: { enabled: on }, noWorkspace: true });
+      setEnabled(r.enabled);
+      toast.success(r.enabled ? "You'll get DiceLogin news" : "No more news emails");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Panel title="News emails" description="Now and then we write about new features and offers.">
+      <label className="flex cursor-pointer items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          className="mt-0.5 size-4 accent-primary"
+          checked={!!enabled}
+          disabled={enabled === null || busy}
+          onChange={(e) => void toggle(e.target.checked)}
+        />
+        <span>
+          <span className="font-medium text-foreground">Email me DiceLogin news</span>
+          <span className="mt-0.5 block text-muted-foreground">Emails about your account, security and billing still come either way.</span>
+        </span>
+      </label>
+    </Panel>
+  );
+}

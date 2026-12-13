@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowLeft, Ban, Globe, KeyRound, LockKeyhole, LogOut, Monitor, Pencil, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, Ban, Globe, KeyRound, LockKeyhole, LogOut, Mail, Monitor, Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import Pill from "@/components/common/Badge";
@@ -15,6 +15,8 @@ import { api, errorMessage } from "@/lib/api";
 import { PLATFORM_ROLE_LABEL, WORKSPACE_ROLE_LABEL, type PlatformRole, type WorkspaceRole } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
 import SetPlanDialog from "@/features/admin/SetPlanDialog";
+import DirectEmailDialog from "@/features/admin/support/DirectEmailDialog";
+import { CustomPlanDialog, hasPriceLock, PriceLockDialog, StaffInvoiceDialog, type LockedSubscription } from "@/features/admin/billing/SalesDialogs";
 import { blockedLabel, useUserActions, userPermissions } from "@/features/admin/UserActions";
 import { formatMoney } from "@/lib/money";
 
@@ -29,15 +31,15 @@ type Detail = {
   suspendedUntil: string | null;
   twoFactor: boolean;
   twoFactorEnabledAt: string | null;
-  subscription: {
-    planId: string;
-    interval: string;
-    status: string;
-    currentPeriodEnd: string;
-    cancelAtPeriodEnd: boolean;
-    note: string;
-    plan: { name: string };
-  } | null;
+  subscription:
+    | (LockedSubscription & {
+        planId: string;
+        status: string;
+        currentPeriodEnd: string;
+        cancelAtPeriodEnd: boolean;
+        note: string;
+      })
+    | null;
   /** not shown to finance staff */
   devices?: { id: string; name: string; client: "desktop" | "web"; lastSeenAt: string; lastIp: string | null }[];
   loginEvents?: LoginEvent[];
@@ -72,7 +74,9 @@ export default function AdminUserPage() {
   const related = useApiData<Related>(`/admin/users/${id}/related`);
   const [busy, setBusy] = useState(false);
   const [settingPlan, setSettingPlan] = useState(false);
+  const [selling, setSelling] = useState<"invoice" | "lock" | "custom" | null>(null);
   const [signingOut, setSigningOut] = useState<{ id: string; name: string } | null>(null);
+  const [emailing, setEmailing] = useState(false);
   const router = useRouter();
   const [now] = useState(() => Date.now());
   const refresh = () => {
@@ -127,6 +131,9 @@ export default function AdminUserPage() {
           <>
             {can.support && (
               <>
+                <button onClick={() => setEmailing(true)} className="btn-secondary">
+                  <Mail size={14} /> Send email
+                </button>
                 <button onClick={() => actions.open("sign-out")} className="btn-secondary">
                   <LogOut size={14} /> Sign out everywhere
                 </button>
@@ -176,10 +183,32 @@ export default function AdminUserPage() {
         <Pill tone={planLive ? "primary" : "neutral"}>
           {planLive && sub ? `${sub.plan.name} until ${formatDay(sub.currentPeriodEnd)}` : "Free plan"}
         </Pill>
+        {planLive && sub && hasPriceLock(sub) && (
+          <Pill tone="warning">
+            Kept price{" "}
+            {[sub.priceMonthlyLock !== null && `${formatMoney(sub.priceMonthlyLock)}/mo`, sub.priceYearlyLock !== null && `${formatMoney(sub.priceYearlyLock)}/yr`]
+              .filter(Boolean)
+              .join(" · ")}
+            {sub.priceLockUntil ? ` until ${formatDay(sub.priceLockUntil)}` : ""}
+          </Pill>
+        )}
         {can.billing && (
-          <button onClick={() => setSettingPlan(true)} className="text-xs font-medium text-primary hover:underline tap">
-            Set plan
-          </button>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <button onClick={() => setSettingPlan(true)} className="text-xs font-medium text-primary hover:underline tap">
+              Set plan
+            </button>
+            <button onClick={() => setSelling("invoice")} className="text-xs font-medium text-primary hover:underline tap">
+              Create invoice
+            </button>
+            {planLive && sub && (
+              <button onClick={() => setSelling("lock")} className="text-xs font-medium text-primary hover:underline tap">
+                {hasPriceLock(sub) ? "Change kept price" : "Keep a price"}
+              </button>
+            )}
+            <button onClick={() => setSelling("custom")} className="text-xs font-medium text-primary hover:underline tap">
+              Custom plan
+            </button>
+          </span>
         )}
       </div>
 
@@ -400,6 +429,10 @@ export default function AdminUserPage() {
       </div>
 
       {settingPlan && <SetPlanDialog userId={u.id} email={u.email} onClose={() => setSettingPlan(false)} onSaved={refresh} />}
+      {selling === "invoice" && <StaffInvoiceDialog userId={u.id} email={u.email} onClose={() => setSelling(null)} onSaved={refresh} />}
+      {selling === "lock" && sub && <PriceLockDialog sub={sub} email={u.email} onClose={() => setSelling(null)} onSaved={refresh} />}
+      {selling === "custom" && <CustomPlanDialog userId={u.id} email={u.email} onClose={() => setSelling(null)} onSaved={refresh} />}
+      {emailing && <DirectEmailDialog userId={u.id} email={u.email} onClose={() => setEmailing(false)} />}
       {actions.dialogs}
       <ConfirmDialog
         open={!!signingOut}

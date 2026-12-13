@@ -6,6 +6,7 @@ import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { adminAudit } from "./adminAudit.js";
 import { pagingFrom } from "../../shared/utils/paging.js";
 import AppError from "../../shared/errors/AppError.js";
+import prisma from "../../database/prisma.js";
 import { sendSecurityEmail } from "../../shared/utils/sendEmail.js";
 import { forgotPasswordService } from "../auth/auth.service.js";
 import { deleteCustomer } from "../account/deleteAccount.service.js";
@@ -38,6 +39,8 @@ const blockSchema = z.object({
     .nullable()
     .optional()
     .refine((d) => !d || (d.getTime() > Date.now() && d.getTime() < Date.now() + 366 * 86400_000), "Pick a time within the next year"),
+  // blocking from an abuse report: that report is marked resolved
+  abuseReportId: z.string().max(40).optional(),
 });
 const emailField = z.string().trim().toLowerCase().email("Enter a valid email").max(254);
 const createUserSchema = z.object({
@@ -110,6 +113,14 @@ router.post(
   }),
 );
 
+/** The abuse report must be about this account (by id, or by email when the reporter only knew that). */
+const abuseReportFor = async (target: { id: string; email: string }, id: string) => {
+  const report = await prisma.abuseReport.findUnique({ where: { id }, select: { id: true, targetUserId: true, targetEmail: true, resolution: true } });
+  const about = report && (report.targetUserId === target.id || report.targetEmail?.toLowerCase() === target.email.toLowerCase());
+  if (!report || !about) throw new AppError("That abuse report isn't about this account.", 400, "WRONG_REPORT");
+  return report;
+};
+
 // block an account (for good, or until a set time); /suspend is the old name, kept for a while
 router.post(
   ["/users/:id/block", "/users/:id/suspend"],
@@ -117,8 +128,19 @@ router.post(
   validateBody(blockSchema),
   asyncHandler(async (req, res) => {
     const target = await assertCanActOn(req.user!, pid(req));
+    const report = req.body.abuseReportId ? await abuseReportFor(target, req.body.abuseReportId) : null;
     const result = await blockUser(target.id, req.body.reason, req.body.until);
-    await adminAudit(req, "user.block", { type: "user", id: target.id, label: target.email }, { reason: req.body.reason, until: req.body.until ?? null });
+    if (report)
+      await prisma.abuseReport.update({
+        where: { id: report.id },
+        data: { status: "resolved", resolution: report.resolution || `Account blocked: ${req.body.reason}`, handledBy: req.user!.email },
+      });
+    await adminAudit(
+      req,
+      "user.block",
+      { type: "user", id: target.id, label: target.email },
+      { reason: req.body.reason, until: req.body.until ?? null, ...(report ? { abuseReportId: report.id } : {}) },
+    );
     res.json({ success: true, ...result });
   }),
 );

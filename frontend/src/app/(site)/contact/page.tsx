@@ -4,6 +4,8 @@ import { BookOpen, LifeBuoy, Mail } from "lucide-react";
 import { PageHero } from "@/components/site/Section";
 import Picture from "@/components/site/Picture";
 import { getSiteSettings } from "@/lib/siteSettings";
+import { Suspense } from "react";
+import CustomPlanForm from "@/features/site/CustomPlanForm";
 
 export const metadata: Metadata = { title: "Contact", description: "Get help or talk to the DiceLogin team." };
 
@@ -32,6 +34,18 @@ export default async function ContactPage() {
           <h2 className="mt-4 font-semibold text-foreground">Documentation</h2>
           <p className="mt-2 text-sm text-muted-foreground">Guides for profiles, proxies, teams and the Local API.</p>
         </Link>
+      </section>
+      <section id="custom" className="site-container max-w-3xl scroll-mt-24 pb-16">
+        <h2 className="text-2xl font-semibold text-foreground">Need a Custom plan?</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          More profiles or team members than our plans go to? Tell us your size and we&apos;ll send you a price made for it — with storage, API limits and payment
+          terms to suit you.
+        </p>
+        <div className="mt-6">
+          <Suspense>
+            <CustomPlanForm />
+          </Suspense>
+        </div>
       </section>
       <section className="site-container pb-20">
         <p className="rounded-lg border border-border bg-muted/50 p-4 text-sm text-muted-foreground">

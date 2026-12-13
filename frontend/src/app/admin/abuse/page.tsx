@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Flag, Loader2 } from "lucide-react";
+import { Ban, Flag, Loader2 } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
 import NoAccess from "@/components/common/RoleGate";
@@ -16,6 +16,7 @@ import { api, errorMessage } from "@/lib/api";
 import { canOpen } from "@/lib/roles";
 import { FilterSelect } from "@/features/admin/ui/ListToolbar";
 import { useUrlFilters } from "@/features/admin/ui/useUrlFilters";
+import { BlockDialog, runUserAction } from "@/features/admin/UserActions";
 
 type Report = {
   id: string;
@@ -39,10 +40,31 @@ const STATUS = {
 const CATEGORY: Record<string, string> = { fraud: "Fraud", spam: "Spam", "account-takeover": "Account takeover", other: "Other" };
 const selectCls = "h-9 rounded-md border border-input bg-card px-2.5 text-sm outline-none focus:border-foreground/40";
 
-function ReportRow({ r, onSaved }: { r: Report; onSaved: () => void }) {
+/** short enough to say out loud, long enough to find in the admin log */
+const reportNo = (id: string) => `#${id.slice(-6)}`;
+
+function ReportRow({ r, canBlock, onSaved }: { r: Report; canBlock: boolean; onSaved: () => void }) {
   const [status, setStatus] = useState(r.status);
   const [resolution, setResolution] = useState(r.resolution);
   const [busy, setBusy] = useState(false);
+  const [blocking, setBlocking] = useState(false);
+  const open = r.status === "new" || r.status === "investigating";
+
+  // blocking resolves the report on the server and links it in the admin log
+  const block = async (reason: string, until: string | null) => {
+    if (!r.targetUserId) return;
+    setBusy(true);
+    try {
+      await runUserAction(r.targetUserId, "block", { reason, until, abuseReportId: r.id });
+      toast.success(`${r.targetEmail} is blocked and the report is resolved.`);
+      setBlocking(false);
+      onSaved();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   const changed = status !== r.status || resolution !== r.resolution;
 
   const save = async () => {
@@ -64,7 +86,7 @@ function ReportRow({ r, onSaved }: { r: Report; onSaved: () => void }) {
         <Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill>
         <span className="text-sm font-medium text-foreground">{CATEGORY[r.category] ?? r.category}</span>
         <span className="text-xs text-muted-foreground">
-          from {r.reporterEmail} · {formatDateTime(r.createdAt)}
+          {reportNo(r.id)} · from {r.reporterEmail} · {formatDateTime(r.createdAt)}
         </span>
       </div>
       {r.targetEmail && (
@@ -98,8 +120,22 @@ function ReportRow({ r, onSaved }: { r: Report; onSaved: () => void }) {
         <button onClick={save} disabled={!changed || busy} className="btn-secondary disabled:opacity-60">
           {busy && <Loader2 size={14} className="animate-spin" />} Save
         </button>
+        {canBlock && open && r.targetUserId && (
+          <button onClick={() => setBlocking(true)} disabled={busy} className="btn-secondary text-destructive disabled:opacity-60">
+            <Ban size={14} /> Block account
+          </button>
+        )}
         {r.handledBy && <span className="text-xs text-muted-foreground">by {r.handledBy}</span>}
       </div>
+      {blocking && (
+        <BlockDialog
+          who={r.targetEmail ?? "this account"}
+          busy={busy}
+          defaultReason={`Abuse report ${reportNo(r.id)} (${CATEGORY[r.category] ?? r.category})`}
+          onClose={() => setBlocking(false)}
+          onBlock={(reason, until) => void block(reason, until)}
+        />
+      )}
     </li>
   );
 }
@@ -109,6 +145,7 @@ export default function AdminAbusePage() {
   const allowed = canOpen(user?.role, "abuse");
   const [filters, setFilters] = useUrlFilters({ status: "new" });
   const list = usePaged<Report>(allowed ? "/admin/system/abuse" : "/admin/me", filters);
+  const canBlock = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
 
   if (!allowed) return <NoAccess />;
 
@@ -116,7 +153,7 @@ export default function AdminAbusePage() {
     <div className="space-y-6">
       <PageHeader
         title="Abuse reports"
-        description="Reports sent from the website. Block accounts from the user page when the report is confirmed."
+        description="Reports sent from the website. When a report is confirmed, block the account from here: the report is marked resolved."
         actions={
           <FilterSelect
             label="Status"
@@ -135,7 +172,7 @@ export default function AdminAbusePage() {
         ) : (
           <ul className="divide-y divide-border">
             {list.items.map((r) => (
-              <ReportRow key={`${r.id}-${r.status}-${r.resolution}`} r={r} onSaved={list.reload} />
+              <ReportRow key={`${r.id}-${r.status}-${r.resolution}`} r={r} canBlock={canBlock} onSaved={list.reload} />
             ))}
           </ul>
         )}

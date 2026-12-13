@@ -34,7 +34,13 @@ export default function ChoosePlan({
   const paid = plans.filter((p) => p.priceMonthly > 0 || p.priceYearly > 0);
   const [interval, setInterval] = useState<Interval>(initial?.interval ?? "year");
   const [planId, setPlanId] = useState<string>(
-    paid.find((p) => p.id === initial?.plan)?.id ?? paid.find((p) => p.id === currentPlanId)?.id ?? paid.find((p) => p.highlight)?.id ?? paid[0]?.id ?? "",
+    paid.find((p) => p.id === initial?.plan)?.id ??
+      paid.find((p) => p.id === currentPlanId)?.id ??
+      // a Custom plan made for them
+      paid.find((p) => p.custom)?.id ??
+      paid.find((p) => p.highlight)?.id ??
+      paid[0]?.id ??
+      "",
   );
   // add-ons per plan: from the pricing page link, else what's running now (for the current plan)
   const [extras, setExtras] = useState<Record<string, Extras>>(() => {
@@ -109,7 +115,11 @@ export default function ChoosePlan({
             >
               <span className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-foreground">{p.name}</span>
-                {p.id === currentPlanId && <span className="text-xs text-muted-foreground">Current</span>}
+                {p.id === currentPlanId ? (
+                  <span className="text-xs text-muted-foreground">Current</span>
+                ) : (
+                  p.custom && <span className="text-xs font-medium text-primary">Made for you</span>
+                )}
               </span>
               <span className="mt-1 block text-xl font-semibold tabular-nums text-foreground">
                 {dollars(perMonth(fromApi(p), pe, interval === "year"))}
@@ -172,7 +182,7 @@ export default function ChoosePlan({
                     Choose {bigger.name}
                   </button>
                 ) : (
-                  <Link href="/contact" className="font-medium text-primary hover:underline">
+                  <Link href={`/contact?plan=custom&profiles=${plan.max?.profiles ?? ""}&members=${plan.max?.members ?? ""}#custom`} className="font-medium text-primary hover:underline">
                     Ask us about a Custom plan
                   </Link>
                 )}

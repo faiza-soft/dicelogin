@@ -197,7 +197,8 @@ export const ownScreenshot = async (userId: string, id: string) => {
 
 // ─── Staff ────────────────────────────────────────────────────
 
-export const listPayments = async (opts: { status?: string; q?: string; paging: Paging }) => {
+/** The payments list's filters (the CSV export uses the same) */
+export const paymentsWhere = (opts: { status?: string; q?: string }) => {
   const where: Prisma.PaymentSubmissionWhereInput = {};
   if (opts.status) where.status = opts.status;
   if (opts.q) {
@@ -207,6 +208,11 @@ export const listPayments = async (opts: { status?: string; q?: string; paging: 
       { user: { email: { contains: opts.q, mode: "insensitive" } } },
     ];
   }
+  return where;
+};
+
+export const listPayments = async (opts: { status?: string; q?: string; paging: Paging }) => {
+  const where = paymentsWhere(opts);
   const [rows, total] = await Promise.all([prisma.paymentSubmission.findMany({
     where,
     select: {

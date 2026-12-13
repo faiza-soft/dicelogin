@@ -9,6 +9,12 @@ export const errorHandler = (
   res: Response,
   _next: NextFunction
 ) => {
+  // a download (CSV) that broke half-way: the start is already sent, so just cut it off
+  if (res.headersSent) {
+    console.error("Error after the response started:", err);
+    res.destroy();
+    return;
+  }
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({
       success: false,

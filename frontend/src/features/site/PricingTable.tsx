@@ -380,7 +380,9 @@ function Receipt({
           Bigger than {top?.name ?? "our plans"} goes. Tell us your size and we&apos;ll send you a price made for it — with storage, API limits and payment terms to suit you.
         </p>
         <div className="mt-auto pt-8">
-          <Link href="/contact" className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-background text-sm font-semibold text-foreground transition-opacity hover:opacity-90">
+          <Link
+            href={`/contact?plan=custom&profiles=${sized.profiles}&members=${sized.members}#custom`}
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-background text-sm font-semibold text-foreground transition-opacity hover:opacity-90">
             <MessageSquare size={15} /> Talk to us
           </Link>
         </div>

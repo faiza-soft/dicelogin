@@ -79,10 +79,11 @@ export const customerClose = async (userId: string, id: string) => {
 
 // ─── Staff ───────────────────────────────────────────────────
 
-export const listTickets = async (opts: { status?: string; mine?: string; q?: string; paging: Paging }) => {
+export const listTickets = async (opts: { status?: string; mine?: string; unassigned?: boolean; q?: string; paging: Paging }) => {
   const where: Prisma.SupportTicketWhereInput = {};
   if (opts.status) where.status = opts.status;
   if (opts.mine) where.assignedToId = opts.mine;
+  else if (opts.unassigned) where.assignedToId = null;
   if (opts.q) {
     const n = Number(opts.q.replace(/^#/, ""));
     where.OR = [
@@ -138,8 +139,53 @@ export const staffReply = async (staff: { id: string; email: string }, id: strin
 
 export const updateTicket = async (id: string, data: { status?: string; priority?: string; assignedToId?: string | null }) => {
   if (data.assignedToId) {
-    const staff = await prisma.user.findFirst({ where: { id: data.assignedToId, role: { not: "USER" } } });
-    if (!staff) throw new AppError("Assign the ticket to a staff member.", 400, "NOT_STAFF");
+    const staff = await prisma.user.findFirst({ where: { id: data.assignedToId, role: { in: [...TICKET_ROLES] } } });
+    if (!staff) throw new AppError("Assign the ticket to someone on the support team.", 400, "NOT_STAFF");
   }
   return prisma.supportTicket.update({ where: { id }, data, select: { ...ticketSummary, user: { select: { email: true } } } });
+};
+
+/** Staff who can work on tickets, for the "Assigned to" picker. */
+export const TICKET_ROLES = ["SUPER_ADMIN", "ADMIN", "SUPPORT"] as const;
+export const ticketStaff = () =>
+  prisma.user.findMany({
+    where: { role: { in: [...TICKET_ROLES] }, suspendedAt: null },
+    select: { id: true, email: true, role: true },
+    orderBy: { email: "asc" },
+  });
+
+// ─── Saved replies ───────────────────────────────────────────
+// Visible to the writer, plus everyone's shared ones. The writer, a Super admin or an Admin may change one.
+
+type Staff = { id: string; email: string; role: string };
+const replySelect = { id: true, title: true, body: true, shared: true, createdById: true, createdByEmail: true, updatedAt: true } as const;
+
+export const listSavedReplies = (staff: Staff) =>
+  prisma.savedReply.findMany({
+    where: { OR: [{ shared: true }, { createdById: staff.id }] },
+    select: replySelect,
+    orderBy: { title: "asc" },
+    take: 500,
+  });
+
+export const createSavedReply = (staff: Staff, data: { title: string; body: string; shared: boolean }) =>
+  prisma.savedReply.create({ data: { ...data, createdById: staff.id, createdByEmail: staff.email }, select: replySelect });
+
+const ownReply = async (staff: Staff, id: string) => {
+  const reply = await prisma.savedReply.findUnique({ where: { id }, select: { id: true, title: true, createdById: true, shared: true } });
+  if (!reply || (!reply.shared && reply.createdById !== staff.id)) throw new AppError("Saved reply not found", 404, "REPLY_NOT_FOUND");
+  if (reply.createdById !== staff.id && staff.role !== "SUPER_ADMIN" && staff.role !== "ADMIN")
+    throw new AppError("Only the person who wrote it, or an admin, can change this reply.", 403, "NOT_YOURS");
+  return reply;
+};
+
+export const updateSavedReply = async (staff: Staff, id: string, data: { title?: string; body?: string; shared?: boolean }) => {
+  await ownReply(staff, id);
+  return prisma.savedReply.update({ where: { id }, data, select: replySelect });
+};
+
+export const deleteSavedReply = async (staff: Staff, id: string) => {
+  const reply = await ownReply(staff, id);
+  await prisma.savedReply.delete({ where: { id } });
+  return reply;
 };

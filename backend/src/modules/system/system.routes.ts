@@ -10,6 +10,8 @@ import AppError from "../../shared/errors/AppError.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { readAccessToken } from "../../shared/utils/authTransport.js";
 import { verifyAccessToken } from "../../shared/utils/jwt.js";
+import { moveJob, startMove, storedImageCounts } from "../../shared/storage/moveToCloud.js";
+import { cloudImages } from "../../shared/storage/cloudinary.js";
 import { adminAudit } from "../admin/adminAudit.js";
 import { alertStaff } from "./staffAlerts.js";
 import { compareVersions, getSetting, getSiteSettings, setSetting, type SiteSettings } from "./settings.js";
@@ -433,6 +435,26 @@ adminSystemRouter.get(
       maintenance,
       queues: { openTickets, newReports, openInvoices },
     });
+  }),
+);
+
+// Pictures still kept in the database: how many, and moving them to Cloudinary (super admins)
+adminSystemRouter.get(
+  "/stored-images",
+  ADMINS,
+  asyncHandler(async (_req, res) => {
+    res.json({ success: true, cloud: cloudImages(), counts: await storedImageCounts(), job: moveJob() });
+  }),
+);
+adminSystemRouter.post(
+  "/stored-images/move",
+  allow("SUPER_ADMIN"),
+  asyncHandler(async (req, res) => {
+    if (!cloudImages()) throw new AppError("Cloudinary isn't set up on this server, so there's nowhere to move the pictures to.", 400, "NO_CLOUD");
+    const counts = await storedImageCounts();
+    if (!startMove(req.user!.email)) throw new AppError("The pictures are already being moved.", 409, "ALREADY_RUNNING");
+    await adminAudit(req, "images.move", { type: "system", label: "Cloudinary" }, counts);
+    res.json({ success: true, job: moveJob() });
   }),
 );
 

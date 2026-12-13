@@ -11,6 +11,7 @@ import { useAuth } from "@/provider/authProvider";
 import { api, errorMessage } from "@/lib/api";
 import { canOpen } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
+import StoredImagesPanel from "@/features/admin/StoredImagesPanel";
 
 type Health = {
   database: { ok: boolean; ms: number | null };
@@ -126,6 +127,7 @@ export default function AdminSystemPage() {
             <p className="mt-2 text-xs text-muted-foreground">Only a super admin can change this.</p>
           )}
         </Panel>
+        <StoredImagesPanel isSuper={isSuper} />
       </div>
     </div>
   );
