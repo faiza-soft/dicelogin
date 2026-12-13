@@ -24,7 +24,7 @@ const RESULT: Record<LoginEvent["result"], string> = {
   wrong_password: "Wrong password",
   "2fa_required": "Code asked",
   "2fa_failed": "Wrong code",
-  blocked: "Blocked (suspended)",
+  blocked: "Blocked by DiceLogin",
 };
 
 /** A table of sign-in attempts — used in Account → Security and on the admin user page */

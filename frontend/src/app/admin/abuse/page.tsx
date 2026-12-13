@@ -14,6 +14,8 @@ import Pagination from "@/components/common/Pagination";
 import { useAuth } from "@/provider/authProvider";
 import { api, errorMessage } from "@/lib/api";
 import { canOpen } from "@/lib/roles";
+import { FilterSelect } from "@/features/admin/ui/ListToolbar";
+import { useUrlFilters } from "@/features/admin/ui/useUrlFilters";
 
 type Report = {
   id: string;
@@ -105,8 +107,8 @@ function ReportRow({ r, onSaved }: { r: Report; onSaved: () => void }) {
 export default function AdminAbusePage() {
   const { user } = useAuth();
   const allowed = canOpen(user?.role, "abuse");
-  const [status, setStatus] = useState("new");
-  const list = usePaged<Report>(allowed ? "/admin/system/abuse" : "/admin/me", { status });
+  const [filters, setFilters] = useUrlFilters({ status: "new" });
+  const list = usePaged<Report>(allowed ? "/admin/system/abuse" : "/admin/me", filters);
 
   if (!allowed) return <NoAccess />;
 
@@ -114,15 +116,14 @@ export default function AdminAbusePage() {
     <div className="space-y-6">
       <PageHeader
         title="Abuse reports"
-        description="Reports sent from the website. Suspend accounts from the user page when the report is confirmed."
+        description="Reports sent from the website. Block accounts from the user page when the report is confirmed."
         actions={
-          <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectCls}>
-            <option value="new">New</option>
-            <option value="investigating">Investigating</option>
-            <option value="resolved">Resolved</option>
-            <option value="dismissed">Dismissed</option>
-            <option value="">All</option>
-          </select>
+          <FilterSelect
+            label="Status"
+            value={filters.status}
+            onChange={(status) => setFilters({ status })}
+            options={[...Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label })), { value: "", label: "All" }]}
+          />
         }
       />
       {list.error && <ErrorNote message={list.error} onRetry={list.reload} />}

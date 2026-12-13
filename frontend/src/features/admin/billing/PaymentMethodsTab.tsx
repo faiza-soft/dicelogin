@@ -3,10 +3,10 @@
 import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { ImagePlus, Loader2, Pencil, Plus, QrCode, Trash2, Wallet, X } from "lucide-react";
-import EmptyState from "@/components/common/EmptyState";
 import Pill from "@/components/common/Badge";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
-import { ErrorNote, Loading } from "@/components/common/Panel";
+import { ErrorNote } from "@/components/common/Panel";
+import DataTable, { type Column } from "@/features/admin/ui/DataTable";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api, errorMessage } from "@/lib/api";
 import { useApiData } from "@/lib/useApiData";
@@ -51,6 +51,40 @@ const field = "h-9 w-full rounded-md border border-input bg-card px-3 text-sm ou
 type Form = { coin: string; network: string; address: string; note: string; sortOrder: string; qrImage: string | null };
 const blank: Form = { coin: "USDT", network: "TRC20", address: "", note: "", sortOrder: "0", qrImage: null };
 
+const methodColumns: Column<Method>[] = [
+  {
+    key: "coin",
+    header: "Coin",
+    mobile: "title",
+    cell: (m) => (
+      <span className="flex items-center gap-3">
+        {m.qrImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={m.qrImage} alt={`QR code for ${m.coin} on ${m.networkLabel}`} className="size-12 shrink-0 rounded border border-border bg-white object-contain" />
+        ) : (
+          <span className="flex size-12 shrink-0 items-center justify-center rounded border border-dashed border-border text-muted-foreground" title="Made from the address">
+            <QrCode size={18} />
+          </span>
+        )}
+        <span className="font-medium text-foreground">{m.coin}</span>
+      </span>
+    ),
+  },
+  { key: "network", header: "Network", className: "text-muted-foreground", cell: (m) => m.networkLabel },
+  {
+    key: "address",
+    header: "Address",
+    className: "max-w-[320px]",
+    cell: (m) => (
+      <>
+        <span className="block break-all font-mono text-xs text-foreground">{m.address}</span>
+        {m.note && <span className="block text-xs text-muted-foreground">{m.note}</span>}
+      </>
+    ),
+  },
+  { key: "status", header: "Status", cell: (m) => <Pill tone={m.active ? "success" : "neutral"}>{m.active ? "Shown" : "Off"}</Pill> },
+];
+
 export default function PaymentMethodsTab({ canWrite }: { canWrite: boolean }) {
   const { data, error, loading, reload } = useApiData<{ methods: Method[] }>("/admin/billing/payment-methods");
   /** the add / edit window: null = closed, "new" = add */
@@ -90,77 +124,40 @@ export default function PaymentMethodsTab({ canWrite }: { canWrite: boolean }) {
       </div>
 
       {error && <ErrorNote message={error} onRetry={reload} />}
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
-        {loading && !data ? (
-          <Loading />
-        ) : methods.length === 0 ? (
-          <EmptyState icon={Wallet} title="No payment methods" description="Customers see the payment instructions text until you add one." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-left text-sm">
-              <thead className="bg-muted text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">QR code</th>
-                  <th className="px-4 py-2.5 font-medium">Coin</th>
-                  <th className="px-4 py-2.5 font-medium">Network</th>
-                  <th className="px-4 py-2.5 font-medium">Address</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {methods.map((m) => (
-                  <tr key={m.id} className="border-t border-border">
-                    <td className="px-4 py-3">
-                      {m.qrImage ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={m.qrImage} alt={`QR code for ${m.coin} on ${m.networkLabel}`} className="size-12 rounded border border-border bg-white object-contain" />
-                      ) : (
-                        <span className="flex size-12 items-center justify-center rounded border border-dashed border-border text-muted-foreground" title="Made from the address">
-                          <QrCode size={18} />
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-foreground">{m.coin}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{m.networkLabel}</td>
-                    <td className="max-w-[320px] px-4 py-3">
-                      <span className="block break-all font-mono text-xs text-foreground">{m.address}</span>
-                      {m.note && <span className="block text-xs text-muted-foreground">{m.note}</span>}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Pill tone={m.active ? "success" : "neutral"}>{m.active ? "Shown" : "Off"}</Pill>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {canWrite && (
-                        <span className="flex justify-end gap-1">
-                          <button
-                            onClick={() => void call(`/admin/billing/payment-methods/${m.id}`, "PATCH", { active: !m.active }, m.active ? "Hidden from customers." : "Shown to customers.")}
-                            disabled={busy}
-                            className="btn-ghost h-8 px-2"
-                          >
-                            {m.active ? "Turn off" : "Turn on"}
-                          </button>
-                          <button onClick={() => setOpen(m)} className="btn-ghost h-8 px-2" aria-label={`Edit ${m.coin} ${m.networkLabel}`}>
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            onClick={() => setRemoving(m)}
-                            disabled={busy}
-                            className="btn-ghost h-8 px-2 hover:text-destructive"
-                            aria-label={`Delete ${m.coin} ${m.networkLabel}`}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <DataTable
+        rows={methods}
+        rowKey={(m) => m.id}
+        columns={methodColumns}
+        loading={loading && !data}
+        empty={{ icon: Wallet, title: "No payment methods", description: "Customers see the payment instructions text until you add one." }}
+        actions={
+          canWrite
+            ? (m) => (
+                <span className="flex justify-end gap-1">
+                  <button
+                    onClick={() => void call(`/admin/billing/payment-methods/${m.id}`, "PATCH", { active: !m.active }, m.active ? "Hidden from customers." : "Shown to customers.")}
+                    disabled={busy}
+                    className="btn-ghost h-8 px-2"
+                  >
+                    {m.active ? "Turn off" : "Turn on"}
+                  </button>
+                  <button onClick={() => setOpen(m)} className="btn-ghost h-8 px-2" aria-label={`Edit ${m.coin} ${m.networkLabel}`}>
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    onClick={() => setRemoving(m)}
+                    disabled={busy}
+                    className="btn-ghost h-8 px-2 hover:text-destructive"
+                    aria-label={`Delete ${m.coin} ${m.networkLabel}`}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </span>
+              )
+            : undefined
+        }
+        minWidth={860}
+      />
 
       {open && (
         <MethodDialog

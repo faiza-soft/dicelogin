@@ -4,9 +4,9 @@ import { emitEvent } from "../automation/webhook.service.js";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 import { networkLabel } from "./paymentNetworks.js";
-import { activePromoUntil, getSiteSettings } from "../system/settings.js";
+import { activePromoUntil, getSetting, getSiteSettings, setSetting } from "../system/settings.js";
 import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
-import { addonsPrice, describeSize, extrasProblem, NO_EXTRAS, proratedUpgrade, type Extras } from "./addons.js";
+import { addonsPrice, DEFAULT_YEARLY_DISCOUNT, describeSize, extrasProblem, NO_EXTRAS, proratedUpgrade, yearMonths, type Extras } from "./addons.js";
 
 // Billing — provider-neutral. Today: the customer picks a plan → an open invoice with payment
 // instructions → staff mark it paid → the subscription starts / extends. A payment provider's
@@ -53,8 +53,17 @@ const planSelect = {
   sortOrder: true,
 } as const;
 
-export const publicPlans = () =>
-  prisma.plan.findMany({ where: { isPublic: true, active: true }, select: planSelect, orderBy: { sortOrder: "asc" } });
+/** the yearly discount in percent (Admin → Plans); a year of a plan or its add-ons is twelve months less it */
+export const yearlyDiscount = async () => (await getSetting("billing")).yearlyDiscountPercent ?? DEFAULT_YEARLY_DISCOUNT;
+const monthsInYear = async () => yearMonths(await yearlyDiscount());
+/** plans as the website and the account page get them: each with the yearly discount it's sold with */
+const withDiscount = async <T extends object>(plans: T[]) => {
+  const yearlyDiscountPercent = await yearlyDiscount();
+  return plans.map((p) => ({ ...p, yearlyDiscountPercent }));
+};
+
+export const publicPlans = async () =>
+  withDiscount(await prisma.plan.findMany({ where: { isPublic: true, active: true }, select: planSelect, orderBy: { sortOrder: "asc" } }));
 
 /** "Unlimited" in numbers: shown as Unlimited wherever it appears */
 export const UNLIMITED = 1_000_000;
@@ -276,7 +285,7 @@ export const billingOverview = async (ownerId: string) => {
   const kept = subscription && !onSale.some((p) => p.id === subscription.planId)
     ? await prisma.plan.findFirst({ where: { id: subscription.planId, active: true }, select: planSelect })
     : null;
-  const plans = kept ? [...onSale, kept] : onSale;
+  const plans = kept ? [...onSale, ...(await withDiscount([kept]))] : onSale;
   const open = invoices.find((i) => i.status === "open") ?? null;
   const lastPayment = open
     ? await prisma.paymentSubmission.findFirst({ where: { invoiceId: open.id }, select: paymentSelect, orderBy: { createdAt: "desc" } })
@@ -351,7 +360,8 @@ export const quotePlan = async (ownerId: string, planId: string, interval: Inter
   if (problem) throw new AppError(problem, 400, "INVALID_ADDONS");
 
   const lines: QuoteLine[] = [{ label: `${plan.name} — ${periodWords(interval)}`, amount: base }];
-  const addons = addonsPrice(plan, interval, extras);
+  const year = await monthsInYear();
+  const addons = addonsPrice(plan, interval, extras, year);
   if (addons > 0) lines.push({ label: `${addedWords(extras)} — ${periodWords(interval)}`, amount: addons });
 
   const sub = await runningSubscription(ownerId);
@@ -362,6 +372,8 @@ export const quotePlan = async (ownerId: string, planId: string, interval: Inter
       { profiles: sub.extraProfiles, members: sub.extraMembers },
       extras,
       sub.currentPeriodEnd,
+      undefined,
+      year,
     );
     if (catchUp > 0) lines.push({ label: `The new add-ons until ${sub.currentPeriodEnd.toISOString().slice(0, 10)}`, amount: catchUp });
   }
@@ -385,7 +397,7 @@ export const quoteAddons = async (ownerId: string, extras: Extras): Promise<Quot
   const added = { profiles: extras.profiles - from.profiles, members: extras.members - from.members };
   if (!added.profiles && !added.members) throw new AppError("Choose what to add.", 400, "INVALID_ADDONS");
   const until = sub.currentPeriodEnd.toISOString().slice(0, 10);
-  const amount = proratedUpgrade(plan, sub.interval as Interval, from, extras, sub.currentPeriodEnd);
+  const amount = proratedUpgrade(plan, sub.interval as Interval, from, extras, sub.currentPeriodEnd, undefined, await monthsInYear());
   if (amount <= 0) throw new AppError("Your plan ends too soon to add to it — renew it with the size you need.", 400, "PERIOD_ENDING");
   return {
     plan,
@@ -699,9 +711,10 @@ export const billingSummary = async () => {
     prisma.paymentSubmission.count({ where: { status: "pending" } }),
   ]);
   // monthly recurring revenue: yearly plans count as 1/12 a month
+  const year = await monthsInYear();
   const mrr = active.reduce((s, sub) => {
     const extras = { profiles: sub.extraProfiles, members: sub.extraMembers };
-    return s + (sub.interval === "year" ? Math.round((sub.plan.priceYearly + addonsPrice(sub.plan, "year", extras)) / 12) : sub.plan.priceMonthly + addonsPrice(sub.plan, "month", extras));
+    return s + (sub.interval === "year" ? Math.round((sub.plan.priceYearly + addonsPrice(sub.plan, "year", extras, year)) / 12) : sub.plan.priceMonthly + addonsPrice(sub.plan, "month", extras));
   }, 0);
   const byPlan: Record<string, number> = {};
   for (const sub of active) byPlan[sub.plan.name] = (byPlan[sub.plan.name] ?? 0) + 1;
@@ -716,7 +729,21 @@ export const billingSummary = async () => {
 };
 
 // Plans and coupons (staff)
-export const allPlans = () => prisma.plan.findMany({ orderBy: { sortOrder: "asc" } });
+export const allPlans = async () => withDiscount(await prisma.plan.findMany({ orderBy: { sortOrder: "asc" } }));
+
+/**
+ * A new yearly discount. With `repriceYears`, every paid plan on sale gets a yearly price of twelve months less the
+ * discount, to the cent (the add-ons always follow). Returns the plans whose yearly price changed.
+ */
+export const setYearlyDiscount = async (percent: number, repriceYears: boolean, by: string) => {
+  await setSetting("billing", { yearlyDiscountPercent: percent }, by);
+  if (!repriceYears) return [];
+  const months = yearMonths(percent);
+  const paid = await prisma.plan.findMany({ where: { priceMonthly: { gt: 0 }, isPublic: true }, select: { id: true, name: true, priceMonthly: true, priceYearly: true } });
+  const changed = paid.filter((p) => Math.round(p.priceMonthly * months) !== p.priceYearly);
+  for (const p of changed) await prisma.plan.update({ where: { id: p.id }, data: { priceYearly: Math.round(p.priceMonthly * months) } });
+  return changed.map((p) => ({ id: p.id, name: p.name, from: p.priceYearly, to: Math.round(p.priceMonthly * months) }));
+};
 
 export const updatePlan = async (id: string, data: Prisma.PlanUpdateInput) => {
   const exists = await prisma.plan.findUnique({ where: { id } });

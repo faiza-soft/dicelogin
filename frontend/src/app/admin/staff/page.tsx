@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Loader2, UserPlus } from "lucide-react";
+import { Loader2, ShieldCheck, UserPlus } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import NoAccess from "@/components/common/RoleGate";
@@ -13,12 +13,13 @@ import { useAuth } from "@/provider/authProvider";
 import { api, errorMessage } from "@/lib/api";
 import { PLATFORM_ROLE_LABEL, type PlatformRole } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
+import DataTable from "@/features/admin/ui/DataTable";
 
 type Staff = { id: string; email: string; role: PlatformRole; createdAt: string; twoFactor: boolean; suspendedAt: string | null };
 
 const STAFF_ROLES: { role: PlatformRole; help: string }[] = [
   { role: "SUPER_ADMIN", help: "Everything, including staff and plans" },
-  { role: "ADMIN", help: "Users, workspaces, suspensions, announcements" },
+  { role: "ADMIN", help: "Users, workspaces, blocking accounts, announcements" },
   { role: "SUPPORT", help: "Read users, sign out devices, reset 2FA, tickets" },
   { role: "FINANCE", help: "Subscriptions, invoices, refunds" },
 ];
@@ -96,60 +97,57 @@ export default function AdminStaffPage() {
         </ul>
       </Panel>
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
-        <table className="w-full min-w-[420px] text-left text-sm">
-          <thead className="bg-muted text-xs text-muted-foreground">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">Person</th>
-              <th className="px-4 py-2.5 font-medium">Role</th>
-              <th className="px-4 py-2.5 font-medium">2FA</th>
-              <th className="px-4 py-2.5" />
-            </tr>
-          </thead>
-          <tbody>
-            {(data?.staff ?? []).map((s) => {
-              const self = s.id === user?.id;
-              return (
-                <tr key={s.id} className="border-t border-border">
-                  <td className="px-4 py-3">
-                    <Link href={`/admin/users/${s.id}`} className="font-medium text-foreground hover:text-primary tap">
-                      {s.email}
-                    </Link>
-                    {self && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}
-                  </td>
-                  <td className="px-4 py-3">
-                    {self ? (
-                      <Pill tone="primary">{PLATFORM_ROLE_LABEL[s.role]}</Pill>
-                    ) : (
-                      <select
-                        aria-label={`Role of ${s.email}`}
-                        value={s.role}
-                        disabled={busy}
-                        onChange={(e) => void change(s, e.target.value as PlatformRole)}
-                        className={selectCls}
-                      >
-                        {STAFF_ROLES.map((r) => (
-                          <option key={r.role} value={r.role}>
-                            {PLATFORM_ROLE_LABEL[r.role]}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">{s.twoFactor ? <Pill tone="success">On</Pill> : <Pill tone="warning">Not set up</Pill>}</td>
-                  <td className="px-4 py-3 text-right">
-                    {!self && (
-                      <button onClick={() => setRemoving(s)} className="btn-ghost hover:text-destructive">
-                        Remove
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        rows={data?.staff ?? []}
+        rowKey={(s) => s.id}
+        columns={[
+          {
+            key: "person",
+            header: "Person",
+            mobile: "title",
+            cell: (s) => (
+              <>
+                <Link href={`/admin/users/${s.id}`} className="break-all font-medium text-foreground hover:text-primary tap">
+                  {s.email}
+                </Link>
+                {s.id === user?.id && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}
+              </>
+            ),
+          },
+          {
+            key: "role",
+            header: "Role",
+            cell: (s) =>
+              s.id === user?.id ? (
+                <Pill tone="primary">{PLATFORM_ROLE_LABEL[s.role]}</Pill>
+              ) : (
+                <select
+                  aria-label={`Role of ${s.email}`}
+                  value={s.role}
+                  disabled={busy}
+                  onChange={(e) => void change(s, e.target.value as PlatformRole)}
+                  className={selectCls}
+                >
+                  {STAFF_ROLES.map((r) => (
+                    <option key={r.role} value={r.role}>
+                      {PLATFORM_ROLE_LABEL[r.role]}
+                    </option>
+                  ))}
+                </select>
+              ),
+          },
+          { key: "2fa", header: "2FA", cell: (s) => (s.twoFactor ? <Pill tone="success">On</Pill> : <Pill tone="warning">Not set up</Pill>) },
+        ]}
+        empty={{ icon: ShieldCheck, title: "No staff yet" }}
+        actions={(s) =>
+          s.id !== user?.id ? (
+            <button onClick={() => setRemoving(s)} className="btn-ghost h-8 px-2 hover:text-destructive">
+              Remove
+            </button>
+          ) : null
+        }
+        minWidth={520}
+      />
 
       <ConfirmDialog
         open={!!removing}

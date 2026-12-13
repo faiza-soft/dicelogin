@@ -96,7 +96,7 @@ const issueTokens = async (
 /** Suspended by DiceLogin staff — no sign-in, no refresh */
 const assertNotSuspended = async (user: { id: string; suspendedAt: Date | null; suspendedUntil?: Date | null }) => {
   if (await isBlocked(user)) {
-    throw new AppError("This account is suspended. Contact support@dicelogin.com.", 403, "ACCOUNT_SUSPENDED");
+    throw new AppError("This account is blocked. Contact support@dicelogin.com.", 403, "ACCOUNT_SUSPENDED");
   }
 };
 

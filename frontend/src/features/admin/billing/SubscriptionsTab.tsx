@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CreditCard, Search } from "lucide-react";
-import EmptyState from "@/components/common/EmptyState";
+import { CreditCard } from "lucide-react";
 import Pill from "@/components/common/Badge";
-import { ErrorNote, Loading, formatDay } from "@/components/common/Panel";
+import { ErrorNote, formatDay } from "@/components/common/Panel";
 import SetPlanDialog from "@/features/admin/SetPlanDialog";
 import { usePaged } from "@/lib/usePaged";
-import Pagination from "@/components/common/Pagination";
+import DataTable, { type Column } from "@/features/admin/ui/DataTable";
+import { ListToolbar } from "@/features/admin/ui/ListToolbar";
 
 type Row = {
   id: string;
@@ -24,76 +24,65 @@ type Row = {
 };
 
 export default function SubscriptionsTab({ canWrite }: { canWrite: boolean }) {
-  const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const list = usePaged<Row>("/admin/billing/subscriptions", { q: query });
   const [editing, setEditing] = useState<Row | null>(null);
   const [now] = useState(() => Date.now());
+  const columns: Column<Row>[] = [
+    {
+      key: "customer",
+      header: "Customer",
+      mobile: "title",
+      cell: (s) => (
+        <>
+          <Link href={`/admin/users/${s.user.id}`} className="break-all text-foreground hover:text-primary tap">
+            {s.user.email}
+          </Link>
+          {s.note && <span className="block text-xs text-muted-foreground">{s.note}</span>}
+        </>
+      ),
+    },
+    {
+      key: "plan",
+      header: "Plan",
+      cell: (s) => (
+        <>
+          {s.plan.name} <span className="text-xs text-muted-foreground">· {s.interval === "year" ? "yearly" : "monthly"}</span>
+        </>
+      ),
+    },
+    { key: "until", header: "Until", className: "text-muted-foreground", cell: (s) => formatDay(s.currentPeriodEnd) },
+    {
+      key: "status",
+      header: "Status",
+      cell: (s) => {
+        const live = s.status === "active" && new Date(s.currentPeriodEnd).getTime() > now;
+        return !live ? <Pill>Ended</Pill> : s.cancelAtPeriodEnd ? <Pill tone="warning">Cancels at end</Pill> : <Pill tone="success">Active</Pill>;
+      },
+    },
+  ];
 
   return (
     <div className="space-y-4">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          setQuery(q.trim());
-        }}
-        className="flex h-9 max-w-md items-center gap-2 rounded-md border border-input bg-card px-2.5"
-      >
-        <Search size={14} className="text-subtle-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Customer email (press Enter)" className="h-full flex-1 bg-transparent text-sm outline-none" />
-      </form>
+      <ListToolbar query={query} onSearch={setQuery} placeholder="Customer email (press Enter)" />
       {list.error && <ErrorNote message={list.error} onRetry={list.reload} />}
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
-        {list.loading ? (
-          <Loading />
-        ) : list.items.length === 0 ? (
-          <EmptyState icon={CreditCard} title="No subscriptions yet" description="Paid invoices and plans set by staff show up here." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-muted text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Customer</th>
-                  <th className="px-4 py-2.5 font-medium">Plan</th>
-                  <th className="px-4 py-2.5 font-medium">Until</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <th className="px-4 py-2.5" />
-                </tr>
-              </thead>
-              <tbody>
-                {list.items.map((s) => {
-                  const live = s.status === "active" && new Date(s.currentPeriodEnd).getTime() > now;
-                  return (
-                    <tr key={s.id} className="border-t border-border">
-                      <td className="px-4 py-3">
-                        <Link href={`/admin/users/${s.user.id}`} className="text-foreground hover:text-primary tap">
-                          {s.user.email}
-                        </Link>
-                        {s.note && <span className="block text-xs text-muted-foreground">{s.note}</span>}
-                      </td>
-                      <td className="px-4 py-3 text-foreground">
-                        {s.plan.name} <span className="text-xs text-muted-foreground">· {s.interval === "year" ? "yearly" : "monthly"}</span>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">{formatDay(s.currentPeriodEnd)}</td>
-                      <td className="px-4 py-3">
-                        {!live ? <Pill>Ended</Pill> : s.cancelAtPeriodEnd ? <Pill tone="warning">Cancels at end</Pill> : <Pill tone="success">Active</Pill>}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {canWrite && (
-                          <button onClick={() => setEditing(s)} className="btn-ghost h-8 px-2">
-                            Change
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <Pagination {...list.pager} />
-      </div>
+      <DataTable
+        rows={list.items}
+        rowKey={(s) => s.id}
+        columns={columns}
+        loading={list.loading}
+        empty={{ icon: CreditCard, title: "No subscriptions yet", description: "Paid invoices and plans set by staff show up here." }}
+        actions={
+          canWrite
+            ? (s) => (
+                <button onClick={() => setEditing(s)} className="btn-ghost h-8 px-2">
+                  Change
+                </button>
+              )
+            : undefined
+        }
+        pager={list.pager}
+      />
       {editing && <SetPlanDialog userId={editing.user.id} email={editing.user.email} onClose={() => setEditing(null)} onSaved={list.reload} />}
     </div>
   );

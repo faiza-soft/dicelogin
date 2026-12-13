@@ -3,16 +3,16 @@
 import Link from "next/link";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { ExternalLink, Image as ImageIcon, Loader2, Search, Wallet } from "lucide-react";
-import EmptyState from "@/components/common/EmptyState";
+import { ExternalLink, Image as ImageIcon, Loader2, Wallet } from "lucide-react";
 import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, formatDay } from "@/components/common/Panel";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PAYMENT_LABEL, PAYMENT_TONE, type Payment } from "@/features/account/billing/types";
 import { usePaged } from "@/lib/usePaged";
-import Pagination from "@/components/common/Pagination";
 import { api, errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
+import DataTable, { type Column } from "@/features/admin/ui/DataTable";
+import { FilterSelect, ListToolbar } from "@/features/admin/ui/ListToolbar";
 
 type Row = Payment & {
   amountReceived: number | null;
@@ -25,7 +25,6 @@ type Row = Payment & {
 };
 
 const field = "h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-foreground/40";
-const selectCls = "h-9 rounded-md border border-input bg-card px-2.5 text-sm outline-none focus:border-foreground/40";
 const REASONS = [
   "No transaction with this ID on that network.",
   "The amount received is less than the invoice.",
@@ -36,7 +35,6 @@ const REASONS = [
 const toDateInput = (iso: string) => iso.slice(0, 10);
 
 export default function PaymentsTab({ canWrite, onChange }: { canWrite: boolean; onChange: () => void }) {
-  const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("pending");
   const list = usePaged<Row>("/admin/billing/payments", { q: query, status });
@@ -112,108 +110,115 @@ export default function PaymentsTab({ canWrite, onChange }: { canWrite: boolean;
     }
   };
 
+  const columns: Column<Row>[] = [
+    {
+      key: "customer",
+      header: "Customer / invoice",
+      mobile: "title",
+      cell: (p) => (
+        <>
+          <Link href={`/admin/users/${p.user.id}`} className="block break-all text-foreground hover:text-primary tap">
+            {p.user.email}
+          </Link>
+          <span className="block font-mono text-xs text-muted-foreground">{p.invoice.number}</span>
+          <span className="block text-xs text-muted-foreground">
+            {p.invoice.description} · <span className="font-medium text-foreground">{formatMoney(p.invoice.total, p.invoice.currency)}</span>
+          </span>
+        </>
+      ),
+    },
+    { key: "sent", header: "Sent", className: "text-muted-foreground", cell: (p) => formatDay(p.createdAt) },
+    {
+      key: "coin",
+      header: "Paid with",
+      cell: (p) => (
+        <>
+          <span className="block font-medium text-foreground">{p.coin}</span>
+          <span className="block text-xs text-muted-foreground">{p.networkLabel}</span>
+        </>
+      ),
+    },
+    {
+      key: "tx",
+      header: "Transaction",
+      className: "max-w-[260px]",
+      cell: (p) => (
+        <>
+          {p.explorerUrl ? (
+            <a href={p.explorerUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-start gap-1 break-all font-mono text-xs text-foreground hover:text-primary">
+              {p.txId} <ExternalLink size={12} className="mt-px shrink-0" />
+            </a>
+          ) : (
+            <span className="break-all font-mono text-xs text-foreground">{p.txId}</span>
+          )}
+          <span className="mt-1 block break-all font-mono text-[11px] text-muted-foreground">to {p.address}</span>
+          <button type="button" onClick={() => void openShot(p)} className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+            <ImageIcon size={12} /> Screenshot
+          </button>
+        </>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (p) => (
+        <>
+          <Pill tone={PAYMENT_TONE[p.status]}>{PAYMENT_LABEL[p.status]}</Pill>
+          {p.status === "approved" && p.amountReceived !== null && (
+            <span className="block text-xs text-muted-foreground">received {formatMoney(p.amountReceived, p.invoice.currency)}</span>
+          )}
+          {p.status === "rejected" && p.rejectReason && <span className="block text-xs text-muted-foreground">{p.rejectReason}</span>}
+          {p.reviewedBy && <span className="block text-xs text-muted-foreground">by {p.reviewedBy}</span>}
+          {p.reviewNote && <span className="block text-xs text-muted-foreground">note: {p.reviewNote}</span>}
+        </>
+      ),
+    },
+  ];
+
   const differs = approve && Math.round(Number(amount) * 100) !== approve.invoice.total;
 
   return (
     <div className="space-y-4">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          setQuery(q.trim());
-        }}
-        className="flex flex-wrap gap-2"
-      >
-        <div className="flex h-9 min-w-[240px] flex-1 items-center gap-2 rounded-md border border-input bg-card px-2.5">
-          <Search size={14} className="text-subtle-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="TxID, invoice number or email (press Enter)" className="h-full flex-1 bg-transparent text-sm outline-none" />
-        </div>
-        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectCls}>
-          <option value="pending">To check</option>
-          <option value="approved">Approved</option>
-          <option value="rejected">Rejected</option>
-          <option value="">All</option>
-        </select>
-      </form>
+      <ListToolbar query={query} onSearch={setQuery} placeholder="TxID, invoice number or email (press Enter)">
+        <FilterSelect
+          label="Status"
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: "pending", label: "To check" },
+            { value: "approved", label: "Approved" },
+            { value: "rejected", label: "Rejected" },
+            { value: "", label: "All" },
+          ]}
+        />
+      </ListToolbar>
 
       {list.error && <ErrorNote message={list.error} onRetry={list.reload} />}
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
-        {list.loading ? (
-          <Loading />
-        ) : list.items.length === 0 ? (
-          <EmptyState icon={Wallet} title="No payments here" description={status === "pending" ? "Nothing is waiting to be checked." : undefined} />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px] text-left text-sm">
-              <thead className="bg-muted text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Sent</th>
-                  <th className="px-4 py-2.5 font-medium">Customer / invoice</th>
-                  <th className="px-4 py-2.5 font-medium">Paid with</th>
-                  <th className="px-4 py-2.5 font-medium">Transaction</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <th className="px-4 py-2.5" />
-                </tr>
-              </thead>
-              <tbody>
-                {list.items.map((p) => (
-                  <tr key={p.id} className="border-t border-border align-top">
-                    <td className="px-4 py-3 text-muted-foreground">{formatDay(p.createdAt)}</td>
-                    <td className="px-4 py-3">
-                      <Link href={`/admin/users/${p.user.id}`} className="block text-foreground hover:text-primary tap">
-                        {p.user.email}
-                      </Link>
-                      <span className="block font-mono text-xs text-muted-foreground">{p.invoice.number}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {p.invoice.description} · <span className="font-medium text-foreground">{formatMoney(p.invoice.total, p.invoice.currency)}</span>
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="block font-medium text-foreground">{p.coin}</span>
-                      <span className="block text-xs text-muted-foreground">{p.networkLabel}</span>
-                    </td>
-                    <td className="max-w-[260px] px-4 py-3">
-                      {p.explorerUrl ? (
-                        <a href={p.explorerUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-start gap-1 break-all font-mono text-xs text-foreground hover:text-primary">
-                          {p.txId} <ExternalLink size={12} className="mt-px shrink-0" />
-                        </a>
-                      ) : (
-                        <span className="break-all font-mono text-xs text-foreground">{p.txId}</span>
-                      )}
-                      <span className="mt-1 block break-all font-mono text-[11px] text-muted-foreground">to {p.address}</span>
-                      <button onClick={() => void openShot(p)} className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                        <ImageIcon size={12} /> Screenshot
-                      </button>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Pill tone={PAYMENT_TONE[p.status]}>{PAYMENT_LABEL[p.status]}</Pill>
-                      {p.status === "approved" && p.amountReceived !== null && (
-                        <span className="block text-xs text-muted-foreground">received {formatMoney(p.amountReceived, p.invoice.currency)}</span>
-                      )}
-                      {p.status === "rejected" && p.rejectReason && <span className="block text-xs text-muted-foreground">{p.rejectReason}</span>}
-                      {p.reviewedBy && <span className="block text-xs text-muted-foreground">by {p.reviewedBy}</span>}
-                      {p.reviewNote && <span className="block text-xs text-muted-foreground">note: {p.reviewNote}</span>}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {canWrite && p.status === "pending" && p.invoice.status === "open" && (
-                        <span className="flex justify-end gap-1">
-                          <button onClick={() => openApprove(p)} className="btn-primary h-8 px-3">
-                            Approve
-                          </button>
-                          <button onClick={() => setReject(p)} className="btn-ghost h-8 px-2">
-                            Reject
-                          </button>
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <Pagination {...list.pager} />
-      </div>
+      <DataTable
+        rows={list.items}
+        rowKey={(p) => p.id}
+        columns={columns}
+        loading={list.loading}
+        empty={{ icon: Wallet, title: "No payments here", description: status === "pending" ? "Nothing is waiting to be checked." : undefined }}
+        actions={
+          canWrite
+            ? (p) =>
+                p.status === "pending" && p.invoice.status === "open" ? (
+                  <span className="flex justify-end gap-1">
+                    <button onClick={() => openApprove(p)} className="btn-primary h-8 px-3">
+                      Approve
+                    </button>
+                    <button onClick={() => setReject(p)} className="btn-ghost h-8 px-2">
+                      Reject
+                    </button>
+                  </span>
+                ) : null
+            : undefined
+        }
+        pager={list.pager}
+        minWidth={960}
+      />
 
       {shot && (
         <Dialog open onOpenChange={(o) => !o && setShot(null)}>

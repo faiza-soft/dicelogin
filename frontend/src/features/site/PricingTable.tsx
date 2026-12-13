@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, Check, Layers, Minus, MessageSquare, Plus, Sparkles, Users } from "lucide-react";
 import type { Plan } from "@/content/site";
-import { addonsPeriod, dollars, MAX_EXTRA_MEMBERS, maxMembersOf, maxProfilesOf, periodPrice, perMonth, sellsMembers, sellsProfiles } from "@/lib/addons";
+import { addonsPeriod, discountOf, dollars, MAX_EXTRA_MEMBERS, maxMembersOf, maxProfilesOf, periodPrice, perMonth, sellsMembers, sellsProfiles } from "@/lib/addons";
 import { cn } from "@/lib/utils";
 
 /** per-profile cost: two decimals, or three below ten cents */
@@ -44,6 +44,8 @@ const sizesOf = (p: Plan) => {
 export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidFrom?: string }) {
   const [yearly, setYearly] = useState(true);
   const sorted = useMemo(() => [...plans].sort((a, b) => a.monthly - b.monthly), [plans]);
+  // the yearly discount the plans are sold with (one setting, the same for every plan)
+  const discount = discountOf(sorted.find((p) => p.monthly > 0) ?? sorted[0]);
   const resizable = sorted.filter((p) => !isFixed(p));
   const top = resizable.at(-1);
   // past this many profiles, it's a Custom plan
@@ -103,7 +105,7 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
               )}
             >
               {o.label}
-              {o.v && <span className={cn("rounded-full px-1.5 py-px text-[10px] font-semibold", yearly ? "bg-background/20" : "bg-primary-soft text-primary")}>30% off</span>}
+              {o.v && <span className={cn("rounded-full px-1.5 py-px text-[10px] font-semibold", yearly ? "bg-background/20" : "bg-primary-soft text-primary")}>{discount}% off</span>}
             </button>
           ))}
         </div>
@@ -434,7 +436,7 @@ function Receipt({
             <dt>Every {yearly ? "year" : "month"}</dt>
             <dd className="tabular-nums">{dollars(periodPrice(plan, extras, yearly))}</dd>
           </div>
-          {yearly && <p className="text-xs text-background/60">Paying yearly takes 30% off.</p>}
+          {yearly && <p className="text-xs text-background/60">Paying yearly takes {discountOf(plan)}% off.</p>}
         </dl>
       )}
 

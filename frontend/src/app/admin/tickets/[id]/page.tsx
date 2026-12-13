@@ -101,7 +101,7 @@ export default function AdminTicketPage() {
             <p className="mt-1 text-xs text-muted-foreground">Joined {formatDay(t.user.createdAt)}</p>
             {t.user.suspendedAt && (
               <div className="mt-2">
-                <Pill tone="danger">Suspended</Pill>
+                <Pill tone="danger">Blocked</Pill>
               </div>
             )}
           </Panel>

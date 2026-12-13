@@ -20,11 +20,15 @@ export const maxMembersOf = (p: Plan) => (p.max?.members ? p.max.members : p.mem
 export const addonsMonthly = (p: Plan, e: Extras) =>
   (sellsProfiles(p) ? Math.ceil(e.profiles / p.addons.profileStep) * p.addons.profilePack : 0) + (sellsMembers(p) ? e.members * p.addons.member : 0);
 
-/** a year costs this many months: twelve, 30% off (the same as the backend) */
-export const YEAR_MONTHS = 8.4;
+/** the yearly discount when the API sends none */
+export const DEFAULT_YEARLY_DISCOUNT = 30;
+/** the plan's yearly discount, in percent (Admin → Plans) */
+export const discountOf = (p: Plan) => p.yearlyDiscount ?? DEFAULT_YEARLY_DISCOUNT;
+/** what a year costs, in months: twelve less the yearly discount (the same sum as the backend) */
+const monthsInYear = (p: Plan) => (12 * (100 - discountOf(p))) / 100;
 /** Dollars of add-ons for one billing period */
-export const addonsPeriod = (p: Plan, e: Extras, yearly: boolean) => (yearly ? Math.round(addonsMonthly(p, e) * YEAR_MONTHS * 100) / 100 : addonsMonthly(p, e));
-/** Dollars for one billing period: the plan plus its add-ons (a year is 30% off twelve months) */
+export const addonsPeriod = (p: Plan, e: Extras, yearly: boolean) => (yearly ? Math.round(addonsMonthly(p, e) * monthsInYear(p) * 100) / 100 : addonsMonthly(p, e));
+/** Dollars for one billing period: the plan plus its add-ons (a year is twelve months less the yearly discount) */
 export const periodPrice = (p: Plan, e: Extras, yearly: boolean) => (yearly ? p.yearly : p.monthly) + addonsPeriod(p, e, yearly);
 
 /** What it comes to per month (yearly: the year's price over 12 months) */
@@ -43,6 +47,7 @@ export const fromApi = (p: ApiPlan): Plan => ({
   max: { profiles: p.maxProfiles ?? 0, members: p.maxMembers ?? 0 },
   highlight: p.highlight,
   features: p.features,
+  yearlyDiscount: p.yearlyDiscountPercent,
 });
 
 /** $5, $12.50 */

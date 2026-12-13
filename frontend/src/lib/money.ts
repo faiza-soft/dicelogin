@@ -25,4 +25,6 @@ export type ApiPlan = {
   maxMembers?: number;
   features: string[];
   highlight: boolean;
+  /** paying yearly takes this much off twelve months, add-ons included (Admin → Plans) */
+  yearlyDiscountPercent?: number;
 };

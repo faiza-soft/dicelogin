@@ -4,20 +4,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowDown, ArrowUp, ArrowUpDown, Ban, LogOut, Plus, Search, ShieldCheck, Users } from "lucide-react";
+import { Ban, LogOut, Plus, ShieldCheck, Users } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
-import EmptyState from "@/components/common/EmptyState";
 import Pill from "@/components/common/Badge";
-import { ErrorNote, Loading, formatDay } from "@/components/common/Panel";
+import { ErrorNote, formatDay } from "@/components/common/Panel";
 import { usePaged } from "@/lib/usePaged";
-import Pagination from "@/components/common/Pagination";
 import { PLATFORM_ROLE_LABEL, type PlatformRole } from "@/lib/roles";
 import { CreateUserDialog } from "@/features/admin/UserAccountDialogs";
 import { BlockDialog, UserRowMenu, blockedLabel, runUserAction, userPermissions } from "@/features/admin/UserActions";
 import { errorMessage } from "@/lib/api";
-import { cn } from "@/lib/utils";
 import { useAuth } from "@/provider/authProvider";
+import DataTable, { type Column } from "@/features/admin/ui/DataTable";
+import { FilterSelect, ListToolbar } from "@/features/admin/ui/ListToolbar";
+import { useUrlFilters } from "@/features/admin/ui/useUrlFilters";
 
 type Row = {
   id: string;
@@ -32,15 +32,9 @@ type Row = {
   members: number;
 };
 
-const selectCls = "h-9 rounded-md border border-input bg-card px-2.5 text-sm outline-none focus:border-foreground/40";
-
 export default function AdminUsersPage() {
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
-  const [role, setRole] = useState("");
-  const [sort, setSort] = useState("-createdAt");
-  const list = usePaged<Row>("/admin/users", { q: query, status, role, sort });
+  const [f, setF] = useUrlFilters({ q: "", status: "", role: "", sort: "-createdAt" });
+  const list = usePaged<Row>("/admin/users", { q: f.q, status: f.status, role: f.role, sort: f.sort });
   const { user: me } = useAuth();
   const router = useRouter();
   const [adding, setAdding] = useState(false);
@@ -49,34 +43,26 @@ export default function AdminUsersPage() {
   // choosing rows: only accounts this staff member may change; a new page or filter starts over
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [listKey, setListKey] = useState("");
-  const nowKey = JSON.stringify([query, status, role, sort, list.pager.page, list.pager.perPage]);
+  const nowKey = JSON.stringify([f, list.pager.page, list.pager.perPage]);
   if (nowKey !== listKey) {
     setListKey(nowKey);
     setSelected(new Set());
   }
-  const selectable = list.items.filter((u) => {
+  const canPick = (u: Row) => {
     const can = userPermissions(me, u);
-    return can.support || can.suspend;
-  });
+    return can.support || can.block;
+  };
   const chosen = list.items.filter((u) => selected.has(u.id));
-  const allChosen = selectable.length > 0 && selectable.every((u) => selected.has(u.id));
-  const toggle = (id: string) =>
-    setSelected((s) => {
-      const next = new Set(s);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
   const bulkCan = {
     support: chosen.length > 0 && chosen.every((u) => userPermissions(me, u).support),
-    suspend: chosen.length > 0 && chosen.every((u) => userPermissions(me, u).suspend),
+    block: chosen.length > 0 && chosen.every((u) => userPermissions(me, u).block),
   };
 
-  const [bulk, setBulk] = useState<"sign-out" | "suspend" | "unsuspend" | null>(null);
+  const [bulk, setBulk] = useState<"sign-out" | "block" | "unblock" | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
-  const bulkTargets = (a: "sign-out" | "suspend" | "unsuspend") =>
-    a === "suspend" ? chosen.filter((u) => !u.suspendedAt) : a === "unsuspend" ? chosen.filter((u) => u.suspendedAt) : chosen;
-  const runBulk = async (a: "sign-out" | "suspend" | "unsuspend", body?: object) => {
+  const bulkTargets = (a: "sign-out" | "block" | "unblock") =>
+    a === "block" ? chosen.filter((u) => !u.suspendedAt) : a === "unblock" ? chosen.filter((u) => u.suspendedAt) : chosen;
+  const runBulk = async (a: "sign-out" | "block" | "unblock", body?: object) => {
     setBulkBusy(true);
     const targets = bulkTargets(a);
     const failed: string[] = [];
@@ -97,6 +83,37 @@ export default function AdminUsersPage() {
     await list.reload();
   };
 
+  const columns: Column<Row>[] = [
+    {
+      key: "email",
+      header: "Email",
+      sort: "email",
+      mobile: "title",
+      cell: (u) => (
+        <>
+          <Link href={`/admin/users/${u.id}`} className="font-medium break-all text-foreground hover:text-primary tap">
+            {u.email}
+          </Link>
+          {u.role !== "USER" && (
+            <span className="ml-2">
+              <Pill tone="primary">{PLATFORM_ROLE_LABEL[u.role]}</Pill>
+            </span>
+          )}
+          {me?.id === u.id && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}
+        </>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (u) => (u.suspendedAt ? <Pill tone="danger">{blockedLabel(u)}</Pill> : u.isVerified ? <Pill tone="success">Active</Pill> : <Pill>Not verified</Pill>),
+    },
+    { key: "profiles", header: "Profiles", sort: "profiles", align: "right", cell: (u) => u.profiles.toLocaleString() },
+    { key: "members", header: "Members", align: "right", cell: (u) => u.members },
+    { key: "2fa", header: "2FA", className: "text-muted-foreground", cell: (u) => (u.twoFactor ? "On" : "Off") },
+    { key: "joined", header: "Joined", sort: "createdAt", className: "text-muted-foreground", cell: (u) => formatDay(u.createdAt) },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -112,29 +129,29 @@ export default function AdminUsersPage() {
       />
       {adding && <CreateUserDialog onClose={() => setAdding(false)} onCreated={(id) => router.push(`/admin/users/${id}`)} />}
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          setQuery(q.trim());
-        }}
-        className="flex flex-wrap gap-2"
-      >
-        <div className="flex h-9 min-w-[240px] flex-1 items-center gap-2 rounded-md border border-input bg-card px-2.5">
-          <Search size={14} className="text-subtle-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by email (press Enter)" className="h-full flex-1 bg-transparent text-sm outline-none" />
-        </div>
-        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectCls}>
-          <option value="">Any status</option>
-          <option value="active">Active</option>
-          <option value="suspended">Blocked</option>
-          <option value="unverified">Not verified</option>
-        </select>
-        <select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)} className={selectCls}>
-          <option value="">Any role</option>
-          <option value="USER">Customers</option>
-          <option value="staff">Staff</option>
-        </select>
-      </form>
+      <ListToolbar query={f.q} onSearch={(q) => setF({ q })} placeholder="Search by email (press Enter)">
+        <FilterSelect
+          label="Status"
+          value={f.status}
+          onChange={(status) => setF({ status })}
+          options={[
+            { value: "", label: "Any status" },
+            { value: "active", label: "Active" },
+            { value: "blocked", label: "Blocked" },
+            { value: "unverified", label: "Not verified" },
+          ]}
+        />
+        <FilterSelect
+          label="Role"
+          value={f.role}
+          onChange={(role) => setF({ role })}
+          options={[
+            { value: "", label: "Any role" },
+            { value: "USER", label: "Customers" },
+            { value: "staff", label: "Staff" },
+          ]}
+        />
+      </ListToolbar>
 
       {list.error && <ErrorNote message={list.error} onRetry={list.reload} />}
 
@@ -147,13 +164,13 @@ export default function AdminUsersPage() {
               <LogOut size={14} /> Sign out everywhere
             </button>
           )}
-          {bulkCan.suspend && chosen.some((u) => u.suspendedAt) && (
-            <button disabled={bulkBusy} onClick={() => setBulk("unsuspend")} className="btn-secondary h-8">
+          {bulkCan.block && chosen.some((u) => u.suspendedAt) && (
+            <button disabled={bulkBusy} onClick={() => setBulk("unblock")} className="btn-secondary h-8">
               <ShieldCheck size={14} /> Unblock
             </button>
           )}
-          {bulkCan.suspend && chosen.some((u) => !u.suspendedAt) && (
-            <button disabled={bulkBusy} onClick={() => setBulk("suspend")} className="btn-secondary h-8 text-destructive">
+          {bulkCan.block && chosen.some((u) => !u.suspendedAt) && (
+            <button disabled={bulkBusy} onClick={() => setBulk("block")} className="btn-secondary h-8 text-destructive">
               <Ban size={14} /> Block
             </button>
           )}
@@ -163,86 +180,21 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
-        {list.loading ? (
-          <Loading />
-        ) : list.items.length === 0 ? (
-          <EmptyState icon={Users} title="No users found" description="Try a different search or filter." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left text-sm">
-              <thead className="bg-muted text-xs text-muted-foreground">
-                <tr>
-                  <th className="w-10 px-4 py-2.5">
-                    <input
-                      type="checkbox"
-                      aria-label="Select every account on this page"
-                      checked={allChosen}
-                      ref={(el) => {
-                        if (el) el.indeterminate = chosen.length > 0 && !allChosen;
-                      }}
-                      onChange={() => setSelected(allChosen ? new Set() : new Set(selectable.map((u) => u.id)))}
-                      disabled={selectable.length === 0}
-                      className="size-4 accent-[var(--primary)]"
-                    />
-                  </th>
-                  <SortHeader label="Email" field="email" sort={sort} onSort={setSort} />
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <SortHeader label="Profiles" field="profiles" sort={sort} onSort={setSort} right />
-                  <th className="px-4 py-2.5 text-right font-medium">Members</th>
-                  <th className="px-4 py-2.5 font-medium">2FA</th>
-                  <SortHeader label="Joined" field="createdAt" sort={sort} onSort={setSort} />
-                  <th className="px-4 py-2.5 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.items.map((u) => {
-                  const canPick = selectable.some((s) => s.id === u.id);
-                  return (
-                    <tr key={u.id} className={cn("border-t border-border hover:bg-accent/50", selected.has(u.id) && "bg-primary-soft/40")}>
-                      <td className="px-4 py-3">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${u.email}`}
-                          checked={selected.has(u.id)}
-                          disabled={!canPick}
-                          title={canPick ? undefined : "You can't change this account"}
-                          onChange={() => toggle(u.id)}
-                          className="size-4 accent-[var(--primary)] disabled:opacity-40"
-                        />
-                      </td>
-                      <td className="px-4 py-3">
-                        <Link href={`/admin/users/${u.id}`} className="font-medium text-foreground hover:text-primary tap">
-                          {u.email}
-                        </Link>
-                        {u.role !== "USER" && (
-                          <span className="ml-2">
-                            <Pill tone="primary">{PLATFORM_ROLE_LABEL[u.role]}</Pill>
-                          </span>
-                        )}
-                        {me?.id === u.id && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}
-                      </td>
-                      <td className="px-4 py-3">
-                        {u.suspendedAt ? <Pill tone="danger">{blockedLabel(u)}</Pill> : u.isVerified ? <Pill tone="success">Active</Pill> : <Pill>Not verified</Pill>}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-foreground">{u.profiles.toLocaleString()}</td>
-                      <td className="px-4 py-3 text-right tabular-nums text-foreground">{u.members}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{u.twoFactor ? "On" : "Off"}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{formatDay(u.createdAt)}</td>
-                      <td className="px-4 py-2 text-right">
-                        <UserRowMenu user={u} me={me} onChanged={() => void list.reload()} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <Pagination {...list.pager} />
-      </div>
+      <DataTable
+        rows={list.items}
+        rowKey={(u) => u.id}
+        columns={columns}
+        loading={list.loading}
+        empty={{ icon: Users, title: "No users found", description: "Try a different search or filter." }}
+        sort={f.sort}
+        onSort={(sort) => setF({ sort })}
+        selection={{ selected, onChange: setSelected, canSelect: canPick, label: "Select every account on this page", rowLabel: (u) => u.email }}
+        actions={(u) => <UserRowMenu user={u} me={me} onChanged={() => void list.reload()} />}
+        pager={list.pager}
+        minWidth={820}
+      />
 
-      {(bulk === "sign-out" || bulk === "unsuspend") && (
+      {(bulk === "sign-out" || bulk === "unblock") && (
         <ConfirmDialog
           open
           onOpenChange={(o) => !o && setBulk(null)}
@@ -253,43 +205,14 @@ export default function AdminUsersPage() {
           onConfirm={() => void runBulk(bulk)}
         />
       )}
-      {bulk === "suspend" && (
+      {bulk === "block" && (
         <BlockDialog
-          who={`${bulkTargets("suspend").length} accounts`}
+          who={`${bulkTargets("block").length} accounts`}
           busy={bulkBusy}
           onClose={() => setBulk(null)}
-          onBlock={(reason, until) => void runBulk("suspend", { reason, until })}
+          onBlock={(reason, until) => void runBulk("block", { reason, until })}
         />
       )}
     </div>
-  );
-}
-
-/** A column title that sorts the list: first click A→Z / smallest first, second click the other way */
-function SortHeader({
-  label,
-  field,
-  sort,
-  onSort,
-  right,
-}: {
-  label: string;
-  field: string;
-  sort: string;
-  onSort: (s: string) => void;
-  right?: boolean;
-}) {
-  const active = sort.replace(/^-/, "") === field;
-  const desc = sort.startsWith("-");
-  const Icon = !active ? ArrowUpDown : desc ? ArrowDown : ArrowUp;
-  return (
-    <th className={cn("px-4 py-2.5 font-medium", right && "text-right")} aria-sort={active ? (desc ? "descending" : "ascending") : "none"}>
-      <button
-        onClick={() => onSort(active && !desc ? `-${field}` : field)}
-        className={cn("inline-flex items-center gap-1 hover:text-foreground", active && "text-foreground")}
-      >
-        {label} <Icon size={12} />
-      </button>
-    </th>
   );
 }

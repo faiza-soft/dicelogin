@@ -210,6 +210,8 @@ export type Plan = {
   max?: { profiles: number; members: number };
   highlight?: boolean;
   features: string[];
+  /** paying yearly takes this much off twelve months, add-ons included (30 unless the API says otherwise) */
+  yearlyDiscount?: number;
 };
 
 export const PLANS: Plan[] = [

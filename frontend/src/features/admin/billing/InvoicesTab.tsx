@@ -3,24 +3,71 @@
 import Link from "next/link";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Loader2, Receipt, Search } from "lucide-react";
-import EmptyState from "@/components/common/EmptyState";
+import { Loader2, Receipt } from "lucide-react";
 import Pill from "@/components/common/Badge";
-import { ErrorNote, Loading, formatDay } from "@/components/common/Panel";
+import { ErrorNote, formatDay } from "@/components/common/Panel";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { STATUS_LABEL, STATUS_TONE, type Invoice } from "@/features/account/billing/types";
 import { usePaged } from "@/lib/usePaged";
-import Pagination from "@/components/common/Pagination";
 import { api, errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
+import DataTable, { type Column } from "@/features/admin/ui/DataTable";
+import { FilterSelect, ListToolbar } from "@/features/admin/ui/ListToolbar";
 
 type Row = Invoice & { providerRef: string | null; customerEmail: string; user: { id: string; email: string } | null };
 type Act = { kind: "paid" | "refund" | "void"; invoice: Row };
 
-const selectCls = "h-9 rounded-md border border-input bg-card px-2.5 text-sm outline-none focus:border-foreground/40";
+const columns: Column<Row>[] = [
+  {
+    key: "invoice",
+    header: "Invoice",
+    mobile: "title",
+    cell: (i) => (
+      <>
+        <span className="block font-mono text-xs text-foreground">{i.number}</span>
+        <span className="text-xs text-muted-foreground">{formatDay(i.createdAt)}</span>
+      </>
+    ),
+  },
+  {
+    key: "customer",
+    header: "Customer",
+    cell: (i) =>
+      i.user ? (
+        <Link href={`/admin/users/${i.user.id}`} className="break-all text-foreground hover:text-primary tap">
+          {i.user.email}
+        </Link>
+      ) : (
+        <span className="text-muted-foreground">
+          {i.customerEmail || "—"} <span className="block text-xs">account deleted</span>
+        </span>
+      ),
+  },
+  {
+    key: "for",
+    header: "For",
+    className: "text-muted-foreground",
+    cell: (i) => (
+      <>
+        {i.description}
+        {i.couponCode && <span className="block text-xs">coupon {i.couponCode}</span>}
+      </>
+    ),
+  },
+  { key: "total", header: "Total", align: "right", cell: (i) => formatMoney(i.total, i.currency) },
+  {
+    key: "status",
+    header: "Status",
+    cell: (i) => (
+      <>
+        <Pill tone={STATUS_TONE[i.status]}>{STATUS_LABEL[i.status]}</Pill>
+        {i.providerRef && <span className="block text-xs text-muted-foreground">ref {i.providerRef}</span>}
+      </>
+    ),
+  },
+];
 
 export default function InvoicesTab({ canWrite, onChange, initialQuery = "" }: { canWrite: boolean; onChange: () => void; initialQuery?: string }) {
-  const [q, setQ] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery);
   // opened for one customer (from their account page): every invoice of theirs, not only the open ones
   const [status, setStatus] = useState(initialQuery ? "" : "open");
@@ -53,98 +100,51 @@ export default function InvoicesTab({ canWrite, onChange, initialQuery = "" }: {
 
   return (
     <div className="space-y-4">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          setQuery(q.trim());
-        }}
-        className="flex flex-wrap gap-2"
-      >
-        <div className="flex h-9 min-w-[240px] flex-1 items-center gap-2 rounded-md border border-input bg-card px-2.5">
-          <Search size={14} className="text-subtle-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Invoice number or email (press Enter)" className="h-full flex-1 bg-transparent text-sm outline-none" />
-        </div>
-        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectCls}>
-          <option value="">All</option>
-          <option value="open">Unpaid</option>
-          <option value="paid">Paid</option>
-          <option value="refunded">Refunded</option>
-          <option value="void">Cancelled</option>
-        </select>
-      </form>
+      <ListToolbar query={query} onSearch={setQuery} placeholder="Invoice number or email (press Enter)">
+        <FilterSelect
+          label="Status"
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: "", label: "All" },
+            { value: "open", label: "Unpaid" },
+            { value: "paid", label: "Paid" },
+            { value: "refunded", label: "Refunded" },
+            { value: "void", label: "Cancelled" },
+          ]}
+        />
+      </ListToolbar>
 
       {list.error && <ErrorNote message={list.error} onRetry={list.reload} />}
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
-        {list.loading ? (
-          <Loading />
-        ) : list.items.length === 0 ? (
-          <EmptyState icon={Receipt} title="No invoices" description={status === "open" ? "Nothing is waiting for payment." : undefined} />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left text-sm">
-              <thead className="bg-muted text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Invoice</th>
-                  <th className="px-4 py-2.5 font-medium">Customer</th>
-                  <th className="px-4 py-2.5 font-medium">For</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Total</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <th className="px-4 py-2.5" />
-                </tr>
-              </thead>
-              <tbody>
-                {list.items.map((i) => (
-                  <tr key={i.id} className="border-t border-border">
-                    <td className="px-4 py-3">
-                      <span className="block font-mono text-xs text-foreground">{i.number}</span>
-                      <span className="text-xs text-muted-foreground">{formatDay(i.createdAt)}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      {i.user ? (
-                        <Link href={`/admin/users/${i.user.id}`} className="text-foreground hover:text-primary tap">
-                          {i.user.email}
-                        </Link>
-                      ) : (
-                        <span className="text-muted-foreground">
-                          {i.customerEmail || "—"} <span className="block text-xs">account deleted</span>
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {i.description}
-                      {i.couponCode && <span className="block text-xs">coupon {i.couponCode}</span>}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-foreground">{formatMoney(i.total, i.currency)}</td>
-                    <td className="px-4 py-3">
-                      <Pill tone={STATUS_TONE[i.status]}>{STATUS_LABEL[i.status]}</Pill>
-                      {i.providerRef && <span className="block text-xs text-muted-foreground">ref {i.providerRef}</span>}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {canWrite && i.status === "open" && (
-                        <span className="flex justify-end gap-1">
-                          <button onClick={() => setAct({ kind: "paid", invoice: i })} className="btn-primary h-8 px-3">
-                            Mark paid
-                          </button>
-                          <button onClick={() => setAct({ kind: "void", invoice: i })} className="btn-ghost h-8 px-2">
-                            Void
-                          </button>
-                        </span>
-                      )}
-                      {canWrite && i.status === "paid" && (
-                        <button onClick={() => setAct({ kind: "refund", invoice: i })} className="btn-ghost h-8 px-2">
-                          Refund
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <Pagination {...list.pager} />
-      </div>
+      <DataTable
+        rows={list.items}
+        rowKey={(i) => i.id}
+        columns={columns}
+        loading={list.loading}
+        empty={{ icon: Receipt, title: "No invoices", description: status === "open" ? "Nothing is waiting for payment." : undefined }}
+        actions={
+          canWrite
+            ? (i) =>
+                i.status === "open" ? (
+                  <span className="flex justify-end gap-1">
+                    <button onClick={() => setAct({ kind: "paid", invoice: i })} className="btn-primary h-8 px-3">
+                      Mark paid
+                    </button>
+                    <button onClick={() => setAct({ kind: "void", invoice: i })} className="btn-ghost h-8 px-2">
+                      Void
+                    </button>
+                  </span>
+                ) : i.status === "paid" ? (
+                  <button onClick={() => setAct({ kind: "refund", invoice: i })} className="btn-ghost h-8 px-2">
+                    Refund
+                  </button>
+                ) : null
+            : undefined
+        }
+        pager={list.pager}
+        minWidth={820}
+      />
 
       {act && (
         <Dialog open onOpenChange={(o) => !o && !busy && setAct(null)}>

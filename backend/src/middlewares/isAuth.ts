@@ -51,7 +51,7 @@ export const isAuth = async (
     }
 
     if (await isBlocked(user)) {
-      return next(new AppError("This account is suspended. Contact support@dicelogin.com.", 403, "ACCOUNT_SUSPENDED"));
+      return next(new AppError("This account is blocked. Contact support@dicelogin.com.", 403, "ACCOUNT_SUSPENDED"));
     }
 
     // অন্য device থেকে sign out করানো হলে সাথে সাথে বন্ধ

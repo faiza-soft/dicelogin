@@ -83,7 +83,7 @@ export function DeleteUserDialog({ userId, email, onClose, onDeleted }: { userId
             <DialogTitle>Delete {email}?</DialogTitle>
             <DialogDescription>
               The account and everything in its workspace are deleted for good: profiles, cookies, proxies, groups, team, invoices, tickets, API keys and
-              automations. Their membership in other teams ends. This can&apos;t be undone — to only stop them signing in, suspend the account instead.
+              automations. Their membership in other teams ends. This can&apos;t be undone — to only stop them signing in, block the account instead.
             </DialogDescription>
           </DialogHeader>
           <label className="block space-y-1.5">

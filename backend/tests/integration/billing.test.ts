@@ -239,4 +239,25 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     // plans outlive resetDb: put the price back so the next run starts from the real one
     await prisma.plan.update({ where: { id: "business" }, data: { priceMonthly: 1800, maxProfiles: 3000 } });
   });
+
+  it("the yearly discount is one setting: plans on sale, add-ons and the website follow it", async () => {
+    expect((await as(finance).get("/api/admin/billing/yearly-discount")).body.percent).toBe(30);
+    expect((await as(finance).put("/api/admin/billing/yearly-discount", { percent: 20 })).status).toBe(403);
+    expect((await as(root).put("/api/admin/billing/yearly-discount", { percent: 95 })).status).toBe(400);
+    const set = await as(root).put("/api/admin/billing/yearly-discount", { percent: 20, repriceYears: true });
+    expect(set.status).toBe(200);
+    // twelve months less 20%: $3 → $28.80, $18 → $172.80; old plans keep their yearly price
+    expect(set.body.repriced).toEqual(expect.arrayContaining([expect.objectContaining({ id: "pro", to: 2880 }), expect.objectContaining({ id: "business", to: 17280 })]));
+    expect(set.body.repriced.map((r: { id: string }) => r.id)).not.toContain("team");
+    const pub = await request(app).get("/api/public/plans");
+    expect(pub.body.plans.find((p: { id: string }) => p.id === "pro")).toMatchObject({ priceYearly: 2880, yearlyDiscountPercent: 20 });
+    // add-ons follow: 2 packs of 50 ($2 a month) for a year = 9.6 months
+    const quote = await as(buyer).post("/api/billing/quote", { kind: "plan", planId: "business", interval: "year", extraProfiles: 100 });
+    expect(quote.body.subtotal).toBe(17280 + 1920);
+    const log = await as(root).get("/api/admin/log?action=billing.yearly-discount");
+    expect(log.body.items[0].details).toMatchObject({ from: 30, to: 20 });
+    // back to 30%, so the next run starts from the real prices
+    await as(root).put("/api/admin/billing/yearly-discount", { percent: 30, repriceYears: true });
+    expect((await prisma.plan.findUniqueOrThrow({ where: { id: "business" } })).priceYearly).toBe(15120);
+  });
 });

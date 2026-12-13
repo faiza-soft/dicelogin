@@ -142,18 +142,18 @@ export default function AdminUserPage() {
                 )}
               </>
             )}
-            {(can.suspend || can.setRole || can.billing) && (
+            {(can.block || can.setRole || can.billing) && (
               <button onClick={() => actions.open("edit")} className="btn-secondary">
                 <Pencil size={14} /> Edit user
               </button>
             )}
-            {can.suspend &&
+            {can.block &&
               (u.suspendedAt ? (
-                <button onClick={() => actions.open("unsuspend")} className="btn-secondary">
+                <button onClick={() => actions.open("unblock")} className="btn-secondary">
                   <ShieldCheck size={14} /> Unblock
                 </button>
               ) : (
-                <button onClick={() => actions.open("suspend")} className="btn-secondary text-destructive">
+                <button onClick={() => actions.open("block")} className="btn-secondary text-destructive">
                   <Ban size={14} /> Block
                 </button>
               ))}

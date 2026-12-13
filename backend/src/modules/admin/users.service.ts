@@ -3,7 +3,6 @@ import bcrypt from "bcrypt";
 import { Prisma, Role } from "@prisma/client";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
-import { isStaffRole, type StaffRole } from "../../middlewares/staff.js";
 import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
 import { liftExpiredBlocks } from "../../shared/utils/suspension.js";
 
@@ -11,47 +10,6 @@ import { liftExpiredBlocks } from "../../shared/utils/suspension.js";
 // Staff never see passwords, cookies, proxy passwords or 2FA secrets: every select below is explicit.
 
 const DAY = 24 * 60 * 60 * 1000;
-
-// ─── Dashboard ───────────────────────────────────────────────
-
-export const adminStats = async () => {
-  await liftExpiredBlocks();
-  const now = Date.now();
-  const d7 = new Date(now - 7 * DAY);
-  const d30 = new Date(now - 30 * DAY);
-  const [users, verified, suspended, new7, new30, active7, profiles, teams, staff, signups] = await Promise.all([
-    prisma.user.count(),
-    prisma.user.count({ where: { isVerified: true } }),
-    prisma.user.count({ where: { suspendedAt: { not: null } } }),
-    prisma.user.count({ where: { isVerified: true, createdAt: { gte: d7 } } }),
-    prisma.user.count({ where: { isVerified: true, createdAt: { gte: d30 } } }),
-    prisma.device.findMany({ where: { lastSeenAt: { gte: d7 }, revokedAt: null }, distinct: ["userId"], select: { userId: true } }),
-    prisma.profile.count({ where: { deletedAt: null } }),
-    prisma.teamMember.findMany({ where: { status: "active" }, distinct: ["ownerId"], select: { ownerId: true } }),
-    prisma.user.count({ where: { role: { not: "USER" } } }),
-    prisma.$queryRaw<{ day: Date; count: bigint }[]>`
-      SELECT date_trunc('day', "createdAt") AS day, COUNT(*)::bigint AS count
-      FROM "User" WHERE "isVerified" = true AND "createdAt" >= ${d30}
-      GROUP BY 1 ORDER BY 1`,
-  ]);
-
-  // every day of the last 30, zeros included
-  const byDay = new Map(signups.map((s) => [s.day.toISOString().slice(0, 10), Number(s.count)]));
-  const days = Array.from({ length: 30 }, (_, i) => {
-    const d = new Date(now - (29 - i) * DAY).toISOString().slice(0, 10);
-    return { day: d, signups: byDay.get(d) ?? 0 };
-  });
-
-  return {
-    users: { total: users, verified, suspended, new7, new30, active7: active7.length },
-    profiles,
-    teams: teams.length,
-    staff,
-    signups: days,
-  };
-};
-
-// ─── Users ───────────────────────────────────────────────────
 
 const userListSelect = {
   id: true,
@@ -199,13 +157,13 @@ const revokeAllSessions = async (userId: string) => {
 };
 
 /** Block an account: for good (until staff unblock it), or until a set time */
-export const suspendUser = async (id: string, reason: string, until?: Date | null) => {
+export const blockUser = async (id: string, reason: string, until?: Date | null) => {
   await prisma.user.update({ where: { id }, data: { suspendedAt: new Date(), suspendReason: reason, suspendedUntil: until ?? null } });
   // sign-out everywhere; profile locks expire by themselves
   return { signedOut: await revokeAllSessions(id) };
 };
 
-export const unsuspendUser = async (id: string) => {
+export const unblockUser = async (id: string) => {
   await prisma.user.update({ where: { id }, data: { suspendedAt: null, suspendReason: null, suspendedUntil: null } });
 };
 
@@ -332,120 +290,3 @@ export const signOutOneDevice = async (userId: string, deviceId: string) => {
   ]);
   return device;
 };
-
-// ─── Workspaces (an account with its profiles and team) ──────
-
-export const listWorkspaces = async (opts: { q?: string; paging: Paging }) => {
-  await liftExpiredBlocks();
-  const where: Prisma.UserWhereInput = {
-    isVerified: true,
-    OR: [{ profiles: { some: { deletedAt: null } } }, { teamMembers: { some: { status: "active" } } }],
-    ...(opts.q ? { email: { contains: opts.q, mode: "insensitive" } } : {}),
-  };
-  const [rows, total] = await Promise.all([prisma.user.findMany({
-    where,
-    select: {
-      id: true,
-      email: true,
-      createdAt: true,
-      suspendedAt: true,
-      _count: {
-        select: {
-          profiles: { where: { deletedAt: null } },
-          teamMembers: { where: { status: "active" } },
-          profileGroups: true,
-        },
-      },
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    ...pageArgs(opts.paging),
-  }), prisma.user.count({ where })]);
-  const items = rows.map(({ _count, ...w }) => ({
-    ...w,
-    profiles: _count.profiles,
-    members: _count.teamMembers + 1,
-    groups: _count.profileGroups,
-  }));
-  return paged(items, total, opts.paging);
-};
-
-/** One workspace: its owner, team (with invites), groups and newest profiles */
-export const getWorkspace = async (ownerId: string) => {
-  await liftExpiredBlocks();
-  const owner = await prisma.user.findUnique({
-    where: { id: ownerId },
-    select: {
-      id: true,
-      email: true,
-      createdAt: true,
-      suspendedAt: true,
-      subscription: { select: { status: true, currentPeriodEnd: true, plan: { select: { name: true } } } },
-      _count: { select: { profiles: { where: { deletedAt: null } }, profileGroups: true, savedProxies: true } },
-    },
-  });
-  if (!owner) throw new AppError("Workspace not found", 404, "WORKSPACE_NOT_FOUND");
-  const [members, groups, profiles] = await Promise.all([
-    prisma.teamMember.findMany({
-      where: { ownerId },
-      select: { id: true, userId: true, email: true, role: true, status: true, invitedAt: true, joinedAt: true, _count: { select: { groups: true } } },
-      orderBy: [{ status: "asc" }, { invitedAt: "asc" }],
-      take: 500,
-    }),
-    prisma.profileGroup.findMany({
-      where: { userId: ownerId },
-      select: { id: true, name: true, color: true, _count: { select: { profiles: { where: { deletedAt: null } } } } },
-      orderBy: { name: "asc" },
-      take: 500,
-    }),
-    prisma.profile.findMany({
-      where: { userId: ownerId, deletedAt: null },
-      select: { id: true, number: true, name: true, browserType: true, os: true, lastOpenedAt: true, group: { select: { name: true } } },
-      orderBy: [{ lastOpenedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-      take: 100,
-    }),
-  ]);
-  const { _count, ...o } = owner;
-  return {
-    owner: o,
-    usage: { profiles: _count.profiles, groups: _count.profileGroups, proxies: _count.savedProxies },
-    members: members.map(({ _count: c, ...m }) => ({ ...m, groups: c.groups })),
-    groups: groups.map(({ _count: c, ...g }) => ({ ...g, profiles: c.profiles })),
-    profiles,
-  };
-};
-
-/** Remove someone from a workspace's team, or take back an invite */
-export const removeWorkspaceMember = async (ownerId: string, memberId: string) => {
-  const member = await prisma.teamMember.findFirst({ where: { id: memberId, ownerId }, select: { id: true, email: true, status: true, role: true } });
-  if (!member) throw new AppError("That person isn't in this team any more.", 404, "MEMBER_NOT_FOUND");
-  await prisma.teamMember.delete({ where: { id: member.id } });
-  return member;
-};
-
-// ─── Staff ───────────────────────────────────────────────────
-
-export const listStaff = () =>
-  prisma.user.findMany({
-    where: { role: { not: "USER" } },
-    select: { id: true, email: true, role: true, createdAt: true, twoFactorEnabledAt: true, suspendedAt: true },
-    orderBy: { email: "asc" },
-  });
-
-/** Give a staff role (or USER to remove). Keeps at least one super admin. */
-export const setStaffRole = async (actorId: string, target: { email?: string; id?: string }, role: Role) => {
-  const user = await prisma.user.findFirst({
-    where: target.id ? { id: target.id } : { email: { equals: target.email ?? "", mode: "insensitive" } },
-    select: { id: true, email: true, role: true, isVerified: true },
-  });
-  if (!user || !user.isVerified) throw new AppError("No verified DiceLogin account with that email.", 404, "USER_NOT_FOUND");
-  if (user.id === actorId) throw new AppError("You can't change your own role.", 400, "SELF_ACTION");
-  if (user.role === "SUPER_ADMIN" && role !== "SUPER_ADMIN") {
-    const supers = await prisma.user.count({ where: { role: "SUPER_ADMIN" } });
-    if (supers <= 1) throw new AppError("There must always be at least one super admin.", 400, "LAST_SUPER_ADMIN");
-  }
-  await prisma.user.update({ where: { id: user.id }, data: { role } });
-  // isAuth reads the role from the database on every request, so this applies right away
-  return { id: user.id, email: user.email, from: user.role, to: role, staff: isStaffRole(role) };
-};
-
-export type { StaffRole };

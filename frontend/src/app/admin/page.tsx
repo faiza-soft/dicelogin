@@ -6,7 +6,7 @@ import SignupsChart from "@/features/admin/SignupsChart";
 import { useApiData } from "@/lib/useApiData";
 
 type Stats = {
-  users: { total: number; verified: number; suspended: number; new7: number; new30: number; active7: number };
+  users: { total: number; verified: number; blocked: number; new7: number; new30: number; active7: number };
   profiles: number;
   teams: number;
   staff: number;
@@ -28,7 +28,7 @@ export default function AdminDashboardPage() {
         <Stat label="Active this week" value={n(data.users.active7)} hint="used the app or site in 7 days" />
         <Stat label="Profiles" value={n(data.profiles)} hint="not in the trash" />
         <Stat label="Teams" value={n(data.teams)} hint="accounts with members" />
-        <Stat label="Suspended" value={n(data.users.suspended)} />
+        <Stat label="Blocked" value={n(data.users.blocked)} />
         <Stat label="Staff" value={n(data.staff)} />
       </div>
       <Panel>

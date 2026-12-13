@@ -8,6 +8,8 @@ import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { adminAudit } from "../admin/adminAudit.js";
 import {
   allPlans,
+  setYearlyDiscount,
+  yearlyDiscount,
   billingOverview,
   billingSummary,
   buyAddons,
@@ -523,6 +525,28 @@ adminBillingRouter.post(
       txId: payment.txId,
     });
     res.json({ success: true });
+  }),
+);
+
+// ─── Yearly discount (staff) ─────────────────────────────────
+adminBillingRouter.get(
+  "/yearly-discount",
+  read,
+  asyncHandler(async (_req, res) => {
+    res.json({ success: true, percent: await yearlyDiscount() });
+  }),
+);
+
+// a new discount; with repriceYears, the paid plans' yearly prices follow it
+adminBillingRouter.put(
+  "/yearly-discount",
+  allow("SUPER_ADMIN"),
+  validateBody(z.object({ percent: z.number().int().min(0).max(90), repriceYears: z.boolean().default(false) }).strict()),
+  asyncHandler(async (req, res) => {
+    const from = await yearlyDiscount();
+    const repriced = await setYearlyDiscount(req.body.percent, req.body.repriceYears, req.user!.email);
+    await adminAudit(req, "billing.yearly-discount", { type: "system", label: "Yearly discount" }, { from, to: req.body.percent, repriced });
+    res.json({ success: true, percent: req.body.percent, repriced });
   }),
 );
 

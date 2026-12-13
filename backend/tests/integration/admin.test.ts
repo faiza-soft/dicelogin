@@ -92,9 +92,9 @@ describe.skipIf(!hasTestDb)("admin area", () => {
     for (const secret of ["password", "twoFactorSecret", "otp", "tokenHash"]) expect(text).not.toContain(`"${secret}"`);
   });
 
-  it("suspend: only admins; the user is signed out and can't sign in; it's in the admin log", async () => {
-    expect((await as(support).post(`/api/admin/users/${customerId}/suspend`, { reason: "abuse report" })).status).toBe(403);
-    const res = await as(admin).post(`/api/admin/users/${customerId}/suspend`, { reason: "abuse report" });
+  it("block: only admins; the user is signed out and can't sign in; it's in the admin log", async () => {
+    expect((await as(support).post(`/api/admin/users/${customerId}/block`, { reason: "abuse report" })).status).toBe(403);
+    const res = await as(admin).post(`/api/admin/users/${customerId}/block`, { reason: "abuse report" });
     expect(res.status).toBe(200);
     expect(res.body.signedOut).toBeGreaterThanOrEqual(1);
 
@@ -106,9 +106,9 @@ describe.skipIf(!hasTestDb)("admin area", () => {
     expect(again.body.error.code).toBe("ACCOUNT_SUSPENDED");
 
     const log = await as(root).get("/api/admin/log");
-    expect(log.body.items[0]).toMatchObject({ action: "user.suspend", actorEmail: "admin@test.dev", targetLabel: "customer@test.dev" });
+    expect(log.body.items[0]).toMatchObject({ action: "user.block", actorEmail: "admin@test.dev", targetLabel: "customer@test.dev" });
 
-    expect((await as(admin).post(`/api/admin/users/${customerId}/unsuspend`)).status).toBe(200);
+    expect((await as(admin).post(`/api/admin/users/${customerId}/unblock`)).status).toBe(200);
     expect((await request(app).post("/api/auth/login").send({ email: "customer@test.dev", password: "Passw0rd!" })).status).toBe(200);
   });
 

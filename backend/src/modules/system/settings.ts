@@ -30,6 +30,8 @@ export type SettingValues = {
   security: { staffTwoFactor: boolean };
   /** blog: post slugs in the order staff set (Admin → Content → Reorder); empty = newest first */
   contentOrder: { blog: string[] };
+  /** paying yearly takes this much off twelve months, add-ons included (Admin → Plans) */
+  billing: { yearlyDiscountPercent: number };
 };
 
 export const DEFAULT_CONTACT_EMAIL = "support@dicelogin.com";
@@ -46,6 +48,7 @@ const DEFAULTS: SettingValues = {
   },
   security: { staffTwoFactor: false },
   contentOrder: { blog: [] },
+  billing: { yearlyDiscountPercent: 30 },
 };
 
 const TTL_MS = 10_000;

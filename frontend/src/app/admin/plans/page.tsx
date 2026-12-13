@@ -144,7 +144,7 @@ function PlanEditor({ plan, editable, onSaved }: { plan: Plan; editable: boolean
           <span className="text-xs font-medium text-muted-foreground">Add-on: price per member ($ / month, 0 = none)</span>
           <input type="number" min={0} step="0.01" disabled={free} value={form.addonMemberPrice} onChange={(e) => set("addonMemberPrice", e.target.value)} className={field} />
         </label>
-        <p className="self-end pb-2 text-xs text-muted-foreground">A year of add-ons is 30% off twelve months.</p>
+        <p className="self-end pb-2 text-xs text-muted-foreground">A year of add-ons is twelve months less the yearly discount.</p>
         <label className="space-y-1">
           <span className="text-xs font-medium text-muted-foreground">Most profiles with add-ons (0 = no limit; past it: Custom)</span>
           <input type="number" min={0} disabled={free} value={form.maxProfiles} onChange={(e) => set("maxProfiles", e.target.value)} className={field} />
@@ -250,6 +250,68 @@ function LaunchOfferEditor({ editable }: { editable: boolean }) {
   );
 }
 
+/** The yearly discount: one setting for every plan and its add-ons */
+function YearlyDiscountEditor({ editable, onSaved }: { editable: boolean; onSaved: () => void }) {
+  const { data, error, reload } = useApiData<{ percent: number }>("/admin/billing/yearly-discount");
+  const [percent, setPercent] = useState<string | null>(null);
+  const [reprice, setReprice] = useState(true);
+  const [busy, setBusy] = useState(false);
+  if (error) return <ErrorNote message={error} onRetry={reload} />;
+  if (!data) return null;
+  const value = percent ?? String(data.percent);
+  const n = Number(value);
+  const valid = value !== "" && Number.isInteger(n) && n >= 0 && n <= 90;
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const res = await api<{ repriced: { name: string; from: number; to: number }[] }>("/admin/billing/yearly-discount", {
+        method: "PUT",
+        body: { percent: n, repriceYears: reprice },
+      });
+      toast.success(
+        res.repriced.length
+          ? `Yearly discount saved. New yearly prices: ${res.repriced.map((r) => `${r.name} ${formatMoney(r.to)}`).join(", ")}.`
+          : "Yearly discount saved.",
+      );
+      setPercent(null);
+      reload();
+      onSaved();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-lg border border-border bg-card p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-[15px] font-semibold text-foreground">Yearly discount</h3>
+        <Pill>{data.percent}% off</Pill>
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Paying yearly takes {data.percent}% off twelve months — for the plans on sale and every add-on. The website and the account page show it.
+      </p>
+      {editable && (
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="space-y-1">
+            <span className="text-xs font-medium text-muted-foreground">Discount (%)</span>
+            <input inputMode="numeric" value={value} onChange={(e) => setPercent(e.target.value.replace(/[^\d]/g, "").slice(0, 2))} className="h-9 w-24 rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-foreground/40" />
+          </label>
+          <label className="flex h-9 items-center gap-2 text-sm text-foreground">
+            <input type="checkbox" checked={reprice} onChange={(e) => setReprice(e.target.checked)} className="size-4 accent-[var(--primary)]" />
+            Set the yearly prices of the plans on sale to match
+          </label>
+          <button type="button" disabled={busy || !valid || (n === data.percent && !reprice)} onClick={() => void save()} className="btn-primary">
+            {busy && <Loader2 size={14} className="animate-spin" />} Save
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AdminPlansPage() {
   const { user } = useAuth();
   const allowed = canOpen(user?.role, "plans");
@@ -271,6 +333,7 @@ export default function AdminPlansPage() {
         }
       />
       <LaunchOfferEditor editable={editable} />
+      <YearlyDiscountEditor editable={editable} onSaved={() => void reload()} />
       <div className="space-y-4">
         {(data?.plans ?? []).map((p) => (
           <PlanEditor key={`${p.id}-${p.priceMonthly}-${p.profileLimit}-${p.addonProfileStep}-${p.addonProfilePrice}-${p.addonMemberPrice}-${p.maxProfiles}-${p.maxMembers}`} plan={p} editable={editable} onSaved={() => void reload()} />

@@ -5,13 +5,12 @@ import toast from "react-hot-toast";
 import { Loader2, Pencil, Plus, Tag, Trash2 } from "lucide-react";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import EmptyState from "@/components/common/EmptyState";
 import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, Panel, formatDay } from "@/components/common/Panel";
 import { api, errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 import { useApiData } from "@/lib/useApiData";
-import Pagination from "@/components/common/Pagination";
+import DataTable, { type Column } from "@/features/admin/ui/DataTable";
 import { useClientPage } from "@/lib/useClientPage";
 
 type Coupon = {
@@ -26,6 +25,28 @@ type Coupon = {
   planIds: string[];
   active: boolean;
 };
+
+const couponColumns: Column<Coupon>[] = [
+  { key: "code", header: "Code", mobile: "title", className: "font-mono text-foreground", cell: (c) => c.code },
+  { key: "discount", header: "Discount", className: "text-foreground", cell: (c) => (c.percentOff ? `${c.percentOff}%` : formatMoney(c.amountOff ?? 0)) },
+  {
+    key: "used",
+    header: "Used",
+    className: "tabular-nums text-muted-foreground",
+    cell: (c) => `${c.redemptions}${c.maxRedemptions ? ` / ${c.maxRedemptions}` : ""}`,
+  },
+  { key: "expires", header: "Expires", className: "text-muted-foreground", cell: (c) => (c.expiresAt ? formatDay(c.expiresAt) : "Never") },
+  {
+    key: "status",
+    header: "Status",
+    cell: (c) => (
+      <>
+        {c.active ? <Pill tone="success">Active</Pill> : <Pill>Off</Pill>}
+        {c.description && <p className="mt-1 max-w-[16rem] truncate text-xs text-muted-foreground">{c.description}</p>}
+      </>
+    ),
+  },
+];
 
 const field = "h-9 rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-foreground/40";
 
@@ -93,7 +114,6 @@ export default function CouponsTab({ canWrite }: { canWrite: boolean }) {
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorNote message={error} onRetry={reload} />;
-  const coupons = data?.coupons ?? [];
 
   return (
     <div className="space-y-4">
@@ -129,63 +149,37 @@ export default function CouponsTab({ canWrite }: { canWrite: boolean }) {
         </Panel>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
-        {coupons.length === 0 ? (
-          <EmptyState icon={Tag} title="No coupons" />
-        ) : (
-          <table className="w-full min-w-[620px] text-left text-sm">
-            <thead className="bg-muted text-xs text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">Code</th>
-                <th className="px-4 py-2.5 font-medium">Discount</th>
-                <th className="px-4 py-2.5 font-medium">Used</th>
-                <th className="px-4 py-2.5 font-medium">Expires</th>
-                <th className="px-4 py-2.5 font-medium">Status</th>
-                <th className="px-4 py-2.5 text-right font-medium">{canWrite ? "Actions" : ""}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pageItems.map((c) => (
-                <tr key={c.id} className="border-t border-border">
-                  <td className="px-4 py-3 font-mono text-foreground">{c.code}</td>
-                  <td className="px-4 py-3 text-foreground">{c.percentOff ? `${c.percentOff}%` : formatMoney(c.amountOff ?? 0)}</td>
-                  <td className="px-4 py-3 tabular-nums text-muted-foreground">
-                    {c.redemptions}
-                    {c.maxRedemptions ? ` / ${c.maxRedemptions}` : ""}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{c.expiresAt ? formatDay(c.expiresAt) : "Never"}</td>
-                  <td className="px-4 py-3">
-                    {c.active ? <Pill tone="success">Active</Pill> : <Pill>Off</Pill>}
-                    {c.description && <p className="mt-1 max-w-[16rem] truncate text-xs text-muted-foreground">{c.description}</p>}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right">
-                    {canWrite && (
-                      <>
-                        <button onClick={() => setEditing(c)} className="btn-ghost h-8 px-2">
-                          <Pencil size={14} /> Edit
-                        </button>
-                        <button onClick={() => void toggle(c)} className="btn-ghost h-8 px-2">
-                          {c.active ? "Turn off" : "Turn on"}
-                        </button>
-                        <button
-                          aria-label={`Delete ${c.code}`}
-                          onClick={() => setDeleting(c)}
-                          disabled={c.redemptions > 0}
-                          title={c.redemptions > 0 ? "Used already — turn it off instead" : undefined}
-                          className="btn-ghost h-8 px-2 hover:text-destructive disabled:opacity-40 disabled:hover:text-muted-foreground"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <Pagination {...pager} />
-      </div>
+      <DataTable
+        rows={pageItems}
+        rowKey={(c) => c.id}
+        columns={couponColumns}
+        empty={{ icon: Tag, title: "No coupons" }}
+        actions={
+          canWrite
+            ? (c) => (
+                <span className="flex justify-end gap-1 whitespace-nowrap">
+                  <button onClick={() => setEditing(c)} className="btn-ghost h-8 px-2">
+                    <Pencil size={14} /> Edit
+                  </button>
+                  <button onClick={() => void toggle(c)} className="btn-ghost h-8 px-2">
+                    {c.active ? "Turn off" : "Turn on"}
+                  </button>
+                  <button
+                    aria-label={`Delete ${c.code}`}
+                    onClick={() => setDeleting(c)}
+                    disabled={c.redemptions > 0}
+                    title={c.redemptions > 0 ? "Used already — turn it off instead" : undefined}
+                    className="btn-ghost h-8 px-2 hover:text-destructive disabled:opacity-40 disabled:hover:text-muted-foreground"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </span>
+              )
+            : undefined
+        }
+        pager={pager}
+        minWidth={620}
+      />
 
       {editing && (
         <EditCouponDialog

@@ -47,7 +47,7 @@ export type UserTarget = {
   twoFactor: boolean;
 };
 
-export type UserAction = "sign-out" | "reset-2fa" | "unsuspend" | "password-reset";
+export type UserAction = "sign-out" | "reset-2fa" | "unblock" | "password-reset";
 
 export const USER_ACTION: Record<UserAction, { title: string; text: string; label: string; done: string }> = {
   "sign-out": { title: "Sign out everywhere?", text: "Every device signed in to this account will be signed out.", label: "Sign out everywhere", done: "Signed out everywhere." },
@@ -57,7 +57,7 @@ export const USER_ACTION: Record<UserAction, { title: string; text: string; labe
     label: "Reset 2FA",
     done: "Two-step sign-in was reset.",
   },
-  unsuspend: { title: "Unblock this account?", text: "They can sign in again straight away.", label: "Unblock", done: "Account unblocked." },
+  unblock: { title: "Unblock this account?", text: "They can sign in again straight away.", label: "Unblock", done: "Account unblocked." },
   "password-reset": {
     title: "Send a password reset code?",
     text: "They get the same email as from “Forgot password”, with a code to choose a new password. You never see or set the password.",
@@ -85,7 +85,7 @@ export function userPermissions(me: { id: string; role: string } | null | undefi
         : null;
   return {
     isSelf,
-    suspend: canTouch && (role === "SUPER_ADMIN" || role === "ADMIN"),
+    block: canTouch && (role === "SUPER_ADMIN" || role === "ADMIN"),
     support: canTouch && (role === "SUPER_ADMIN" || role === "ADMIN" || role === "SUPPORT"),
     billing: role === "SUPER_ADMIN" || role === "FINANCE",
     remove: !removeBlocked,
@@ -94,7 +94,7 @@ export function userPermissions(me: { id: string; role: string } | null | undefi
   };
 }
 
-export const runUserAction = (id: string, action: UserAction | "suspend", body?: object) =>
+export const runUserAction = (id: string, action: UserAction | "block", body?: object) =>
   api(`/admin/users/${id}/${action}`, { method: "POST", body, noWorkspace: true });
 
 const field = "h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-foreground/40";
@@ -200,7 +200,7 @@ function EditUserDialog({
   const [verify, setVerify] = useState(false);
   const [busy, setBusy] = useState(false);
   const emailChanged = email.trim().toLowerCase() !== u.email.toLowerCase();
-  const changed = (can.suspend && emailChanged) || (can.setRole && role !== u.role) || verify;
+  const changed = (can.block && emailChanged) || (can.setRole && role !== u.role) || verify;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -208,7 +208,7 @@ function EditUserDialog({
     const done: string[] = [];
     try {
       // one change at a time: each is checked and written to the admin log on its own
-      if (can.suspend && emailChanged) {
+      if (can.block && emailChanged) {
         await api(`/admin/users/${u.id}/email`, { method: "PUT", body: { email: email.trim() }, noWorkspace: true });
         done.push("email changed (signed out everywhere)");
       }
@@ -241,7 +241,7 @@ function EditUserDialog({
           </DialogHeader>
           <label className="block space-y-1.5">
             <span className="text-sm font-medium text-foreground">Sign-in email</span>
-            <input type="email" required value={email} disabled={!can.suspend} onChange={(e) => setEmail(e.target.value)} className={`${field} disabled:opacity-60`} />
+            <input type="email" required value={email} disabled={!can.block} onChange={(e) => setEmail(e.target.value)} className={`${field} disabled:opacity-60`} />
           </label>
           <label className="block space-y-1.5">
             <span className="text-sm font-medium text-foreground">Role</span>
@@ -260,7 +260,7 @@ function EditUserDialog({
               <p className="text-sm text-muted-foreground">Yes</p>
             ) : (
               <label className="flex items-center gap-2 text-sm text-foreground">
-                <input type="checkbox" checked={verify} disabled={!can.suspend} onChange={(e) => setVerify(e.target.checked)} className="size-4 accent-[var(--primary)]" />
+                <input type="checkbox" checked={verify} disabled={!can.block} onChange={(e) => setVerify(e.target.checked)} className="size-4 accent-[var(--primary)]" />
                 Mark as verified (they own this email)
               </label>
             )}
@@ -319,7 +319,7 @@ function UserDetailsDialog({
   id: string;
   can: ReturnType<typeof userPermissions>;
   onClose: () => void;
-  onAction: (a: "edit" | "suspend" | "unsuspend" | "sign-out") => void;
+  onAction: (a: "edit" | "block" | "unblock" | "sign-out") => void;
 }) {
   const { data, error } = useApiData<{ user: Details }>(`/admin/users/${id}`);
   const related = useApiData<Related>(`/admin/users/${id}/related`);
@@ -385,18 +385,18 @@ function UserDetailsDialog({
                   <LogOut size={14} /> Sign out
                 </button>
               )}
-              {(can.suspend || can.setRole || can.billing) && (
+              {(can.block || can.setRole || can.billing) && (
                 <button onClick={() => onAction("edit")} className="btn-secondary">
                   <Pencil size={14} /> Edit
                 </button>
               )}
-              {can.suspend &&
+              {can.block &&
                 (u.suspendedAt ? (
-                  <button onClick={() => onAction("unsuspend")} className="btn-secondary">
+                  <button onClick={() => onAction("unblock")} className="btn-secondary">
                     <ShieldCheck size={14} /> Unblock
                   </button>
                 ) : (
-                  <button onClick={() => onAction("suspend")} className="btn-secondary text-destructive">
+                  <button onClick={() => onAction("block")} className="btn-secondary text-destructive">
                     <Ban size={14} /> Block
                   </button>
                 ))}
@@ -408,7 +408,7 @@ function UserDetailsDialog({
   );
 }
 
-type OpenAction = UserAction | "suspend" | "edit" | "delete" | "details" | "plan";
+type OpenAction = UserAction | "block" | "edit" | "delete" | "details" | "plan";
 
 /**
  * The dialogs behind every account action. `open(action)` shows the right one; `onDone` runs after a change
@@ -422,12 +422,12 @@ export function useUserActions(
   const [action, setAction] = useState<OpenAction | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const run = async (a: UserAction | "suspend", body?: object) => {
+  const run = async (a: UserAction | "block", body?: object) => {
     if (!u) return;
     setBusy(true);
     try {
       await runUserAction(u.id, a, body);
-      toast.success(a === "suspend" ? "Account blocked." : USER_ACTION[a].done);
+      toast.success(a === "block" ? "Account blocked." : USER_ACTION[a].done);
       setAction(null);
       onDone();
     } catch (err) {
@@ -452,7 +452,7 @@ export function useUserActions(
             onConfirm={() => void run(action as UserAction)}
           />
         )}
-        {action === "suspend" && <BlockDialog who={u.email} busy={busy} onClose={() => setAction(null)} onBlock={(reason, until) => void run("suspend", { reason, until })} />}
+        {action === "block" && <BlockDialog who={u.email} busy={busy} onClose={() => setAction(null)} onBlock={(reason, until) => void run("block", { reason, until })} />}
         {action === "edit" && <EditUserDialog user={u} can={can} onClose={() => setAction(null)} onSaved={onDone} onPlan={() => setAction("plan")} />}
         {action === "plan" && <SetPlanDialog userId={u.id} email={u.email} onClose={() => setAction(null)} onSaved={onDone} />}
         {action === "details" && <UserDetailsDialog id={u.id} can={can} onClose={() => setAction(null)} onAction={setAction} />}
@@ -503,8 +503,8 @@ export function UserRowMenu({
               <ExternalLink size={14} /> Open full page
             </Link>
           </DropdownMenuItem>
-          {(can.suspend || can.setRole || can.billing || can.support) && <DropdownMenuSeparator />}
-          {(can.suspend || can.setRole || can.billing) && (
+          {(can.block || can.setRole || can.billing || can.support) && <DropdownMenuSeparator />}
+          {(can.block || can.setRole || can.billing) && (
             <DropdownMenuItem onSelect={() => open("edit")}>
               <Pencil size={14} /> Edit user
             </DropdownMenuItem>
@@ -527,13 +527,13 @@ export function UserRowMenu({
             </>
           )}
           <DropdownMenuSeparator />
-          {can.suspend &&
+          {can.block &&
             (u.suspendedAt ? (
-              <DropdownMenuItem onSelect={() => open("unsuspend")}>
+              <DropdownMenuItem onSelect={() => open("unblock")}>
                 <ShieldCheck size={14} /> Unblock
               </DropdownMenuItem>
             ) : (
-              <DropdownMenuItem variant="destructive" onSelect={() => open("suspend")}>
+              <DropdownMenuItem variant="destructive" onSelect={() => open("block")}>
                 <Ban size={14} /> Block
               </DropdownMenuItem>
             ))}

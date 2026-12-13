@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Bug, ChevronDown, ChevronRight, Search, Trash2 } from "lucide-react";
+import { Bug, ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { api, errorMessage } from "@/lib/api";
 import PageHeader from "@/components/common/PageHeader";
@@ -14,6 +14,8 @@ import { useAuth } from "@/provider/authProvider";
 import { canOpen } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
 import Pagination from "@/components/common/Pagination";
+import { FilterSelect, ListToolbar } from "@/features/admin/ui/ListToolbar";
+import { useUrlFilters } from "@/features/admin/ui/useUrlFilters";
 
 type ClientError = {
   id: string;
@@ -38,18 +40,19 @@ type Data = {
   launchErrors?: { error: string; count: number }[];
 };
 
-const selectCls = "h-9 rounded-md border border-input bg-card px-2.5 text-sm outline-none focus:border-foreground/40";
-
 /** Error reports sent by the desktop app (people who turned "Send error reports" on) */
 export default function AdminErrorsPage() {
   const { user } = useAuth();
   const allowed = canOpen(user?.role, "errors");
-  const [kind, setKind] = useState("");
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useUrlFilters({ kind: "", q: "" });
+  const { kind, q: query } = filters;
   const [open, setOpen] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(50);
+  const setFilter = (patch: Partial<typeof filters>) => {
+    setFilters(patch);
+    setPage(1);
+  };
   const params = new URLSearchParams({ ...(kind ? { kind } : {}), ...(query ? { q: query } : {}), page: String(page), perPage: String(perPage) }).toString();
   const { data, error, loading, reload } = useApiData<Data>(allowed ? `/admin/errors${params ? `?${params}` : ""}` : null);
   // support can read the reports; admins tidy them up
@@ -121,33 +124,18 @@ export default function AdminErrorsPage() {
         </Panel>
       )}
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          setQuery(q.trim());
-          setPage(1);
-        }}
-        className="flex flex-wrap gap-2"
-      >
-        <select aria-label="Kind" value={kind} onChange={(e) => {
-            setKind(e.target.value);
-            setPage(1);
-          }} className={selectCls}>
-          <option value="">All errors</option>
-          <option value="launch">Failed opens</option>
-          <option value="crash">Crashes</option>
-        </select>
-        <div className="flex h-9 min-w-[220px] flex-1 items-center gap-2 rounded-md border border-input bg-card px-2.5">
-          <Search size={14} className="text-subtle-foreground" />
-          <input
-            aria-label="Search messages"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search messages"
-            className="h-full flex-1 bg-transparent text-sm outline-none"
-          />
-        </div>
-      </form>
+      <ListToolbar query={query} onSearch={(q) => setFilter({ q })} placeholder="Search messages (press Enter)">
+        <FilterSelect
+          label="Kind"
+          value={kind}
+          onChange={(k) => setFilter({ kind: k })}
+          options={[
+            { value: "", label: "All errors" },
+            { value: "launch", label: "Failed opens" },
+            { value: "crash", label: "Crashes" },
+          ]}
+        />
+      </ListToolbar>
 
       {error ? (
         <ErrorNote message={error} onRetry={reload} />

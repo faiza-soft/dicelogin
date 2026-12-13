@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { CheckCircle2, Clock, Flag, LifeBuoy, Loader2, MessageSquare, MoreHorizontal, RotateCcw, Search, UserCheck, UserMinus } from "lucide-react";
+import { CheckCircle2, Clock, Flag, LifeBuoy, Loader2, MessageSquare, MoreHorizontal, RotateCcw, UserCheck, UserMinus } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,21 +19,20 @@ import Pill from "@/components/common/Badge";
 import { ErrorNote, Loading, formatDateTime } from "@/components/common/Panel";
 import { usePaged } from "@/lib/usePaged";
 import Pagination from "@/components/common/Pagination";
+import { FilterSelect, ListToolbar } from "@/features/admin/ui/ListToolbar";
+import { useUrlFilters } from "@/features/admin/ui/useUrlFilters";
 import { CATEGORY_LABEL, STATUS_FOR_STAFF, type TicketSummary } from "@/features/support/types";
 import { useAuth } from "@/provider/authProvider";
 import { canOpen } from "@/lib/roles";
 
 type Row = TicketSummary & { user: { id: string; email: string }; assignedTo: { id: string; email: string } | null };
-const selectCls = "h-9 rounded-md border border-input bg-card px-2.5 text-sm outline-none focus:border-foreground/40";
 
 export default function AdminTicketsPage() {
   const { user } = useAuth();
   const allowed = canOpen(user?.role, "tickets");
-  const [status, setStatus] = useState("open");
-  const [mine, setMine] = useState("");
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
-  const list = usePaged<Row>(allowed ? "/admin/tickets" : "/admin/me", { status, mine, q: query });
+  const [filters, setFilters] = useUrlFilters({ status: "open", mine: "", q: "" });
+  const { status, mine, q: query } = filters;
+  const list = usePaged<Row>(allowed ? "/admin/tickets" : "/admin/me", filters);
   const [busy, setBusy] = useState<string | null>(null);
 
   // quick changes from the list; replies happen on the ticket's page
@@ -55,28 +54,28 @@ export default function AdminTicketsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Support tickets" description="Customer questions. High priority first, then the most recent." />
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          setQuery(q.trim());
-        }}
-        className="flex flex-wrap gap-2"
-      >
-        <div className="flex h-9 min-w-[240px] flex-1 items-center gap-2 rounded-md border border-input bg-card px-2.5">
-          <Search size={14} className="text-subtle-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="#number, subject or email (press Enter)" className="h-full flex-1 bg-transparent text-sm outline-none" />
-        </div>
-        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={selectCls}>
-          <option value="open">Needs reply</option>
-          <option value="pending">Waiting for customer</option>
-          <option value="closed">Closed</option>
-          <option value="">All</option>
-        </select>
-        <select aria-label="Assigned" value={mine} onChange={(e) => setMine(e.target.value)} className={selectCls}>
-          <option value="">Anyone</option>
-          <option value="1">Assigned to me</option>
-        </select>
-      </form>
+      <ListToolbar query={query} onSearch={(q) => setFilters({ q })} placeholder="#number, subject or email (press Enter)">
+        <FilterSelect
+          label="Status"
+          value={status}
+          onChange={(v) => setFilters({ status: v })}
+          options={[
+            { value: "open", label: "Needs reply" },
+            { value: "pending", label: "Waiting for customer" },
+            { value: "closed", label: "Closed" },
+            { value: "", label: "All" },
+          ]}
+        />
+        <FilterSelect
+          label="Assigned"
+          value={mine}
+          onChange={(v) => setFilters({ mine: v })}
+          options={[
+            { value: "", label: "Anyone" },
+            { value: "1", label: "Assigned to me" },
+          ]}
+        />
+      </ListToolbar>
 
       {list.error && <ErrorNote message={list.error} onRetry={list.reload} />}
       <div className="overflow-hidden rounded-lg border border-border bg-card">
