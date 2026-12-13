@@ -70,8 +70,14 @@ export default function InvoicePage() {
             </tr>
             {i.discount > 0 && (
               <tr className="border-b border-border">
-                <td className="py-3 text-muted-foreground">Coupon {i.couponCode}</td>
+                <td className="py-3 text-muted-foreground">{i.discountLabel || `Coupon ${i.couponCode}`}</td>
                 <td className="py-3 text-right tabular-nums text-muted-foreground">−{formatMoney(i.discount, i.currency)}</td>
+              </tr>
+            )}
+            {i.creditUsed > 0 && (
+              <tr className="border-b border-border">
+                <td className="py-3 text-muted-foreground">Account credit</td>
+                <td className="py-3 text-right tabular-nums text-muted-foreground">−{formatMoney(i.creditUsed, i.currency)}</td>
               </tr>
             )}
           </tbody>

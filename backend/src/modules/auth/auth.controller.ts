@@ -28,7 +28,7 @@ export const sendOtp: RequestHandler = asyncHandler(
 
 export const verifySignup: RequestHandler = asyncHandler(
   async (req: Request, res: Response) => {
-    const tokens = await verifySignupService(req.body.email, req.body.otp, req.body.password, clientInfo(req));
+    const tokens = await verifySignupService(req.body.email, req.body.otp, req.body.password, clientInfo(req), req.body.ref);
     sendTokens(req, res, tokens, { message: "Signup success" });
   },
 );

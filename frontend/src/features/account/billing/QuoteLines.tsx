@@ -23,8 +23,14 @@ export default function QuoteLines({ quote, error, loading }: { quote: Quote | n
         ))}
         {quote.discount > 0 && (
           <li className="flex justify-between gap-4 text-success">
-            <span>Coupon {quote.code}</span>
+            <span>{quote.discountLabel || `Coupon ${quote.code}`}</span>
             <span className="tabular-nums">−{formatMoney(quote.discount, quote.currency)}</span>
+          </li>
+        )}
+        {quote.creditUsed > 0 && (
+          <li className="flex justify-between gap-4 text-success">
+            <span>Account credit</span>
+            <span className="tabular-nums">−{formatMoney(quote.creditUsed, quote.currency)}</span>
           </li>
         )}
       </ul>

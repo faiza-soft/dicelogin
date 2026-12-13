@@ -155,6 +155,29 @@ test("sales: a Custom plan request from the website reaches Sales", async ({ pag
   await expect(page.getByRole("dialog")).toContainText("6,000");
 });
 
+test("referrals: the page, and credit added by hand reaches the customer", async ({ page }) => {
+  await page.goto("/admin/referrals");
+  await settled(page);
+  await expect(page.getByText("Joined with a link", { exact: true })).toBeVisible();
+  await expect(page.getByText("Referrals are on")).toBeVisible();
+
+  const c = await newCustomer(admin, "credit");
+  await page.goto(`/admin/users/${c.id}`);
+  await settled(page);
+  await page.getByRole("button", { name: "Change credit" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Amount in dollars").fill("4.50");
+  await dlg.getByLabel("Why (they see this)").fill(`Sorry for the outage ${uid()}`);
+  await dlg.getByRole("button", { name: "Add $4.50" }).click();
+  await expect(page.getByText("Credit changed.")).toBeVisible();
+  await expect(page.getByText("$4.50 ready to use")).toBeVisible();
+
+  const mine = await (await c.api.get(`${API}/billing/referrals`)).json();
+  expect(mine.balance.available).toBe(450);
+  expect(mine.history[0].kind).toBe("manual");
+  await c.api.dispose();
+});
+
 test("admin log names what happened", async ({ page }) => {
   await page.goto("/admin/log");
   await settled(page);

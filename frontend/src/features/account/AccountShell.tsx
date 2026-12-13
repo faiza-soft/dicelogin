@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   CreditCard,
   Download,
+  Gift,
   History,
   KeyRound,
   LayoutDashboard,
@@ -47,6 +48,7 @@ export default function AccountShell({ children }: { children: React.ReactNode }
       title: "You",
       items: [
         { href: "/account/billing", label: "Plan and billing", icon: CreditCard },
+        { href: "/account/referrals", label: "Referrals", icon: Gift },
         { href: "/account/security", label: "Security", icon: KeyRound },
         { href: "/account/devices", label: "Devices", icon: MonitorSmartphone },
         { href: "/account/downloads", label: "Downloads", icon: Download },

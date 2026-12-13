@@ -17,6 +17,10 @@ export type Invoice = {
   total: number;
   currency: string;
   couponCode: string | null;
+  /** the discount when it isn't a coupon, e.g. "Invited by a friend (10% off)" */
+  discountLabel: string;
+  /** account credit taken off (already out of total) */
+  creditUsed: number;
   status: "open" | "paid" | "void" | "refunded";
   /** what actually arrived (cents), set when paid */
   amountPaid: number | null;
@@ -61,6 +65,10 @@ export const PAYMENT_LABEL = { pending: "Being checked", approved: "Approved", r
 
 export type Billing = {
   plan: { id: string; name: string; profileLimit: number; memberLimit: number };
+  /** account credit (referrals): comes off the next invoice by itself */
+  credit: { available: number; waiting: number };
+  /** invited by a friend and nothing paid yet: this much off the first payment */
+  welcomePercent: number;
   /** the launch offer: everything free (and nothing to buy) until then */
   launchPromoUntil: string | null;
   subscription: {
@@ -84,7 +92,19 @@ export type Billing = {
 };
 
 /** What the server says a choice would cost (cents) */
-export type Quote = { kind: "plan" | "addons"; lines: { label: string; amount: number }[]; subtotal: number; discount: number; total: number; code: string | null; currency: string };
+export type Quote = {
+  kind: "plan" | "addons";
+  lines: { label: string; amount: number }[];
+  subtotal: number;
+  discount: number;
+  /** what the discount is when it isn't a coupon */
+  discountLabel: string;
+  /** account credit that will come off */
+  creditUsed: number;
+  total: number;
+  code: string | null;
+  currency: string;
+};
 
 export const STATUS_TONE = { open: "warning", paid: "success", void: "neutral", refunded: "info" } as const;
 export const STATUS_LABEL = { open: "Unpaid", paid: "Paid", void: "Cancelled", refunded: "Refunded" } as const;

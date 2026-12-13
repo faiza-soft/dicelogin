@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { AuthProvider } from "@/provider/authProvider";
 import { ThemeProvider } from "@/provider/themeProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import ReferralCapture from "@/features/referral/ReferralCapture";
 import { SITE_URL } from "@/lib/site";
 
 const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 error: { iconTheme: { primary: "var(--primary)", secondary: "var(--popover)" } },
               }}
             />
+            <ReferralCapture />
             <TooltipProvider delayDuration={100}>{children}</TooltipProvider>
           </AuthProvider>
         </ThemeProvider>

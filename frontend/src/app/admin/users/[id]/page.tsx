@@ -19,6 +19,7 @@ import DirectEmailDialog from "@/features/admin/support/DirectEmailDialog";
 import { CustomPlanDialog, hasPriceLock, PriceLockDialog, StaffInvoiceDialog, type LockedSubscription } from "@/features/admin/billing/SalesDialogs";
 import { blockedLabel, useUserActions, userPermissions } from "@/features/admin/UserActions";
 import { formatMoney } from "@/lib/money";
+import CreditPanel from "@/features/admin/billing/CreditPanel";
 
 type Detail = {
   id: string;
@@ -357,6 +358,8 @@ export default function AdminUserPage() {
             )}
           </Panel>
         )}
+
+        {rel?.invoices && <CreditPanel userId={u.id} email={u.email} canAdjust={me?.role === "SUPER_ADMIN" || me?.role === "FINANCE"} />}
 
         {rel?.log && (
           <Panel

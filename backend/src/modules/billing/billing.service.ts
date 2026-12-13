@@ -1,3 +1,4 @@
+import { creditBalance, onInvoicePaid, onInvoiceRefunded, welcomeDiscount } from "./referral.service.js";
 import crypto from "crypto";
 import { Prisma, type Plan } from "@prisma/client";
 import { emitEvent } from "../automation/webhook.service.js";
@@ -222,6 +223,8 @@ const invoiceSelect = {
   total: true,
   currency: true,
   couponCode: true,
+  discountLabel: true,
+  creditUsed: true,
   status: true,
   amountPaid: true,
   paidAt: true,
@@ -311,6 +314,10 @@ export const billingOverview = async (ownerId: string) => {
     : null;
   return {
     plan: { id: plan.id, name: plan.name, profileLimit: plan.profileLimit, memberLimit: plan.memberLimit },
+    /** account credit (referrals): comes off the next invoice by itself */
+    credit: await creditBalance(ownerId),
+    /** invited by a friend and nothing paid yet: this much off the first payment */
+    welcomePercent: (await welcomeDiscount(ownerId, 100))?.discount ?? 0,
     /** while the launch offer runs everything is free and no plan can be bought */
     launchPromoUntil: promoUntil,
     subscription: active
@@ -447,11 +454,30 @@ export const quoteAddons = async (ownerId: string, extras: Extras): Promise<Quot
   };
 };
 
-/** The quote with a coupon applied (the coupon is only checked, not used) */
-export const priceQuote = async (q: Quote, couponCode?: string) => {
+/**
+ * What comes off a quote: a coupon or the invited-by-a-friend welcome discount (the bigger one, never both),
+ * then the account credit, up to what's left. `db` is the transaction when an invoice is being made.
+ */
+const takeOff = async (ownerId: string, q: Quote, couponCode: string | undefined, db: Prisma.TransactionClient | typeof prisma = prisma) => {
   const coupon = couponCode ? await couponDiscount(couponCode, q.plan.id, q.subtotal) : null;
-  const discount = coupon?.discount ?? 0;
-  return { kind: q.kind, lines: q.lines, subtotal: q.subtotal, discount, total: q.subtotal - discount, code: coupon?.code ?? null, currency: q.plan.currency };
+  const welcome = await welcomeDiscount(ownerId, q.subtotal, db);
+  const useWelcome = !!welcome && welcome.discount > (coupon?.discount ?? 0);
+  const discount = useWelcome ? welcome!.discount : (coupon?.discount ?? 0);
+  const { available } = await creditBalance(ownerId, db);
+  const creditUsed = Math.min(available, q.subtotal - discount);
+  return {
+    discount,
+    code: useWelcome ? null : (coupon?.code ?? null),
+    discountLabel: useWelcome ? welcome!.label : "",
+    creditUsed,
+    total: q.subtotal - discount - creditUsed,
+  };
+};
+
+/** The quote with a coupon (only checked, not used), the welcome discount and the account credit */
+export const priceQuote = async (ownerId: string, q: Quote, couponCode?: string) => {
+  const off = await takeOff(ownerId, q, couponCode);
+  return { kind: q.kind, lines: q.lines, subtotal: q.subtotal, currency: q.plan.currency, ...off };
 };
 
 /** A quote → an open invoice (any earlier open invoice is voided) */
@@ -460,12 +486,13 @@ const invoiceFor = async (ownerId: string, q: Quote, couponCode?: string) => {
     { userId: ownerId, invoice: { status: "open" } },
     "We're still checking the payment you sent. You can choose a new plan once it's approved or rejected.",
   );
-  const coupon = couponCode ? await couponDiscount(couponCode, q.plan.id, q.subtotal) : null;
-  const discount = coupon?.discount ?? 0;
+  // the coupon is checked before the transaction, so a wrong code doesn't void the open invoice
+  if (couponCode) await couponDiscount(couponCode, q.plan.id, q.subtotal);
 
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     await tx.invoice.updateMany({ where: { userId: ownerId, status: "open" }, data: { status: "void", voidedAt: new Date() } });
-    return tx.invoice.create({
+    const off = await takeOff(ownerId, q, couponCode, tx);
+    const invoice = await tx.invoice.create({
       data: {
         number: invoiceNumber(),
         userId: ownerId,
@@ -477,14 +504,24 @@ const invoiceFor = async (ownerId: string, q: Quote, couponCode?: string) => {
         extraMembers: q.extras.members,
         description: q.description,
         subtotal: q.subtotal,
-        discount,
-        total: q.subtotal - discount,
+        discount: off.discount,
+        discountLabel: off.discountLabel,
+        creditUsed: off.creditUsed,
+        total: off.total,
         currency: q.plan.currency,
-        couponCode: coupon?.code ?? null,
+        couponCode: off.code,
       },
       select: invoiceSelect,
     });
+    // all of it paid with credit: nothing to send, the plan starts now
+    if (invoice.total === 0 && off.creditUsed > 0) {
+      const paid = await payInvoiceTx(tx, invoice.id, null, "credit");
+      return { invoice: { ...invoice, status: paid.invoice.status, paidAt: paid.invoice.paidAt, amountPaid: paid.invoice.amountPaid }, paid };
+    }
+    return { invoice, paid: null };
   });
+  if (result.paid) emitInvoicePaid(result.paid);
+  return result.invoice;
 };
 
 /** Pick a paid plan (and its add-ons) → an open invoice */
@@ -582,6 +619,8 @@ export const payInvoiceTx = async (tx: Prisma.TransactionClient, id: string, ref
   if (invoice.couponCode) {
     await tx.coupon.updateMany({ where: { code: invoice.couponCode }, data: { redemptions: { increment: 1 } } });
   }
+  // the credit it used is spent; who invited this customer gets their share
+  await onInvoicePaid(tx, invoice, paid.amountPaid ?? 0, now);
 
   const extras = { extraProfiles: invoice.extraProfiles, extraMembers: invoice.extraMembers };
   if (invoice.kind === "addons") {
@@ -647,6 +686,7 @@ export const refundInvoice = async (id: string, endSubscription: boolean) =>
     if (!invoice) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");
     if (invoice.status !== "paid") throw new AppError("Only a paid invoice can be refunded.", 400, "INVOICE_NOT_PAID");
     const refunded = await tx.invoice.update({ where: { id }, data: { status: "refunded", refundedAt: new Date() } });
+    await onInvoiceRefunded(tx, invoice);
     if (endSubscription && invoice.userId) {
       await tx.subscription.updateMany({
         where: { userId: invoice.userId },

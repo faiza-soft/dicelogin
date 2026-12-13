@@ -54,6 +54,7 @@ import { NETWORK_IDS } from "./paymentNetworks.js";
 import { MAX_EXTRA_MEMBERS, MAX_EXTRA_PROFILES } from "./addons.js";
 import { activePromoUntil, getSetting, setSetting } from "../system/settings.js";
 import rateLimit from "express-rate-limit";
+import { adjustCredit, checkReferralCode, creditBalance, creditHistory, listReferrals, myReferrals, referralSettings, referralTotals } from "./referral.service.js";
 import { createCustomPlan, createLead, createStaffInvoice, listLeads, lockCurrentSubscribers, setPriceLock, updateLead } from "./sales.service.js";
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -104,7 +105,7 @@ billingRouter.post(
       body.kind === "plan"
         ? await quotePlan(req.user!.id, body.planId, body.interval, extrasOf(body))
         : await quoteAddons(req.user!.id, extrasOf(body));
-    res.json({ success: true, ...(await priceQuote(quote, body.coupon || undefined)) });
+    res.json({ success: true, ...(await priceQuote(req.user!.id, quote, body.coupon || undefined)) });
   }),
 );
 
@@ -116,7 +117,7 @@ billingRouter.post(
       res.status(400).json({ success: false, message: "Enter a coupon code.", error: { code: "INVALID_COUPON" } });
       return;
     }
-    const quote = await priceQuote(await quotePlan(req.user!.id, req.body.planId, req.body.interval, extrasOf(req.body)), req.body.coupon);
+    const quote = await priceQuote(req.user!.id, await quotePlan(req.user!.id, req.body.planId, req.body.interval, extrasOf(req.body)), req.body.coupon);
     res.json({ success: true, ...quote });
   }),
 );
@@ -752,5 +753,74 @@ adminBillingRouter.patch(
     const lead = await updateLead(pid(req), req.body);
     await adminAudit(req, "lead.update", { type: "system", id: lead.id, label: lead.email }, { status: req.body.status, assignedToId: req.body.assignedToId });
     res.json({ success: true, lead });
+  }),
+);
+
+// ─── Referrals and account credit ────────────────────────────
+
+// the sign-up page asks whether a ?ref= code works (and what it gives)
+publicRouter.get(
+  "/referral/:code",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, ...(await checkReferralCode(String(req.params.code))) });
+  }),
+);
+
+// Account → Referrals: the link, who joined, the credit
+billingRouter.get(
+  "/referrals",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, ...(await myReferrals(req.user!.id)) });
+  }),
+);
+
+adminBillingRouter.get(
+  "/referrals",
+  read,
+  asyncHandler(async (req, res) => {
+    const [list, totals] = await Promise.all([
+      listReferrals({ q: typeof req.query.q === "string" ? req.query.q.trim().slice(0, 254) || undefined : undefined, paging: pagingFrom(req.query) }),
+      referralTotals(),
+    ]);
+    res.json({ success: true, ...list, totals, settings: await referralSettings() });
+  }),
+);
+
+const referralSettingsSchema = z.object({
+  enabled: z.boolean(),
+  rewardPercent: z.number().int().min(0).max(90),
+  months: z.number().int().min(1).max(120),
+  welcomePercent: z.number().int().min(0).max(90),
+  holdDays: z.number().int().min(0).max(365),
+});
+adminBillingRouter.put(
+  "/referral-settings",
+  allow("SUPER_ADMIN"),
+  validateBody(referralSettingsSchema),
+  asyncHandler(async (req, res) => {
+    const before = await referralSettings();
+    await setSetting("referral", req.body, req.user!.email);
+    await adminAudit(req, "referral.settings", { type: "system", label: "Referrals" }, { from: before, to: req.body });
+    res.json({ success: true, settings: req.body });
+  }),
+);
+
+// one customer's credit (their page in Admin), and adding or taking it away by hand
+adminBillingRouter.get(
+  "/users/:id/credit",
+  read,
+  asyncHandler(async (req, res) => {
+    const [balance, history] = await Promise.all([creditBalance(pid(req)), creditHistory(pid(req), 100)]);
+    res.json({ success: true, balance, history });
+  }),
+);
+adminBillingRouter.post(
+  "/users/:id/credit",
+  write,
+  validateBody(z.object({ amount: z.number().int().min(-1_000_000).max(1_000_000), note: z.string().trim().min(3, "Write why").max(300) })),
+  asyncHandler(async (req, res) => {
+    const result = await adjustCredit(pid(req), req.body.amount, req.body.note, req.user!.email);
+    await adminAudit(req, "credit.adjust", { type: "user", id: result.user.id, label: result.user.email }, { amount: req.body.amount, reason: req.body.note });
+    res.json({ success: true, balance: result.balance });
   }),
 );

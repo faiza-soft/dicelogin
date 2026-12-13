@@ -50,6 +50,17 @@ function BillingPage() {
     <div className="space-y-6">
       <PageHeader title="Plan and billing" description="Your own account's plan. Team members use the plan of the team they work in." />
 
+      {(data.credit.available > 0 || data.credit.waiting > 0 || data.welcomePercent > 0) && (
+        <p className="rounded-lg border border-success/30 bg-success/5 px-4 py-3 text-sm text-foreground">
+          {data.welcomePercent > 0 && <>A friend invited you: {data.welcomePercent}% comes off your first payment. </>}
+          {data.credit.available > 0 && <>You have {formatMoney(data.credit.available)} of credit; it comes off your next invoice by itself. </>}
+          {data.credit.waiting > 0 && <>{formatMoney(data.credit.waiting)} more is on its way. </>}
+          <Link href="/account/referrals" className="font-medium text-primary hover:underline">
+            Referrals
+          </Link>
+        </p>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <Panel title="Current plan">
           <div className="flex flex-wrap items-baseline justify-between gap-3">

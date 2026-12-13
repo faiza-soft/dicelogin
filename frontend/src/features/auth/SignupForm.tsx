@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
-import { KeyRound, Lock, Mail } from "lucide-react";
+import { Gift, KeyRound, Lock, Mail } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import AuthField from "./AuthField";
 import CodeButton from "./CodeButton";
 import SubmitButton from "./SubmitButton";
 import { EMAIL_RE, useCooldown } from "./useCooldown";
 import { useAfterSignIn } from "./useAfterSignIn";
+import { forgetReferral, storedReferral } from "@/lib/referral";
 
 type FormData = { email: string; otp: string; password: string; agree: boolean };
 
@@ -20,6 +21,15 @@ export default function SignupForm() {
   const done = useAfterSignIn();
   const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useCooldown();
+  // came with a friend's referral link: say what it gives, and send the code with the sign-up
+  const [invite, setInvite] = useState<{ code: string; welcomePercent: number } | null>(null);
+  useEffect(() => {
+    const code = storedReferral();
+    if (!code) return;
+    api<{ valid: boolean; welcomePercent: number }>(`/public/referral/${encodeURIComponent(code)}`, { noWorkspace: true })
+      .then((r) => (r.valid ? setInvite({ code, welcomePercent: r.welcomePercent }) : forgetReferral()))
+      .catch(() => undefined);
+  }, []);
   const {
     register,
     handleSubmit,
@@ -46,9 +56,10 @@ export default function SignupForm() {
     try {
       await api("/auth/verify-signup", {
         method: "POST",
-        body: { email: data.email.trim(), otp: data.otp.trim(), password: data.password },
+        body: { email: data.email.trim(), otp: data.otp.trim(), password: data.password, ...(invite ? { ref: invite.code } : {}) },
         noWorkspace: true,
       });
+      forgetReferral();
       toast.success("Welcome to DiceLogin");
       await done();
     } catch (err) {
@@ -58,6 +69,15 @@ export default function SignupForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      {invite && (
+        <p className="flex items-start gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm text-foreground">
+          <Gift size={16} className="mt-0.5 shrink-0 text-primary" />
+          <span>
+            A friend invited you.
+            {invite.welcomePercent > 0 ? ` You get ${invite.welcomePercent}% off your first payment.` : ""}
+          </span>
+        </p>
+      )}
       <AuthField
         label="Email"
         icon={Mail}

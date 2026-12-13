@@ -1,4 +1,5 @@
 import bcrypt from "bcrypt";
+import { attachReferrer } from "../billing/referral.service.js";
 import crypto from "crypto";
 import AppError from "../../shared/errors/AppError.js";
 import { generateOTP } from "../../shared/utils/otp.js";
@@ -179,13 +180,15 @@ const assertPassword = (password: unknown) => {
 const OTP_CLEARED = { otp: null, otpPurpose: null, otpExpiresAt: null, otpAttempts: 0, otpLockedUntil: null };
 
 // 🟢 VERIFY + SIGNUP
-export const verifySignupService = async (email: string, otp: string, password: string, info: ClientInfo) => {
+export const verifySignupService = async (email: string, otp: string, password: string, info: ClientInfo, ref?: string) => {
   assertPassword(password);
   const user = await consumeOtp(email, otp, "signup");
   const updated = await prisma.user.update({
     where: { id: user.id },
     data: { password: await bcrypt.hash(password, 10), isVerified: true, ...OTP_CLEARED },
   });
+  // came with someone's referral link: remember who (a bad or old code is simply ignored)
+  await attachReferrer(updated.id, typeof ref === "string" ? ref : undefined).catch((err) => console.error("Referral not saved:", err));
   const device = await createDevice(updated.id, info);
   await recordLogin({ userId: updated.id, email: updated.email, result: "ok", info });
   return issueTokens(updated, undefined, device.id);

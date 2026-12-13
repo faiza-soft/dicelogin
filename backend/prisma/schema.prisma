@@ -51,6 +51,10 @@ model User {
   securityAlerts         Boolean             @default(true)
   /// no news or offers by email (Admin → Emails); account and billing emails still go
   marketingOptOut        Boolean             @default(false)
+  /// this account's referral code (made the first time they open Account → Referrals)
+  referralCode           String?             @unique
+  /// who invited this account (their referral link at sign-up); no foreign key: kept if they leave
+  referredById           String?
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
   devices                Device[]
@@ -68,6 +72,8 @@ model User {
   paymentSubmissions     PaymentSubmission[]
   tickets                SupportTicket[]     @relation("TicketOwner")
   assignedTickets        SupportTicket[]     @relation("TicketAssignee")
+
+  @@index([referredById])
 }
 
 model Device {
@@ -504,6 +510,10 @@ model Invoice {
   total       Int
   currency    String    @default("USD")
   couponCode  String?
+  /// what the discount is when it isn't a coupon, e.g. "Invited by a friend (10% off)"
+  discountLabel String  @default("")
+  /// account credit taken off this invoice (already out of total); spent when it's paid
+  creditUsed  Int       @default(0)
   status      String    @default("open") // open | paid | void | refunded
   provider    String    @default("manual")
   providerRef String? // payment reference (bank / mobile transaction id)
@@ -1119,4 +1129,27 @@ model EmailLog {
   @@unique([campaignId, userId])
   @@index([createdAt])
   @@index([to])
+}
+
+/// Account credit: every change is a row (+ earned, - spent). The balance is the sum of the rows that are
+/// available (availableAt has passed); a referral reward waits a while so a refund can still take it back.
+model CreditEntry {
+  id             String   @id @default(cuid())
+  userId         String
+  /// cents; + adds credit, - takes it away
+  amount         Int
+  /// referral | spent | returned | reversed | manual
+  kind           String
+  note           String   @default("")
+  /// the invoice it came from (a referral reward) or went to (spent)
+  invoiceId      String?
+  /// referral: the invited account that paid
+  referredUserId String?
+  availableAt    DateTime @default(now())
+  createdBy      String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@index([userId, availableAt])
+  @@index([invoiceId])
+  @@index([referredUserId])
 }

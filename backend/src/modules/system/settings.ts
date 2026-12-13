@@ -32,7 +32,11 @@ export type SettingValues = {
   contentOrder: { blog: string[] };
   /** paying yearly takes this much off twelve months, add-ons included (Admin → Plans) */
   billing: { yearlyDiscountPercent: number };
+  /** referrals (Admin → Referrals): who invites gets rewardPercent of what the invited account pays in its
+   *  first `months` as account credit, usable after holdDays; the invited account gets welcomePercent off its first payment */
+  referral: ReferralSettings;
 };
+export type ReferralSettings = { enabled: boolean; rewardPercent: number; months: number; welcomePercent: number; holdDays: number };
 
 export const DEFAULT_CONTACT_EMAIL = "support@dicelogin.com";
 
@@ -49,6 +53,7 @@ const DEFAULTS: SettingValues = {
   security: { staffTwoFactor: false },
   contentOrder: { blog: [] },
   billing: { yearlyDiscountPercent: 30 },
+  referral: { enabled: true, rewardPercent: 20, months: 12, welcomePercent: 10, holdDays: 14 },
 };
 
 const TTL_MS = 10_000;

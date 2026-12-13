@@ -100,6 +100,8 @@ const ACTIONS: Record<string, string> = {
   "export.payments": "Exported payments:",
   "export.subscriptions": "Exported subscriptions:",
   "images.move": "Started moving stored pictures to",
+  "referral.settings": "Changed the settings of",
+  "credit.adjust": "Changed the account credit of",
 };
 
 /** The areas the log can be narrowed to (an action starts with one of these) */
@@ -113,6 +115,8 @@ const AREAS: { prefix: string; label: string }[] = [
   { prefix: "payment.", label: "Payments" },
   { prefix: "subscription.", label: "Subscriptions" },
   { prefix: "coupon.", label: "Coupons" },
+  { prefix: "referral.", label: "Referrals" },
+  { prefix: "credit.", label: "Account credit" },
   { prefix: "plan.", label: "Plans" },
   { prefix: "lead.", label: "Sales" },
   { prefix: "email.", label: "Emails" },
@@ -137,10 +141,12 @@ const targetHref = (r: Row) =>
 
 const detailText = (d: Record<string, unknown> | null) => {
   if (!d) return "";
+  if (typeof d.amount === "number" && typeof d.reason === "string")
+    return `${d.amount > 0 ? "+" : "−"}$${(Math.abs(d.amount) / 100).toFixed(2)} “${d.reason}”`;
   if (typeof d.reason === "string") return `“${d.reason}”${typeof d.abuseReportId === "string" ? " (from an abuse report)" : ""}`;
   if (typeof d.subject === "string") return `“${d.subject}”`;
   if (typeof d.total === "number" && typeof d.kind === "string") return `to ${d.total.toLocaleString()} ${d.total === 1 ? "person" : "people"}`;
-  if (d.from && d.to) return `${String(d.from)} → ${String(d.to)}`;
+  if (d.from && d.to && typeof d.from !== "object") return `${String(d.from)} → ${String(d.to)}`;
   return "";
 };
 
