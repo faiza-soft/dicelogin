@@ -4,8 +4,9 @@ import AppError from "../../shared/errors/AppError.js";
 import { sendNoticeEmail } from "../../shared/utils/sendEmail.js";
 import { emitInvoicePaid, payInvoiceTx, paymentSelect, periodFor } from "./billing.service.js";
 import { staffAlertEmail } from "../system/settings.js";
-import { explorerUrl, isNetwork, NETWORKS, networkLabel, normalizeTxId, readScreenshot, validAddress, type NetworkId } from "./paymentNetworks.js";
+import { COIN_NETWORKS, COINS, explorerUrl, isNetwork, NETWORKS, networkLabel, normalizeTxId, readScreenshot, validAddress, type NetworkId } from "./paymentNetworks.js";
 import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
+import { cloudImages, deleteImage, fetchPrivateImage, uploadImage } from "../../shared/storage/cloudinary.js";
 
 // Crypto payments, checked by hand: the customer pays to one of our wallets and sends the transaction
 // ID + a screenshot; staff look it up on the explorer and approve (the plan starts) or reject it.
@@ -20,33 +21,64 @@ const notify = (to: string, subject: string, title: string, body: string, lines:
 
 // ─── Payment methods (staff) ──────────────────────────────────
 
-export type MethodInput = { coin: string; network: string; address: string; note: string; active: boolean; sortOrder: number };
+/** `qrImage`: a data: URL to set the wallet's own QR code, null to go back to one made from the address */
+export type MethodInput = { coin: string; network: string; address: string; note: string; active: boolean; sortOrder: number; qrImage?: string | null };
 
-const checkMethod = (input: Partial<MethodInput>, network: string) => {
+const checkMethod = (coin: string, network: string, address: string) => {
   if (!isNetwork(network)) throw new AppError(`Network must be one of ${Object.keys(NETWORKS).join(", ")}.`, 400, "INVALID_NETWORK");
-  if (input.address !== undefined && !validAddress(network, input.address)) {
-    throw new AppError(`That doesn't look like a ${NETWORKS[network].label} address.`, 400, "INVALID_ADDRESS");
+  const networks = COIN_NETWORKS[coin];
+  if (!networks) throw new AppError(`Coin must be one of ${COINS.join(", ")}.`, 400, "INVALID_COIN");
+  if (!networks.includes(network)) throw new AppError(`${coin} can't be sent on ${NETWORKS[network].label}.`, 400, "INVALID_NETWORK");
+  if (!validAddress(network, address)) throw new AppError(`That doesn't look like a ${NETWORKS[network].label} address.`, 400, "INVALID_ADDRESS");
+};
+
+/**
+ * The stored form of an uploaded QR code, checked by its bytes like payment screenshots: on Cloudinary when
+ * it's set up (a public picture), else in the database
+ */
+const qrData = async (qrImage: string | null | undefined) => {
+  if (qrImage === undefined) return {};
+  if (qrImage === null) return { qrImage: null, qrImageType: null, qrUrl: null, qrPublicId: null };
+  const img = readScreenshot(qrImage);
+  if (!img) throw new AppError("The QR code must be a PNG, JPG or WebP image, up to 3 MB.", 400, "INVALID_QR");
+  if (cloudImages()) {
+    const up = await uploadImage(img.bytes, img.type, "payment-qr", "public");
+    return { qrImage: null, qrImageType: img.type, qrUrl: up.url, qrPublicId: up.publicId };
   }
+  return { qrImage: new Uint8Array(img.bytes), qrImageType: img.type, qrUrl: null, qrPublicId: null };
+};
+
+/** a method as staff and customers see it: the QR code as a link or data: URL (or null), never the raw bytes */
+export const methodView = <T extends { network: string; qrImage?: Uint8Array | null; qrImageType?: string | null; qrUrl?: string | null; qrPublicId?: string | null }>(
+  m: T,
+) => {
+  const { qrImage, qrImageType, qrUrl, qrPublicId: _id, ...rest } = m;
+  return {
+    ...rest,
+    networkLabel: networkLabel(m.network),
+    qrImage: qrUrl ?? (qrImage && qrImageType ? `data:${qrImageType};base64,${Buffer.from(qrImage).toString("base64")}` : null),
+  };
 };
 
 export const listMethods = async () =>
-  (await prisma.paymentMethod.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] })).map((m) => ({
-    ...m,
-    networkLabel: networkLabel(m.network),
-  }));
+  (await prisma.paymentMethod.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] })).map(methodView);
 
-export const createMethod = async (input: MethodInput) => {
-  checkMethod(input, input.network);
-  return prisma.paymentMethod.create({ data: input });
+export const createMethod = async ({ qrImage, ...input }: MethodInput) => {
+  checkMethod(input.coin, input.network, input.address);
+  return methodView(await prisma.paymentMethod.create({ data: { ...input, ...(await qrData(qrImage)) } }));
 };
 
-export const updateMethod = async (id: string, input: Partial<MethodInput>) => {
+export const updateMethod = async (id: string, { qrImage, ...input }: Partial<MethodInput>) => {
   const current = await prisma.paymentMethod.findUnique({ where: { id } });
   if (!current) throw new AppError("Payment method not found", 404, "METHOD_NOT_FOUND");
-  const network = input.network ?? current.network;
-  // a new network must fit the address it keeps
-  checkMethod({ address: input.address ?? current.address }, network);
-  return prisma.paymentMethod.update({ where: { id }, data: input });
+  // the coin, network and address must still go together (old methods are checked only when one changes)
+  if (input.coin !== undefined || input.network !== undefined || input.address !== undefined) {
+    checkMethod(input.coin ?? current.coin, input.network ?? current.network, input.address ?? current.address);
+  }
+  const updated = await prisma.paymentMethod.update({ where: { id }, data: { ...input, ...(await qrData(qrImage)) } });
+  // a replaced or removed QR code leaves Cloudinary too
+  if (qrImage !== undefined && current.qrPublicId !== updated.qrPublicId) await deleteImage(current.qrPublicId, "public");
+  return methodView(updated);
 };
 
 /** Removed for good only if nobody has paid with it; otherwise it's turned off (history keeps its copy) */
@@ -58,6 +90,7 @@ export const deleteMethod = async (id: string) => {
     return { method: current, removed: false };
   }
   await prisma.paymentMethod.delete({ where: { id } });
+  await deleteImage(current.qrPublicId, "public");
   return { method: current, removed: true };
 };
 
@@ -86,6 +119,8 @@ export const submitPayment = async (userId: string, invoiceId: string, input: Su
   }
   const shot = readScreenshot(input.screenshot);
   if (!shot) throw new AppError("Attach a screenshot of the payment: PNG, JPG or WebP, up to 3 MB.", 400, "INVALID_SCREENSHOT");
+  // on Cloudinary (private) when it's set up; removed again if the payment is refused below
+  const cloud = cloudImages() ? await uploadImage(shot.bytes, shot.type, "payment-screenshots", "private") : null;
 
   const payment = await prisma.$transaction(async (tx) => {
     // one send at a time per invoice and per transaction ID
@@ -115,11 +150,15 @@ export const submitPayment = async (userId: string, invoiceId: string, input: Su
         network,
         address: method.address,
         txId,
-        screenshot: new Uint8Array(shot.bytes),
+        screenshot: cloud ? null : new Uint8Array(shot.bytes),
         screenshotType: shot.type,
+        screenshotPublicId: cloud?.publicId ?? null,
       },
       select: paymentSelect,
     });
+  }).catch(async (err) => {
+    await deleteImage(cloud?.publicId, "private");
+    throw err;
   });
 
   const alert = await staffAlertEmail();
@@ -136,12 +175,22 @@ export const submitPayment = async (userId: string, invoiceId: string, input: Su
   return { ...payment, networkLabel: networkLabel(payment.network) };
 };
 
-const screenshotOf = (row: { screenshot: Uint8Array; screenshotType: string }) => ({
-  dataUrl: `data:${row.screenshotType};base64,${Buffer.from(row.screenshot).toString("base64")}`,
+const screenshotSelect = { screenshot: true, screenshotType: true, screenshotPublicId: true } as const;
+
+/** The screenshot as a data: URL — from the database, or fetched from Cloudinary by this server */
+const screenshotOf = async (row: { screenshot: Uint8Array | null; screenshotType: string; screenshotPublicId: string | null }) => ({
+  dataUrl: `data:${row.screenshotType};base64,${(row.screenshot
+    ? Buffer.from(row.screenshot)
+    : row.screenshotPublicId && cloudImages()
+      ? await fetchPrivateImage(row.screenshotPublicId, row.screenshotType).catch(() => {
+          throw new AppError("The screenshot couldn't be loaded right now. Try again in a minute.", 502, "SCREENSHOT_UNAVAILABLE");
+        })
+      : Buffer.alloc(0)
+  ).toString("base64")}`,
 });
 
 export const ownScreenshot = async (userId: string, id: string) => {
-  const row = await prisma.paymentSubmission.findFirst({ where: { id, userId }, select: { screenshot: true, screenshotType: true } });
+  const row = await prisma.paymentSubmission.findFirst({ where: { id, userId }, select: screenshotSelect });
   if (!row) throw new AppError("Payment not found", 404, "PAYMENT_NOT_FOUND");
   return screenshotOf(row);
 };
@@ -187,7 +236,7 @@ export const listPayments = async (opts: { status?: string; q?: string; paging: 
 };
 
 export const paymentScreenshot = async (id: string) => {
-  const row = await prisma.paymentSubmission.findUnique({ where: { id }, select: { screenshot: true, screenshotType: true } });
+  const row = await prisma.paymentSubmission.findUnique({ where: { id }, select: screenshotSelect });
   if (!row) throw new AppError("Payment not found", 404, "PAYMENT_NOT_FOUND");
   return screenshotOf(row);
 };

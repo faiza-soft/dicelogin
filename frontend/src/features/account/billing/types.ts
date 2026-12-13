@@ -27,7 +27,16 @@ export type Invoice = {
 };
 
 /** A wallet the customer can pay to */
-export type PaymentMethod = { id: string; coin: string; network: string; networkLabel: string; address: string; note: string };
+export type PaymentMethod = {
+  id: string;
+  coin: string;
+  network: string;
+  networkLabel: string;
+  address: string;
+  note: string;
+  /** the wallet's own QR code (data: URL); null: one is made from the address */
+  qrImage?: string | null;
+};
 
 /** A payment the customer sent (TxID + screenshot), checked by staff */
 export type Payment = {

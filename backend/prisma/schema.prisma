@@ -508,6 +508,12 @@ model PaymentMethod {
   address   String
   /// shown to the customer under the address (e.g. "send only USDT on Tron")
   note      String   @default("")
+  /// the wallet's own QR code (a screenshot), shown instead of one made from the address
+  qrImage     Bytes?
+  qrImageType String? // image/png | image/jpeg | image/webp
+  /// or on Cloudinary (then qrImage is empty)
+  qrUrl       String?
+  qrPublicId  String?
   active    Boolean  @default(true)
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
@@ -530,8 +536,10 @@ model PaymentSubmission {
   network        String
   address        String
   txId           String
-  screenshot     Bytes
+  /// empty when the screenshot is on Cloudinary (private: only this server fetches it)
+  screenshot     Bytes?
   screenshotType String // image/png | image/jpeg | image/webp
+  screenshotPublicId String?
   status         String         @default("pending") // pending | approved | rejected
   /// in cents, set by staff on approval
   amountReceived Int?
@@ -970,7 +978,10 @@ model ContentMedia {
   name      String   @default("")
   type      String // image/png | image/jpeg | image/webp
   size      Int
-  bytes     Bytes
+  /// empty when the picture is on Cloudinary
+  bytes     Bytes?
+  cloudPublicId String?
+  cloudUrl      String?
   createdBy String   @default("")
   createdAt DateTime @default(now())
 

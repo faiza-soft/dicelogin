@@ -56,7 +56,8 @@ export default function PayWithCrypto({ invoice, methods, fallback, onSent }: Pr
       live = false;
     };
   }, [address]);
-  const qr = qrFor && qrFor.address === address ? qrFor.url : null;
+  // the wallet's own QR code when staff uploaded one, else one made from the address
+  const qr = method?.qrImage || (qrFor && qrFor.address === address ? qrFor.url : null);
 
   const payment = invoice.payment;
   if (payment?.status === "pending") {
@@ -182,7 +183,7 @@ export default function PayWithCrypto({ invoice, methods, fallback, onSent }: Pr
               <div className="mx-auto shrink-0 rounded-md bg-white p-2 sm:mx-0">
                 {qr ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={qr} alt={`QR code for the ${method.coin} ${method.networkLabel} address`} width={180} height={180} />
+                  <img src={qr} alt={`QR code for the ${method.coin} ${method.networkLabel} address`} width={180} height={180} className="size-[180px] object-contain" />
                 ) : (
                   <div className="flex h-[180px] w-[180px] items-center justify-center">
                     <Loader2 size={18} className="animate-spin text-muted-foreground" />

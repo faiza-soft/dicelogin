@@ -16,7 +16,7 @@ import {
 } from "./auth.service.js";
 import { clientInfo } from "../../shared/utils/clientInfo.js";
 import { clearCookies } from "../../shared/utils/cookies.js";
-import { readAccessToken, readRefreshToken, sendTokens } from "../../shared/utils/authTransport.js";
+import { readAccessToken, readRefreshToken, sendTokens, wantsToStay } from "../../shared/utils/authTransport.js";
 import AppError from "../../shared/errors/AppError.js";
 
 export const sendOtp: RequestHandler = asyncHandler(
@@ -40,14 +40,14 @@ export const login: RequestHandler = asyncHandler(
       res.json({ twoFactorRequired: true, ticket: result.twoFactorTicket });
       return;
     }
-    sendTokens(req, res, result, { message: "Login success" });
+    sendTokens(req, res, result, { message: "Login success" }, wantsToStay(req));
   },
 );
 
 export const loginTwoFactor: RequestHandler = asyncHandler(
   async (req: Request, res: Response) => {
     const { tokens, backupCodesLeft } = await loginTwoFactorService(req.body?.ticket, req.body?.code, req.ip ?? null);
-    sendTokens(req, res, tokens, { message: "Login success", ...(backupCodesLeft !== undefined ? { backupCodesLeft } : {}) });
+    sendTokens(req, res, tokens, { message: "Login success", ...(backupCodesLeft !== undefined ? { backupCodesLeft } : {}) }, wantsToStay(req));
   },
 );
 

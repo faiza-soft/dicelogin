@@ -181,6 +181,15 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Tailwind 4 leaves buttons on the default arrow: everything you can click shows the hand, everything
+     switched off shows it can't be used. A class (cursor-default, cursor-grab…) still wins: it's not in a layer below. */
+  :where(button, [role="button"], [role="tab"], [role="radio"], [role="switch"], [role="checkbox"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], summary, select, input[type="checkbox"], input[type="radio"], input[type="range"], input[type="file"], input[type="color"], label:has(> input[type="checkbox"], > input[type="radio"]), label:has(input[type="checkbox"]), label:has(input[type="radio"])) {
+    cursor: pointer;
+  }
+  :where(button, select, input):disabled,
+  :where([aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
   html {
     @apply font-sans;
     -webkit-font-smoothing: antialiased;

@@ -21,9 +21,9 @@ describe("add-on prices", () => {
     expect(extrasProblem(free, { profiles: 0, members: 1 })).toMatch(/can't be added/);
     expect(extrasProblem(free, { profiles: 0, members: 0 })).toBeNull();
     // a plan with a maximum (Business): past it, a Custom plan
-    const business = { name: "Business", addonProfileStep: 50, addonProfilePrice: 100, addonMemberPrice: 200, profileLimit: 100, memberLimit: 3, maxProfiles: 5000, maxMembers: 30 };
-    expect(extrasProblem(business, { profiles: 4900, members: 27 })).toBeNull();
-    expect(extrasProblem(business, { profiles: 4950, members: 0 })).toMatch(/up to 5,000 profiles.*Custom/);
+    const business = { name: "Business", addonProfileStep: 50, addonProfilePrice: 100, addonMemberPrice: 200, profileLimit: 150, memberLimit: 3, maxProfiles: 3000, maxMembers: 30 };
+    expect(extrasProblem(business, { profiles: 2850, members: 27 })).toBeNull();
+    expect(extrasProblem(business, { profiles: 2950, members: 0 })).toMatch(/up to 3,000 profiles.*Custom/);
     expect(extrasProblem(business, { profiles: 0, members: 28 })).toMatch(/up to 30 team members/);
   });
 });

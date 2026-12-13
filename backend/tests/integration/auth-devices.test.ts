@@ -23,6 +23,23 @@ describe.skipIf(!hasTestDb)("auth, refresh tokens and signed-in devices", () => 
     expect(cookies.some((c) => c.startsWith("accessToken=") && /HttpOnly/i.test(c))).toBe(true);
   });
 
+  it("Keep me signed in: on, the cookies last 30 days; off, they end with the browser — and a refresh keeps that", async () => {
+    const cookiesOf = (res: { headers: Record<string, unknown> }) => ([] as string[]).concat((res.headers["set-cookie"] as string[]) ?? []);
+    const refreshCookie = (res: { headers: Record<string, unknown> }) => cookiesOf(res).find((c) => c.startsWith("refreshToken="))!;
+
+    const stay = await request(app).post("/api/auth/login").send({ email: "alice@test.dev", password: "Passw0rd!", remember: true });
+    expect(refreshCookie(stay)).toMatch(/Max-Age=2592000/);
+
+    const agent = request.agent(app);
+    const once = await agent.post("/api/auth/login").send({ email: "alice@test.dev", password: "Passw0rd!", remember: false });
+    expect(once.status).toBe(200);
+    expect(refreshCookie(once)).not.toMatch(/Max-Age|Expires/i);
+    expect(cookiesOf(once).some((c) => c.startsWith("sessionOnly=1"))).toBe(true);
+    const refreshed = await agent.post("/api/auth/refresh").send({});
+    expect(refreshed.status).toBe(200);
+    expect(refreshCookie(refreshed)).not.toMatch(/Max-Age|Expires/i);
+  });
+
   it("desktop login returns tokens; /me works with the Bearer token", async () => {
     const s = await login("alice@test.dev");
     const me = await as(s).get("/api/auth/me");

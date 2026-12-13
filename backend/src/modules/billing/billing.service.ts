@@ -228,10 +228,14 @@ export const activePaymentMethods = async () =>
   (
     await prisma.paymentMethod.findMany({
       where: { active: true },
-      select: { id: true, coin: true, network: true, address: true, note: true },
+      select: { id: true, coin: true, network: true, address: true, note: true, qrImage: true, qrImageType: true, qrUrl: true },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     })
-  ).map(withLabel);
+  ).map(({ qrImage, qrImageType, qrUrl, ...m }) => ({
+    ...withLabel(m),
+    /** the wallet's own QR code (Cloudinary link or data: URL), or null: the page makes one from the address */
+    qrImage: qrUrl ?? (qrImage && qrImageType ? `data:${qrImageType};base64,${Buffer.from(qrImage).toString("base64")}` : null),
+  }));
 
 /** A payment for this invoice is waiting for staff */
 const assertNoPendingPayment = async (where: Prisma.PaymentSubmissionWhereInput, message: string) => {

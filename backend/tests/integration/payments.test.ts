@@ -58,7 +58,7 @@ describe.skipIf(!hasTestDb)("crypto payments", () => {
     tron = a.body.method.id;
     const b = await as(finance).post("/api/admin/billing/payment-methods", { coin: "USDT", network: "BEP20", address: EVM_ADDR, sortOrder: 1 });
     bsc = b.body.method.id;
-    const off = await as(finance).post("/api/admin/billing/payment-methods", { coin: "LTC", network: "BEP20", address: EVM_ADDR, active: false });
+    const off = await as(finance).post("/api/admin/billing/payment-methods", { coin: "USDT", network: "ERC20", address: EVM_ADDR, active: false });
     expect(off.status).toBe(201);
 
     // customers see only the active ones, with a readable network name
@@ -67,6 +67,31 @@ describe.skipIf(!hasTestDb)("crypto payments", () => {
       "USDT Tron (TRC20)",
       "USDT BNB Smart Chain (BEP20)",
     ]);
+  });
+
+  it("coins go only on their own networks; a method can carry the wallet's own QR code", async () => {
+    // TRX only on Tron; a coin we don't take is refused
+    const trxOnBsc = await as(finance).post("/api/admin/billing/payment-methods", { coin: "TRX", network: "BEP20", address: EVM_ADDR });
+    expect(trxOnBsc.body.error.code).toBe("INVALID_NETWORK");
+    expect((await as(finance).post("/api/admin/billing/payment-methods", { coin: "DOGE", network: "TRC20", address: TRON_ADDR })).body.error.code).toBe("INVALID_COIN");
+    // changing only the network is checked against the coin too
+    expect((await as(finance).patch(`/api/admin/billing/payment-methods/${tron}`, { network: "LTC" })).status).toBe(400);
+
+    // the QR code: an image checked by its bytes, shown to customers, and removable
+    const fake = `data:image/png;base64,${Buffer.from("<svg onload=alert(1)>").toString("base64")}`;
+    expect((await as(finance).patch(`/api/admin/billing/payment-methods/${tron}`, { qrImage: fake })).body.error.code).toBe("INVALID_QR");
+    const set = await as(finance).patch(`/api/admin/billing/payment-methods/${tron}`, { qrImage: png });
+    expect(set.status).toBe(200);
+    expect(set.body.method.qrImage).toMatch(/^data:image\/png;base64,/);
+    expect(set.body.method).not.toHaveProperty("qrImageType");
+    const seen = (await as(buyer).get("/api/billing")).body.paymentMethods;
+    expect(seen.find((m: { id: string }) => m.id === tron).qrImage).toMatch(/^data:image\/png;base64,/);
+    expect(seen.find((m: { id: string }) => m.id === bsc).qrImage).toBeNull();
+    // the admin log says a new image was set, without the image itself
+    const log = await prisma.adminAuditLog.findFirst({ where: { action: "payment_method.update" }, orderBy: { createdAt: "desc" } });
+    expect(JSON.stringify(log?.details)).toContain("new image");
+    expect(JSON.stringify(log?.details)).not.toContain("base64");
+    expect((await as(finance).patch(`/api/admin/billing/payment-methods/${tron}`, { qrImage: null })).body.method.qrImage).toBeNull();
   });
 
   it("the customer sends TxID + screenshot; bad ones are refused", async () => {
@@ -180,7 +205,7 @@ describe.skipIf(!hasTestDb)("crypto payments", () => {
 
     const log = await prisma.adminAuditLog.findMany({ where: { action: { startsWith: "payment" } }, select: { action: true } });
     expect(new Set(log.map((l) => l.action))).toEqual(
-      new Set(["payment_method.create", "payment.reject", "payment.approve", "payment_method.disable", "payment_method.delete"]),
+      new Set(["payment_method.create", "payment_method.update", "payment.reject", "payment.approve", "payment_method.disable", "payment_method.delete"]),
     );
   });
 });

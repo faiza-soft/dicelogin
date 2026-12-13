@@ -66,6 +66,8 @@ app.get("/api/health", async (_req, res) => {
 app.post("/api/billing/invoices/:id/payment", express.json({ limit: "5mb" }));
 // a picture for website content (up to 3 MB, base64 in JSON)
 app.post("/api/admin/content/media", express.json({ limit: "5mb" }));
+// a payment method's QR code picture (up to 3 MB, base64 in JSON)
+app.use("/api/admin/billing/payment-methods", express.json({ limit: "5mb" }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(express.urlencoded({extended : true}))

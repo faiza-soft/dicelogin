@@ -413,6 +413,8 @@ const methodSchema = z
     note: z.string().trim().max(200).default(""),
     active: z.boolean().default(true),
     sortOrder: z.number().int().min(0).max(1000).default(0),
+    /** the wallet's QR code as a data: URL (checked by its bytes); null removes it */
+    qrImage: z.string().max(5_000_000).nullable().optional(),
   })
   .strict();
 const approveSchema = z
@@ -451,7 +453,11 @@ adminBillingRouter.patch(
   validateBody(methodSchema.partial()),
   asyncHandler(async (req, res) => {
     const method = await updateMethod(pid(req), req.body);
-    await adminAudit(req, "payment_method.update", { type: "system", id: method.id, label: `${method.coin} ${method.network}` }, req.body);
+    const { qrImage, ...changes } = req.body;
+    await adminAudit(req, "payment_method.update", { type: "system", id: method.id, label: `${method.coin} ${method.network}` }, {
+      ...changes,
+      ...(qrImage !== undefined ? { qrCode: qrImage ? "new image" : "removed" } : {}),
+    });
     res.json({ success: true, method });
   }),
 );

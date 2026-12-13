@@ -28,6 +28,17 @@ export const NETWORKS: Record<NetworkId, Network> = {
 
 export const NETWORK_IDS = Object.keys(NETWORKS) as NetworkId[];
 
+/** The coins we take, and the networks each one can be sent on */
+export const COIN_NETWORKS: Record<string, NetworkId[]> = {
+  USDT: ["TRC20", "BEP20", "ERC20"],
+  USDC: ["BEP20", "ERC20"],
+  TRX: ["TRC20"],
+  BNB: ["BEP20"],
+  ETH: ["ERC20"],
+  LTC: ["LTC"],
+};
+export const COINS = Object.keys(COIN_NETWORKS);
+
 export const isNetwork = (v: string): v is NetworkId => v in NETWORKS;
 
 export const networkLabel = (id: string) => (isNetwork(id) ? NETWORKS[id].label : id);

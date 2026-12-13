@@ -23,17 +23,24 @@ export const readRefreshToken = (req: Request): string | undefined => {
   return req.cookies?.refreshToken;
 };
 
-/** নতুন token client-কে দেওয়া — desktop হলে body-তে, নইলে cookie-তে */
+/** "Keep me signed in" on a browser sign-in: on unless the form says `remember: false` */
+export const wantsToStay = (req: Request) => req.body?.remember !== false;
+
+/**
+ * নতুন token client-কে দেওয়া — desktop হলে body-তে, নইলে cookie-তে.
+ * Cookies outlive the browser unless `persistent` is false; a refresh keeps what the sign-in chose.
+ */
 export const sendTokens = (
   req: Request,
   res: Response,
   tokens: { accessToken: string; refreshToken: string },
   body: Record<string, unknown>,
+  persistent = req.cookies?.sessionOnly !== "1",
 ) => {
   if (isDesktopClient(req)) {
     res.json({ ...body, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
     return;
   }
-  setCookies(res, tokens.accessToken, tokens.refreshToken);
+  setCookies(res, tokens.accessToken, tokens.refreshToken, persistent);
   res.json(body);
 };

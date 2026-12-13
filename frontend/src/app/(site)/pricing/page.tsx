@@ -97,7 +97,7 @@ export default async function PricingPage() {
     {
       label: "Profiles",
       values: [
-        ...plans.map((p) => (p.max?.profiles ? `${count(p.profiles)} to ${count(p.max.profiles)}` : count(p.profiles))),
+        ...plans.map((p) => (p.max?.profiles ? `Up to ${count(p.max.profiles)}` : count(p.profiles))),
         top?.max?.profiles ? `More than ${count(top.max.profiles)}` : "Any number",
       ],
     },
@@ -105,7 +105,7 @@ export default async function PricingPage() {
       label: "Team members",
       values: [
         ...plans.map((p) =>
-          p.max?.members ? (p.members ? `${p.members} to ${p.max.members}` : `Up to ${p.max.members}`) : p.members === 0 ? "Just you" : `You + ${p.members}`,
+          p.max?.members ? `Up to ${p.max.members}` : p.members === 0 ? "Just you" : `You + ${p.members}`,
         ),
         top?.max?.members ? `More than ${top.max.members}` : "Any number",
       ],

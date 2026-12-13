@@ -4,6 +4,7 @@ import prisma from "../../database/prisma.js";
 import { isAuth } from "../../middlewares/isAuth.js";
 import { allow, requireStaff } from "../../middlewares/staff.js";
 import { validateBody } from "../../middlewares/validate.js";
+import { cloudImages, deleteImage, uploadImage } from "../../shared/storage/cloudinary.js";
 import AppError from "../../shared/errors/AppError.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { adminAudit } from "../admin/adminAudit.js";
@@ -113,8 +114,14 @@ contentPublicRouter.get(
 contentPublicRouter.get(
   "/media/:id",
   asyncHandler(async (req, res) => {
-    const m = await prisma.contentMedia.findUnique({ where: { id: pid(req) }, select: { type: true, bytes: true } });
-    if (!m) throw new AppError("Not found", 404, "NOT_FOUND");
+    const m = await prisma.contentMedia.findUnique({ where: { id: pid(req) }, select: { type: true, bytes: true, cloudUrl: true } });
+    if (!m || (!m.bytes && !m.cloudUrl)) throw new AppError("Not found", 404, "NOT_FOUND");
+    // on Cloudinary: links already in posts keep working, they're sent on to it
+    if (!m.bytes && m.cloudUrl) {
+      res.set("Cache-Control", "public, max-age=86400");
+      res.redirect(301, m.cloudUrl);
+      return;
+    }
     res.set({
       "Content-Type": m.type,
       "Cache-Control": "public, max-age=31536000, immutable",
@@ -122,7 +129,7 @@ contentPublicRouter.get(
       "Cross-Origin-Resource-Policy": "cross-origin",
       "Content-Security-Policy": "default-src 'none'",
     });
-    res.send(Buffer.from(m.bytes));
+    res.send(Buffer.from(m.bytes!));
   }),
 );
 
@@ -169,7 +176,7 @@ adminContentRouter.get(
   "/media",
   asyncHandler(async (_req, res) => {
     const media = await prisma.contentMedia.findMany({
-      select: { id: true, name: true, type: true, size: true, createdBy: true, createdAt: true },
+      select: { id: true, name: true, type: true, size: true, createdBy: true, createdAt: true, cloudUrl: true },
       orderBy: { createdAt: "desc" },
       take: 200,
     });
@@ -188,9 +195,19 @@ adminContentRouter.post(
   asyncHandler(async (req, res) => {
     const img = readScreenshot(req.body.data);
     if (!img) throw new AppError("Upload a PNG, JPEG or WebP picture of 3 MB or less.", 400, "INVALID_IMAGE");
+    // on Cloudinary when it's set up (a public picture), else in the database
+    const cloud = cloudImages() ? await uploadImage(img.bytes, img.type, "content", "public") : null;
     const m = await prisma.contentMedia.create({
-      data: { name: req.body.name, type: img.type, size: img.bytes.length, bytes: new Uint8Array(img.bytes), createdBy: req.user!.email },
-      select: { id: true, name: true, type: true, size: true, createdAt: true },
+      data: {
+        name: req.body.name,
+        type: img.type,
+        size: img.bytes.length,
+        bytes: cloud ? null : new Uint8Array(img.bytes),
+        cloudPublicId: cloud?.publicId ?? null,
+        cloudUrl: cloud?.url ?? null,
+        createdBy: req.user!.email,
+      },
+      select: { id: true, name: true, type: true, size: true, createdAt: true, cloudUrl: true },
     });
     await adminAudit(req, "content.media.upload", { type: "system", id: m.id, label: m.name || m.id });
     res.status(201).json({ success: true, media: m });
@@ -200,8 +217,9 @@ adminContentRouter.post(
 adminContentRouter.delete(
   "/media/:id",
   asyncHandler(async (req, res) => {
-    const m = await prisma.contentMedia.delete({ where: { id: pid(req) }, select: { id: true, name: true } }).catch(() => null);
+    const m = await prisma.contentMedia.delete({ where: { id: pid(req) }, select: { id: true, name: true, cloudPublicId: true } }).catch(() => null);
     if (!m) throw new AppError("Picture not found.", 404, "NOT_FOUND");
+    await deleteImage(m.cloudPublicId, "public");
     await adminAudit(req, "content.media.delete", { type: "system", id: m.id, label: m.name || m.id });
     res.json({ success: true });
   }),

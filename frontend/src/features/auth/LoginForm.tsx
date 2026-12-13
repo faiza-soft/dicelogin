@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
@@ -12,7 +12,25 @@ import SubmitButton from "./SubmitButton";
 import { EMAIL_RE } from "./useCooldown";
 import { useAfterSignIn } from "./useAfterSignIn";
 
-type FormData = { email: string; password: string };
+type FormData = { email: string; password: string; remember: boolean };
+
+/** "Keep me signed in" also remembers the email for next time (never the password — the browser can save that) */
+const EMAIL_KEY = "dicelogin-remembered-email";
+const rememberedEmail = () => {
+  try {
+    return localStorage.getItem(EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+const rememberEmail = (email: string | null) => {
+  try {
+    if (email) localStorage.setItem(EMAIL_KEY, email);
+    else localStorage.removeItem(EMAIL_KEY);
+  } catch {
+    /* storage blocked */
+  }
+};
 type LoginResult = { twoFactorRequired?: boolean; ticket?: string };
 
 export default function LoginForm() {
@@ -22,19 +40,33 @@ export default function LoginForm() {
   const [ticket, setTicket] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [verifying, setVerifying] = useState(false);
+  const [remember, setRemember] = useState(true);
   const {
     register,
     handleSubmit,
+    setValue,
+    setFocus,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({ defaultValues: { email: "", password: "" } });
+  } = useForm<FormData>({ defaultValues: { email: "", password: "", remember: true } });
+
+  // the email from last time, if it was kept
+  useEffect(() => {
+    const email = rememberedEmail();
+    if (email) {
+      setValue("email", email);
+      setFocus("password");
+    }
+  }, [setValue, setFocus]);
 
   const onSubmit = async (data: FormData) => {
     try {
       const result = await api<LoginResult>("/auth/login", {
         method: "POST",
-        body: { email: data.email.trim(), password: data.password },
+        body: { email: data.email.trim(), password: data.password, remember: data.remember },
         noWorkspace: true,
       });
+      setRemember(data.remember);
+      rememberEmail(data.remember ? data.email.trim() : null);
       if (result.twoFactorRequired && result.ticket) {
         setTicket(result.ticket);
         return;
@@ -52,7 +84,7 @@ export default function LoginForm() {
       setVerifying(true);
       const result = await api<{ backupCodesLeft?: number }>("/auth/login/2fa", {
         method: "POST",
-        body: { ticket, code: code.trim() },
+        body: { ticket, code: code.trim(), remember },
         noWorkspace: true,
       });
       if (typeof result.backupCodesLeft === "number") toast(`Backup code used. ${result.backupCodesLeft} left.`);
@@ -135,6 +167,13 @@ export default function LoginForm() {
         error={errors.password?.message}
         {...register("password", { required: "Password is required" })}
       />
+      <label className="flex cursor-pointer items-start gap-2.5 text-sm text-foreground">
+        <input type="checkbox" className="mt-0.5 size-4 shrink-0 rounded-sm accent-primary" {...register("remember")} />
+        <span>
+          Keep me signed in
+          <span className="block text-xs text-muted-foreground">For 30 days on this browser. Untick on a shared computer.</span>
+        </span>
+      </label>
       <SubmitButton busy={isSubmitting} busyText="Logging in…">
         Log in
       </SubmitButton>
