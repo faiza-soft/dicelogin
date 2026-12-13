@@ -20,8 +20,12 @@ export const maxMembersOf = (p: Plan) => (p.max?.members ? p.max.members : p.mem
 export const addonsMonthly = (p: Plan, e: Extras) =>
   (sellsProfiles(p) ? Math.ceil(e.profiles / p.addons.profileStep) * p.addons.profilePack : 0) + (sellsMembers(p) ? e.members * p.addons.member : 0);
 
-/** Dollars for one billing period: the plan plus its add-ons (a year costs 10 months) */
-export const periodPrice = (p: Plan, e: Extras, yearly: boolean) => (yearly ? p.yearly + addonsMonthly(p, e) * 10 : p.monthly + addonsMonthly(p, e));
+/** a year costs this many months: twelve, 30% off (the same as the backend) */
+export const YEAR_MONTHS = 8.4;
+/** Dollars of add-ons for one billing period */
+export const addonsPeriod = (p: Plan, e: Extras, yearly: boolean) => (yearly ? Math.round(addonsMonthly(p, e) * YEAR_MONTHS * 100) / 100 : addonsMonthly(p, e));
+/** Dollars for one billing period: the plan plus its add-ons (a year is 30% off twelve months) */
+export const periodPrice = (p: Plan, e: Extras, yearly: boolean) => (yearly ? p.yearly : p.monthly) + addonsPeriod(p, e, yearly);
 
 /** What it comes to per month (yearly: the year's price over 12 months) */
 export const perMonth = (p: Plan, e: Extras, yearly: boolean) => Math.round((yearly ? periodPrice(p, e, true) / 12 : periodPrice(p, e, false)) * 100) / 100;

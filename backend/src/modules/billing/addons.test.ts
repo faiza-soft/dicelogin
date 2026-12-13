@@ -5,9 +5,9 @@ const pro = { name: "Pro", addonProfileStep: 20, addonProfilePrice: 100, addonMe
 const free = { name: "Free", addonProfileStep: 20, addonProfilePrice: 0, addonMemberPrice: 0 };
 
 describe("add-on prices", () => {
-  it("packs of profiles and members, per month and per year (10 months)", () => {
+  it("packs of profiles and members, per month and per year (30% off twelve months)", () => {
     expect(addonsPrice(pro, "month", { profiles: 40, members: 3 })).toBe(2 * 100 + 3 * 200);
-    expect(addonsPrice(pro, "year", { profiles: 40, members: 3 })).toBe((2 * 100 + 3 * 200) * 10);
+    expect(addonsPrice(pro, "year", { profiles: 40, members: 3 })).toBe(Math.round((2 * 100 + 3 * 200) * 8.4));
     expect(addonsPrice(pro, "month", { profiles: 0, members: 0 })).toBe(0);
   });
 
@@ -35,8 +35,8 @@ describe("adding in the middle of a period", () => {
     const half = new Date("2027-01-16T00:00:00Z");
     // +20 profiles (+$1) and +1 member (+$2) = $3 a month; 15 of 30 days left → $1.50
     expect(proratedUpgrade(pro, "month", { profiles: 0, members: 0 }, { profiles: 20, members: 1 }, end, half)).toBe(150);
-    // a year plan: $30 a year for the same add-ons; 73 days left → $6
-    expect(proratedUpgrade(pro, "year", { profiles: 0, members: 0 }, { profiles: 20, members: 1 }, new Date("2027-03-15T00:00:00Z"), new Date("2027-01-01T00:00:00Z"))).toBe(600);
+    // a year plan: $25.20 a year for the same add-ons (30% off); 73 days left → $5.04
+    expect(proratedUpgrade(pro, "year", { profiles: 0, members: 0 }, { profiles: 20, members: 1 }, new Date("2027-03-15T00:00:00Z"), new Date("2027-01-01T00:00:00Z"))).toBe(504);
   });
 
   it("a period renewed early (two months left) pays for both months", () => {

@@ -38,8 +38,8 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     const res = await request(app).get("/api/public/plans");
     expect(res.status).toBe(200);
     expect(res.body.plans.map((p: { id: string }) => p.id)).toEqual(["free", "pro", "business"]);
-    expect(res.body.plans[1]).toMatchObject({ priceMonthly: 300, profileLimit: 10, addonProfileStep: 10, maxProfiles: 100, maxMembers: 30 });
-    expect(res.body.plans[2]).toMatchObject({ priceMonthly: 1000, profileLimit: 150, memberLimit: 3, addonProfileStep: 50, maxProfiles: 3000, maxMembers: 30 });
+    expect(res.body.plans[1]).toMatchObject({ priceMonthly: 300, priceYearly: 2520, profileLimit: 10, addonProfileStep: 10, maxProfiles: 100, maxMembers: 30 });
+    expect(res.body.plans[2]).toMatchObject({ priceMonthly: 1800, priceYearly: 15120, profileLimit: 150, memberLimit: 3, addonProfileStep: 50, maxProfiles: 3000, maxMembers: 30 });
     expect(res.body.launchPromoUntil).toBe("2099-01-01T00:00:00.000Z");
   });
 
@@ -89,7 +89,7 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     const bad = await as(buyer).post("/api/billing/coupon", { planId: "business", interval: "month", coupon: "WRONG" });
     expect(bad.status).toBe(400);
     const ok = await as(buyer).post("/api/billing/coupon", { planId: "business", interval: "month", coupon: "launch20" });
-    expect(ok.body).toMatchObject({ subtotal: 1000, discount: 200, total: 800 });
+    expect(ok.body).toMatchObject({ subtotal: 1800, discount: 360, total: 1440 });
   });
 
   it("checkout makes one open invoice; paying it starts the plan", async () => {
@@ -102,9 +102,9 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
 
     const first = await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month" });
     expect(first.status).toBe(201);
-    // 100 + 900 profiles (18 packs) and 3 + 7 members: $10 + $18 + $14, less 20%
+    // 150 + 900 profiles (18 packs) and 3 + 7 members: $18 + $18 + $14, less 20%
     const second = await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraProfiles: 900, extraMembers: 7, coupon: "LAUNCH20" });
-    expect(second.body.invoice.total).toBe(3360);
+    expect(second.body.invoice.total).toBe(4000);
     // the earlier open invoice was voided
     expect((await prisma.invoice.findUniqueOrThrow({ where: { id: first.body.invoice.id } })).status).toBe("void");
 
@@ -169,12 +169,12 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
 
     // renewing at the same size costs the plan plus its add-ons, with nothing extra for the current period
     const renew = await as(buyer).post("/api/billing/quote", { kind: "plan", planId: "business", interval: "month", extraProfiles: 1000, extraMembers: 9 });
-    expect(renew.body.subtotal).toBe(1000 + 2000 + 1800);
+    expect(renew.body.subtotal).toBe(1800 + 2000 + 1800);
     expect(renew.body.lines).toHaveLength(2);
     // renewing bigger also pays the new add-ons for the time left now
     const bigger = await as(buyer).post("/api/billing/quote", { kind: "plan", planId: "business", interval: "month", extraProfiles: 1050, extraMembers: 9 });
     expect(bigger.body.lines).toHaveLength(3);
-    expect(bigger.body.subtotal).toBeGreaterThan(1000 + 2100 + 1800);
+    expect(bigger.body.subtotal).toBeGreaterThan(1800 + 2100 + 1800);
   });
 
   it("cancel keeps the plan until the period ends; resume undoes it", async () => {
@@ -237,6 +237,6 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     expect((await as(root).patch("/api/admin/billing/plans/business", { priceMonthly: 1000, maxProfiles: 10000 })).status).toBe(200);
     expect((await as(root).patch("/api/admin/billing/plans/free", { priceMonthly: 500 })).status).toBe(400);
     // plans outlive resetDb: put the price back so the next run starts from the real one
-    await prisma.plan.update({ where: { id: "business" }, data: { priceMonthly: 1000, maxProfiles: 3000 } });
+    await prisma.plan.update({ where: { id: "business" }, data: { priceMonthly: 1800, maxProfiles: 3000 } });
   });
 });

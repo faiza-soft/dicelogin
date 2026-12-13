@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, Check, Layers, Minus, MessageSquare, Plus, Sparkles, Users } from "lucide-react";
 import type { Plan } from "@/content/site";
-import { addonsMonthly, dollars, MAX_EXTRA_MEMBERS, maxMembersOf, maxProfilesOf, periodPrice, perMonth, sellsMembers, sellsProfiles } from "@/lib/addons";
+import { addonsPeriod, dollars, MAX_EXTRA_MEMBERS, maxMembersOf, maxProfilesOf, periodPrice, perMonth, sellsMembers, sellsProfiles } from "@/lib/addons";
 import { cn } from "@/lib/utils";
 
 /** per-profile cost: two decimals, or three below ten cents */
@@ -103,7 +103,7 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
               )}
             >
               {o.label}
-              {o.v && <span className={cn("rounded-full px-1.5 py-px text-[10px] font-semibold", yearly ? "bg-background/20" : "bg-primary-soft text-primary")}>2 months free</span>}
+              {o.v && <span className={cn("rounded-full px-1.5 py-px text-[10px] font-semibold", yearly ? "bg-background/20" : "bg-primary-soft text-primary")}>30% off</span>}
             </button>
           ))}
         </div>
@@ -389,17 +389,16 @@ function Receipt({
   const isFree = plan.monthly === 0;
   const startsFree = isFree || !!paidFrom;
   const price = perMonth(plan, extras, yearly);
-  const profilesCost = addonsMonthly(plan, { profiles: extras.profiles, members: 0 });
-  const membersCost = addonsMonthly(plan, { profiles: 0, members: extras.members });
-  const months = yearly ? 10 : 1;
+  const profilesCost = addonsPeriod(plan, { profiles: extras.profiles, members: 0 }, yearly);
+  const membersCost = addonsPeriod(plan, { profiles: 0, members: extras.members }, yearly);
   const query = new URLSearchParams({ plan: plan.id, interval: yearly ? "year" : "month" });
   if (extras.profiles) query.set("profiles", String(extras.profiles));
   if (extras.members) query.set("members", String(extras.members));
 
   const lines = [
     { label: `${plan.name} — ${count(plan.profiles)} profiles, ${membersText(plan.members).toLowerCase()}`, value: isFree ? "Free" : dollars(yearly ? plan.yearly : plan.monthly) },
-    ...(extras.profiles ? [{ label: `+${count(extras.profiles)} profiles`, value: dollars(profilesCost * months) }] : []),
-    ...(extras.members ? [{ label: `+${extras.members} team member${extras.members === 1 ? "" : "s"}`, value: dollars(membersCost * months) }] : []),
+    ...(extras.profiles ? [{ label: `+${count(extras.profiles)} profiles`, value: dollars(profilesCost) }] : []),
+    ...(extras.members ? [{ label: `+${extras.members} team member${extras.members === 1 ? "" : "s"}`, value: dollars(membersCost) }] : []),
   ];
 
   return (
@@ -435,7 +434,7 @@ function Receipt({
             <dt>Every {yearly ? "year" : "month"}</dt>
             <dd className="tabular-nums">{dollars(periodPrice(plan, extras, yearly))}</dd>
           </div>
-          {yearly && <p className="text-xs text-background/60">A year costs 10 months — 2 months free.</p>}
+          {yearly && <p className="text-xs text-background/60">Paying yearly takes 30% off.</p>}
         </dl>
       )}
 

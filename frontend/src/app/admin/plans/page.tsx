@@ -144,7 +144,7 @@ function PlanEditor({ plan, editable, onSaved }: { plan: Plan; editable: boolean
           <span className="text-xs font-medium text-muted-foreground">Add-on: price per member ($ / month, 0 = none)</span>
           <input type="number" min={0} step="0.01" disabled={free} value={form.addonMemberPrice} onChange={(e) => set("addonMemberPrice", e.target.value)} className={field} />
         </label>
-        <p className="self-end pb-2 text-xs text-muted-foreground">A year of add-ons costs 10 months, like the plan.</p>
+        <p className="self-end pb-2 text-xs text-muted-foreground">A year of add-ons is 30% off twelve months.</p>
         <label className="space-y-1">
           <span className="text-xs font-medium text-muted-foreground">Most profiles with add-ons (0 = no limit; past it: Custom)</span>
           <input type="number" min={0} disabled={free} value={form.maxProfiles} onChange={(e) => set("maxProfiles", e.target.value)} className={field} />

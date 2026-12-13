@@ -91,7 +91,7 @@ export default function ChoosePlan({
               interval === i ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {i === "month" ? "Monthly" : "Yearly · 2 months free"}
+            {i === "month" ? "Monthly" : "Yearly · 30% off"}
           </button>
         ))}
       </div>

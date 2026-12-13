@@ -1,5 +1,5 @@
 // Add-ons inside a plan (like AdsPower): more profiles, sold in packs, and more team members, both priced
-// per month. A year costs 10 months, the same as the plans. Pure functions — billing.service uses them.
+// per month. A year of add-ons is 30% off twelve months, like the plans. Pure functions — billing.service uses them.
 
 export type Interval = "month" | "year";
 export type Extras = { profiles: number; members: number };
@@ -14,6 +14,9 @@ export type AddonPrices = {
 
 /** what the plan includes and the most it grows to with add-ons (0 = no limit) */
 export type PlanSize = { profileLimit: number; memberLimit: number; maxProfiles: number; maxMembers: number };
+
+/** a year costs this many months: twelve, 30% off */
+export const YEAR_MONTHS = 8.4;
 
 export const MAX_EXTRA_PROFILES = 100_000;
 export const MAX_EXTRA_MEMBERS = 500;
@@ -40,7 +43,7 @@ export const extrasProblem = (plan: AddonPrices & Partial<PlanSize> & { name: st
 export const addonsPrice = (plan: AddonPrices, interval: Interval, extras: Extras) => {
   const packs = plan.addonProfileStep > 0 ? Math.ceil(extras.profiles / plan.addonProfileStep) : 0;
   const monthly = packs * plan.addonProfilePrice + extras.members * plan.addonMemberPrice;
-  return interval === "year" ? monthly * 10 : monthly;
+  return interval === "year" ? Math.round(monthly * YEAR_MONTHS) : monthly;
 };
 
 const DAY = 86_400_000;

@@ -214,8 +214,8 @@ export type Plan = {
 
 export const PLANS: Plan[] = [
   { id: "free", name: "Free", monthly: 0, yearly: 0, description: "Try every feature on a few accounts.", profiles: 5, members: 0, addons: { profileStep: 0, profilePack: 0, member: 0 }, features: ["5 profiles", "Every feature, API and automation included", "Cloud sync (500 MB)", "Email support"] },
-  { id: "pro", name: "Pro", monthly: 3, yearly: 30, description: "For one person or a pair running a few dozen accounts.", profiles: 10, members: 0, addons: { profileStep: 10, profilePack: 1, member: 2 }, max: { profiles: 100, members: 30 }, features: ["Up to 100 profiles", "Up to 30 team members", "Every feature, API and automation included", "Cloud sync (5 GB)", "Email support"] },
-  { id: "business", name: "Business", monthly: 10, yearly: 100, description: "Choose the profiles and team you need — the price follows.", profiles: 150, members: 3, addons: { profileStep: 50, profilePack: 1, member: 2 }, max: { profiles: 3000, members: 30 }, highlight: true, features: ["Up to 3,000 profiles", "Up to 30 team members", "Every feature, API and automation included", "Cloud sync (50 GB)", "Priority support"] },
+  { id: "pro", name: "Pro", monthly: 3, yearly: 25.2, description: "For one person or a pair running a few dozen accounts.", profiles: 10, members: 0, addons: { profileStep: 10, profilePack: 1, member: 2 }, max: { profiles: 100, members: 30 }, features: ["Up to 100 profiles", "Up to 30 team members", "Every feature, API and automation included", "Cloud sync (5 GB)", "Email support"] },
+  { id: "business", name: "Business", monthly: 18, yearly: 151.2, description: "Choose the profiles and team you need — the price follows.", profiles: 150, members: 3, addons: { profileStep: 50, profilePack: 1, member: 2 }, max: { profiles: 3000, members: 30 }, highlight: true, features: ["Up to 3,000 profiles", "Up to 30 team members", "Every feature, API and automation included", "Cloud sync (50 GB)", "Priority support"] },
 ];
 
 export const FAQ: { q: string; a: string }[] = [
