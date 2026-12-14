@@ -17,8 +17,21 @@ const TABS = [
   { id: "scripts", label: "Scripts" },
 ] as const;
 
+type Tab = (typeof TABS)[number]["id"];
+
 export default function AutomationPage() {
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("runs");
+  // the tab is kept in the address (?tab=flows), so a reload stays on it
+  const [tab, setTabState] = useState<Tab>(() => {
+    const want = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("tab") : null;
+    return TABS.find((t) => t.id === want)?.id ?? "runs";
+  });
+  const setTab = (next: Tab) => {
+    setTabState(next);
+    const url = new URL(window.location.href);
+    if (next === "runs") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", next);
+    window.history.replaceState(window.history.state, "", url);
+  };
   const [workerOn, setWorkerOn] = useState(() => (typeof window !== "undefined" ? readWorkerSettings().enabled : false));
 
   return (

@@ -1,7 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import PageHeader from "@/components/common/PageHeader";
 import NoAccess from "@/components/common/RoleGate";
 import { Loading, Stat } from "@/components/common/Panel";
@@ -16,6 +15,7 @@ import { useAuth } from "@/provider/authProvider";
 import { canOpen } from "@/lib/roles";
 import { formatMoney } from "@/lib/money";
 import { useApiData } from "@/lib/useApiData";
+import { useUrlFilters } from "@/features/admin/ui/useUrlFilters";
 import { cn } from "@/lib/utils";
 
 type Summary = {
@@ -39,12 +39,14 @@ const TABS = [
 type Tab = (typeof TABS)[number]["id"];
 
 function AdminBillingPage() {
-  const params = useSearchParams();
   const { user } = useAuth();
   const allowed = canOpen(user?.role, "billing");
   const canWrite = user?.role === "SUPER_ADMIN" || user?.role === "FINANCE";
   const summary = useApiData<Summary>(allowed ? "/admin/billing/summary" : null);
-  const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t.id === params.get("tab"))?.id ?? "online");
+  // the tab (and a search handed over by a link, ?q=) live in the address, so a reload stays on the same tab
+  const [filters, setFilters] = useUrlFilters({ tab: "online", q: "" });
+  const tab: Tab = TABS.find((t) => t.id === filters.tab)?.id ?? "online";
+  const setTab = (next: Tab) => setFilters({ tab: next, q: "" });
 
   if (!allowed) return <NoAccess text="Only super admins, admins and finance can see billing." />;
   const s = summary.data;
@@ -86,7 +88,7 @@ function AdminBillingPage() {
       </div>
 
       {tab === "payments" && <PaymentsTab canWrite={canWrite} onChange={() => void summary.reload()} />}
-      {tab === "invoices" && <InvoicesTab canWrite={canWrite} onChange={() => void summary.reload()} initialQuery={params.get("q")?.slice(0, 254) ?? ""} />}
+      {tab === "invoices" && <InvoicesTab canWrite={canWrite} onChange={() => void summary.reload()} initialQuery={filters.q.slice(0, 254)} />}
       {tab === "subscriptions" && <SubscriptionsTab canWrite={canWrite} />}
       {tab === "coupons" && <CouponsTab canWrite={canWrite} />}
       {tab === "online" && <GatewayPaymentsTab canWrite={canWrite} onChange={() => void summary.reload()} />}
