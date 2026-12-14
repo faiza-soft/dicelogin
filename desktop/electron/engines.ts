@@ -107,6 +107,27 @@ const download = (url: string, file: string, onProgress: (pct: number) => void, 
     req.on("error", reject);
   });
 
+/**
+ * Try a network step again when it fails (a dropped connection, a cut-off or damaged download):
+ * `tries` attempts in all, waiting `waits[i]` ms before attempt i + 2. Errors marked `final` aren't retried.
+ */
+export const withRetries = async <T>(
+  step: (attempt: number) => Promise<T>,
+  { tries = 3, waits = [2000, 5000], onRetry = () => {} }: { tries?: number; waits?: number[]; onRetry?: (err: Error, attempt: number) => void } = {},
+): Promise<T> => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await step(attempt);
+    } catch (err) {
+      const e = err as Error & { final?: boolean };
+      if (e.final || attempt >= tries) throw e;
+      onRetry(e, attempt);
+      await new Promise((r) => setTimeout(r, waits[Math.min(attempt - 1, waits.length - 1)] ?? 0));
+    }
+  }
+};
+const finalError = (message: string) => Object.assign(new Error(message), { final: true });
+
 /** Run a program; it is stopped if it takes longer than 5 minutes (it must never wait for anyone) */
 const run = (cmd: string, args: string[], opts: { cwd?: string; verbatim?: boolean } = {}) =>
   new Promise<void>((resolve, reject) => {
@@ -311,7 +332,7 @@ const firefoxDownload = async (version: string) => {
     const sha = line?.trim().split(/\s+/)[0];
     if (sha && /^[0-9a-f]{128}$/.test(sha)) return { url: `${FX_ARCHIVE}/${version}/${name.split("/").map(encodeURIComponent).join("/")}`, sha, name };
   }
-  throw new Error(`Firefox ${version} isn't available for this computer.`);
+  throw finalError(`Firefox ${version} isn't available for this computer.`);
 };
 
 /** Unpack a Firefox download into `dir` — nothing is installed on the computer */
@@ -381,18 +402,25 @@ export const installEngine = (
     fs.mkdirSync(root, { recursive: true });
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dl-engine-"));
     const staging = path.join(root, `.${offer.version}.part`);
+    const retried = (err: Error, attempt: number) => console.warn(`[engines] ${name} ${offer.version}: download attempt ${attempt} failed (${err.message}), trying again`);
     try {
       fs.rmSync(staging, { recursive: true, force: true });
       if (engine === "firefox") {
-        const dl = await firefoxDownload(offer.version);
-        const file = path.join(tmp, path.basename(dl.name));
-        const sha = await download(dl.url, file, (percent) => progress({ stage: "download", percent }));
-        if (sha !== dl.sha) throw new Error("The download was damaged (its checksum doesn't match Mozilla's). Try again.");
+        const file = await withRetries(
+          async () => {
+            const dl = await firefoxDownload(offer.version);
+            const file = path.join(tmp, path.basename(dl.name));
+            const sha = await download(dl.url, file, (percent) => progress({ stage: "download", percent }));
+            if (sha !== dl.sha) throw new Error("The download was damaged (its checksum doesn't match Mozilla's). Try again.");
+            return file;
+          },
+          { onRetry: retried },
+        );
         progress({ stage: "extract", percent: 0 });
         await unpackFirefox(file, staging);
       } else {
         const zip = path.join(tmp, "chrome.zip");
-        await download(offer.url, zip, (percent) => progress({ stage: "download", percent }));
+        await withRetries(() => download(offer.url, zip, (percent) => progress({ stage: "download", percent })), { onRetry: retried });
         progress({ stage: "extract", percent: 0 });
         await extract(zip, { dir: staging });
         const program = path.join(staging, cftExecutable());

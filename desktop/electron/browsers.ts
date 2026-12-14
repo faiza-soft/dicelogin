@@ -58,6 +58,7 @@ export const pickBrowser = async (engine: EngineKind, mode: "auto" | "manual", m
     return fromEngine(engine, await installEngine(stable.major, () => {}, engine));
   } catch (err) {
     // no internet the very first time: the computer's own browser is better than nothing
+    console.warn(`[engines] ${NAME[engine]} couldn't be downloaded: ${(err as Error).message}`);
     const exe = engine === "firefox" ? findFirefox() : findChrome();
     if (exe) {
       return {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({ app: { getPath: () => "", on: vi.fn() }, BrowserWindow: { getAllWindows: () => [] }, ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 
-import { firefoxMajors } from "./engines";
+import { firefoxMajors, withRetries } from "./engines";
 import { staleEngines } from "./browsers";
 
 describe("firefoxMajors (Mozilla's release list → one version per major)", () => {
@@ -41,5 +41,34 @@ describe("staleEngines (what the upkeep removes)", () => {
   it("keeps the newest, and anything used in the last 30 days", () => {
     const used: Record<string, number> = { "158.0.1": now - 90 * DAY, "157.0.1": now - 5 * DAY, "150.0.1": now - 31 * DAY };
     expect(staleEngines(installed, (v) => used[v], now).map((e) => e.version)).toEqual(["150.0.1"]);
+  });
+});
+
+describe("withRetries (engine downloads try again)", () => {
+  it("tries again after a failure and returns the first success", async () => {
+    const seen: number[] = [];
+    const step = vi.fn(async (attempt: number) => {
+      if (attempt < 3) throw new Error(`cut off ${attempt}`);
+      return "ok";
+    });
+    await expect(withRetries(step, { waits: [0], onRetry: (_e, a) => seen.push(a) })).resolves.toBe("ok");
+    expect(step).toHaveBeenCalledTimes(3);
+    expect(seen).toEqual([1, 2]);
+  });
+
+  it("gives up after the last try with the last error", async () => {
+    const step = vi.fn(async (attempt: number) => {
+      throw new Error(`timed out ${attempt}`);
+    });
+    await expect(withRetries(step, { tries: 3, waits: [0] })).rejects.toThrow("timed out 3");
+    expect(step).toHaveBeenCalledTimes(3);
+  });
+
+  it("doesn't try again when there is nothing to download", async () => {
+    const step = vi.fn(async () => {
+      throw Object.assign(new Error("not for this computer"), { final: true });
+    });
+    await expect(withRetries(step, { waits: [0] })).rejects.toThrow("not for this computer");
+    expect(step).toHaveBeenCalledTimes(1);
   });
 });
