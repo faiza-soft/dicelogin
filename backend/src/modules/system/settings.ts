@@ -35,6 +35,8 @@ export type SettingValues = {
   /** referrals (Admin → Referrals): who invites gets rewardPercent of what the invited account pays in its
    *  first `months` as account credit, usable after holdDays; the invited account gets welcomePercent off its first payment */
   referral: ReferralSettings;
+  /** customers paying by sending crypto to our wallets themselves (TxID + screenshot); off = only the payment gateways */
+  manualPayments: { enabled: boolean };
 };
 export type ReferralSettings = { enabled: boolean; rewardPercent: number; months: number; welcomePercent: number; holdDays: number };
 
@@ -54,6 +56,7 @@ const DEFAULTS: SettingValues = {
   contentOrder: { blog: [] },
   billing: { yearlyDiscountPercent: 30 },
   referral: { enabled: true, rewardPercent: 20, months: 12, welcomePercent: 10, holdDays: 14 },
+  manualPayments: { enabled: false },
 };
 
 const TTL_MS = 10_000;

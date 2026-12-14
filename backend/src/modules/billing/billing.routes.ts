@@ -37,7 +37,21 @@ import {
   voidOwnInvoice,
 } from "./billing.service.js";
 import prisma from "../../database/prisma.js";
-import { paymentLimiter } from "../../middlewares/rateLimiter.js";
+import { gatewayStartLimiter, paymentLimiter } from "../../middlewares/rateLimiter.js";
+import {
+  closeGatewayPayment,
+  enabledGateways,
+  GATEWAY_STATUSES,
+  gatewayList,
+  handleGatewayWebhook,
+  invoicePaymentStatus,
+  listGatewayPayments,
+  removeGateway,
+  saveGateway,
+  startGatewayPayment,
+  syncGatewayPayment,
+  testGateway,
+} from "./gateway.service.js";
 import {
   approvePayment,
   createMethod,
@@ -92,7 +106,8 @@ billingRouter.use(isAuth);
 billingRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    res.json({ success: true, ...(await billingOverview(req.user!.id)) });
+    const [overview, gateways] = await Promise.all([billingOverview(req.user!.id), enabledGateways()]);
+    res.json({ success: true, ...overview, gateways });
   }),
 );
 
@@ -162,23 +177,7 @@ billingRouter.post(
   }),
 );
 
-// "I paid": transaction ID + screenshot (the 5 MB body limit for this path is set in app.ts)
-const submitSchema = z.object({
-  methodId: z.string().min(1).max(40),
-  txId: z.string().trim().min(10, "Enter the transaction ID (TxID).").max(300),
-  screenshot: z.string().min(20, "Attach a screenshot of the payment.").max(4_500_000, "The screenshot is too big (3 MB at most)."),
-});
-
-billingRouter.post(
-  "/invoices/:id/payment",
-  paymentLimiter,
-  validateBody(submitSchema),
-  asyncHandler(async (req, res) => {
-    const payment = await submitPayment(req.user!.id, pid(req), req.body);
-    res.status(201).json({ success: true, payment });
-  }),
-);
-
+// a screenshot the customer sent with a payment (crypto sent by hand, before the gateways)
 billingRouter.get(
   "/payments/:id/screenshot",
   asyncHandler(async (req, res) => {
@@ -425,19 +424,7 @@ adminBillingRouter.patch(
   }),
 );
 
-// ─── Crypto payments (staff) ─────────────────────────────────
-const methodSchema = z
-  .object({
-    coin: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,10}$/, "Coin: 2–10 letters, e.g. USDT"),
-    network: z.enum(NETWORK_IDS as [string, ...string[]]),
-    address: z.string().trim().min(20).max(120),
-    note: z.string().trim().max(200).default(""),
-    active: z.boolean().default(true),
-    sortOrder: z.number().int().min(0).max(1000).default(0),
-    /** the wallet's QR code as a data: URL (checked by its bytes); null removes it */
-    qrImage: z.string().max(5_000_000).nullable().optional(),
-  })
-  .strict();
+// ─── Crypto sent by hand (staff review what was sent before the gateways) ──
 const approveSchema = z
   .object({
     amountReceived: z.number().int().min(0).max(100_000_00),
@@ -446,56 +433,6 @@ const approveSchema = z
   })
   .strict();
 const rejectSchema = z.object({ reason: z.string().trim().min(3, "Tell the customer why.").max(300) }).strict();
-
-adminBillingRouter.get(
-  "/payment-methods",
-  read,
-  asyncHandler(async (_req, res) => {
-    res.json({ success: true, methods: await listMethods() });
-  }),
-);
-
-adminBillingRouter.post(
-  "/payment-methods",
-  write,
-  validateBody(methodSchema),
-  asyncHandler(async (req, res) => {
-    const method = await createMethod(req.body);
-    await adminAudit(req, "payment_method.create", { type: "system", id: method.id, label: `${method.coin} ${method.network}` }, {
-      address: method.address,
-    });
-    res.status(201).json({ success: true, method });
-  }),
-);
-
-adminBillingRouter.patch(
-  "/payment-methods/:id",
-  write,
-  validateBody(methodSchema.partial()),
-  asyncHandler(async (req, res) => {
-    const method = await updateMethod(pid(req), req.body);
-    const { qrImage, ...changes } = req.body;
-    await adminAudit(req, "payment_method.update", { type: "system", id: method.id, label: `${method.coin} ${method.network}` }, {
-      ...changes,
-      ...(qrImage !== undefined ? { qrCode: qrImage ? "new image" : "removed" } : {}),
-    });
-    res.json({ success: true, method });
-  }),
-);
-
-adminBillingRouter.delete(
-  "/payment-methods/:id",
-  write,
-  asyncHandler(async (req, res) => {
-    const { method, removed } = await deleteMethod(pid(req));
-    await adminAudit(req, removed ? "payment_method.delete" : "payment_method.disable", {
-      type: "system",
-      id: method.id,
-      label: `${method.coin} ${method.network}`,
-    });
-    res.json({ success: true, removed });
-  }),
-);
 
 adminBillingRouter.get(
   "/payments",
@@ -822,5 +759,214 @@ adminBillingRouter.post(
     const result = await adjustCredit(pid(req), req.body.amount, req.body.note, req.user!.email);
     await adminAudit(req, "credit.adjust", { type: "user", id: result.user.id, label: result.user.email }, { amount: req.body.amount, reason: req.body.note });
     res.json({ success: true, balance: result.balance });
+  }),
+);
+
+// ─── Payment gateways (Cryptomus, …) ─────────────────────────
+
+// "I paid": transaction ID + screenshot (the 5 MB body limit for this path is set in app.ts)
+const submitSchema = z.object({
+  methodId: z.string().min(1).max(40),
+  txId: z.string().trim().min(10, "Enter the transaction ID (TxID).").max(300),
+  screenshot: z.string().min(20, "Attach a screenshot of the payment.").max(4_500_000, "The screenshot is too big (3 MB at most)."),
+});
+
+billingRouter.post(
+  "/invoices/:id/payment",
+  paymentLimiter,
+  validateBody(submitSchema),
+  asyncHandler(async (req, res) => {
+    const payment = await submitPayment(req.user!.id, pid(req), req.body);
+    res.status(201).json({ success: true, payment });
+  }),
+);
+
+// the customer opens the gateway's payment page for an invoice
+billingRouter.post(
+  "/invoices/:id/pay/:provider",
+  gatewayStartLimiter,
+  asyncHandler(async (req, res) => {
+    const payment = await startGatewayPayment(req.user!.id, pid(req), String(req.params.provider));
+    res.status(201).json({ success: true, payment });
+  }),
+);
+
+// back from the gateway: "is it paid yet?"
+billingRouter.get(
+  "/invoices/:id/payment-status",
+  asyncHandler(async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json({ success: true, ...(await invoicePaymentStatus(req.user!.id, pid(req))) });
+  }),
+);
+
+// the gateway's webhook: signed by the gateway, then confirmed by asking it
+publicRouter.post(
+  "/payments/:provider/webhook",
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, ...(await handleGatewayWebhook(String(req.params.provider), req.body)) });
+  }),
+);
+
+// ─── Crypto sent by hand (staff): wallets, and whether customers can use them ───
+const methodSchema = z
+  .object({
+    coin: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,10}$/, "Coin: 2–10 letters, e.g. USDT"),
+    network: z.enum(NETWORK_IDS as [string, ...string[]]),
+    address: z.string().trim().min(20).max(120),
+    note: z.string().trim().max(200).default(""),
+    active: z.boolean().default(true),
+    sortOrder: z.number().int().min(0).max(1000).default(0),
+    /** the wallet's QR code as a data: URL (checked by its bytes); null removes it */
+    qrImage: z.string().max(5_000_000).nullable().optional(),
+  })
+  .strict();
+
+adminBillingRouter.get(
+  "/manual-payments",
+  read,
+  asyncHandler(async (_req, res) => {
+    res.json({ success: true, ...(await getSetting("manualPayments")) });
+  }),
+);
+
+adminBillingRouter.put(
+  "/manual-payments",
+  allow("SUPER_ADMIN"),
+  validateBody(z.object({ enabled: z.boolean() }).strict()),
+  asyncHandler(async (req, res) => {
+    const before = await getSetting("manualPayments");
+    await setSetting("manualPayments", { enabled: req.body.enabled }, req.user!.id);
+    await adminAudit(req, "manual_payments.update", { type: "system", id: "manualPayments", label: "Payments sent by hand" }, {
+      from: before.enabled ? "on" : "off",
+      to: req.body.enabled ? "on" : "off",
+    });
+    res.json({ success: true, enabled: req.body.enabled });
+  }),
+);
+
+adminBillingRouter.get(
+  "/payment-methods",
+  read,
+  asyncHandler(async (_req, res) => {
+    res.json({ success: true, methods: await listMethods() });
+  }),
+);
+
+adminBillingRouter.post(
+  "/payment-methods",
+  write,
+  validateBody(methodSchema),
+  asyncHandler(async (req, res) => {
+    const method = await createMethod(req.body);
+    await adminAudit(req, "payment_method.create", { type: "system", id: method.id, label: `${method.coin} ${method.network}` }, {
+      address: method.address,
+    });
+    res.status(201).json({ success: true, method });
+  }),
+);
+
+adminBillingRouter.patch(
+  "/payment-methods/:id",
+  write,
+  validateBody(methodSchema.partial()),
+  asyncHandler(async (req, res) => {
+    const method = await updateMethod(pid(req), req.body);
+    const { qrImage, ...changes } = req.body;
+    await adminAudit(req, "payment_method.update", { type: "system", id: method.id, label: `${method.coin} ${method.network}` }, {
+      ...changes,
+      ...(qrImage !== undefined ? { qrCode: qrImage ? "new image" : "removed" } : {}),
+    });
+    res.json({ success: true, method });
+  }),
+);
+
+adminBillingRouter.delete(
+  "/payment-methods/:id",
+  write,
+  asyncHandler(async (req, res) => {
+    const { method, removed } = await deleteMethod(pid(req));
+    await adminAudit(req, removed ? "payment_method.delete" : "payment_method.disable", {
+      type: "system",
+      id: method.id,
+      label: `${method.coin} ${method.network}`,
+    });
+    res.json({ success: true, removed });
+  }),
+);
+
+adminBillingRouter.get(
+  "/gateways",
+  read,
+  asyncHandler(async (_req, res) => {
+    res.json({ success: true, gateways: await gatewayList() });
+  }),
+);
+
+const gatewaySchema = z.object({
+  enabled: z.boolean(),
+  credentials: z.record(z.string(), z.string().max(500)).optional(),
+});
+adminBillingRouter.put(
+  "/gateways/:provider",
+  allow("SUPER_ADMIN"),
+  validateBody(gatewaySchema),
+  asyncHandler(async (req, res) => {
+    const result = await saveGateway(String(req.params.provider), req.body, req.user!.email);
+    // never the credentials themselves: only which fields changed
+    await adminAudit(req, "gateway.update", { type: "system", label: result.name }, { from: result.from ? "on" : "off", to: result.to ? "on" : "off", changed: result.changed });
+    res.json({ success: true, gateways: await gatewayList() });
+  }),
+);
+
+adminBillingRouter.post(
+  "/gateways/:provider/test",
+  allow("SUPER_ADMIN"),
+  validateBody(z.object({ credentials: z.record(z.string(), z.string().max(500)).optional() })),
+  asyncHandler(async (req, res) => {
+    await testGateway(String(req.params.provider), req.body.credentials);
+    res.json({ success: true });
+  }),
+);
+
+adminBillingRouter.delete(
+  "/gateways/:provider",
+  allow("SUPER_ADMIN"),
+  asyncHandler(async (req, res) => {
+    const result = await removeGateway(String(req.params.provider));
+    await adminAudit(req, "gateway.remove", { type: "system", label: result.name });
+    res.json({ success: true, gateways: await gatewayList() });
+  }),
+);
+
+adminBillingRouter.get(
+  "/gateway-payments",
+  read,
+  asyncHandler(async (req, res) => {
+    const status = typeof req.query.status === "string" && (req.query.status === "attention" || (GATEWAY_STATUSES as readonly string[]).includes(req.query.status)) ? req.query.status : undefined;
+    const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 254) || undefined : undefined;
+    res.json({ success: true, ...(await listGatewayPayments({ status, q, paging: pagingFrom(req.query) })) });
+  }),
+);
+
+// ask the gateway again (a webhook that never came)
+adminBillingRouter.post(
+  "/gateway-payments/:id/check",
+  write,
+  asyncHandler(async (req, res) => {
+    const status = await syncGatewayPayment(pid(req));
+    res.json({ success: true, status });
+  }),
+);
+
+// staff dealt with one that needed a look (refunded it on the gateway, or applied it by hand)
+adminBillingRouter.post(
+  "/gateway-payments/:id/close",
+  write,
+  validateBody(z.object({ note: z.string().trim().min(3, "Write what was done").max(300) })),
+  asyncHandler(async (req, res) => {
+    const invoice = await closeGatewayPayment(pid(req), req.body.note);
+    await adminAudit(req, "gateway-payment.close", { type: invoice.userId ? "user" : "system", id: invoice.userId ?? undefined, label: invoice.number }, { reason: req.body.note });
+    res.json({ success: true });
   }),
 );

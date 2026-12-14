@@ -3,7 +3,7 @@ import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 import { sendNoticeEmail } from "../../shared/utils/sendEmail.js";
 import { emitInvoicePaid, payInvoiceTx, paymentSelect, periodFor } from "./billing.service.js";
-import { staffAlertEmail } from "../system/settings.js";
+import { getSetting, staffAlertEmail } from "../system/settings.js";
 import { COIN_NETWORKS, COINS, explorerUrl, isNetwork, NETWORKS, networkLabel, normalizeTxId, readScreenshot, validAddress, type NetworkId } from "./paymentNetworks.js";
 import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
 import { cloudImages, deleteImage, fetchPrivateImage, uploadImage } from "../../shared/storage/cloudinary.js";
@@ -102,6 +102,9 @@ export const submitPayment = async (userId: string, invoiceId: string, input: Su
   const invoice = await prisma.invoice.findFirst({ where: { id: invoiceId, userId }, include: { user: { select: { email: true } } } });
   if (!invoice) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");
   if (invoice.status !== "open") throw new AppError("This invoice doesn't need a payment any more.", 400, "INVOICE_NOT_OPEN");
+  if (!(await getSetting("manualPayments")).enabled) {
+    throw new AppError("Sending a payment by hand is turned off. Pay on the payment page instead.", 400, "MANUAL_PAYMENTS_OFF");
+  }
 
   const method = await prisma.paymentMethod.findFirst({ where: { id: input.methodId, active: true } });
   if (!method || !isNetwork(method.network)) throw new AppError("That payment method isn't available any more. Choose another one.", 400, "METHOD_NOT_FOUND");

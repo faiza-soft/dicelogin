@@ -29,6 +29,16 @@ export const paymentLimiter = rateLimit({
   },
 });
 
+/** Opening a gateway's payment page (an open one is reused, so this is only against hammering) */
+export const gatewayStartLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  skip: () => process.env.NODE_ENV === "test",
+  legacyHeaders: false,
+  message: { success: false, message: "Too many tries to pay. Try again in an hour or contact support.", error: { code: "RATE_LIMITED" } },
+});
+
 // ─── Sign-in and email codes ────────────────────────────────────────────────
 // Keys use the email as typed (lower-cased) — the same for an address with or without an account,
 // so a 429 never tells whether an account exists. IPs go through ipKeyGenerator (IPv6 /56 blocks).

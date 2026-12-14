@@ -85,7 +85,47 @@ const methodColumns: Column<Method>[] = [
   { key: "status", header: "Status", cell: (m) => <Pill tone={m.active ? "success" : "neutral"}>{m.active ? "Shown" : "Off"}</Pill> },
 ];
 
-export default function PaymentMethodsTab({ canWrite }: { canWrite: boolean }) {
+/** Whether customers can send crypto to these wallets by hand (off by default; the gateways are the usual way) */
+function ManualSwitch({ canSwitch }: { canSwitch: boolean }) {
+  const { data, setData } = useApiData<{ enabled: boolean }>("/admin/billing/manual-payments");
+  const [busy, setBusy] = useState(false);
+  const flip = async () => {
+    if (!data) return;
+    setBusy(true);
+    try {
+      const res = await api<{ enabled: boolean }>("/admin/billing/manual-payments", { method: "PUT", body: { enabled: !data.enabled }, noWorkspace: true });
+      setData({ enabled: res.enabled });
+      toast.success(res.enabled ? "Customers can send crypto by hand again." : "Sending by hand is off.");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!data) return null;
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="flex items-center gap-2 font-medium text-foreground">
+          Sending by hand <Pill tone={data.enabled ? "success" : "neutral"}>{data.enabled ? "On" : "Off"}</Pill>
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {data.enabled
+            ? "Customers see the wallets below with every open invoice and send us the TxID and a screenshot."
+            : "Customers don't see these wallets; they pay on a payment gateway's page. Payments already sent can still be checked."}
+        </p>
+      </div>
+      {canSwitch && (
+        <button onClick={() => void flip()} disabled={busy} className={data.enabled ? "btn-secondary shrink-0" : "btn-primary shrink-0"}>
+          {busy && <Loader2 size={14} className="animate-spin" />}
+          {data.enabled ? "Turn off" : "Turn on"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default function PaymentMethodsTab({ canWrite, canSwitch }: { canWrite: boolean; canSwitch: boolean }) {
   const { data, error, loading, reload } = useApiData<{ methods: Method[] }>("/admin/billing/payment-methods");
   /** the add / edit window: null = closed, "new" = add */
   const [open, setOpen] = useState<Method | "new" | null>(null);
@@ -111,6 +151,7 @@ export default function PaymentMethodsTab({ canWrite }: { canWrite: boolean }) {
 
   return (
     <div className="space-y-4">
+      <ManualSwitch canSwitch={canSwitch} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-foreground">Payment methods</h2>

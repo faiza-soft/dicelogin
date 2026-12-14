@@ -54,7 +54,7 @@ const faq = [
   },
   {
     q: "How do I pay?",
-    a: "In crypto: USDT (Tron, BNB Smart Chain or Ethereum), LTC or TRX. Choose a plan in your account, pay to the address or QR code on your invoice, then send us the transaction ID and a screenshot. Your plan starts as soon as we confirm the payment.",
+    a: "In crypto — USDT, BTC, LTC and more — through Cryptomus. Choose a plan in your account and pay on Cryptomus's secure page; your plan starts by itself as soon as the payment is confirmed.",
   },
   {
     q: "Can I get a refund?",

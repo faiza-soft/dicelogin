@@ -526,6 +526,7 @@ model Invoice {
   updatedAt   DateTime  @updatedAt
 
   payments PaymentSubmission[]
+  gatewayPayments GatewayPayment[]
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
@@ -551,6 +552,56 @@ model PaymentMethod {
   updatedAt DateTime @updatedAt
 
   submissions PaymentSubmission[]
+}
+
+/// A payment gateway (Cryptomus, …): one row per gateway, with its own credentials (encrypted, never sent back)
+model PaymentGateway {
+  /// the driver's id: "cryptomus"
+  provider    String   @id
+  enabled     Boolean  @default(false)
+  /// JSON of the driver's fields, encrypted with DATA_ENCRYPTION_KEY
+  credentials String   @default("")
+  /// the end of each secret field (to show "••••a1b2 set")
+  hints       Json     @default("{}")
+  updatedBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// One try to pay an invoice through a gateway (the customer pays on the gateway's own page)
+model GatewayPayment {
+  id          String    @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  provider    String
+  /// the gateway's own id for it
+  providerRef String
+  /// our order id sent to the gateway (unique per gateway)
+  orderId     String
+  url         String
+  /// in cents, what we asked for
+  amount      Int
+  currency    String    @default("USD")
+  /// pending | paid | wrong_amount | expired | failed
+  status      String    @default("pending")
+  /// the gateway's own status word, the last one heard
+  providerStatus String @default("")
+  /// in cents (USD), what the gateway says was paid
+  amountPaid  Int?
+  /// what was paid in crypto, e.g. "25.3 USDT on TRON" (shown to staff)
+  paidWith    String    @default("")
+  txId        String?
+  /// why staff should look at it (money came for a closed invoice, too little was paid, …)
+  note        String    @default("")
+  expiresAt   DateTime?
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([provider, providerRef])
+  @@unique([provider, orderId])
+  @@index([invoiceId])
+  @@index([status, createdAt])
 }
 
 /// A customer's "I paid": transaction ID + screenshot, checked by staff

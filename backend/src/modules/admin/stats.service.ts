@@ -38,7 +38,13 @@ export const adminCounts = async (role: StaffRole, staffId: string): Promise<Wor
   const since = new Date(Date.now() - DAY);
   const none = Promise.resolve(undefined);
   const [payments, tickets, ticketsUnassigned, ticketsMine, abuse, errors24h, leads] = await Promise.all([
-    money ? prisma.paymentSubmission.count({ where: { status: "pending" } }) : none,
+    // crypto sent by hand to check, and gateway payments that need a look (too little, or a closed invoice)
+    money
+      ? Promise.all([
+          prisma.paymentSubmission.count({ where: { status: "pending" } }),
+          prisma.gatewayPayment.count({ where: { status: { in: ["review", "wrong_amount"] } } }),
+        ]).then(([a, b]) => a + b)
+      : none,
     support ? prisma.supportTicket.count({ where: { status: "open" } }) : none,
     support ? prisma.supportTicket.count({ where: { status: "open", assignedToId: null } }) : none,
     support ? prisma.supportTicket.count({ where: { status: "open", assignedToId: staffId } }) : none,

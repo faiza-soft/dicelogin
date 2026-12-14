@@ -7,6 +7,8 @@ import NoAccess from "@/components/common/RoleGate";
 import { Loading, Stat } from "@/components/common/Panel";
 import CouponsTab from "@/features/admin/billing/CouponsTab";
 import InvoicesTab from "@/features/admin/billing/InvoicesTab";
+import GatewaysTab from "@/features/admin/billing/GatewaysTab";
+import GatewayPaymentsTab from "@/features/admin/billing/GatewayPaymentsTab";
 import PaymentMethodsTab from "@/features/admin/billing/PaymentMethodsTab";
 import PaymentsTab from "@/features/admin/billing/PaymentsTab";
 import SubscriptionsTab from "@/features/admin/billing/SubscriptionsTab";
@@ -22,13 +24,16 @@ type Summary = {
   activeSubscriptions: number;
   openInvoices: number;
   pendingPayments: number;
+  gatewayAttention: number;
   byPlan: Record<string, number>;
 };
 const TABS = [
-  { id: "payments", label: "Payments to check" },
+  { id: "online", label: "Gateway payments" },
+  { id: "payments", label: "Sent by hand" },
   { id: "invoices", label: "Invoices" },
   { id: "subscriptions", label: "Subscriptions" },
   { id: "coupons", label: "Coupons" },
+  { id: "gateways", label: "Payment gateways" },
   { id: "methods", label: "Payment methods" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -39,7 +44,7 @@ function AdminBillingPage() {
   const allowed = canOpen(user?.role, "billing");
   const canWrite = user?.role === "SUPER_ADMIN" || user?.role === "FINANCE";
   const summary = useApiData<Summary>(allowed ? "/admin/billing/summary" : null);
-  const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t.id === params.get("tab"))?.id ?? "payments");
+  const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t.id === params.get("tab"))?.id ?? "online");
 
   if (!allowed) return <NoAccess text="Only super admins, admins and finance can see billing." />;
   const s = summary.data;
@@ -55,7 +60,7 @@ function AdminBillingPage() {
           value={s?.activeSubscriptions ?? "—"}
           hint={s ? Object.entries(s.byPlan).map(([k, v]) => `${k} ${v}`).join(" · ") || "none yet" : undefined}
         />
-        <Stat label="Payments to check" value={s?.pendingPayments ?? "—"} hint={s ? `${s.openInvoices} unpaid invoices` : undefined} />
+        <Stat label="Payments to check" value={s ? s.pendingPayments + s.gatewayAttention : "—"} hint={s ? `${s.openInvoices} unpaid invoices` : undefined} />
       </div>
 
       <div role="tablist" className="custom-scrollbar flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
@@ -71,9 +76,11 @@ function AdminBillingPage() {
             )}
           >
             {t.label}
-            {t.id === "payments" && !!s?.pendingPayments && (
-              <span className="ml-1.5 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground">{s.pendingPayments}</span>
-            )}
+            {(t.id === "payments" ? s?.pendingPayments : t.id === "online" ? s?.gatewayAttention : 0) ? (
+              <span className="ml-1.5 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground">
+                {t.id === "payments" ? s?.pendingPayments : s?.gatewayAttention}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -82,7 +89,9 @@ function AdminBillingPage() {
       {tab === "invoices" && <InvoicesTab canWrite={canWrite} onChange={() => void summary.reload()} initialQuery={params.get("q")?.slice(0, 254) ?? ""} />}
       {tab === "subscriptions" && <SubscriptionsTab canWrite={canWrite} />}
       {tab === "coupons" && <CouponsTab canWrite={canWrite} />}
-      {tab === "methods" && <PaymentMethodsTab canWrite={canWrite} />}
+      {tab === "online" && <GatewayPaymentsTab canWrite={canWrite} onChange={() => void summary.reload()} />}
+      {tab === "gateways" && <GatewaysTab canEdit={user?.role === "SUPER_ADMIN"} />}
+      {tab === "methods" && <PaymentMethodsTab canWrite={canWrite} canSwitch={user?.role === "SUPER_ADMIN"} />}
     </div>
   );
 }

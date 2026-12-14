@@ -102,6 +102,10 @@ const ACTIONS: Record<string, string> = {
   "images.move": "Started moving stored pictures to",
   "referral.settings": "Changed the settings of",
   "credit.adjust": "Changed the account credit of",
+  "manual_payments.update": "Turned sending payments by hand on or off",
+  "gateway.update": "Changed the payment gateway",
+  "gateway.remove": "Deleted the credentials of the payment gateway",
+  "gateway-payment.close": "Closed a gateway payment for",
 };
 
 /** The areas the log can be narrowed to (an action starts with one of these) */
@@ -124,6 +128,8 @@ const AREAS: { prefix: string; label: string }[] = [
   { prefix: "export.", label: "Exports" },
   { prefix: "images.", label: "Pictures" },
   { prefix: "payment_method.", label: "Payment methods" },
+  { prefix: "manual_payments.", label: "Payment methods" },
+  { prefix: "gateway", label: "Payment gateways" },
   { prefix: "launch_promo.", label: "Launch offer" },
   { prefix: "announcement.", label: "Announcements" },
   { prefix: "release.", label: "Releases" },
@@ -146,7 +152,8 @@ const detailText = (d: Record<string, unknown> | null) => {
   if (typeof d.reason === "string") return `“${d.reason}”${typeof d.abuseReportId === "string" ? " (from an abuse report)" : ""}`;
   if (typeof d.subject === "string") return `“${d.subject}”`;
   if (typeof d.total === "number" && typeof d.kind === "string") return `to ${d.total.toLocaleString()} ${d.total === 1 ? "person" : "people"}`;
-  if (d.from && d.to && typeof d.from !== "object") return `${String(d.from)} → ${String(d.to)}`;
+  const changed = Array.isArray(d.changed) && d.changed.length ? ` (new ${d.changed.join(", ")})` : "";
+  if (d.from && d.to && typeof d.from !== "object") return `${d.from === d.to ? String(d.to) : `${String(d.from)} → ${String(d.to)}`}${changed}`;
   return "";
 };
 

@@ -290,13 +290,13 @@ export const myInvoices = async (ownerId: string, paging: Paging) => {
 };
 
 export const billingOverview = async (ownerId: string) => {
-  const [{ plan, subscription, promoUntil }, profiles, members, invoices, onSale, paymentMethods] = await Promise.all([
+  const [{ plan, subscription, promoUntil }, profiles, members, invoices, onSale, manual] = await Promise.all([
     effectivePlan(ownerId),
     prisma.profile.count({ where: { userId: ownerId, deletedAt: null } }),
     prisma.teamMember.count({ where: { ownerId, status: { in: ["active", "pending"] } } }),
     prisma.invoice.findMany({ where: { userId: ownerId }, select: invoiceSelect, orderBy: { createdAt: "desc" }, take: 24 }),
     publicPlans(),
-    activePaymentMethods(),
+    getSetting("manualPayments"),
   ]);
   const active = subscription && plan.id === subscription.planId ? subscription : null;
   // a plan no longer sold stays choosable for the workspace on it (to renew it or add to it)
@@ -339,7 +339,8 @@ export const billingOverview = async (ownerId: string) => {
     invoices,
     openInvoice: open ? { ...open, payment: lastPayment ? withLabel(lastPayment) : null } : null,
     plans,
-    paymentMethods,
+    // sending crypto by hand: only while it's on (Admin → Billing → Payment methods)
+    paymentMethods: manual.enabled ? await activePaymentMethods() : [],
     paymentInstructions: await paymentInstructions(),
   };
 };
@@ -596,6 +597,8 @@ export type PayOptions = {
 
 /** Inside a transaction: the invoice is paid and the plan starts or extends */
 export const payInvoiceTx = async (tx: Prisma.TransactionClient, id: string, reference: string | null, provider: string, opts: PayOptions = {}) => {
+  // one at a time per invoice: a second "paid" (two staff, a webhook sent twice) waits here, then sees it's paid
+  await tx.$executeRaw`SELECT 1 FROM "Invoice" WHERE "id" = ${id} FOR UPDATE`;
   const found = await tx.invoice.findUnique({ where: { id } });
   if (!found) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");
   if (found.status !== "open") throw new AppError(`This invoice is ${found.status}.`, 400, "INVOICE_NOT_OPEN");
@@ -682,6 +685,7 @@ export const markInvoicePaid = async (id: string, reference: string | null, prov
 
 export const refundInvoice = async (id: string, endSubscription: boolean) =>
   prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT 1 FROM "Invoice" WHERE "id" = ${id} FOR UPDATE`;
     const invoice = await tx.invoice.findUnique({ where: { id } });
     if (!invoice) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");
     if (invoice.status !== "paid") throw new AppError("Only a paid invoice can be refunded.", 400, "INVOICE_NOT_PAID");
@@ -791,12 +795,14 @@ export const billingSummary = async () => {
       prisma.invoice.aggregate({ where: { ...where, amountPaid: { not: null } }, _sum: { amountPaid: true } }),
       prisma.invoice.aggregate({ where: { ...where, amountPaid: null }, _sum: { total: true } }),
     ]).then(([a, b]) => (a._sum.amountPaid ?? 0) + (b._sum.total ?? 0));
-  const [active, paid30, refunded30, open, pendingPayments] = await Promise.all([
+  const [active, paid30, refunded30, open, pendingPayments, gatewayAttention] = await Promise.all([
     prisma.subscription.findMany({ where: { status: "active", currentPeriodEnd: { gt: now } }, include: { plan: true } }),
     received({ status: { in: ["paid", "refunded"] }, paidAt: { gte: d30 } }),
     received({ status: "refunded", refundedAt: { gte: d30 } }),
     prisma.invoice.count({ where: { status: "open" } }),
     prisma.paymentSubmission.count({ where: { status: "pending" } }),
+    // gateway payments that need a look (too little paid, or money for a closed invoice)
+    prisma.gatewayPayment.count({ where: { status: { in: ["review", "wrong_amount"] } } }),
   ]);
   // monthly recurring revenue: yearly plans count as 1/12 a month
   const year = await monthsInYear();
@@ -813,6 +819,7 @@ export const billingSummary = async () => {
     activeSubscriptions: active.length,
     openInvoices: open,
     pendingPayments,
+    gatewayAttention,
     byPlan,
   };
 };

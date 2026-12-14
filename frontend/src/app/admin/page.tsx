@@ -90,7 +90,7 @@ export default function AdminDashboardPage() {
 
   const cards = [
     work.payments !== undefined && (
-      <WorkCard key="payments" href="/admin/billing?tab=payments" icon={CreditCard} label="Payments to check" count={work.payments} hint="sent by customers, not approved yet" />
+      <WorkCard key="payments" href="/admin/billing?tab=online" icon={CreditCard} label="Payments to check" count={work.payments} hint="online payments that need a look" />
     ),
     work.tickets !== undefined && (
       <WorkCard key="tickets" href="/admin/tickets" icon={LifeBuoy} label="Tickets to answer" count={work.tickets} hint={`${n(work.ticketsUnassigned ?? 0)} not assigned to anyone`} />

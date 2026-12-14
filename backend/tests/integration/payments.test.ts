@@ -24,6 +24,11 @@ const TRON_ADDR = "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE";
 const EVM_ADDR = "0x1111111111111111111111111111111111111111";
 const tx = (n: number) => n.toString(16).padStart(64, "a");
 
+const manual = async (enabled: boolean) => {
+  await prisma.systemSetting.upsert({ where: { key: "manualPayments" }, create: { key: "manualPayments", value: { enabled } }, update: { value: { enabled } } });
+  clearSettingsCache();
+};
+
 describe.skipIf(!hasTestDb)("crypto payments", () => {
   let buyer: Session;
   let other: Session;
@@ -43,6 +48,7 @@ describe.skipIf(!hasTestDb)("crypto payments", () => {
     other = await login("other@test.dev");
     finance = await staff("money@test.dev", "FINANCE");
     support = await staff("help@test.dev", "SUPPORT");
+    await manual(true);
   });
 
   it("payment methods: only finance / super admins change them, addresses are checked", async () => {
@@ -92,6 +98,22 @@ describe.skipIf(!hasTestDb)("crypto payments", () => {
     expect(JSON.stringify(log?.details)).toContain("new image");
     expect(JSON.stringify(log?.details)).not.toContain("base64");
     expect((await as(finance).patch(`/api/admin/billing/payment-methods/${tron}`, { qrImage: null })).body.method.qrImage).toBeNull();
+  });
+
+  it("sending by hand can be turned off (it is by default); only a super admin switches it", async () => {
+    await prisma.systemSetting.delete({ where: { key: "manualPayments" } });
+    clearSettingsCache();
+    const invoice = (await as(buyer).post("/api/billing/checkout", { planId: "pro", interval: "month" })).body.invoice;
+    expect((await as(buyer).get("/api/billing")).body.paymentMethods).toEqual([]);
+    const off = await as(buyer).post(`/api/billing/invoices/${invoice.id}/payment`, { methodId: tron, txId: tx(99), screenshot: png });
+    expect(off.body.error.code).toBe("MANUAL_PAYMENTS_OFF");
+    expect((await as(finance).get("/api/admin/billing/manual-payments")).body.enabled).toBe(false);
+    // only a super admin switches it
+    expect((await as(finance).put("/api/admin/billing/manual-payments", { enabled: true })).status).toBe(403);
+    expect((await as(buyer).post(`/api/billing/invoices/${invoice.id}/cancel`)).status).toBe(200);
+
+    await manual(true);
+    expect((await as(buyer).get("/api/billing")).body.paymentMethods.length).toBeGreaterThan(0);
   });
 
   it("the customer sends TxID + screenshot; bad ones are refused", async () => {

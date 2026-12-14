@@ -34,7 +34,7 @@ export type Invoice = {
   createdAt: string;
 };
 
-/** A wallet the customer can pay to */
+/** A wallet the customer can pay to by hand (only while staff have sending by hand on) */
 export type PaymentMethod = {
   id: string;
   coin: string;
@@ -46,7 +46,7 @@ export type PaymentMethod = {
   qrImage?: string | null;
 };
 
-/** A payment the customer sent (TxID + screenshot), checked by staff */
+/** Crypto the customer sent by hand (TxID + screenshot), checked by staff */
 export type Payment = {
   id: string;
   coin: string;
@@ -87,8 +87,27 @@ export type Billing = {
   invoices: Invoice[];
   openInvoice: (Invoice & { payment: Payment | null }) | null;
   plans: ApiPlan[];
+  /** wallets to send crypto to by hand; empty while that's off (Admin → Billing → Payment methods) */
   paymentMethods: PaymentMethod[];
+  /** how to pay when no gateway or wallet is on (Admin → Settings) */
   paymentInstructions: string;
+  /** payment gateways that are on (the customer pays on the gateway's own page) */
+  gateways: GatewayOption[];
+};
+
+export type GatewayOption = { id: string; name: string; description: string };
+
+/** A try to pay on a gateway's page */
+export type GatewayPayment = {
+  id: string;
+  provider: string;
+  status: "pending" | "paid" | "review" | "wrong_amount" | "expired" | "failed" | "closed";
+  amount: number;
+  currency: string;
+  url: string;
+  expiresAt: string | null;
+  paidAt: string | null;
+  createdAt: string;
 };
 
 /** What the server says a choice would cost (cents) */

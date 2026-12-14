@@ -111,7 +111,7 @@ export default function AdminSettingsPage() {
             maxLength={3000}
             value={value.billingInstructions}
             onChange={(e) => set("billingInstructions", e.target.value)}
-            placeholder={data.fallbacks.billingInstructions ?? "e.g. Pay with one of the wallets above, then send the transaction ID. Bank transfer? Write to support."}
+            placeholder={data.fallbacks.billingInstructions ?? "e.g. Online payment is being set up. To pay now, write to support."}
             className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:border-foreground/40"
           />
           <p className="mt-1 text-xs text-subtle-foreground">

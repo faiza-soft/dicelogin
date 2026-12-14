@@ -12,7 +12,8 @@ import { ErrorNote, Loading, Panel, formatDay } from "@/components/common/Panel"
 import AddToPlan from "@/features/account/billing/AddToPlan";
 import ChoosePlan from "@/features/account/billing/ChoosePlan";
 import InvoicesPanel from "@/features/account/billing/InvoicesPanel";
-import PayWithCrypto from "@/features/account/billing/PayWithCrypto";
+import PayInvoice from "@/features/account/billing/PayInvoice";
+import PaymentReturn from "@/features/account/billing/PaymentReturn";
 import { type Billing, type Interval } from "@/features/account/billing/types";
 import { api, errorMessage } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
@@ -23,6 +24,14 @@ function BillingPage() {
   const { data, error, loading, reload } = useApiData<Billing>("/billing");
   const [confirm, setConfirm] = useState<"cancel" | "void" | null>(null);
   const [busy, setBusy] = useState(false);
+  // back from a gateway's payment page
+  const [paying, setPaying] = useState(() => params.get("paying"));
+  const stopWatching = () => {
+    setPaying(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("paying");
+    window.history.replaceState(window.history.state, "", url);
+  };
 
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorNote message={error ?? "Could not load billing."} onRetry={reload} />;
@@ -49,6 +58,8 @@ function BillingPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Plan and billing" description="Your own account's plan. Team members use the plan of the team they work in." />
+
+      {paying && <PaymentReturn invoiceId={paying} onPaid={() => void reload()} onDismiss={stopWatching} />}
 
       {(data.credit.available > 0 || data.credit.waiting > 0 || data.welcomePercent > 0) && (
         <p className="rounded-lg border border-success/30 bg-success/5 px-4 py-3 text-sm text-foreground">
@@ -141,9 +152,11 @@ function BillingPage() {
             <p className="mt-4 text-sm text-muted-foreground">
               {openInvoice.payment?.status === "pending"
                 ? "We're checking the payment you sent."
-                : data.paymentMethods.length
-                  ? "Pay in crypto below, then send us the transaction ID and a screenshot."
-                  : "See how to pay below."}
+                : data.gateways?.length
+                  ? "Pay below in crypto, on a secure payment page."
+                  : data.paymentMethods.length
+                    ? "Pay in crypto below, then send us the transaction ID and a screenshot."
+                    : "See how to pay below."}
             </p>
             <p className="mt-2 text-xs text-muted-foreground">Your plan starts as soon as we confirm the payment.</p>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -171,7 +184,13 @@ function BillingPage() {
 
       {openInvoice && (
         <Panel title={`Pay invoice ${openInvoice.number}`} description={openInvoice.description}>
-          <PayWithCrypto invoice={openInvoice} methods={data.paymentMethods} fallback={data.paymentInstructions} onSent={() => void reload()} />
+          <PayInvoice
+            invoice={openInvoice}
+            gateways={data.gateways ?? []}
+            methods={data.paymentMethods ?? []}
+            onSent={() => void reload()}
+            fallback={data.paymentInstructions}
+          />
         </Panel>
       )}
 

@@ -178,6 +178,25 @@ test("referrals: the page, and credit added by hand reaches the customer", async
   await c.api.dispose();
 });
 
+test("payment gateways: the Cryptomus card and the gateway payments list", async ({ page }) => {
+  await page.goto("/admin/billing?tab=gateways");
+  await settled(page);
+  const card = page.locator("section").filter({ hasText: "Cryptomus" });
+  await expect(card.getByLabel("Merchant ID")).toBeVisible();
+  await expect(card.getByLabel("Payment API key")).toBeVisible();
+  await expect(card.locator("input[readonly]")).toHaveValue(/\/public\/payments\/cryptomus\/webhook$/);
+  // nothing saved yet: it can't be turned on or tested
+  await expect(card.getByRole("button", { name: "Turn on" })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Test connection" })).toBeDisabled();
+  // the key is never sent back
+  const list = await (await admin.get(`${API}/admin/billing/gateways`)).json();
+  expect(list.gateways[0]).toMatchObject({ id: "cryptomus", enabled: false });
+
+  await page.getByRole("tab", { name: "Gateway payments" }).click();
+  await settled(page);
+  await expect(page.getByText("No gateway payments").filter({ visible: true })).toBeVisible();
+});
+
 test("admin log names what happened", async ({ page }) => {
   await page.goto("/admin/log");
   await settled(page);
