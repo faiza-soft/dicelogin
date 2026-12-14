@@ -6,7 +6,8 @@ import Faq from "@/components/site/Faq";
 import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, SectionTitle } from "@/components/site/Section";
 import { FAQ, FEATURES, USE_CASES } from "@/content/site";
-import LaunchBanner from "@/features/site/LaunchBanner";
+import OfferBanner from "@/features/site/OfferBanner";
+import { getBanners } from "@/lib/banners";
 import LaunchOffer from "@/features/site/LaunchOffer";
 import PricingTable from "@/features/site/PricingTable";
 import { highlight } from "@/lib/highlight";
@@ -54,13 +55,14 @@ const browser = await puppeteer.connect({ browserWSEndpoint: data.ws_endpoint })
 export const revalidate = 300;
 
 export default async function HomePage() {
-  const { plans, launchPromoUntil } = await getPricing();
+  const [{ plans, launchPromoUntil }, [banner]] = await Promise.all([getPricing(), getBanners("home")]);
   return (
     <>
       <JsonLd data={softwareLd(plans.map((p) => p.monthly))} />
-      {launchPromoUntil && (
+      {/* the offer banner staff set (Admin → Offer banners), while it runs */}
+      {banner && (
         <section className="site-container pt-6 sm:pt-8">
-          <LaunchBanner until={launchPromoUntil} priority />
+          <OfferBanner banner={banner} priority />
         </section>
       )}
       {/* Hero */}

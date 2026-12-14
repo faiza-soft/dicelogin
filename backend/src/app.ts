@@ -9,6 +9,7 @@ import { adminBillingRouter, billingRouter, publicRouter } from "./modules/billi
 import { emailsPublicRouter } from "./modules/admin/emails.routes.js";
 import { adminTicketsRouter, supportRouter } from "./modules/support/support.routes.js";
 import { adminSystemRouter, announcementsRouter, systemPublicRouter } from "./modules/system/system.routes.js";
+import { adminBannersRouter, bannersPublicRouter } from "./modules/content/banners.routes.js";
 import { maintenanceGate } from "./modules/system/settings.js";
 import { templatesRouter } from "./modules/profile/copy.routes.js";
 import { blobRouter, syncRouter } from "./modules/sync/sync.routes.js";
@@ -85,7 +86,7 @@ app.use(globalLimiter);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/account", accountRoutes);
-app.use("/api/public", publicRouter, systemPublicRouter, contentPublicRouter, emailsPublicRouter);
+app.use("/api/public", publicRouter, systemPublicRouter, contentPublicRouter, emailsPublicRouter, bannersPublicRouter);
 app.use("/api/announcements", announcementsRouter);
 app.use("/api/support", supportRouter);
 // signed upload / download links of the local storage driver (no session)
@@ -97,6 +98,7 @@ app.use("/api/admin/tickets", adminTicketsRouter);
 app.use("/api/admin/system", adminSystemRouter);
 app.use("/api/admin/errors", adminErrorRouter);
 app.use("/api/admin/content", adminContentRouter);
+app.use("/api/admin/banners", adminBannersRouter);
 app.use("/api/admin/downloads", adminDownloadsRouter);
 app.use("/api/admin", adminRoutes);
 // Maintenance mode stops the customer features below (sign-in, account, support and admin keep working)

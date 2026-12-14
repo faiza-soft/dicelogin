@@ -705,6 +705,34 @@ model Announcement {
   @@index([active, startsAt])
 }
 
+/// An offer's banner on the website (Admin → Offer banners): shown from startsAt until endsAt while active
+model OfferBanner {
+  id             String    @id @default(cuid())
+  /// staff's own name for it (not shown on the website)
+  title          String
+  /// the picture: a website path (/images/…) or a full link (an uploaded picture)
+  imageUrl       String
+  /// a taller picture for phones; empty = the wide one
+  mobileImageUrl String    @default("")
+  /// what the picture says, for screen readers and search engines
+  alt            String
+  /// where a click goes: a website path (/signup) or a full link
+  linkUrl        String    @default("/signup")
+  /// website pages it shows on: home, pricing
+  placements     String[]  @default(["home", "pricing"])
+  startsAt       DateTime  @default(now())
+  endsAt         DateTime?
+  active         Boolean   @default(true)
+  /// lower first when more than one is live on a page
+  sortOrder      Int       @default(0)
+  createdBy      String    @default("")
+  updatedBy      String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([active, startsAt])
+}
+
 model AppRelease {
   id          String   @id @default(cuid())
   version     String   @unique // 0.2.0

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Faq from "@/components/site/Faq";
 import { CtaBand, PageHero } from "@/components/site/Section";
-import LaunchBanner from "@/features/site/LaunchBanner";
+import LaunchOffer from "@/features/site/LaunchOffer";
+import OfferBanner from "@/features/site/OfferBanner";
+import { getBanners } from "@/lib/banners";
 import PricingTable from "@/features/site/PricingTable";
 import { firstPaidDay, lastFreeDay } from "@/lib/launchOffer";
 import { getPricing } from "@/lib/plans";
@@ -79,7 +81,7 @@ const addonsFaq = (plans: Plan[]) => {
 };
 
 export default async function PricingPage() {
-  const { plans, launchPromoUntil } = await getPricing();
+  const [{ plans, launchPromoUntil }, [banner]] = await Promise.all([getPricing(), getBanners("pricing")]);
   // the table's columns: the plans, then Custom (past the biggest plan's maximum)
   const count = (n: number) => n.toLocaleString("en-US");
   const top = plans.filter((p) => p.max?.profiles || p.max?.members).at(-1);
@@ -128,7 +130,8 @@ export default async function PricingPage() {
             text={`Free for everyone until ${lastFreeDay(launchPromoUntil)} — then pick the plan that fits your size.`}
           />
           <section className="site-container pt-16">
-            <LaunchBanner until={launchPromoUntil} priority />
+            {/* the offer's banner if staff set one (Admin → Offer banners), else the offer card */}
+            {banner ? <OfferBanner banner={banner} priority /> : <LaunchOffer until={launchPromoUntil} />}
           </section>
           <section className="site-container py-16">
             <div className="mb-10 text-center">
@@ -149,6 +152,11 @@ export default async function PricingPage() {
             title="Free, Pro, Business or Custom"
             text="Every feature in each. Choose the profiles and team members you need — the price follows, and we pick the plan that fits. Need more? We'll make you a Custom plan."
           />
+          {banner && (
+            <section className="site-container pt-16">
+              <OfferBanner banner={banner} priority />
+            </section>
+          )}
           <section className="site-container py-16">
             <PricingTable plans={plans} />
           </section>
