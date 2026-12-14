@@ -6,6 +6,7 @@ import Faq from "@/components/site/Faq";
 import SiteIcon from "@/components/site/SiteIcon";
 import { CtaBand, SectionTitle } from "@/components/site/Section";
 import { FAQ, FEATURES, USE_CASES } from "@/content/site";
+import LaunchBanner from "@/features/site/LaunchBanner";
 import LaunchOffer from "@/features/site/LaunchOffer";
 import PricingTable from "@/features/site/PricingTable";
 import { highlight } from "@/lib/highlight";
@@ -57,6 +58,11 @@ export default async function HomePage() {
   return (
     <>
       <JsonLd data={softwareLd(plans.map((p) => p.monthly))} />
+      {launchPromoUntil && (
+        <section className="site-container pt-6 sm:pt-8">
+          <LaunchBanner until={launchPromoUntil} priority />
+        </section>
+      )}
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div

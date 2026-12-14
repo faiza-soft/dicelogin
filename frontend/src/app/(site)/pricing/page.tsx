@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Faq from "@/components/site/Faq";
 import { CtaBand, PageHero } from "@/components/site/Section";
-import LaunchOffer from "@/features/site/LaunchOffer";
+import LaunchBanner from "@/features/site/LaunchBanner";
 import PricingTable from "@/features/site/PricingTable";
 import { firstPaidDay, lastFreeDay } from "@/lib/launchOffer";
 import { getPricing } from "@/lib/plans";
@@ -128,7 +128,7 @@ export default async function PricingPage() {
             text={`Free for everyone until ${lastFreeDay(launchPromoUntil)} — then pick the plan that fits your size.`}
           />
           <section className="site-container pt-16">
-            <LaunchOffer until={launchPromoUntil} />
+            <LaunchBanner until={launchPromoUntil} priority />
           </section>
           <section className="site-container py-16">
             <div className="mb-10 text-center">
