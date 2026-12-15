@@ -23,6 +23,10 @@ describe.skipIf(!hasTestDb)("deleting your own account", () => {
     // one paid and one open invoice
     const plan = await prisma.plan.findUniqueOrThrow({ where: { id: "team" } });
     await prisma.invoice.create({ data: { number: "INV-PAID-1", userId: OWNER, customerEmail: "leaver@test.dev", planId: plan.id, interval: "month", description: "Team", subtotal: 3900, total: 3900, status: "paid", paidAt: new Date() } });
+    // credit: its own (goes with it), and a reward it earned someone else (stays with them)
+    const MATE = (await prisma.user.findUniqueOrThrow({ where: { email: "teammate@test.dev" } })).id;
+    await prisma.creditEntry.create({ data: { userId: OWNER, amount: 500, kind: "manual", note: "own credit" } });
+    await prisma.creditEntry.create({ data: { userId: MATE, amount: 300, kind: "referral", referredUserId: OWNER } });
     await prisma.invoice.create({ data: { number: "INV-OPEN-1", userId: OWNER, customerEmail: "leaver@test.dev", planId: plan.id, interval: "month", description: "Team", subtotal: 3900, total: 3900 } });
   });
 
@@ -53,6 +57,8 @@ describe.skipIf(!hasTestDb)("deleting your own account", () => {
     expect(await prisma.user.count({ where: { id: OWNER } })).toBe(0);
     expect(await prisma.profile.count({ where: { userId: OWNER } })).toBe(0);
     expect(await prisma.teamMember.count({ where: { ownerId: OWNER } })).toBe(0);
+    expect(await prisma.creditEntry.count({ where: { userId: OWNER } })).toBe(0);
+    expect(await prisma.creditEntry.count({ where: { referredUserId: OWNER } })).toBe(1);
     const invoices = await prisma.invoice.findMany({ where: { number: { in: ["INV-PAID-1", "INV-OPEN-1"] } } });
     expect(invoices).toHaveLength(1);
     expect(invoices[0]).toMatchObject({ number: "INV-PAID-1", userId: null, customerEmail: "leaver@test.dev" });

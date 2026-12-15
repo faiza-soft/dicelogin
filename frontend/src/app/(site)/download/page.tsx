@@ -17,10 +17,9 @@ export const metadata: Metadata = {
 const requirements = [
   ...SYSTEMS.map((s) => [s.name, s.requirement]),
   ["Browsers", "None to install — DiceLogin downloads its own DiceCore and DiceFox engines and keeps them up to date"],
-  ["Internet", "Needed the first time a browser engine is downloaded (about 150–250 MB each)"],
+  ["Internet", "Needed to sign in and sync profiles, and the first time a browser engine is downloaded (about 150–250 MB each)"],
   ["Memory", "4 GB RAM (8 GB or more for many open profiles)"],
   ["Disk", "500 MB for the app, plus space for your profiles"],
-  ["Internet", "Needed to sign in and sync profiles"],
 ];
 
 export const revalidate = 300;

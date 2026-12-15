@@ -53,6 +53,8 @@ export const deleteCustomer = async (id: string) => {
     prisma.run.deleteMany({ where: own }),
     prisma.schedule.deleteMany({ where: own }),
     prisma.flow.deleteMany({ where: own }),
+    // the account's own credit goes with it (rewards it gave someone else stay in their history)
+    prisma.creditEntry.deleteMany({ where: { userId: id } }),
     prisma.loginEvent.deleteMany({ where: { userId: id } }),
     prisma.clientError.deleteMany({ where: { userId: id } }),
     prisma.user.delete({ where: { id } }),

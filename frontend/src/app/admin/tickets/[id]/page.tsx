@@ -6,11 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import Pill from "@/components/common/Badge";
+import NoAccess from "@/components/common/RoleGate";
 import { ErrorNote, Loading, Panel, formatDay } from "@/components/common/Panel";
 import Thread from "@/features/support/Thread";
 import { CATEGORY_LABEL, STATUS_FOR_STAFF, type TicketMessage, type TicketSummary } from "@/features/support/types";
 import { useAuth } from "@/provider/authProvider";
 import { api, errorMessage } from "@/lib/api";
+import { canOpen } from "@/lib/roles";
 import { useApiData } from "@/lib/useApiData";
 import { SavedRepliesMenu, fillReply } from "@/features/admin/support/SavedReplies";
 
@@ -25,7 +27,8 @@ const selectCls = "h-9 w-full rounded-md border border-input bg-card px-2.5 text
 export default function AdminTicketPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
-  const { data, error, loading, reload } = useApiData<{ ticket: Ticket }>(`/admin/tickets/${id}`);
+  const allowed = canOpen(user?.role, "tickets");
+  const { data, error, loading, reload } = useApiData<{ ticket: Ticket }>(allowed ? `/admin/tickets/${id}` : null);
   const [body, setBody] = useState("");
   const [internal, setInternal] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -33,11 +36,13 @@ export default function AdminTicketPage() {
   const box = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
+    if (!allowed) return;
     api<{ staff: { id: string; email: string }[] }>("/admin/tickets/staff", { noWorkspace: true })
       .then((r) => setStaff(r.staff))
       .catch(() => setStaff([]));
-  }, []);
+  }, [allowed]);
 
+  if (!allowed) return <NoAccess text="Only super admins, admins and support can see tickets." />;
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorNote message={error ?? "Ticket not found."} onRetry={reload} />;
   const t = data.ticket;
