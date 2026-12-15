@@ -3,6 +3,14 @@ import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
 import AppError from "./AppError.js";
 
+/** The database can't be reached right now (down, restarting, too busy): the request may work in a moment */
+export const isDatabaseDown = (err: unknown) =>
+  err instanceof Prisma.PrismaClientInitializationError ||
+  err instanceof Prisma.PrismaClientRustPanicError ||
+  (err instanceof Prisma.PrismaClientKnownRequestError && ["P1001", "P1002", "P1008", "P1017", "P2024"].includes(err.code));
+
+const UNAVAILABLE = "DiceLogin is having a short outage. Try again in a minute.";
+
 export const errorHandler = (
   err: unknown,
   _req: Request,
@@ -50,6 +58,16 @@ export const errorHandler = (
       success: false,
       message: "Not found — it may have been deleted already.",
       error: { code: "NOT_FOUND", message: "Not found — it may have been deleted already." },
+    });
+  }
+
+  // not the request's fault, and not a reason to sign anyone out: try again later
+  if (isDatabaseDown(err)) {
+    console.error("Database unreachable:", (err as Error).message);
+    return res.status(503).set("Retry-After", "30").json({
+      success: false,
+      message: UNAVAILABLE,
+      error: { code: "SERVICE_UNAVAILABLE", message: UNAVAILABLE },
     });
   }
 

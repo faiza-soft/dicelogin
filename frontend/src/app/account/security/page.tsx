@@ -44,7 +44,7 @@ function PasswordPanel() {
 
   return (
     <Panel title="Password" description="Changing it signs out every other device.">
-      <form onSubmit={submit} className="max-w-sm space-y-3">
+      <form method="post" onSubmit={submit} className="max-w-sm space-y-3">
         <label className="block space-y-1.5">
           <span className="text-sm font-medium text-foreground">Current password</span>
           <input className={input} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />

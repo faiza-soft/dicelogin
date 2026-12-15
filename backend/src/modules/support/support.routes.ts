@@ -4,6 +4,7 @@ import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
 import { allow, requireStaff } from "../../middlewares/staff.js";
 import { validateBody } from "../../middlewares/validate.js";
+import { patchSchema } from "../../shared/utils/patchSchema.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { adminAudit } from "../admin/adminAudit.js";
 import { alertStaff } from "../system/staffAlerts.js";
@@ -141,7 +142,7 @@ adminTicketsRouter.post(
 );
 adminTicketsRouter.patch(
   "/saved-replies/:id",
-  validateBody(replySchema.partial()),
+  validateBody(patchSchema(replySchema)),
   asyncHandler(async (req, res) => {
     const reply = await updateSavedReply(staffOf(req), pid(req), req.body);
     await adminAudit(req, "saved-reply.update", { type: "system", id: reply.id, label: reply.title }, {});

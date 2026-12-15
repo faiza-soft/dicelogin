@@ -2,6 +2,7 @@ import { Router, type Router as ExpressRouter, Request } from "express";
 import { z } from "zod";
 import { allow } from "../../middlewares/staff.js";
 import { validateBody } from "../../middlewares/validate.js";
+import { patchSchema } from "../../shared/utils/patchSchema.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { pagingFrom } from "../../shared/utils/paging.js";
 import { adminAudit } from "./adminAudit.js";
@@ -91,7 +92,7 @@ router.get(
 router.patch(
   "/emails/:id",
   CAMPAIGNS,
-  validateBody(campaignSchema.partial()),
+  validateBody(patchSchema(campaignSchema)),
   asyncHandler(async (req, res) => {
     const campaign = await updateCampaign(pid(req), req.body);
     res.json({ success: true, campaign });

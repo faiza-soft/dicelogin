@@ -6,6 +6,7 @@ import prisma from "../../database/prisma.js";
 import { isAuth } from "../../middlewares/isAuth.js";
 import { allow, requireStaff } from "../../middlewares/staff.js";
 import { validateBody } from "../../middlewares/validate.js";
+import { patchSchema } from "../../shared/utils/patchSchema.js";
 import AppError from "../../shared/errors/AppError.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { readAccessToken } from "../../shared/utils/authTransport.js";
@@ -185,7 +186,7 @@ adminSystemRouter.post(
 adminSystemRouter.patch(
   "/announcements/:id",
   ADMINS,
-  validateBody(announcementSchema.partial()),
+  validateBody(patchSchema(announcementSchema)),
   asyncHandler(async (req, res) => {
     const a = await prisma.announcement.update({ where: { id: pid(req) }, data: req.body });
     await adminAudit(req, "announcement.update", { type: "system", id: a.id, label: a.title }, { active: a.active });

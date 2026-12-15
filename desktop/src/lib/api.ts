@@ -154,8 +154,13 @@ api.interceptors.response.use(
         return api.request(originalRequest);
       } catch (err) {
         processQueue(err);
-        if (isDesktopAuth()) await clearTokens(); // session বাতিল — আবার login লাগবে
-        return Promise.reject(error);
+        // only a session the server ended (401/403, or none saved) means signing in again; no internet or a
+        // short server outage (5xx) keeps the saved session, so the app works again once it's back
+        const status = (err as AxiosError | undefined)?.response?.status;
+        const ended = status === 401 || status === 403 || (err instanceof Error && err.message === "No saved session");
+        if (isDesktopAuth() && ended) await clearTokens();
+        // an outage: answer with the refresh's own error (5xx / no network), so the app shows "can't reach" and not sign-in
+        return Promise.reject(ended || !(err as AxiosError | undefined)?.isAxiosError ? error : err);
       } finally {
         isRefreshing = false;
       }

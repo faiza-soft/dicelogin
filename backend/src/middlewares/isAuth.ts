@@ -70,8 +70,8 @@ export const isAuth = async (
 
     next();
   } catch (error) {
-    return next(
-      new AppError("Invalid or expired token", 401)
-    );
+    // only a bad or expired token means "sign in again"; the database being down is a short outage (503)
+    if (error instanceof jwt.JsonWebTokenError) return next(new AppError("Invalid or expired token", 401));
+    return next(error);
   }
 };

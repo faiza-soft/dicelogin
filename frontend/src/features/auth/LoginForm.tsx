@@ -102,7 +102,7 @@ export default function LoginForm() {
 
   if (ticket) {
     return (
-      <form key="two-factor" onSubmit={submitCode} className="space-y-4" noValidate>
+      <form method="post" key="two-factor" onSubmit={submitCode} className="space-y-4" noValidate>
         <p className="text-sm text-muted-foreground">
           Enter the 6-digit code from your authenticator app, or one of your backup codes.
         </p>
@@ -134,7 +134,7 @@ export default function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+    <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       {deleted && (
         <p role="status" className="rounded-lg border border-border bg-muted px-3 py-2.5 text-sm text-foreground">
           Your account was deleted. We&apos;ve sent a confirmation to your email.

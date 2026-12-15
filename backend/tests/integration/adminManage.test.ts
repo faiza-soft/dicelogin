@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { app, as, createUser, hasTestDb, login, prisma, request, resetDb, type Session } from "./helpers.js";
 import { encryptSecret } from "../../src/shared/utils/secretBox.js";
 import { currentStep, generateTotpSecret, totpAt } from "../../src/shared/utils/totp.js";
@@ -43,6 +43,26 @@ describe.skipIf(!hasTestDb)("admin area — managing", () => {
     expect((await as(root).delete("/api/admin/system/releases/nope")).status).toBe(404);
     expect((await as(root).patch("/api/admin/billing/coupons/nope", { active: false })).status).toBe(404);
     expect((await as(root).patch("/api/admin/tickets/nope", { status: "closed" })).status).toBe(404);
+  });
+
+  it("a change touches only what it sends: turning an announcement off keeps its type and audience", async () => {
+    const made = await as(root).post("/api/admin/system/announcements", { title: "Heads up", body: "Short downtime tonight", level: "critical", audience: "desktop" });
+    expect(made.status).toBe(201);
+    const id = made.body.announcement.id as string;
+    expect((await as(root).patch(`/api/admin/system/announcements/${id}`, { active: false })).status).toBe(200);
+    const row = await prisma.announcement.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({ active: false, level: "critical", audience: "desktop", title: "Heads up" });
+  });
+
+  it("a database outage answers 503, not 401 (nobody gets signed out)", async () => {
+    const { Prisma } = await import("@prisma/client");
+    const spy = vi.spyOn(prisma.user, "findUnique").mockRejectedValueOnce(new Prisma.PrismaClientInitializationError("Can't reach database server", "6.0.0"));
+    const r = await as(admin).get("/api/admin/users?limit=1");
+    spy.mockRestore();
+    expect(r.status).toBe(503);
+    expect(r.body.error.code).toBe("SERVICE_UNAVAILABLE");
+    // and a broken token is still a 401
+    expect((await as("not-a-token").get("/api/admin/users?limit=1")).status).toBe(401);
   });
 
   it("sorts the users list", async () => {

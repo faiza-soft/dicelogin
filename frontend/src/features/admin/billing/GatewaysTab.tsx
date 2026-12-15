@@ -50,6 +50,8 @@ function GatewayCard({ gateway: g, canEdit, onSaved }: { gateway: Gateway; canEd
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(g.fields.map((f) => [f.key, f.secret ? "" : (g.values[f.key] ?? "")])));
   const [busy, setBusy] = useState<"" | "save" | "test" | "on" | "off" | "remove">("");
   const [removing, setRemoving] = useState(false);
+  // turning a gateway off stops customers paying with it: asked first (a double click on "Turn on" lands on "Turn off")
+  const [turningOff, setTurningOff] = useState(false);
   const [copied, setCopied] = useState(false);
   // only what was typed: a blank secret keeps the saved one
   const typed = Object.fromEntries(Object.entries(values).filter(([k, v]) => v.trim() && v.trim() !== (g.values[k] ?? "")));
@@ -172,7 +174,7 @@ function GatewayCard({ gateway: g, canEdit, onSaved }: { gateway: Gateway; canEd
               </button>
             )}
             {g.enabled ? (
-              <button type="button" onClick={() => void save(false, "off")} disabled={!!busy} className="btn-secondary">
+              <button type="button" onClick={() => setTurningOff(true)} disabled={!!busy} className="btn-secondary">
                 {busy === "off" && <Loader2 size={14} className="animate-spin" />}
                 Turn off
               </button>
@@ -187,6 +189,19 @@ function GatewayCard({ gateway: g, canEdit, onSaved }: { gateway: Gateway; canEd
           <p className="text-xs text-muted-foreground">Only a super admin can change gateways.</p>
         )}
       </form>
+
+      <ConfirmDialog
+        open={turningOff}
+        onOpenChange={(o) => !o && setTurningOff(false)}
+        title={`Turn ${g.name} off?`}
+        description="Customers can't start a payment with it until you turn it on again. Payments already started still finish."
+        confirmLabel="Turn off"
+        busy={busy === "off"}
+        onConfirm={async () => {
+          await save(false, "off");
+          setTurningOff(false);
+        }}
+      />
 
       <ConfirmDialog
         open={removing}

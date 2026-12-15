@@ -4,6 +4,7 @@ import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
 import { allow, requireStaff } from "../../middlewares/staff.js";
 import { validateBody } from "../../middlewares/validate.js";
+import { patchSchema } from "../../shared/utils/patchSchema.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
 import { adminAudit } from "../admin/adminAudit.js";
 import {
@@ -869,7 +870,7 @@ adminBillingRouter.post(
 adminBillingRouter.patch(
   "/payment-methods/:id",
   write,
-  validateBody(methodSchema.partial()),
+  validateBody(patchSchema(methodSchema)),
   asyncHandler(async (req, res) => {
     const method = await updateMethod(pid(req), req.body);
     const { qrImage, ...changes } = req.body;

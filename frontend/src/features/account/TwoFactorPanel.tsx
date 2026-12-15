@@ -161,7 +161,7 @@ export default function TwoFactorPanel() {
           )}
           {staff && <p className="text-xs text-muted-foreground">DiceLogin staff accounts must keep two-step sign-in on (Admin → Settings).</p>}
           {mode === "regenerate" && (
-            <form onSubmit={regenerate} className="max-w-sm space-y-3">
+            <form method="post" onSubmit={regenerate} className="max-w-sm space-y-3">
               <input className={input} placeholder="Code from your app" value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
               <div className="flex gap-2">
                 <button type="submit" disabled={busy || !code.trim()} className="btn-primary disabled:opacity-60">
@@ -174,7 +174,7 @@ export default function TwoFactorPanel() {
             </form>
           )}
           {mode === "disable" && (
-            <form onSubmit={disable} className="max-w-sm space-y-3">
+            <form method="post" onSubmit={disable} className="max-w-sm space-y-3">
               <input
                 className={input}
                 type="password"
@@ -197,7 +197,7 @@ export default function TwoFactorPanel() {
           )}
         </div>
       ) : setup ? (
-        <form onSubmit={enable} className="grid gap-6 sm:grid-cols-[200px_1fr]">
+        <form method="post" onSubmit={enable} className="grid gap-6 sm:grid-cols-[200px_1fr]">
           {/* eslint-disable-next-line @next/next/no-img-element -- generated data URL */}
           <img src={setup.qr} alt="QR code for your authenticator app" width={200} height={200} className="rounded-lg border border-border bg-white" />
           <div className="space-y-3">

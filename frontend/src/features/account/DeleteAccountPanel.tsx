@@ -92,7 +92,7 @@ export default function DeleteAccountPanel() {
             <p className="text-xs text-muted-foreground">
               Paid invoices are kept, as the law requires. Export any profiles you want to keep before you go.
             </p>
-            <form onSubmit={submit} className="space-y-3">
+            <form method="post" onSubmit={submit} className="space-y-3">
               <label className="block space-y-1.5">
                 <span className="text-sm font-medium text-foreground">Password</span>
                 <input className={input} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
