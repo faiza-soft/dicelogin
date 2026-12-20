@@ -67,6 +67,15 @@ export type Billing = {
   plan: { id: string; name: string; profileLimit: number; memberLimit: number };
   /** account credit (referrals): comes off the next invoice by itself */
   credit: { available: number; waiting: number };
+  /** extra limits DiceLogin gave the account by hand, on top of the plan (null = none) */
+  grant: {
+    until: string | null;
+    profileLimit: number | null;
+    memberLimit: number | null;
+    syncStorageMb: number | null;
+    snapshotsKept: number | null;
+    apiRpm: number | null;
+  } | null;
   /** invited by a friend and nothing paid yet: this much off the first payment */
   welcomePercent: number;
   /** the launch offer: everything free (and nothing to buy) until then */

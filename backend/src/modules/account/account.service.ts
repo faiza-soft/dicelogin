@@ -21,7 +21,7 @@ export const accountOverview = async (userId: string, ws: Workspace) => {
     prisma.device.count({ where: { userId, revokedAt: null, lastSeenAt: { gte: since } } }),
   ]);
   if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
-  const { plan, subscription, promoUntil } = await effectivePlan(ws.ownerId);
+  const { plan, subscription, promoUntil, grant } = await effectivePlan(ws.ownerId);
 
   // Managers / Members only see numbers for their own groups' profiles
   const visibleProfiles =
@@ -43,6 +43,9 @@ export const accountOverview = async (userId: string, ws: Workspace) => {
         renewsAt: subscription && subscription.planId === plan.id ? subscription.currentPeriodEnd : null,
         /** the launch offer: free and unlimited until then */
         freeUntil: promoUntil,
+        /** extra limits DiceLogin gave the account (null = none); they end then (null = no end) */
+        extraUntil: grant ? grant.until : null,
+        hasExtra: !!grant,
       },
       totalProfiles: ws.groupIds === null ? profiles : undefined,
       profiles: visibleProfiles,

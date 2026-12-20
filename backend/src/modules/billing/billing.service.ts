@@ -1,4 +1,5 @@
 import { creditBalance, onInvoicePaid, onInvoiceRefunded, welcomeDiscount } from "./referral.service.js";
+import { activeGrant, publicGrant, withGrant } from "./grant.service.js";
 import crypto from "crypto";
 import { Prisma, type Plan } from "@prisma/client";
 import { emitEvent } from "../automation/webhook.service.js";
@@ -106,16 +107,20 @@ const launchPlan = async (until: Date): Promise<Plan> => {
 
 /** The plan the workspace is on right now (the launch offer, while it runs, is better than any plan) */
 export const effectivePlan = async (ownerId: string) => {
-  const sub = await prisma.subscription.findUnique({ where: { userId: ownerId }, include: { plan: true } });
-  const promo = await activePromoUntil();
-  if (promo) return { plan: await launchPlan(promo), subscription: sub, promoUntil: promo };
+  const [sub, promo, grant] = await Promise.all([
+    prisma.subscription.findUnique({ where: { userId: ownerId }, include: { plan: true } }),
+    activePromoUntil(),
+    activeGrant(ownerId),
+  ]);
+  // extra limits staff gave this account count on top of whatever the plan is
+  if (promo) return { plan: withGrant(await launchPlan(promo), grant), subscription: sub, promoUntil: promo, grant };
   if (sub && sub.status === "active" && sub.currentPeriodEnd > new Date()) {
     // the limits include the add-ons bought on top of the plan
     const plan = { ...sub.plan, profileLimit: sub.plan.profileLimit + sub.extraProfiles, memberLimit: sub.plan.memberLimit + sub.extraMembers };
-    return { plan, subscription: sub, promoUntil: null };
+    return { plan: withGrant(plan, grant), subscription: sub, promoUntil: null, grant };
   }
   const free = await prisma.plan.findUnique({ where: { id: "free" } });
-  return { plan: free ?? (FALLBACK_FREE as unknown as Plan), subscription: sub, promoUntil: null };
+  return { plan: withGrant(free ?? (FALLBACK_FREE as unknown as Plan), grant), subscription: sub, promoUntil: null, grant };
 };
 
 /** Opening a profile needs a plan with profiles (after the launch offer, the Free plan has none) */
@@ -290,7 +295,7 @@ export const myInvoices = async (ownerId: string, paging: Paging) => {
 };
 
 export const billingOverview = async (ownerId: string) => {
-  const [{ plan, subscription, promoUntil }, profiles, members, invoices, onSale, manual] = await Promise.all([
+  const [{ plan, subscription, promoUntil, grant }, profiles, members, invoices, onSale, manual] = await Promise.all([
     effectivePlan(ownerId),
     prisma.profile.count({ where: { userId: ownerId, deletedAt: null } }),
     prisma.teamMember.count({ where: { ownerId, status: { in: ["active", "pending"] } } }),
@@ -314,6 +319,8 @@ export const billingOverview = async (ownerId: string) => {
     : null;
   return {
     plan: { id: plan.id, name: plan.name, profileLimit: plan.profileLimit, memberLimit: plan.memberLimit },
+    /** extra limits DiceLogin gave this account by hand (on top of the plan) */
+    grant: publicGrant(grant),
     /** account credit (referrals): comes off the next invoice by itself */
     credit: await creditBalance(ownerId),
     /** invited by a friend and nothing paid yet: this much off the first payment */

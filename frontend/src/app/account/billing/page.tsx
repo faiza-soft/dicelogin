@@ -61,6 +61,13 @@ function BillingPage() {
 
       {paying && <PaymentReturn invoiceId={paying} onPaid={() => void reload()} onDismiss={stopWatching} />}
 
+      {data.grant && (
+        <p className="rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-foreground">
+          DiceLogin gave your account extra limits on top of your plan
+          {data.grant.until ? `, until ${formatDay(data.grant.until)}` : ""}. The numbers below include them.
+        </p>
+      )}
+
       {(data.credit.available > 0 || data.credit.waiting > 0 || data.welcomePercent > 0) && (
         <p className="rounded-lg border border-success/30 bg-success/5 px-4 py-3 text-sm text-foreground">
           {data.welcomePercent > 0 && <>A friend invited you: {data.welcomePercent}% comes off your first payment. </>}

@@ -36,6 +36,7 @@ import {
   duplicatePlan,
   voidInvoice,
   voidOwnInvoice,
+  UNLIMITED,
 } from "./billing.service.js";
 import prisma from "../../database/prisma.js";
 import { gatewayStartLimiter, paymentLimiter } from "../../middlewares/rateLimiter.js";
@@ -69,6 +70,7 @@ import { NETWORK_IDS } from "./paymentNetworks.js";
 import { MAX_EXTRA_MEMBERS, MAX_EXTRA_PROFILES } from "./addons.js";
 import { activePromoUntil, getSetting, setSetting } from "../system/settings.js";
 import rateLimit from "express-rate-limit";
+import { GRANT_FIELDS, getGrant, removeGrant, setGrant } from "./grant.service.js";
 import { adjustCredit, checkReferralCode, creditBalance, creditHistory, listReferrals, myReferrals, referralSettings, referralTotals } from "./referral.service.js";
 import { createCustomPlan, createLead, createStaffInvoice, listLeads, lockCurrentSubscribers, setPriceLock, updateLead } from "./sales.service.js";
 
@@ -968,6 +970,49 @@ adminBillingRouter.post(
   asyncHandler(async (req, res) => {
     const invoice = await closeGatewayPayment(pid(req), req.body.note);
     await adminAudit(req, "gateway-payment.close", { type: invoice.userId ? "user" : "system", id: invoice.userId ?? undefined, label: invoice.number }, { reason: req.body.note });
+    res.json({ success: true });
+  }),
+);
+
+// ─── Extra limits given by hand ──────────────────────────────
+
+// one account's extra limits (their page in Admin)
+adminBillingRouter.get(
+  "/users/:id/grant",
+  read,
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, grant: await getGrant(pid(req)) });
+  }),
+);
+
+const limit = (max: number) => z.number().int().min(0).max(max).nullable();
+const grantSchema = z.object({
+  profileLimit: limit(UNLIMITED),
+  memberLimit: limit(UNLIMITED),
+  syncStorageMb: limit(UNLIMITED),
+  snapshotsKept: limit(UNLIMITED),
+  apiRpm: limit(UNLIMITED),
+  until: z.string().datetime().nullable(),
+  reason: z.string().trim().min(3, "Write why").max(300),
+});
+adminBillingRouter.put(
+  "/users/:id/grant",
+  write,
+  validateBody(grantSchema),
+  asyncHandler(async (req, res) => {
+    const body = req.body as z.infer<typeof grantSchema>;
+    const { user, grant, before } = await setGrant(pid(req), { ...body, until: body.until ? new Date(body.until) : null }, req.user!.email);
+    const pick = (g: typeof grant | null) => (g ? { ...Object.fromEntries(GRANT_FIELDS.map((f) => [f, g[f]])), until: g.until } : null);
+    await adminAudit(req, "grant.set", { type: "user", id: user.id, label: user.email }, { reason: body.reason, from: pick(before), to: pick(grant) });
+    res.json({ success: true, grant });
+  }),
+);
+adminBillingRouter.delete(
+  "/users/:id/grant",
+  write,
+  asyncHandler(async (req, res) => {
+    const { user } = await removeGrant(pid(req));
+    await adminAudit(req, "grant.remove", { type: "user", id: user.id, label: user.email });
     res.json({ success: true });
   }),
 );

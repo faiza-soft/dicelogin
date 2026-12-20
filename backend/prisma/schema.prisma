@@ -67,6 +67,7 @@ model User {
   auditLogs              AuditLog[]          @relation("AuditWorkspace")
   extensions             Extension[]
   subscription           Subscription?
+  limitGrant             LimitGrant?
   invoices               Invoice[]
   assignedLeads          SalesLead[]         @relation("LeadAssignee")
   paymentSubmissions     PaymentSubmission[]
@@ -450,6 +451,24 @@ model Plan {
   invoices      Invoice[]
 
   @@index([ownerId])
+}
+
+/// Limits staff gave one account by hand, on top of its plan (Admin → a user's page → Extra limits).
+/// Each limit given here counts when it's bigger than the plan's own; null = the plan decides.
+/// 1,000,000 means unlimited (UNLIMITED). Ends at `until` (null = no end).
+model LimitGrant {
+  userId        String    @id
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileLimit  Int?
+  memberLimit   Int?
+  syncStorageMb Int?
+  snapshotsKept Int?
+  apiRpm        Int?
+  until         DateTime?
+  reason        String    @default("")
+  createdBy     String    @default("")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }
 
 model Subscription {

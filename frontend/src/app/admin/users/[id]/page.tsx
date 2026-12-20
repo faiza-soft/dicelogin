@@ -20,6 +20,7 @@ import { CustomPlanDialog, hasPriceLock, PriceLockDialog, StaffInvoiceDialog, ty
 import { blockedLabel, useUserActions, userPermissions } from "@/features/admin/UserActions";
 import { formatMoney } from "@/lib/money";
 import CreditPanel from "@/features/admin/billing/CreditPanel";
+import GrantPanel from "@/features/admin/billing/GrantPanel";
 
 type Detail = {
   id: string;
@@ -358,6 +359,8 @@ export default function AdminUserPage() {
             )}
           </Panel>
         )}
+
+        {rel?.invoices && <GrantPanel userId={u.id} email={u.email} canEdit={me?.role === "SUPER_ADMIN" || me?.role === "FINANCE"} />}
 
         {rel?.invoices && <CreditPanel userId={u.id} email={u.email} canAdjust={me?.role === "SUPER_ADMIN" || me?.role === "FINANCE"} />}
 

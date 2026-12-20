@@ -197,6 +197,29 @@ test("payment gateways: the Cryptomus card and the gateway payments list", async
   await expect(page.getByText("No gateway payments").filter({ visible: true })).toBeVisible();
 });
 
+test("extra limits: unlimited everything for one account, then removed", async ({ page }) => {
+  const c = await newCustomer(admin, "grant");
+  await page.goto(`/admin/users/${c.id}`);
+  await settled(page);
+  await page.getByRole("button", { name: "Give extra limits" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByRole("button", { name: "Unlimited everything" }).click();
+  await dlg.getByLabel("Why (staff only)").fill(`Partner ${uid()}`);
+  await dlg.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Extra limits saved.")).toBeVisible();
+  await expect(page.getByText("No end date")).toBeVisible();
+
+  const billing = await (await c.api.get(`${API}/billing`)).json();
+  expect(billing.plan.profileLimit).toBe(1_000_000);
+  expect(billing.grant.until).toBeNull();
+
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Extra limits removed.")).toBeVisible();
+  expect((await (await c.api.get(`${API}/billing`)).json()).grant).toBeNull();
+  await c.api.dispose();
+});
+
 test("admin log names what happened", async ({ page }) => {
   await page.goto("/admin/log");
   await settled(page);
