@@ -250,6 +250,18 @@ jobs:
       - name: Electron program
         run: node node_modules/electron/install.js
 
+      # what the Windows image sets for every Firefox on it (registry policies apply to DiceFox too)
+      - name: Firefox policies on this runner
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          foreach ($k in 'HKLM:\SOFTWARE\Policies\Mozilla', 'HKCU:\SOFTWARE\Policies\Mozilla', 'HKLM:\SOFTWARE\WOW6432Node\Policies\Mozilla') {
+            if (Test-Path $k) { Write-Output "== $k"; Get-ChildItem $k -Recurse | ForEach-Object { $_.Name; $_ | Get-ItemProperty | Format-List | Out-String } } else { Write-Output "(none) $k" }
+          }
+          $d = 'C:\Program Files\Mozilla Firefox\distribution\policies.json'
+          if (Test-Path $d) { Write-Output "== $d"; Get-Content $d }
+          Get-ChildItem env: | Where-Object { $_.Name -match 'MOZ|FIREFOX' } | Format-Table -AutoSize | Out-String
+
       # GitHub's Windows image ships Google Chrome; the Firefox tests use the official build DiceLogin
       # downloads (DiceFox, what customers run) — the image's own Firefox stopped setting up its bookmarks
       # database with the image of 13 December 2026
