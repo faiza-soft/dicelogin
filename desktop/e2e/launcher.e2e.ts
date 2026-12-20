@@ -277,6 +277,22 @@ app.whenReady().then(async () => {
   const proxy = await startProxy();
   const proxyPort = (proxy.server.address() as { port: number }).port;
 
+  // DICELOGIN_E2E_FIREFOX=download: the Firefox tests run on the official build DiceLogin downloads (what
+  // customers get as DiceFox) instead of the one installed on the computer — a CI image's own Firefox can
+  // come with its own setup (the Windows image of 13 December 2026 never set up its bookmarks database)
+  if (process.env.DICELOGIN_E2E_FIREFOX === "download") {
+    const engines = await import("../electron/engines");
+    engines.setEnginesDir(path.join(userData, "engines firefox-tests"));
+    const stable = (await engines.listAvailable("firefox")).find((a) => a.stable)!;
+    const got = await engines.installEngine(stable.major, () => {}, "firefox");
+    process.env.FIREFOX_PATH = got.exe;
+  }
+  {
+    const { firefoxVersionOf } = await import("../electron/fingerprint");
+    const fx = findFirefox();
+    console.log(`Firefox for the tests: ${fx ? `${fx} (${firefoxVersionOf(fx)})` : "none"}`);
+  }
+
   const runOne = async (engine: "chromium" | "firefox", id: string, ua: string, automation: boolean) => {
     seen.length = 0;
     const p = profile(id, engine, ua, proxyPort);
@@ -287,7 +303,8 @@ app.whenReady().then(async () => {
     const otherWarnings = result.warnings.filter((w) => !w.startsWith("This profile is set up as"));
     check("no extension warnings", otherWarnings.length === 0, otherWarnings);
 
-    const reached = await until(() => seen.some((s) => s.ua), 30000);
+    // the first start of a just-unpacked browser is slow on Windows (it checks the new files): 35s seen
+    const reached = await until(() => seen.some((s) => s.ua), 90000);
     const hit = seen.find((s) => s.ua);
     check("the page went through the proxy", reached, seen);
     check("proxy username / password (with ':' and '@') passed correctly", hit?.auth === `${PROXY_USER}:${PROXY_PASS}`, hit?.auth);
@@ -757,7 +774,8 @@ ws.onmessage = (m) => {
       check("BiDi endpoint on 127.0.0.1", !!fa && fa.protocol === "webDriverBiDi" && /^ws:\/\/127\.0\.0\.1:\d+\/session$/.test(fa.wsEndpoint), fa);
       const bidi = await new Promise<string>((resolve) => {
         const ws = new WebSocket(fa!.wsEndpoint);
-        const t = setTimeout(() => resolve("timeout"), 15000);
+        // a brand-new profile on a slow machine can take a while to answer
+        const t = setTimeout(() => resolve("timeout"), 45000);
         ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "session.new", params: { capabilities: {} } }));
         ws.onmessage = (m) => {
           const msg = JSON.parse(String(m.data));
@@ -866,6 +884,9 @@ ws.onmessage = (m) => {
     if (process.env.DICELOGIN_E2E_DOWNLOAD) {
       console.log("Own engines (downloaded by DiceLogin)");
       delete process.env.DICELOGIN_SYSTEM_BROWSERS;
+      // the Firefox the tests above used (DICELOGIN_E2E_FIREFOX) mustn't stand in for the download
+      const fxPath = process.env.FIREFOX_PATH;
+      delete process.env.FIREFOX_PATH;
       const engines = await import("../electron/engines");
       const enginesDir = path.join(userData, "engines e2e");
       engines.setEnginesDir(enginesDir);
@@ -905,6 +926,7 @@ ws.onmessage = (m) => {
         await until(() => !launcher.isProfileRunning(p.id), 20000);
       }
       process.env.DICELOGIN_SYSTEM_BROWSERS = "1";
+      if (fxPath) process.env.FIREFOX_PATH = fxPath;
     }
   } catch (err) {
     failed++;

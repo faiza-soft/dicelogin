@@ -250,11 +250,14 @@ jobs:
       - name: Electron program
         run: node node_modules/electron/install.js
 
-      # GitHub's Windows image ships Google Chrome and Firefox
+      # GitHub's Windows image ships Google Chrome; the Firefox tests use the official build DiceLogin
+      # downloads (DiceFox, what customers run) — the image's own Firefox stopped setting up its bookmarks
+      # database with the image of 13 December 2026
       - name: Launcher E2E (real Chrome and Firefox — proxy, user-agent, language, cookies, automation, stop)
         run: pnpm test:e2e
         env:
           DICELOGIN_E2E_DOWNLOAD: "1"
+          DICELOGIN_E2E_FIREFOX: download
 
       - name: Windows installer
         run: pnpm dist
