@@ -19,7 +19,7 @@ The engine is chosen when you create the profile. DiceCore is a Chromium engine 
 
 ### Browser versions (DiceCore engines)
 
-A profile on **Auto** uses the Chrome installed on the computer it opens on. To run an exact version, download it in **Settings → Browser engines** (official Chrome for Testing builds from Google) and pick it in the profile's *Version*. The user-agent always shows the version that really runs, so they never disagree.
+A profile on **Auto** uses the newest DiceCore engine on the computer it opens on; if there is none yet, DiceLogin downloads the stable one first. Engines are kept up to date in the background. To use the Chrome installed on the computer instead, turn on *Use the Chrome and Firefox installed on this computer* in **Settings → Browser engines**. To run an exact version, download it in **Settings → Browser engines** (official Chrome for Testing builds from Google) and pick it in the profile's *Version*. The user-agent always shows the version that really runs, so they never disagree.
 
 > A profile opened once with a newer Chrome can't go back to an older one — Chrome refuses older versions of its data.
 
