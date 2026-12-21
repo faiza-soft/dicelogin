@@ -339,7 +339,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   const env = await resolveEnvironment(profile.fingerprint, profile.proxy);
   env.timezone = undefined;
   // written now that the proxy's place is known (the page shows it)
-  writeStartPage(startPage, profile, {
+  writeStartPage(startPage, { ...profile, userAgent: alignFirefoxUa(profile.userAgent, picked.version ?? firefoxVersionOf(firefox)) }, {
     engineVersion: picked.version ?? firefoxVersionOf(firefox),
     place: env.place,
     language: env.language,
@@ -441,6 +441,12 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     // DevTools control makes Chrome report navigator.webdriver = true, which sites read as "automated
     // browser" — a profile opened from DiceLogin must look like a normal Chrome
     "--disable-blink-features=AutomationControlled",
+    // …without the yellow "unsupported command-line flag" bar Chrome would show for the line above
+    "--test-type",
+    // no "Chrome for Testing is only for automated testing" bar (DiceCore is a Chrome for Testing build)
+    // and no "Sign in to Chromium?" button next to the address bar
+    "--disable-infobars",
+    "--disable-signin-promo-on-avatar-pill-for-testing",
     `--user-agent=${userAgent}`,
     ...(opts.headless ? ["--headless=new"] : []),
     // tests only: Chrome's own log, to see why it stopped answering (chrome-stderr.log in the profile folder)
@@ -487,7 +493,8 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
   const userPrefs = readPrefs(profile.browserPrefs);
   const continueSession = userPrefs?.startup === "continue";
   const startPage = path.join(profileDir, "start_page.html");
-  writeStartPage(startPage, profile, { engineVersion, place: env.place, timezone: env.timezone, language: env.language });
+  // the page shows the user-agent the browser really sends (matched to the engine's version)
+  writeStartPage(startPage, { ...profile, userAgent }, { engineVersion, place: env.place, timezone: env.timezone, language: env.language });
   // "Continue where I left off": Chrome restores the last tabs (--restore-last-session) and nothing else opens
   // the profile's own taskbar / Dock icon (logo with its number)
   const icon = await planProfileIcon(profile, "chromium", !!opts.headless);

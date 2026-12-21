@@ -263,8 +263,7 @@ jobs:
           Get-ChildItem env: | Where-Object { $_.Name -match 'MOZ|FIREFOX' } | Format-Table -AutoSize | Out-String
 
       # GitHub's Windows image ships Google Chrome; the Firefox tests use the official build DiceLogin
-      # downloads (DiceFox, what customers run) — the image's own Firefox stopped setting up its bookmarks
-      # database with the image of 13 December 2026
+      # downloads (DiceFox, what customers run), not the image's own
       - name: Launcher E2E (real Chrome and Firefox — proxy, user-agent, language, cookies, automation, stop)
         run: pnpm test:e2e
         env:

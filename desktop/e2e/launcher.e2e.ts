@@ -278,8 +278,7 @@ app.whenReady().then(async () => {
   const proxyPort = (proxy.server.address() as { port: number }).port;
 
   // DICELOGIN_E2E_FIREFOX=download: the Firefox tests run on the official build DiceLogin downloads (what
-  // customers get as DiceFox) instead of the one installed on the computer — a CI image's own Firefox can
-  // come with its own setup (the Windows image of 13 December 2026 never set up its bookmarks database)
+  // customers get as DiceFox) instead of the one installed on the computer
   if (process.env.DICELOGIN_E2E_FIREFOX === "download") {
     const engines = await import("../electron/engines");
     engines.setEnginesDir(path.join(userData, "engines firefox-tests"));
@@ -312,6 +311,13 @@ app.whenReady().then(async () => {
     const { alignChromeUa, alignFirefoxUa, chromeVersionOf, firefoxVersionOf } = await import("../electron/fingerprint");
     const expectedUa = engine === "firefox" ? alignFirefoxUa(ua, firefoxVersionOf(findFirefox()!)) : alignChromeUa(ua, chromeVersionOf(findChrome()!));
     check("user-agent is the profile's (version = installed browser)", hit?.ua === expectedUa, hit?.ua);
+    {
+      const { profilesRoot } = await import("../electron/appSettings");
+      const page = path.join(profilesRoot(), engine === "firefox" ? `${id}-firefox` : id, "start_page.html");
+      const html = fs.existsSync(page) ? fs.readFileSync(page, "utf8") : "";
+      // the start page shows the user-agent the browser sends, not the one saved with the profile
+      check("the start page shows the user-agent that's sent", html.includes(expectedUa.replace(/&/g, "&amp;")), html ? "another one" : "no start page");
+    }
     check("language is de-DE", !!hit?.lang?.startsWith("de-DE"), hit?.lang);
     check("imported cookie is sent", !!hit?.cookie?.includes("imported=from-dicelogin"), hit?.cookie);
     console.log(`    (first request after ${Math.round((Date.now() - t0) / 100) / 10}s)`);
