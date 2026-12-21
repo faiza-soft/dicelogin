@@ -6,7 +6,7 @@ import { sendNoticeEmail } from "../../shared/utils/sendEmail.js";
 import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
 import { alertStaff } from "../system/staffAlerts.js";
 import { isStaffRole } from "../../middlewares/staff.js";
-import { invoiceNumber, quotePlan, type Interval } from "./billing.service.js";
+import { invoiceNumber, quotePlan, voidOpenInvoices, type Interval } from "./billing.service.js";
 
 // Sales (staff): prices kept for old customers, Custom plans made for one account, invoices made by hand,
 // and the people who asked for a Custom plan on the pricing page (leads).
@@ -85,8 +85,6 @@ export const createStaffInvoice = async (input: StaffInvoiceInput, staffId: stri
   const user = await prisma.user.findUnique({ where: { id: input.userId }, select: { id: true, email: true } });
   if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
   if (input.dueAt && input.dueAt <= new Date()) throw new AppError("The pay-by date must be in the future.", 400, "INVALID_DATE");
-  const waiting = await prisma.paymentSubmission.findFirst({ where: { userId: user.id, status: "pending", invoice: { status: "open" } }, select: { id: true } });
-  if (waiting) throw new AppError("This customer sent a payment that isn't checked yet — approve or reject it first.", 400, "PAYMENT_PENDING");
 
   const quote = await quotePlan(user.id, input.planId, input.interval, { profiles: input.extraProfiles, members: input.extraMembers }, { staff: true });
   const own = input.amount !== undefined && input.amount !== null;
@@ -94,7 +92,7 @@ export const createStaffInvoice = async (input: StaffInvoiceInput, staffId: stri
   const total = own ? input.amount! : quote.subtotal;
 
   const invoice = await prisma.$transaction(async (tx) => {
-    await tx.invoice.updateMany({ where: { userId: user.id, status: "open" }, data: { status: "void", voidedAt: new Date() } });
+    await voidOpenInvoices(tx, user.id, "This customer sent a payment that isn't checked yet — approve or reject it first.");
     return tx.invoice.create({
       data: {
         number: invoiceNumber(),

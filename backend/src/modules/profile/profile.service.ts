@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "../../database/prisma.js";
 import { protectionData } from "./protection.js";
 import { browserPrefsData } from "./browserPrefs.js";
-import { assertProfileRoom } from "../billing/billing.service.js";
+import { withProfileRoom } from "../billing/billing.service.js";
 import { deleteProfileSnapshots } from "../sync/sync.service.js";
 import AppError from "../../shared/errors/AppError.js";
 import { CreateProfileDto } from "./profile.types.js";
@@ -226,7 +226,6 @@ const assertNoneOpen = async (ids: string[]) => {
 // ─── CRUD ────────────────────────────────────────────────────
 
 export const createProfile = async (userId: string, dto: CreateProfileDto) => {
-  await assertProfileRoom(userId);
   const proxy = await proxyData(userId, dto);
   const groupId = await resolveGroupId(userId, dto.groupId);
   const tags = normalizeTags(dto.tags);
@@ -237,7 +236,8 @@ export const createProfile = async (userId: string, dto: CreateProfileDto) => {
   const backupProxyIds = (await ownedBackupIds(userId, dto.backupProxyIds)) ?? [];
 
   // the counter goes up in one statement, so two profiles made at once never share a number
-  return prisma.$transaction(async (tx) => {
+  return withProfileRoom(userId, async (tx, assertRoom) => {
+    await assertRoom(1);
     const { profileCounter: number } = await tx.user.update({
       where: { id: userId },
       data: { profileCounter: { increment: 1 } },
@@ -440,13 +440,12 @@ export const restoreProfiles = async (userId: string, ids: string[]) => {
   if (!unique.length || unique.length > 500) {
     throw new AppError("Choose between 1 and 500 profiles.", 400, "INVALID_SELECTION");
   }
-  const inTrash = await prisma.profile.count({ where: { id: { in: unique }, userId, deletedAt: { not: null } } });
-  await assertProfileRoom(userId, inTrash);
-  const { count } = await prisma.profile.updateMany({
-    where: { id: { in: unique }, userId, deletedAt: { not: null } },
-    data: { deletedAt: null },
+  const where: Prisma.ProfileWhereInput = { id: { in: unique }, userId, deletedAt: { not: null } };
+  return withProfileRoom(userId, async (tx, assertRoom) => {
+    await assertRoom(await tx.profile.count({ where }));
+    const { count } = await tx.profile.updateMany({ where, data: { deletedAt: null } });
+    return { restored: count };
   });
-  return { restored: count };
 };
 
 /** Trash থেকে স্থায়ীভাবে মোছা — শুধু আগে soft-delete করা profile (cascade: proxy, platform, tab, fingerprint) */

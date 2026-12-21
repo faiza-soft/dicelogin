@@ -128,6 +128,10 @@ export const submitPayment = async (userId: string, invoiceId: string, input: Su
   const payment = await prisma.$transaction(async (tx) => {
     // one send at a time per invoice and per transaction ID
     await tx.$executeRaw`SELECT 1 FROM "Invoice" WHERE "id" = ${invoiceId} FOR UPDATE`;
+    // it may have been cancelled (a new invoice made) while the screenshot was uploading
+    if ((await tx.invoice.findUnique({ where: { id: invoiceId }, select: { status: true } }))?.status !== "open") {
+      throw new AppError("This invoice doesn't need a payment any more.", 400, "INVOICE_NOT_OPEN");
+    }
     // the same hash on any network counts as the same payment (EVM IDs carry 0x, the others don't)
     const bare = txId.replace(/^0x/, "");
     const forms = [bare, `0x${bare}`];

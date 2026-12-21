@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "../../database/prisma.js";
+import { lockAccount } from "../../database/lockAccount.js";
 import AppError from "../../shared/errors/AppError.js";
 import { pageArgs, paged, type Paging } from "../../shared/utils/paging.js";
 import { getSetting, type ReferralSettings } from "../system/settings.js";
@@ -94,11 +95,14 @@ export const adjustCredit = async (userId: string, amount: number, note: string,
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true } });
   if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
   if (!Number.isInteger(amount) || amount === 0) throw new AppError("Enter an amount other than zero.", 400, "INVALID_AMOUNT");
-  if (amount < 0) {
-    const { available } = await creditBalance(userId);
-    if (available + amount < 0) throw new AppError("That's more than the credit they have now.", 400, "NOT_ENOUGH_CREDIT");
-  }
-  await prisma.creditEntry.create({ data: { userId, amount, kind: "manual", note, createdBy: by } });
+  await prisma.$transaction(async (tx) => {
+    await lockAccount(tx, userId);
+    if (amount < 0) {
+      const { available } = await creditBalance(userId, tx);
+      if (available + amount < 0) throw new AppError("That's more than the credit they have now.", 400, "NOT_ENOUGH_CREDIT");
+    }
+    await tx.creditEntry.create({ data: { userId, amount, kind: "manual", note, createdBy: by } });
+  });
   return { user, balance: await creditBalance(userId) };
 };
 
@@ -157,8 +161,10 @@ export const onInvoiceRefunded = async (tx: Prisma.TransactionClient, invoice: {
   for (const r of rewards) {
     const already = await tx.creditEntry.count({ where: { invoiceId: invoice.id, kind: "reversed", userId: r.userId } });
     if (already) continue;
-    // taken back at once, waiting or not (the balance can't go below zero for spending)
-    await tx.creditEntry.create({ data: { userId: r.userId, amount: -r.amount, kind: "reversed", note: "The payment it came from was refunded", invoiceId: invoice.id } });
+    // a reward still waiting is taken off the waiting credit, not off credit they can use now
+    const now = new Date();
+    const availableAt = r.availableAt > now ? r.availableAt : now;
+    await tx.creditEntry.create({ data: { userId: r.userId, amount: -r.amount, kind: "reversed", note: "The payment it came from was refunded", invoiceId: invoice.id, availableAt } });
   }
 };
 
@@ -242,7 +248,7 @@ export const referralTotals = async () => {
     prisma.user.count({ where: { referredById: { not: null } } }),
     prisma.user.count({ where: { referredById: { not: null }, invoices: { some: { status: "paid" } } } }),
     prisma.creditEntry.aggregate({ where: { kind: { in: ["referral", "reversed"] } }, _sum: { amount: true } }),
-    prisma.creditEntry.aggregate({ where: { kind: "referral", availableAt: { gt: new Date() } }, _sum: { amount: true } }),
+    prisma.creditEntry.aggregate({ where: { kind: { in: ["referral", "reversed"] }, availableAt: { gt: new Date() } }, _sum: { amount: true } }),
   ]);
   return { invited, paying, creditGiven: given._sum.amount ?? 0, creditWaiting: waiting._sum.amount ?? 0 };
 };

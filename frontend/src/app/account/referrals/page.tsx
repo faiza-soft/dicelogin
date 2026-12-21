@@ -112,7 +112,7 @@ export default function ReferralsPage() {
                     <span className="block truncate text-xs text-muted-foreground">
                       {formatDay(h.createdAt)}
                       {h.note ? ` · ${h.note}` : ""}
-                      {new Date(h.availableAt).getTime() > now ? ` · usable from ${formatDay(h.availableAt)}` : ""}
+                      {h.amount > 0 && new Date(h.availableAt).getTime() > now ? ` · usable from ${formatDay(h.availableAt)}` : ""}
                     </span>
                   </span>
                   <span className={h.amount < 0 ? "shrink-0 tabular-nums text-muted-foreground" : "shrink-0 font-medium tabular-nums text-success"}>

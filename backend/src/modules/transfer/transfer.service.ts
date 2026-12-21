@@ -7,7 +7,7 @@ import { sendNoticeEmail } from "../../shared/utils/sendEmail.js";
 import { openRead, storage, writeFrom } from "../../shared/storage/storage.js";
 import type { Workspace } from "../../middlewares/workspace.js";
 import { checkSecondFactor } from "../account/twoFactor.service.js";
-import { assertProfileRoom } from "../billing/billing.service.js";
+import { assertProfileRoom, withProfileRoom } from "../billing/billing.service.js";
 import { deleteOwnerSnapshots, syncUsage, workspaceKey } from "../sync/sync.service.js";
 import { LOCK_TTL_MS } from "../profile/lock.service.js";
 import { reencryptStream } from "./reencrypt.js";
@@ -274,8 +274,12 @@ export const acceptTransfer = async (me: Me, id: string) => {
       }
     }
   }
-  const { count } = await prisma.profileTransfer.updateMany({ where: { id, status: "pending" }, data: { status: "moving" } });
-  if (!count) throw new AppError("This transfer is no longer waiting.", 409, "TRANSFER_CLOSED");
+  // from here the profiles on their way count towards the plan's limit
+  await withProfileRoom(me.id, async (tx, assertRoom) => {
+    await assertRoom(still.length);
+    const { count } = await tx.profileTransfer.updateMany({ where: { id, status: "pending" }, data: { status: "moving" } });
+    if (!count) throw new AppError("This transfer is no longer waiting.", 409, "TRANSFER_CLOSED");
+  });
   void runTransfer(id);
   return prisma.profileTransfer.findUniqueOrThrow({ where: { id }, select });
 };

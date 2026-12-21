@@ -1,9 +1,10 @@
-import { creditBalance, onInvoicePaid, onInvoiceRefunded, welcomeDiscount } from "./referral.service.js";
+import { creditBalance, onInvoicePaid, onInvoiceRefunded, referralSettings, welcomeDiscount } from "./referral.service.js";
 import { activeGrant, publicGrant, withGrant } from "./grant.service.js";
 import crypto from "crypto";
 import { Prisma, type Plan } from "@prisma/client";
 import { emitEvent } from "../automation/webhook.service.js";
 import prisma from "../../database/prisma.js";
+import { lockAccount } from "../../database/lockAccount.js";
 import AppError from "../../shared/errors/AppError.js";
 import { networkLabel } from "./paymentNetworks.js";
 import { activePromoUntil, getSetting, getSiteSettings, setSetting } from "../system/settings.js";
@@ -135,12 +136,21 @@ export const assertCanOpenProfiles = async (ownerId: string) => {
 
 const upgradeHint = "Add more to your plan, or move to a bigger one, in your account (Plan and billing).";
 
-/** Before creating or restoring `adding` profiles */
-export const assertProfileRoom = async (ownerId: string, adding = 1) => {
-  const [{ plan }, used] = await Promise.all([
-    effectivePlan(ownerId),
-    prisma.profile.count({ where: { userId: ownerId, deletedAt: null } }),
+type LimitedPlan = { name: string; profileLimit: number; memberLimit: number };
+
+/** Profiles the workspace has, with those of a transfer it accepted that are still on their way */
+const profilesUsed = async (db: Prisma.TransactionClient | typeof prisma, ownerId: string) => {
+  const moving = await db.profileTransfer.findMany({ where: { toUserId: ownerId, status: "moving" }, select: { profileIds: true } });
+  const [own, coming] = await Promise.all([
+    db.profile.count({ where: { userId: ownerId, deletedAt: null } }),
+    moving.length
+      ? db.profile.count({ where: { id: { in: moving.flatMap((t) => t.profileIds) }, userId: { not: ownerId }, deletedAt: null } })
+      : 0,
   ]);
+  return own + coming;
+};
+
+const checkProfileRoom = (plan: LimitedPlan, used: number, adding: number) => {
   if (used + adding > plan.profileLimit) {
     throw new AppError(
       `The ${plan.name} plan allows ${plan.profileLimit.toLocaleString("en-US")} profiles (${used.toLocaleString("en-US")} in use). ${upgradeHint}`,
@@ -151,22 +161,45 @@ export const assertProfileRoom = async (ownerId: string, adding = 1) => {
   }
 };
 
-/** Before inviting someone (pending invitations count too) */
-export const assertMemberRoom = async (ownerId: string) => {
-  const [{ plan }, used] = await Promise.all([
-    effectivePlan(ownerId),
-    prisma.teamMember.count({ where: { ownerId, status: { in: ["active", "pending"] } } }),
-  ]);
-  if (used >= plan.memberLimit) {
-    throw new AppError(
-      plan.memberLimit === 0
-        ? `The ${plan.name} plan has no team members yet. ${upgradeHint}`
-        : `The ${plan.name} plan allows ${plan.memberLimit} team members (${used} in use or invited). ${upgradeHint}`,
-      403,
-      "PLAN_LIMIT_MEMBERS",
-      { limit: plan.memberLimit, used },
-    );
-  }
+/** An early answer before a longer job; what adds the profiles must still go through withProfileRoom */
+export const assertProfileRoom = async (ownerId: string, adding = 1) => {
+  const [{ plan }, used] = await Promise.all([effectivePlan(ownerId), profilesUsed(prisma, ownerId)]);
+  checkProfileRoom(plan, used, adding);
+};
+
+/**
+ * Adds profiles within the plan's limit: `add` runs in a transaction, one at a time per workspace, and calls
+ * `assertRoom(n)` before it adds n. Inside, use only `tx`.
+ */
+export const withProfileRoom = async <T>(
+  ownerId: string,
+  add: (tx: Prisma.TransactionClient, assertRoom: (adding: number) => Promise<void>) => Promise<T>,
+) => {
+  const { plan } = await effectivePlan(ownerId);
+  return prisma.$transaction(async (tx) => {
+    await lockAccount(tx, ownerId);
+    return add(tx, async (adding) => checkProfileRoom(plan, await profilesUsed(tx, ownerId), adding));
+  });
+};
+
+/** Same for inviting someone (pending invitations count too) */
+export const withMemberRoom = async <T>(ownerId: string, add: (tx: Prisma.TransactionClient, assertRoom: () => Promise<void>) => Promise<T>) => {
+  const { plan } = await effectivePlan(ownerId);
+  return prisma.$transaction(async (tx) => {
+    await lockAccount(tx, ownerId);
+    return add(tx, async () => {
+      const used = await tx.teamMember.count({ where: { ownerId, status: { in: ["active", "pending"] } } });
+      if (used < plan.memberLimit) return;
+      throw new AppError(
+        plan.memberLimit === 0
+          ? `The ${plan.name} plan has no team members yet. ${upgradeHint}`
+          : `The ${plan.name} plan allows ${plan.memberLimit} team members (${used} in use or invited). ${upgradeHint}`,
+        403,
+        "PLAN_LIMIT_MEMBERS",
+        { limit: plan.memberLimit, used },
+      );
+    });
+  });
 };
 
 // ─── Prices and coupons ──────────────────────────────────────
@@ -188,13 +221,54 @@ export const priceOf = (plan: { priceMonthly: number; priceYearly: number }, int
 
 export const normalizeCode = (code: string) => code.trim().toUpperCase();
 
-/** Discount in cents for this coupon, or an error explaining why it can't be used */
-export const couponDiscount = async (code: string, planId: string, subtotal: number) => {
-  const coupon = await prisma.coupon.findUnique({ where: { code: normalizeCode(code) } });
+/** An unpaid invoice keeps its use of a limited coupon this long; after that another customer can take it */
+const COUPON_HOLD_MS = 24 * 60 * 60 * 1000;
+
+/** Unpaid invoices whose use of a coupon can go to someone else: old, and no payment on its way */
+const staleHold = (code: string): Prisma.InvoiceWhereInput => {
+  const since = new Date(Date.now() - COUPON_HOLD_MS);
+  return {
+    couponCode: code,
+    status: "open",
+    createdAt: { lt: since },
+    payments: { none: { status: "pending" } },
+    gatewayPayments: { none: { OR: [{ status: "wrong_amount" }, { status: "pending", OR: [{ expiresAt: null }, { expiresAt: { gt: since } }] }] } },
+  };
+};
+
+/**
+ * Making an invoice with a limited coupon: one at a time per coupon, and only when it's full the old unpaid
+ * invoices that hold it are cancelled. An invoice being paid right now is locked and left alone.
+ */
+const claimCoupon = async (tx: Prisma.TransactionClient, code: string) => {
+  await tx.$executeRaw`SELECT 1 FROM "Coupon" WHERE "code" = ${code} FOR UPDATE`;
+  const coupon = await tx.coupon.findUnique({ where: { code } });
+  if (!coupon || coupon.maxRedemptions === null || coupon.redemptions >= coupon.maxRedemptions) return;
+  const held = await tx.invoice.count({ where: { couponCode: code, status: "open" } });
+  const over = coupon.redemptions + held + 1 - coupon.maxRedemptions;
+  if (over <= 0) return;
+  const stale = await tx.invoice.findMany({ where: staleHold(code), select: { id: true }, orderBy: { createdAt: "asc" }, take: over });
+  if (!stale.length) return;
+  const free = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Invoice" WHERE "id" IN (${Prisma.join(stale.map((i) => i.id))}) FOR UPDATE SKIP LOCKED`;
+  await tx.invoice.updateMany({ where: { AND: [staleHold(code), { id: { in: free.map((i) => i.id) } }] }, data: { status: "void", voidedAt: new Date() } });
+};
+
+/**
+ * Discount in cents for this coupon, or an error explaining why it can't be used. Uses are the paid invoices
+ * and other customers' unpaid ones, so a limited coupon is never promised to more people than it's for.
+ */
+export const couponDiscount = async (ownerId: string, code: string, planId: string, subtotal: number, db: Prisma.TransactionClient | typeof prisma = prisma) => {
+  const coupon = await db.coupon.findUnique({ where: { code: normalizeCode(code) } });
   const invalid = (msg: string) => new AppError(msg, 400, "INVALID_COUPON");
   if (!coupon || !coupon.active) throw invalid("That coupon code isn't valid.");
   if (coupon.expiresAt && coupon.expiresAt < new Date()) throw invalid("That coupon has expired.");
-  if (coupon.maxRedemptions !== null && coupon.redemptions >= coupon.maxRedemptions) throw invalid("That coupon has been used up.");
+  if (coupon.maxRedemptions !== null) {
+    // only asking the price: old unpaid ones don't count, checkout cancels them. Making the invoice (in a
+    // transaction, after claimCoupon): every one still open counts
+    const asking = db === prisma ? { NOT: staleHold(coupon.code) } : {};
+    const held = await db.invoice.count({ where: { couponCode: coupon.code, status: "open", userId: { not: ownerId }, ...asking } });
+    if (coupon.redemptions + held >= coupon.maxRedemptions) throw invalid("That coupon has been used up.");
+  }
   if (coupon.planIds.length && !coupon.planIds.includes(planId)) throw invalid("That coupon doesn't apply to this plan.");
   const off = coupon.percentOff ? Math.round((subtotal * coupon.percentOff) / 100) : (coupon.amountOff ?? 0);
   return { code: coupon.code, discount: Math.min(subtotal, Math.max(0, off)) };
@@ -270,8 +344,8 @@ export const activePaymentMethods = async () =>
   }));
 
 /** A payment for this invoice is waiting for staff */
-const assertNoPendingPayment = async (where: Prisma.PaymentSubmissionWhereInput, message: string) => {
-  const pending = await prisma.paymentSubmission.findFirst({ where: { ...where, status: "pending" }, select: { id: true } });
+const assertNoPendingPayment = async (where: Prisma.PaymentSubmissionWhereInput, message: string, db: Prisma.TransactionClient | typeof prisma = prisma) => {
+  const pending = await db.paymentSubmission.findFirst({ where: { ...where, status: "pending" }, select: { id: true } });
   if (pending) throw new AppError(message, 409, "PAYMENT_PENDING");
 };
 
@@ -467,7 +541,7 @@ export const quoteAddons = async (ownerId: string, extras: Extras): Promise<Quot
  * then the account credit, up to what's left. `db` is the transaction when an invoice is being made.
  */
 const takeOff = async (ownerId: string, q: Quote, couponCode: string | undefined, db: Prisma.TransactionClient | typeof prisma = prisma) => {
-  const coupon = couponCode ? await couponDiscount(couponCode, q.plan.id, q.subtotal) : null;
+  const coupon = couponCode ? await couponDiscount(ownerId, couponCode, q.plan.id, q.subtotal, db) : null;
   const welcome = await welcomeDiscount(ownerId, q.subtotal, db);
   const useWelcome = !!welcome && welcome.discount > (coupon?.discount ?? 0);
   const discount = useWelcome ? welcome!.discount : (coupon?.discount ?? 0);
@@ -488,17 +562,22 @@ export const priceQuote = async (ownerId: string, q: Quote, couponCode?: string)
   return { kind: q.kind, lines: q.lines, subtotal: q.subtotal, currency: q.plan.currency, ...off };
 };
 
+/** Before a new invoice, so an account never has two open: one at a time per account, unless a payment for the open one is being checked */
+export const voidOpenInvoices = async (tx: Prisma.TransactionClient, ownerId: string, pendingMessage: string) => {
+  await lockAccount(tx, ownerId);
+  // the invoice first (a payment being sent holds it), then look for that payment
+  await tx.$executeRaw`SELECT 1 FROM "Invoice" WHERE "userId" = ${ownerId} AND "status" = 'open' FOR UPDATE`;
+  await assertNoPendingPayment({ userId: ownerId, invoice: { status: "open" } }, pendingMessage, tx);
+  await tx.invoice.updateMany({ where: { userId: ownerId, status: "open" }, data: { status: "void", voidedAt: new Date() } });
+};
+
 /** A quote → an open invoice (any earlier open invoice is voided) */
 const invoiceFor = async (ownerId: string, q: Quote, couponCode?: string) => {
-  await assertNoPendingPayment(
-    { userId: ownerId, invoice: { status: "open" } },
-    "We're still checking the payment you sent. You can choose a new plan once it's approved or rejected.",
-  );
-  // the coupon is checked before the transaction, so a wrong code doesn't void the open invoice
-  if (couponCode) await couponDiscount(couponCode, q.plan.id, q.subtotal);
-
+  await referralSettings(); // read (and cached) now, not while others wait for the lock
+  // any error (a wrong coupon, a payment being checked) undoes all of it: the open invoice stays open
   const result = await prisma.$transaction(async (tx) => {
-    await tx.invoice.updateMany({ where: { userId: ownerId, status: "open" }, data: { status: "void", voidedAt: new Date() } });
+    await voidOpenInvoices(tx, ownerId, "We're still checking the payment you sent. You can choose a new plan once it's approved or rejected.");
+    if (couponCode) await claimCoupon(tx, normalizeCode(couponCode));
     const off = await takeOff(ownerId, q, couponCode, tx);
     const invoice = await tx.invoice.create({
       data: {

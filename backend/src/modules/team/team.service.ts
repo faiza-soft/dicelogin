@@ -1,7 +1,7 @@
 import { TeamRole } from "@prisma/client";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
-import { assertMemberRoom } from "../billing/billing.service.js";
+import { withMemberRoom } from "../billing/billing.service.js";
 import { sendInviteEmail } from "../../shared/utils/sendEmail.js";
 import { resolveWorkspace, type Workspace } from "../../middlewares/workspace.js";
 
@@ -99,21 +99,22 @@ export const inviteMember = async (ws: Workspace, input: { email: string; role: 
   if (email === ws.ownerEmail.toLowerCase()) throw new AppError("That's the team owner's email.", 400, "IS_OWNER");
   assertCanTouch(ws, null, input.role);
 
-  const count = await prisma.teamMember.count({ where: { ownerId: ws.ownerId } });
-  if (count >= MAX_MEMBERS) throw new AppError(`A team can have up to ${MAX_MEMBERS} members.`, 400, "MEMBER_LIMIT");
-  const exists = await prisma.teamMember.findUnique({ where: { ownerId_email: { ownerId: ws.ownerId, email } } });
-  if (exists) throw new AppError("This person is already in the team or invited.", 409, "ALREADY_INVITED");
-  await assertMemberRoom(ws.ownerId);
-
   const groupIds = input.role === "ADMIN" ? [] : await ownedGroupIds(ws.ownerId, input.groupIds);
-  const member = await prisma.teamMember.create({
-    data: {
-      ownerId: ws.ownerId,
-      email,
-      role: input.role,
-      groups: { create: groupIds.map((groupId) => ({ groupId })) },
-    },
-    select: memberSelect,
+  const member = await withMemberRoom(ws.ownerId, async (tx, assertRoom) => {
+    const count = await tx.teamMember.count({ where: { ownerId: ws.ownerId } });
+    if (count >= MAX_MEMBERS) throw new AppError(`A team can have up to ${MAX_MEMBERS} members.`, 400, "MEMBER_LIMIT");
+    const exists = await tx.teamMember.findUnique({ where: { ownerId_email: { ownerId: ws.ownerId, email } } });
+    if (exists) throw new AppError("This person is already in the team or invited.", 409, "ALREADY_INVITED");
+    await assertRoom();
+    return tx.teamMember.create({
+      data: {
+        ownerId: ws.ownerId,
+        email,
+        role: input.role,
+        groups: { create: groupIds.map((groupId) => ({ groupId })) },
+      },
+      select: memberSelect,
+    });
   });
 
   // Email না গেলেও invite থাকে — সেই email-এ login করলেই দেখা যায়
