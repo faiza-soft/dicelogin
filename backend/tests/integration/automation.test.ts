@@ -1,3 +1,4 @@
+import fs from "fs";
 import http from "http";
 import type { AddressInfo } from "net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -221,6 +222,39 @@ describe.skipIf(!hasTestDb)("automation platform (P5)", () => {
     expect(spec.status).toBe(200);
     expect(spec.body.openapi).toBe("3.1.0");
     expect(Object.keys(spec.body.paths)).toEqual(expect.arrayContaining(["/profiles", "/profiles/{id}/launch", "/webhooks"]));
+  });
+
+  it("the docs page lists every endpoint of the OpenAPI description, and the plans' real limits", async () => {
+    const doc = fs.readFileSync(new URL("../../../frontend/content/docs/api.md", import.meta.url), "utf8");
+    const { paths } = (await request(app).get("/api/v1/openapi.json")).body as { paths: Record<string, object> };
+    // /flows/{id} and /schedules/{id} are described on the /flows and /schedules rows
+    const missing = Object.keys(paths).filter((p) => !doc.includes(`\`${p}`) && !/^\/(flows|schedules)\/\{id\}$/.test(p));
+    expect(missing).toEqual([]);
+    const plans = await prisma.plan.findMany({ where: { id: { in: ["free", "pro", "business"] } }, select: { id: true, name: true, apiRpm: true } });
+    for (const plan of plans) expect(doc).toContain(`${plan.name} ${plan.apiRpm}`);
+  });
+
+  it("trash, settings history and assigning a proxy work with a key", async () => {
+    const id = (await v1(fullKey).post("/profiles", { name: "History" })).body.profile.id as string;
+    await v1(fullKey).patch(`/profiles/${id}`, { name: "Renamed" });
+    const { revisions } = (await v1(fullKey).get(`/profiles/${id}/revisions`)).body;
+    expect(revisions).toHaveLength(1);
+    expect((await v1(readKey).post(`/profiles/${id}/revisions/${revisions[0].id}/restore`)).status).toBe(403);
+    expect((await v1(fullKey).post(`/profiles/${id}/revisions/${revisions[0].id}/restore`)).status).toBe(200);
+    expect((await v1(fullKey).get(`/profiles/${id}`)).body.profile.name).toBe("History");
+
+    const proxyKey = (await as(owner).post("/api/api-keys", { name: "Proxies", scopes: ["proxies:write"] })).body.key as string;
+    const proxy = await v1(proxyKey).post("/proxies", { type: "http", host: "203.0.113.9", port: 8080 });
+    const assigned = await v1(proxyKey).post(`/proxies/${proxy.body.proxy.id}/assign`, { profileIds: [id] });
+    expect(assigned.body.assigned).toBe(1);
+
+    await v1(fullKey).delete(`/profiles/${id}`);
+    const inTrash = async () => (await v1(fullKey).get("/profiles/trash")).body.profiles.some((p: { id: string }) => p.id === id);
+    expect(await inTrash()).toBe(true);
+    expect((await v1(fullKey).post("/profiles/trash/restore", { ids: [id] })).body.restored).toBe(1);
+    await v1(fullKey).delete(`/profiles/${id}`);
+    expect((await v1(fullKey).post("/profiles/trash/purge", { ids: [id] })).body.purged).toBe(1);
+    expect(await inTrash()).toBe(false);
   });
 
   // ─── Webhooks ───

@@ -23,6 +23,8 @@ const op = (summary: string, scope: string, extra: Record<string, unknown> = {})
 
 const body = (schema: object) => ({ requestBody: { required: true, content: { "application/json": { schema } } } });
 
+const idList = (name: string) => ({ type: "object", required: [name], properties: { [name]: { type: "array", items: { type: "string" } } } });
+
 export const openApiSpec = (serverUrl: string) => ({
   openapi: "3.1.0",
   info: {
@@ -30,7 +32,7 @@ export const openApiSpec = (serverUrl: string) => ({
     version: "1.0.0",
     description:
       "Manage profiles, groups, proxies and webhooks, and open profiles on your computers. " +
-      "Create a key in Account → API keys; send it as `Authorization: Bearer dl_live_…`. " +
+      "Create a key in Account → API and webhooks; send it as `Authorization: Bearer dl_live_…`. " +
       "A key acts as the workspace owner, limited to its permissions. Responses are `{ success: true, … }` or " +
       "`{ success: false, message, error: { code } }`.",
   },
@@ -150,6 +152,14 @@ export const openApiSpec = (serverUrl: string) => ({
     "/profiles/bulk-edit": { post: op("Change some settings of many profiles", "profiles:write") },
     "/profiles/bulk-delete": { post: op("Move many profiles to the trash", "profiles:write", body({ type: "object", properties: { ids: { type: "array", items: { type: "string" } } } })) },
     "/profiles/bulk-update": { post: op("Move many profiles to a group, add or remove tags", "profiles:write", body({ type: "object", properties: { ids: { type: "array", items: { type: "string" } }, groupId: { type: ["string", "null"] }, addTags: { type: "array", items: { type: "string" } }, removeTags: { type: "array", items: { type: "string" } } } })) },
+    "/profiles/trash": { get: op("Profiles in the trash", "profiles:read") },
+    "/profiles/trash/restore": { post: op("Bring profiles back from the trash (they count towards the plan's limit again)", "profiles:write", body(idList("ids"))) },
+    "/profiles/trash/purge": { post: op("Delete profiles in the trash for good — ids, or all: true to empty it. Can't be undone", "profiles:write", body({ type: "object", properties: { ids: { type: "array", items: { type: "string" } }, all: { type: "boolean" } } })) },
+    "/profiles/{id}/revisions": { parameters: [idParam], get: op("Earlier versions of a profile's settings: who changed what, and when", "profiles:read") },
+    "/profiles/{id}/revisions/{revisionId}/restore": {
+      parameters: [idParam, { name: "revisionId", in: "path", required: true, schema: { type: "string" } }],
+      post: op("Go back to an earlier version (cookies stay as they are now)", "profiles:write"),
+    },
     "/profiles/tags": { get: op("All tags in use", "profiles:read") },
     "/profiles/{id}/activity": { parameters: [idParam], get: op("Opens, closes and failed opens of a profile (last 100)", "profiles:read") },
     "/profiles/{id}/pin/verify": { parameters: [idParam], post: op("Unlock a profile protected with a PIN — returns a token for X-Profile-Unlock (8 hours)", "profiles:read", body({ type: "object", properties: { pin: { type: "string" } } })) },
@@ -170,7 +180,7 @@ export const openApiSpec = (serverUrl: string) => ({
     "/proxies/import": { post: op("Import a list of proxies (one per line)", "proxies:write") },
     "/proxies/check": { post: op("Check saved proxies (exit IP, country, latency, ISP)", "proxies:write", body({ type: "object", properties: { ids: { type: "array", items: { type: "string" } } } })) },
     "/proxies/bulk-delete": { post: op("Delete saved proxies", "proxies:write") },
-    "/proxies/{id}/assign": { parameters: [idParam], post: op("Use a saved proxy in profiles", "proxies:write") },
+    "/proxies/{id}/assign": { parameters: [idParam], post: op("Use a saved proxy in profiles (up to 500)", "proxies:write", body(idList("profileIds"))) },
     "/proxy/check-proxy": { post: op("Check a proxy that isn't saved", "proxies:read", body(ref("SavedProxyInput"))) },
     "/usage": { get: op("Usage statistics (?days=1–365)", "profiles:read") },
     "/runs": {

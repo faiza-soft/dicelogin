@@ -10,7 +10,7 @@ The cloud API is for programs that run anywhere: your server, a scheduled job, a
 
 The [Local API](/docs/local-api) runs only on the computer where DiceLogin is open, and is what you use to drive the browser itself (Puppeteer, Playwright, Selenium).
 
-The API is in every paid plan. During the launch offer every account has it, free.
+The API is in every plan, the Free one too. Bigger plans may make more requests a minute.
 
 ## Quick start
 
@@ -119,7 +119,7 @@ A key works in its team, with the owner's access, and only within its permission
 
 Delete a key and it stops working at once. Every change made with a key shows in the audit log as `owner@example.com (API key "name")`.
 
-**Limits:** Starter 60, Pro 120, Team 300, Business 600 requests a minute per key (600 during the launch offer). Every response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. Over the limit you get `429` with `Retry-After`. Apart from that, one IP address may make 600 requests a minute in all (headers `RateLimit-*`) — if one server uses several keys, that is the limit that counts.
+**Limits:** Free 30, Pro 120, Business 300 requests a minute per key; a Custom plan can have more. `X-RateLimit-Limit` always shows your own. Every response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. Over the limit you get `429` with `Retry-After`. Apart from that, one IP address may make 600 requests a minute in all (headers `RateLimit-*`) — if one server uses several keys, that is the limit that counts.
 
 ## Endpoints
 
@@ -137,6 +137,11 @@ Base URL: `https://api.dicelogin.com/api/v1`. The full description, for Postman,
 | POST | `/profiles/bulk-edit` | change some settings of many |
 | POST | `/profiles/bulk-update` | move many to a group, add or remove tags |
 | POST | `/profiles/bulk-delete` | move many to the trash (`{ "ids": [...] }`) |
+| GET | `/profiles/trash` | profiles in the trash |
+| POST | `/profiles/trash/restore` | bring profiles back from the trash (`{ "ids": [...] }`) — they count towards the plan's limit again |
+| POST | `/profiles/trash/purge` | delete for good: `{ "ids": [...] }`, or `{ "all": true }` to empty the trash. This can't be undone |
+| GET | `/profiles/{id}/revisions` | earlier versions of a profile's settings: who changed what, and when |
+| POST | `/profiles/{id}/revisions/{revisionId}/restore` | go back to an earlier version (cookies stay as they are now) |
 | GET | `/profiles/tags` | every tag in use |
 | GET | `/profiles/{id}/activity` | opens, closes and failed opens |
 | POST | `/profiles/{id}/pin/verify` | unlock a profile with a PIN |
@@ -148,6 +153,7 @@ Base URL: `https://api.dicelogin.com/api/v1`. The full description, for Postman,
 | PATCH, DELETE | `/groups/{id}` | rename, recolour or delete a group (its profiles stay) |
 | GET, POST | `/proxies` | saved proxies |
 | GET, PATCH | `/proxies/{id}` | one saved proxy (with its password) / change it — every profile using it follows |
+| POST | `/proxies/{id}/assign` | use a saved proxy in up to 500 profiles (`{ "profileIds": [...] }`) |
 | POST | `/proxies/import` | save a list of proxies, one per line |
 | POST | `/proxies/bulk-delete` | delete saved proxies |
 | POST | `/proxies/check` | check saved proxies |
@@ -429,7 +435,7 @@ Answer with any `2xx` within 10 seconds. If you don't, DiceLogin tries again aft
 |---|---|---|
 | 401 | `API_KEY_REQUIRED`, `INVALID_API_KEY`, `API_KEY_EXPIRED` | no key, wrong key, or a deleted or expired key |
 | 403 | `MISSING_SCOPE` | the key lacks that permission |
-| 402 | `PLAN_REQUIRED` | no paid plan — opening profiles needs one |
+| 402 | `PLAN_REQUIRED` | the plan has no profiles — opening one needs a plan that does |
 | 403 | `PLAN_NO_API` | the team's plan doesn't include the API |
 | 403 | `PLAN_LIMIT_PROFILES` | the plan's profile limit is reached |
 | 404 | `PROFILE_NOT_FOUND` | no such profile in this team |
