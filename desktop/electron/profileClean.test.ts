@@ -2,7 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
-import { clearProfileData } from "./profileClean";
+import { clearProfileData, markQuick, removeQuickLeftovers } from "./profileClean";
 
 const dirs: string[] = [];
 const makeProfile = (files: string[]) => {
@@ -42,6 +42,16 @@ describe("clear on close", () => {
     const dir = makeProfile(chromeFiles);
     clearProfileData(dir, "chromium", "all");
     expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  it("quick profiles left behind by a crash are deleted, others stay", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "dl-quick-"));
+    for (const name of ["quick", "kept"]) fs.mkdirSync(path.join(root, name, "Default"), { recursive: true });
+    markQuick(path.join(root, "quick"));
+    expect(removeQuickLeftovers(root)).toBe(1);
+    expect(fs.readdirSync(root)).toEqual(["kept"]);
+    expect(removeQuickLeftovers(path.join(root, "missing"))).toBe(0);
+    fs.rmSync(root, { recursive: true });
   });
 
   it("firefox cookies and none", () => {

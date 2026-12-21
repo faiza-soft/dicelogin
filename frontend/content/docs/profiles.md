@@ -74,6 +74,18 @@ Next to **Running**, the Profiles list shows how much of the computer the profil
 
 A profile with a lock icon has a PIN — see [Profile PIN](/docs/team#profile-pin).
 
+## Quick profile
+
+**Quick profile** (top of the profile list) opens a temporary browser with one click. When you close it, its cookies, history and saved sites are deleted for good: it doesn't go to the Trash and is never saved to the cloud. Files you downloaded stay in your Downloads folder.
+
+The arrow next to the button sets the browser, a saved proxy and a start page. DiceLogin remembers them on this computer. Without a proxy, sites see your real IP address. A quick profile counts as one of your plan's profiles while it's open.
+
+## Status and favourites
+
+- **Status** says where a profile is: *New*, *Active*, *Warm-up* or *Banned*. Click it in the list to change it, or select many profiles and choose **Group, status & tags**. Filter the list by status at the top.
+- The list of statuses is yours: **Edit statuses…** in the same menu adds, renames, recolours or deletes them (owner and admins). Everyone in the team sees the same list.
+- **Favourites** — click the star next to a name. Starred profiles come first in the list, and the *Favourites* tab shows only them. Your stars are your own; teammates have theirs.
+
 ## Many profiles at once
 
 - **Duplicate** (⋯ → Duplicate) copies a profile's settings into up to 50 new profiles. Imported cookies are copied only if you tick the box.

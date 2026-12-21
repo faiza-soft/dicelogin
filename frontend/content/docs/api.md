@@ -135,7 +135,7 @@ Base URL: `https://api.dicelogin.com/api/v1`. The full description, for Postman,
 | POST | `/profiles/{id}/clone` | duplicate |
 | POST | `/profiles/bulk-create` | create up to 500 at once, from settings or a template |
 | POST | `/profiles/bulk-edit` | change some settings of many |
-| POST | `/profiles/bulk-update` | move many to a group, add or remove tags |
+| POST | `/profiles/bulk-update` | move many to a group, set their status, add or remove tags |
 | POST | `/profiles/bulk-delete` | move many to the trash (`{ "ids": [...] }`) |
 | GET | `/profiles/trash` | profiles in the trash |
 | POST | `/profiles/trash/restore` | bring profiles back from the trash (`{ "ids": [...] }`) — they count towards the plan's limit again |
@@ -150,6 +150,8 @@ Base URL: `https://api.dicelogin.com/api/v1`. The full description, for Postman,
 | POST | `/profiles/{id}/stop` | close it |
 | GET | `/devices` | computers you can open profiles on |
 | GET, POST | `/groups` | groups |
+| GET, POST | `/statuses` | profile statuses (New, Active, …); create one with `name` and `color` |
+| PATCH, DELETE | `/statuses/{id}` | rename, recolour or delete a status (its profiles stay) |
 | PATCH, DELETE | `/groups/{id}` | rename, recolour or delete a group (its profiles stay) |
 | GET, POST | `/proxies` | saved proxies |
 | GET, PATCH | `/proxies/{id}` | one saved proxy (with its password) / change it — every profile using it follows |
@@ -163,7 +165,7 @@ Base URL: `https://api.dicelogin.com/api/v1`. The full description, for Postman,
 | PATCH, DELETE | `/webhooks/{id}` | change (url, events, active) or delete |
 | POST | `/webhooks/{id}/test` | send a test ping now |
 | GET | `/webhooks/{id}/deliveries` | the last 50 deliveries |
-| GET, POST | `/runs` | runs: a flow, a script, open or close on many profiles ([Automation](/docs/automation)) |
+| GET, POST | `/runs` | runs: a flow, a script, Cookie Robot, open or close on many profiles ([Automation](/docs/automation)) |
 | GET | `/runs/{id}` | a run with each profile's result |
 | POST | `/runs/{id}/cancel` | stop what hasn't started |
 | GET, POST, PATCH, DELETE | `/flows` | flows |
@@ -296,7 +298,7 @@ curl -X PATCH https://api.dicelogin.com/api/v1/profiles/$ID   -H "Authorization:
 | `fingerprint` | `{ "webrtc": "protect", "timezone": "proxy", "language": "proxy", "location": "proxy" }` — only the fields sent |
 | `tabs` | `{ "mode": "append", "urls": ["https://example.com"] }` or `"mode": "replace"` |
 
-**Group and tags of many:** `POST /profiles/bulk-update` with `ids` and any of `groupId` (`null` takes them out of their group), `addTags`, `removeTags`.
+**Group, status and tags of many:** `POST /profiles/bulk-update` with `ids` and any of `groupId` (`null` takes them out of their group), `statusId` (from `GET /statuses`; `null` clears it), `addTags`, `removeTags`.
 
 **Profiles with a PIN** answer `423 PIN_REQUIRED`. Unlock one with `POST /profiles/{id}/pin/verify { "pin": "1234" }`, then send the returned token as `X-Profile-Unlock` for the next 8 hours.
 

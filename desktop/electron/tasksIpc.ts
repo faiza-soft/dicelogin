@@ -3,6 +3,7 @@ import { app, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
 import path from "path";
 import { automationOf, runningInfo } from "./launcher";
 import { runFlow, type Step } from "./flowRunner";
+import { readRobotOptions, runCookieRobot } from "./cookieRobot";
 import { FlowRecorder } from "./recorder";
 import { cancelScript, registerScriptsIpc, runScript } from "./scriptRunner";
 import { isTrustedSender } from "./origins";
@@ -49,6 +50,24 @@ export function registerTasksIpc() {
           isCancelled: () => cancelled.has(taskId),
           keepTab: r.keepTab === true,
         });
+      } finally {
+        cancelled.delete(taskId);
+      }
+    }),
+  );
+
+  ipcMain.handle(
+    "tasks:run-cookies",
+    guarded(async (raw) => {
+      const r = (raw ?? {}) as Record<string, unknown>;
+      const taskId = str(r.taskId, 60);
+      const info = runningInfo(str(r.profileId, 60));
+      if (!info) throw new Error("The profile isn't open.");
+      if (info.engine !== "chromium" || !info.cdp) throw new Error("Cookie Robot works in DiceCore (Chrome) profiles.");
+      const options = readRobotOptions(r);
+      if (!options.sites.length) throw new Error("No sites to visit.");
+      try {
+        return await runCookieRobot(info.cdp, { ...options, isCancelled: () => cancelled.has(taskId) });
       } finally {
         cancelled.delete(taskId);
       }

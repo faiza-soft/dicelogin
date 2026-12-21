@@ -29,6 +29,11 @@ const paramsSchema = z
     /** values for every profile */
     common: z.record(z.string(), z.string().max(2000)).optional(),
     timeoutMin: z.number().int().min(1).max(120).optional(),
+    /** Cookie Robot: the sites it visits, pages on each, and how long it stays on a page */
+    sites: z.array(z.url({ protocol: /^https?$/, error: "Site addresses start with https://" }).max(500)).min(1).max(100).optional(),
+    pagesPerSite: z.number().int().min(1).max(5).optional(),
+    minSeconds: z.number().int().min(3).max(120).optional(),
+    maxSeconds: z.number().int().min(3).max(120).optional(),
   })
   .strict();
 
@@ -155,7 +160,7 @@ tasksRouter.post(
   "/claim",
   asyncHandler(async (req, res) => {
     const limit = Number(req.body?.limit ?? 1);
-    res.json({ success: true, tasks: await claimTasks(req.ws!, deviceOf(req.body ?? {}), Number.isFinite(limit) ? limit : 1) });
+    res.json({ success: true, tasks: await claimTasks(req.ws!, deviceOf(req.body ?? {}), Number.isFinite(limit) ? limit : 1, req.body?.kinds) });
   }),
 );
 tasksRouter.get(
@@ -186,7 +191,7 @@ const scheduleSchema = z.object({
   name: z.string().trim().min(1, "Give the schedule a name").max(80),
   profileIds: z.array(z.string().max(40)).max(500).default([]),
   groupId: z.string().max(40).nullable().default(null),
-  action: z.enum(["open", "flow", "script"]),
+  action: z.enum(["open", "flow", "script", "cookies"]),
   flowId: z.string().max(40).nullable().default(null),
   scriptName: z.string().max(100).regex(/^[\w .-]{1,80}\.(m?js|cjs)$/).nullable().default(null),
   params: paramsSchema.nullable().default(null),

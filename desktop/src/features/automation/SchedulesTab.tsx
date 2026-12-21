@@ -14,6 +14,8 @@ import { btn } from "@/components/common/buttons";
 import { inputClass } from "@/features/dashboard/components/newProfile/fields";
 import api from "@/lib/api";
 import { deleteSchedule, listFlows, listSchedules, saveSchedule, type Flow, type Schedule, type ScheduleInput } from "@/services/automation.service";
+import CookieRobotFields from "./CookieRobotFields";
+import { readLastRobot, robotForm, robotParams, robotReady, saveLastRobot } from "./cookieSites";
 import { useCan } from "@/store/workspaceStore";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -27,7 +29,9 @@ const describe = (s: Schedule, flows: Flow[]) => {
       ? `Open${s.params?.closeAfterMin ? ` for ${s.params.closeAfterMin} min` : ""}`
       : s.action === "flow"
         ? `Run flow “${flows.find((f) => f.id === s.flowId)?.name ?? "deleted flow"}”`
-        : `Run script ${s.scriptName}`;
+        : s.action === "cookies"
+          ? `Cookie Robot on ${s.params?.sites?.length ?? 0} sites`
+          : `Run script ${s.scriptName}`;
   const when =
     s.mode === "interval"
       ? `every ${s.everyHours} h`
@@ -155,11 +159,12 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
     active: schedule?.active ?? true,
   }));
   const set = (patch: Partial<ScheduleInput>) => setF((x) => ({ ...x, ...patch }));
+  const [robot, setRobot] = useState(() => (schedule?.action === "cookies" ? robotForm(schedule.params) : readLastRobot()));
   const [newTime, setNewTime] = useState("18:00");
   const [thisPc, setThisPc] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
-    void api.get("/profiles").then(({ data }) => setProfiles((data.profiles as Pick[]).map((p) => ({ id: p.id, name: p.name }))));
+    void api.get("/profiles").then(({ data }) => setProfiles((data.profiles as (Pick & { quick?: boolean })[]).filter((p) => !p.quick).map((p) => ({ id: p.id, name: p.name }))));
     void api.get("/groups").then(({ data }) => setGroups((data.groups as Pick[]).map((g) => ({ id: g.id, name: g.name }))));
     void window.dicelogin?.tasks?.listScripts().then((r) => r?.ok && setScripts(r.data.scripts.map((s) => s.name)));
     void window.dicelogin?.app?.device?.().then((d) => {
@@ -180,8 +185,10 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
       await saveSchedule(schedule?.id ?? null, {
         ...f,
         name: f.name.trim(),
+        ...(f.action === "cookies" ? { params: { headless: f.params?.headless, ...robotParams(robot) } } : {}),
         everyHours: f.mode === "interval" ? f.everyHours : null,
       });
+      if (f.action === "cookies") saveLastRobot(robot);
       toast.success("Schedule saved");
       onSaved();
       onClose();
@@ -249,6 +256,7 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
             <select className={inputClass} value={f.action} onChange={(e) => set({ action: e.target.value as ScheduleInput["action"] })} aria-label="Action">
               <option value="open">Open the profiles</option>
               <option value="flow">Run a flow</option>
+              <option value="cookies">Cookie Robot</option>
               <option value="script">Run a script (from this computer&apos;s scripts folder)</option>
             </select>
             {f.action === "open" && (
@@ -283,6 +291,7 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
                 ))}
               </select>
             )}
+            {f.action === "cookies" && <CookieRobotFields value={robot} onChange={setRobot} />}
             {f.action !== "open" && (
               <label className="flex items-center gap-2">
                 <input type="checkbox" className="accent-primary" checked={f.params?.headless === true} onChange={(e) => set({ params: { ...f.params, headless: e.target.checked } })} />
@@ -366,7 +375,7 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
           <button className={btn.ghost} onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className={btn.primary} onClick={save} disabled={busy || !f.name.trim() || !f.deviceId}>
+          <button className={btn.primary} onClick={save} disabled={busy || !f.name.trim() || !f.deviceId || (f.action === "cookies" && !robotReady(robot))}>
             {busy && <Loader2 size={15} className="animate-spin" />} Save schedule
           </button>
         </DialogFooter>

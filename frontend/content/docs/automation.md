@@ -21,10 +21,22 @@ The browsers always run on your computers, not on our servers. A computer takes 
 On the **Profiles** page, select profiles and choose **Run…**:
 
 - **Run a flow** or **Run a script**: each profile opens, does the work, and closes, unless you uncheck *Close each profile when it's done*.
+- **Cookie Robot**: each profile visits a list of sites (see below).
 - **Open the profiles**: they stay open, or close after the minutes you choose.
 - **Close the profiles**.
 
 Follow progress in **Automation → Runs**. Each profile shows *done*, *failed* with the reason, *running*, *waiting* or *missed*. Click a profile for its step-by-step log and the values the flow read. **Cancel the rest** stops profiles that haven't started; running ones stop at their next step.
+
+## Cookie Robot
+
+Cookie Robot gives a profile some ordinary browsing: cookies and history from sites you choose. Select profiles, choose **Cookie Robot**, and enter the sites, one per line (up to 100). *Add popular sites* fills in well-known ones.
+
+- It opens each site, scrolls and reads for a random time between the two you set, and can open 1–5 pages on each site.
+- It follows only links to the same site. It fills in nothing, presses no buttons, and avoids links that sign out, delete, buy or download.
+- It doesn't answer cookie questions ("Accept all"), so some sites set fewer cookies.
+- A site that doesn't open is skipped. The result shows the sites visited and the cookies before and after.
+
+It works in DiceCore profiles, and in **Schedules** too. A computer needs DiceLogin 0.2.0 or newer to run it.
 
 ## Flows
 
@@ -59,7 +71,7 @@ Use flows only on sites and accounts you're allowed to automate. Flows don't sol
 
 ## Schedules
 
-**Automation → Schedules** opens profiles, or runs a flow or script, at set times. Examples: every weekday at 09:00 and 18:30, or every 6 hours.
+**Automation → Schedules** opens profiles, or runs a flow, script or Cookie Robot, at set times. Examples: every weekday at 09:00 and 18:30, or every 6 hours.
 
 - Choose profiles, or every profile in a group.
 - Choose the time zone, and the computer that runs it.

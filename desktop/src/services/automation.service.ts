@@ -18,12 +18,17 @@ export type FlowStep =
 
 export type Flow = { id: string; name: string; description: string; steps: FlowStep[]; createdBy: string; updatedAt: string };
 
-export type RunKind = "open" | "close" | "flow" | "script";
+export type RunKind = "open" | "close" | "flow" | "script" | "cookies";
 export type RunParams = {
   closeAfterMin?: number;
   headless?: boolean;
   closeWhenDone?: boolean;
   timeoutMin?: number;
+  /** Cookie Robot */
+  sites?: string[];
+  pagesPerSite?: number;
+  minSeconds?: number;
+  maxSeconds?: number;
   common?: Record<string, string>;
   vars?: Record<string, Record<string, string>>;
 };
@@ -59,7 +64,7 @@ export type Schedule = {
   name: string;
   profileIds: string[];
   groupId: string | null;
-  action: "open" | "flow" | "script";
+  action: "open" | "flow" | "script" | "cookies";
   flowId: string | null;
   scriptName: string | null;
   params: RunParams | null;

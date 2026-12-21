@@ -34,6 +34,8 @@ import {
   Workflow,
   Send,
   ArrowRightLeft,
+  Star,
+  Zap,
 } from "lucide-react";
 import PinSettingsDialog from "@/features/pin/PinSettingsDialog";
 import ActivityDialog from "@/features/profiles/ActivityDialog";
@@ -47,11 +49,16 @@ import { btn } from "@/components/common/buttons";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import toast from "react-hot-toast";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRunStore, type RunState } from "@/store/runStore";
+import { PROFILES_CHANGED, cleanUpQuick, useRunStore, type RunState } from "@/store/runStore";
 import { engineName } from "@/constants/engines";
 import EngineIcon from "@/components/brand/EngineIcon";
 import OrganizeProfilesDialog from "@/features/groups/components/OrganizeProfilesDialog";
-import { groupDot, listGroups, type ProfileGroup } from "@/services/group.service";
+import StatusPicker from "@/features/profiles/StatusPicker";
+import StatusesDialog from "@/features/profiles/StatusesDialog";
+import QuickProfileButton from "@/features/profiles/QuickProfileButton";
+import { listStatuses, setFavorite, type ProfileStatus } from "@/services/status.service";
+import type { RunKind } from "@/services/automation.service";
+import { bulkUpdateProfiles, groupDot, listGroups, type ProfileGroup } from "@/services/group.service";
 import { useCan } from "@/store/workspaceStore";
 import { Select } from "@/features/dashboard/components/newProfile/fields";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -91,6 +98,11 @@ type Profile = {
   lock: { deviceId: string; deviceName: string; userEmail?: string; startedAt: string } | null;
   /** a PIN is asked before it opens */
   hasPin?: boolean;
+  status?: ProfileStatus | null;
+  /** starred by me (each team member has their own) */
+  favorite?: boolean;
+  /** temporary: deleted when its browser closes */
+  quick?: boolean;
 };
 
 
@@ -137,7 +149,7 @@ function ProfilesPage() {
   const resources = useRunStore((s) => s.resources);
   const headless = useRunStore((s) => s.headless);
   const [activityOf, setActivityOf] = useState<{ id: string; name: string } | null>(null);
-  const [runIds, setRunIds] = useState<string[] | null>(null);
+  const [runIds, setRunIds] = useState<{ ids: string[]; kind?: RunKind } | null>(null);
   const [pinOf, setPinOf] = useState<{ id: string; name: string; hasPin: boolean } | null>(null);
   const openProfile = useRunStore((s) => s.open);
   const stopProfile = useRunStore((s) => s.stop);
@@ -147,6 +159,9 @@ function ProfilesPage() {
   const searchParams = useSearchParams();
   // "all" | "none" (No group) | group id — Groups page-এর "View profiles" থেকে ?group=
   const [groupFilter, setGroupFilter] = useState(() => searchParams.get("group") || "all");
+  const [stateFilter, setStateFilter] = useState("all");
+  const [statuses, setStatuses] = useState<ProfileStatus[]>([]);
+  const [editingStatuses, setEditingStatuses] = useState(false);
   const [tagFilter, setTagFilter] = useState("all");
   const [groups, setGroups] = useState<ProfileGroup[]>([]);
   const [organizeIds, setOrganizeIds] = useState<string[] | null>(null);
@@ -170,16 +185,17 @@ function ProfilesPage() {
   useEffect(() => {
     void window.dicelogin?.app?.device?.().then((d) => setMyDeviceId(d?.id ?? null));
   }, []);
-  const [statusFilter, setStatusFilter] = useState<"all" | "running">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "running" | "starred">("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const [{ data }, g] = await Promise.all([api.get("/profiles"), listGroups().catch(() => null)]);
+      const [{ data }, g, st] = await Promise.all([api.get("/profiles"), listGroups().catch(() => null), listStatuses().catch(() => null)]);
       setProfiles(data.profiles ?? []);
       if (g) setGroups(g.groups);
+      if (st) setStatuses(st);
     } catch (err) {
       setLoadError(errorMessage(err, "Could not load profiles."));
     } finally {
@@ -191,26 +207,35 @@ function ProfilesPage() {
     // initial fetch; load() নিজেই state set করে
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+    // a quick profile was made or deleted
+    const changed = () => void load();
+    window.addEventListener(PROFILES_CHANGED, changed);
+    void cleanUpQuick();
+    return () => window.removeEventListener(PROFILES_CHANGED, changed);
   }, [load]);
 
   // ─── Derived list ──────────────────────────────────────────
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return profiles.filter((p) => {
+    const matching = profiles.filter((p) => {
       if (osFilter !== "all" && p.os !== osFilter) return false;
       if (groupFilter === "none" && p.groupId) return false;
       if (groupFilter !== "all" && groupFilter !== "none" && p.groupId !== groupFilter) return false;
       if (tagFilter !== "all" && !p.tags?.some((t) => t.toLowerCase() === tagFilter.toLowerCase())) return false;
+      if (stateFilter === "none" ? p.status : stateFilter !== "all" && p.status?.id !== stateFilter) return false;
       if (statusFilter === "running" && run[p.id] !== "running") return false;
+      if (statusFilter === "starred" && !p.favorite) return false;
       if (!q) return true;
       // "#12" or "12" finds profile #12 itself
       if (/^#?\d+$/.test(q) && p.number === Number(q.replace("#", ""))) return true;
       if (q.startsWith("#")) return false;
-      return [p.name, p.id, p.remark, p.proxy?.host, p.group?.name, ...(p.tags ?? []), ...p.platforms.map((x) => x.platformKey)]
+      return [p.name, p.id, p.remark, p.proxy?.host, p.group?.name, p.status?.name, ...(p.tags ?? []), ...p.platforms.map((x) => x.platformKey)]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
-  }, [profiles, query, osFilter, groupFilter, tagFilter, statusFilter, run]);
+    // starred ones first; the rest keep their order
+    return matching.sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite));
+  }, [profiles, query, osFilter, groupFilter, stateFilter, tagFilter, statusFilter, run]);
 
   // সব tag (filter ও suggestion) — প্রথম দেখা বানান রাখা
   const allTags = useMemo(() => {
@@ -296,6 +321,18 @@ function ProfilesPage() {
     }
   };
 
+  /** Show the change at once; put it back if it couldn't be saved */
+  const change = async (p: Profile, patch: Pick<Profile, "status" | "favorite">, save: () => Promise<unknown>) => {
+    const apply = (next: Partial<Profile>) => setProfiles((list) => list.map((x) => (x.id === p.id ? { ...x, ...next } : x)));
+    apply(patch);
+    try {
+      await save();
+    } catch (err) {
+      apply({ status: p.status, favorite: p.favorite });
+      toast.error(errorMessage(err, "Could not save."));
+    }
+  };
+
   const askTransfer = (ids: string[]) => {
     if (ids.some((id) => (run[id] ?? "idle") !== "idle")) {
       toast.error("Stop the running browser first.");
@@ -338,6 +375,7 @@ function ProfilesPage() {
             </button>
             {can.edit && (
               <>
+                <QuickProfileButton />
                 <button onClick={() => setImporting(true)} className={btn.secondary} title="Import a .dicelogin file">
                   <FileUp size={16} /> Import
                 </button>
@@ -370,7 +408,7 @@ function ProfilesPage() {
           </div>
 
           <div role="tablist" className="flex h-9 items-center gap-0.5 rounded-md bg-muted p-0.5">
-            {(["all", "running"] as const).map((s) => (
+            {(["all", "running", "starred"] as const).map((s) => (
               <button
                 key={s}
                 role="tab"
@@ -384,7 +422,7 @@ function ProfilesPage() {
                   statusFilter === s ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {s === "all" ? "All" : `Running${runningCount ? ` · ${runningCount}` : ""}`}
+                {s === "all" ? "All" : s === "starred" ? "Favourites" : `Running${runningCount ? ` · ${runningCount}` : ""}`}
               </button>
             ))}
           </div>
@@ -415,6 +453,19 @@ function ProfilesPage() {
             ]}
           />
 
+          {statuses.length > 0 && (
+            <Select
+              aria-label="Filter by status"
+              value={stateFilter === "none" || statuses.some((s) => s.id === stateFilter) ? stateFilter : "all"}
+              onChange={(v) => {
+                setStateFilter(v);
+                setPage(1);
+              }}
+              className="w-auto min-w-32 max-w-52"
+              options={[{ value: "all", label: "All statuses" }, { value: "none", label: "No status" }, ...statuses.map((s) => ({ value: s.id, label: s.name }))]}
+            />
+          )}
+
           {allTags.length > 0 && (
             <Select
               aria-label="Filter by tag"
@@ -440,8 +491,11 @@ function ProfilesPage() {
             <button onClick={openSelected} className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">
               <Play size={14} /> Open selected
             </button>
-            <button onClick={() => setRunIds([...selected])} className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline">
+            <button onClick={() => setRunIds({ ids: [...selected] })} className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline">
               <Workflow size={14} /> Run…
+            </button>
+            <button onClick={() => setRunIds({ ids: [...selected], kind: "cookies" })} className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline">
+              <Cookie size={14} /> Cookie Robot
             </button>
             {can.edit && (
               <>
@@ -449,7 +503,7 @@ function ProfilesPage() {
                   onClick={() => setOrganizeIds([...selected])}
                   className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
                 >
-                  <Tags size={14} /> Group & tags
+                  <Tags size={14} /> Group, status & tags
                 </button>
                 <button
                   onClick={() => setEditIds([...selected])}
@@ -524,7 +578,7 @@ function ProfilesPage() {
           <EmptyState icon={Search} title="No matching profiles" description="Try a different search or filter." />
         ) : (
           <div className="custom-scrollbar @container overflow-x-auto">
-            <table className="w-full min-w-[1040px] @max-5xl:min-w-[880px] @max-4xl:min-w-[760px] text-sm">
+            <table className="w-full min-w-[1140px] @max-6xl:min-w-[980px] @max-5xl:min-w-[860px] @max-4xl:min-w-[760px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/60 text-left text-xs font-medium text-muted-foreground">
                   <th className="w-10 px-4 py-2.5">
@@ -538,13 +592,14 @@ function ProfilesPage() {
                   </th>
                   <th className="w-12 py-2.5 pr-3 @max-4xl:hidden">#</th>
                   <th className="py-2.5 pr-3">Profile</th>
-                  <th className="py-2.5 pr-3">Group</th>
+                  <th className="py-2.5 pr-3">Status</th>
+                  <th className="py-2.5 pr-3 @max-4xl:hidden">Group</th>
                   <th className="py-2.5 pr-3">Environment</th>
                   <th className="py-2.5 pr-3">Proxy</th>
-                  <th className="py-2.5 pr-3 @max-5xl:hidden">Platforms</th>
-                  <th className="py-2.5 pr-3 @max-5xl:hidden">Remark</th>
-                  <th className="py-2.5 pr-3 @max-4xl:hidden">Last opened</th>
-                  <th className="w-40 py-2.5 pr-4 text-right">Status</th>
+                  <th className="py-2.5 pr-3 @max-6xl:hidden">Platforms</th>
+                  <th className="py-2.5 pr-3 @max-6xl:hidden">Remark</th>
+                  <th className="py-2.5 pr-3 @max-5xl:hidden">Last opened</th>
+                  <th className="w-40 py-2.5 pr-4 text-right">Browser</th>
                 </tr>
               </thead>
               <tbody>
@@ -570,11 +625,30 @@ function ProfilesPage() {
                         />
                       </td>
                       <td className="py-3 pr-3 text-muted-foreground tabular-nums @max-4xl:hidden">
-                        {p.number || firstRow + i + 1}
+                        {p.quick ? "—" : p.number || firstRow + i + 1}
                       </td>
                       <td className="py-3 pr-3">
                         <p className="flex items-center gap-1.5 font-medium text-foreground">
+                          {!p.quick && (
+                            <button
+                              onClick={() => void change(p, { status: p.status, favorite: !p.favorite }, () => setFavorite(p.id, !p.favorite))}
+                              aria-pressed={!!p.favorite}
+                              aria-label={`Favourite: ${p.name || "Untitled profile"}`}
+                              title={p.favorite ? "Remove from favourites" : "Add to favourites (shown first)"}
+                              className={cn("-ml-0.5 p-0.5", p.favorite ? "text-warning" : "text-subtle-foreground/60 hover:text-warning")}
+                            >
+                              <Star size={14} fill={p.favorite ? "currentColor" : "none"} />
+                            </button>
+                          )}
                           {p.name || "Untitled profile"}
+                          {p.quick && (
+                            <span
+                              className="inline-flex items-center gap-1 rounded-sm bg-warning/15 px-1.5 py-0.5 text-[11px] font-medium text-warning"
+                              title="Everything in it is deleted when it closes"
+                            >
+                              <Zap size={10} /> Temporary
+                            </span>
+                          )}
                           {p.hasPin && <Lock size={12} className="text-muted-foreground" aria-label="Protected with a PIN" />}
                         </p>
                         <button
@@ -609,6 +683,16 @@ function ProfilesPage() {
                         )}
                       </td>
                       <td className="py-3 pr-3">
+                        <StatusPicker
+                          value={p.status ?? null}
+                          statuses={statuses}
+                          canEdit={can.edit && !p.quick}
+                          profileName={p.name || "Untitled profile"}
+                          onChange={(status) => void change(p, { status, favorite: p.favorite }, () => bulkUpdateProfiles([p.id], { statusId: status?.id ?? null }))}
+                          onManage={can.manage ? () => setEditingStatuses(true) : undefined}
+                        />
+                      </td>
+                      <td className="py-3 pr-3 @max-4xl:hidden">
                         {p.group ? (
                           <span className="inline-flex max-w-40 items-center gap-1.5 text-foreground">
                             <span className={cn("size-2 shrink-0 rounded-full", groupDot(p.group.color))} />
@@ -641,7 +725,7 @@ function ProfilesPage() {
                           <span className="text-xs">Direct</span>
                         )}
                       </td>
-                      <td className="py-3 pr-3 @max-5xl:hidden">
+                      <td className="py-3 pr-3 @max-6xl:hidden">
                         {p.platforms.length ? (
                           <div className="flex flex-wrap gap-1">
                             {p.platforms.slice(0, 2).map((pl) => (
@@ -657,10 +741,10 @@ function ProfilesPage() {
                           <span className="text-subtle-foreground">—</span>
                         )}
                       </td>
-                      <td className="max-w-48 truncate py-3 pr-3 text-muted-foreground @max-5xl:hidden" title={p.remark ?? ""}>
+                      <td className="max-w-48 truncate py-3 pr-3 text-muted-foreground @max-6xl:hidden" title={p.remark ?? ""}>
                         {p.remark || <span className="text-subtle-foreground">—</span>}
                       </td>
-                      <td className="py-3 pr-3 text-xs text-muted-foreground tabular-nums @max-4xl:hidden">
+                      <td className="py-3 pr-3 text-xs text-muted-foreground tabular-nums @max-5xl:hidden">
                         <span title={`Created ${new Date(p.createdAt).toLocaleString()}`}>
                           {p.lastOpenedAt ? timeAgo(p.lastOpenedAt) : "Never"}
                         </span>
@@ -711,7 +795,7 @@ function ProfilesPage() {
                             onOpen={() => openProfile(p.id, { name: p.name })}
                             onStop={() => stopProfile(p.id)}
                           />
-                          {can.edit && (
+                          {can.edit && !p.quick && (
                             <RowMenu
                               disabled={state !== "idle"}
                               onEdit={() => router.push(`/dashboard/new-profiles?edit=${p.id}`)}
@@ -752,7 +836,8 @@ function ProfilesPage() {
       />
       <DuplicateDialog profile={duplicateOf} onClose={() => setDuplicateOf(null)} onDone={() => void load()} />
       <SaveTemplateDialog source={templateOf} onClose={() => setTemplateOf(null)} />
-      {runIds && <RunDialog profileIds={runIds} onClose={() => setRunIds(null)} />}
+      {editingStatuses && <StatusesDialog statuses={statuses} onClose={() => setEditingStatuses(false)} onChanged={() => void load()} />}
+      {runIds && <RunDialog profileIds={runIds.ids} initialKind={runIds.kind} onClose={() => setRunIds(null)} />}
       {activityOf && <ActivityDialog profile={activityOf} onClose={() => setActivityOf(null)} />}
       {pinOf && (
         <PinSettingsDialog
@@ -782,6 +867,7 @@ function ProfilesPage() {
       <OrganizeProfilesDialog
         ids={organizeIds}
         groups={groups}
+        statuses={statuses}
         tagSuggestions={allTags}
         selectedTags={selectedTags}
         onOpenChange={(o) => !o && setOrganizeIds(null)}

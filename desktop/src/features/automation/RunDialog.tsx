@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { btn } from "@/components/common/buttons";
 import { inputClass } from "@/features/dashboard/components/newProfile/fields";
 import { listFlows, startRun, type Flow, type RunKind, type RunParams } from "@/services/automation.service";
+import CookieRobotFields from "./CookieRobotFields";
+import { readLastRobot, robotParams, robotReady, saveLastRobot } from "./cookieSites";
 import { readWorkerSettings } from "@/lib/taskWorker";
 
 /** "key=value" lines → { key: value } */
@@ -22,9 +24,10 @@ const parseVars = (text: string) =>
       .filter(([k]) => /^[a-zA-Z_]\w*$/.test(k)),
   );
 
-/** Profiles → Run: a flow, a script, or open/close, on the selected profiles */
-export default function RunDialog({ profileIds, onClose }: { profileIds: string[]; onClose: () => void }) {
-  const [kind, setKind] = useState<RunKind>("flow");
+/** Profiles → Run: a flow, a script, Cookie Robot, or open/close, on the selected profiles */
+export default function RunDialog({ profileIds, initialKind = "flow", onClose }: { profileIds: string[]; initialKind?: RunKind; onClose: () => void }) {
+  const [kind, setKind] = useState<RunKind>(initialKind);
+  const [robot, setRobot] = useState(readLastRobot);
   const [flows, setFlows] = useState<Flow[]>([]);
   const [scripts, setScripts] = useState<string[]>([]);
   const [flowId, setFlowId] = useState("");
@@ -53,9 +56,11 @@ export default function RunDialog({ profileIds, onClose }: { profileIds: string[
       const device = where === "here" ? await window.dicelogin?.app?.device?.() : null;
       const params: RunParams = {
         ...(kind === "open" && closeAfter ? { closeAfterMin: Number(closeAfter) } : {}),
-        ...(kind === "flow" || kind === "script" ? { headless, closeWhenDone } : {}),
-        ...(vars.trim() ? { common: parseVars(vars) } : {}),
+        ...(kind === "flow" || kind === "script" || kind === "cookies" ? { headless, closeWhenDone } : {}),
+        ...(kind === "cookies" ? robotParams(robot) : {}),
+        ...(kind !== "cookies" && vars.trim() ? { common: parseVars(vars) } : {}),
       };
+      if (kind === "cookies") saveLastRobot(robot);
       const run = await startRun({
         kind,
         profileIds,
@@ -74,11 +79,11 @@ export default function RunDialog({ profileIds, onClose }: { profileIds: string[
     }
   };
 
-  const ready = kind === "flow" ? !!flowId : kind === "script" ? !!scriptName : true;
+  const ready = kind === "flow" ? !!flowId : kind === "script" ? !!scriptName : kind === "cookies" ? robotReady(robot) : true;
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             Run on {profileIds.length} profile{profileIds.length === 1 ? "" : "s"}
@@ -89,6 +94,7 @@ export default function RunDialog({ profileIds, onClose }: { profileIds: string[
           <select className={inputClass} value={kind} onChange={(e) => setKind(e.target.value as RunKind)} aria-label="What to run">
             <option value="flow">Run a flow</option>
             <option value="script">Run a script</option>
+            <option value="cookies">Cookie Robot</option>
             <option value="open">Open the profiles</option>
             <option value="close">Close the profiles</option>
           </select>
@@ -122,6 +128,7 @@ export default function RunDialog({ profileIds, onClose }: { profileIds: string[
             ) : (
               <p className="text-muted-foreground">No scripts in this computer&apos;s scripts folder (Automation → Scripts).</p>
             ))}
+          {kind === "cookies" && <CookieRobotFields value={robot} onChange={setRobot} />}
           {kind === "open" && (
             <label className="flex items-center gap-2">
               Close after
@@ -129,7 +136,7 @@ export default function RunDialog({ profileIds, onClose }: { profileIds: string[
               minutes <span className="text-xs text-muted-foreground">(empty = leave open)</span>
             </label>
           )}
-          {(kind === "flow" || kind === "script") && (
+          {(kind === "flow" || kind === "script" || kind === "cookies") && (
             <>
               <label className="flex items-center gap-2">
                 <input type="checkbox" className="accent-primary" checked={closeWhenDone} onChange={(e) => setCloseWhenDone(e.target.checked)} /> Close each profile when it&apos;s done
@@ -137,10 +144,12 @@ export default function RunDialog({ profileIds, onClose }: { profileIds: string[
               <label className="flex items-center gap-2">
                 <input type="checkbox" className="accent-primary" checked={headless} onChange={(e) => setHeadless(e.target.checked)} /> Without a window (headless)
               </label>
+              {kind !== "cookies" && (
               <label className="block space-y-1">
                 <span className="text-muted-foreground">Values for {"{{variables}}"} — one name=value per line</span>
                 <textarea className={`${inputClass} h-20 py-1.5 font-mono text-xs`} value={vars} onChange={(e) => setVars(e.target.value)} placeholder={"search=winter boots\nmax_price=50"} />
               </label>
+              )}
             </>
           )}
 

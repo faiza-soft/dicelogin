@@ -19,6 +19,7 @@ import { errorHandler } from "./shared/errors/errorHandler.js";
 import proxyRoutes from "./modules/proxy/proxy.routes.js";
 import savedProxyRoutes from "./modules/proxy/savedProxy.routes.js";
 import groupRoutes from "./modules/group/group.routes.js";
+import statusRoutes from "./modules/profile/status.routes.js";
 import teamRoutes from "./modules/team/team.routes.js";
 import auditRoutes from "./modules/audit/audit.routes.js";
 import extensionRoutes from "./modules/extension/extension.routes.js";
@@ -110,6 +111,7 @@ app.use("/api/team", teamRoutes);
 app.use("/api/audit", auditRoutes);
 app.use("/api/extensions", extensionRoutes);
 app.use("/api/profiles", profileRoutes);
+app.use("/api/statuses", maintenanceGate, statusRoutes);
 app.use("/api/transfers", transferRoutes);
 app.use("/api/templates", templatesRouter);
 app.use("/api/usage", usageRoutes);
@@ -128,6 +130,7 @@ app.use(
   buildV1Router({
     profiles: profileRoutes,
     groups: groupRoutes,
+    statuses: statusRoutes,
     proxies: savedProxyRoutes,
     proxyCheck: proxyRoutes,
     templates: templatesRouter,

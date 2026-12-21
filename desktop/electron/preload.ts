@@ -79,6 +79,7 @@ contextBridge.exposeInMainWorld("dicelogin", {
   // Automation tasks: flows, scripts, recorder
   tasks: {
     runFlow: (r: unknown) => ipcRenderer.invoke("tasks:run-flow", r),
+    runCookies: (r: unknown) => ipcRenderer.invoke("tasks:run-cookies", r),
     runScript: (r: unknown) => ipcRenderer.invoke("tasks:run-script", r),
     cancel: (taskId: string) => ipcRenderer.invoke("tasks:cancel", taskId),
     listScripts: () => ipcRenderer.invoke("scripts:list"),

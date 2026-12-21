@@ -8,8 +8,17 @@ import { emitEvent } from "./webhook.service.js";
 // Runs and tasks — "do this on these profiles". The server only keeps the list; a DiceLogin app
 // with "Run tasks on this computer" on claims tasks, runs them where the browsers are, and reports back.
 
-export const KINDS = ["open", "close", "flow", "script"] as const;
+export const KINDS = ["open", "close", "flow", "script", "cookies"] as const;
 export type Kind = (typeof KINDS)[number];
+/** what an app that doesn't say which kinds it knows can run (0.1.6 and older) */
+const FIRST_KINDS: Kind[] = ["open", "close", "flow", "script"];
+
+/** Cookie Robot needs somewhere to go */
+export const assertCookieParams = (params: Record<string, unknown> | null | undefined) => {
+  const p = (params ?? {}) as { sites?: string[]; minSeconds?: number; maxSeconds?: number };
+  if (!p.sites?.length) throw new AppError("Add at least one site for Cookie Robot to visit.", 400, "NO_SITES");
+  if ((p.maxSeconds ?? 120) < (p.minSeconds ?? 3)) throw new AppError("The longest time on a page must be at least the shortest.", 400, "INVALID_TIMES");
+};
 
 const MAX_PROFILES = 500;
 const SCRIPT_RE = /^[\w .-]{1,80}\.(m?js|cjs)$/;
@@ -56,6 +65,7 @@ export const createRun = async (ws: Pick<Workspace, "ownerId" | "groupIds">, cre
   if (input.kind === "script" && !SCRIPT_RE.test(input.scriptName ?? "")) {
     throw new AppError("Choose a script (a .js file in the computer's scripts folder).", 400, "INVALID_SCRIPT");
   }
+  if (input.kind === "cookies") assertCookieParams(input.params);
   const profiles = await visibleProfiles(ws, ids);
   if (!profiles.length) throw new AppError("None of these profiles can be used.", 404, "PROFILE_NOT_FOUND");
 
@@ -142,12 +152,14 @@ export const cancelRun = async (ownerId: string, id: string) => {
  * A DiceLogin app takes up to `limit` tasks that are due: its own, or ones any computer may run.
  * Only profiles this person can see. Each task goes to one computer only.
  */
-export const claimTasks = async (ws: Pick<Workspace, "ownerId" | "groupIds">, device: { deviceId: string; deviceName: string }, limit: number) => {
+export const claimTasks = async (ws: Pick<Workspace, "ownerId" | "groupIds">, device: { deviceId: string; deviceName: string }, limit: number, kinds?: unknown) => {
   const take = Math.min(Math.max(limit, 0), 10);
   if (!take) return [];
+  const known = Array.isArray(kinds) ? KINDS.filter((k) => kinds.includes(k)) : FIRST_KINDS;
   const candidates = await prisma.task.findMany({
     where: {
       ownerId: ws.ownerId,
+      kind: { in: known },
       status: "queued",
       runAt: { lte: new Date() },
       OR: [{ deviceId: device.deviceId }, { deviceId: null }],

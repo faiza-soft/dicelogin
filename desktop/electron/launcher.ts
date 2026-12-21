@@ -19,7 +19,7 @@ import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
 import { dockTileImage, dockTileResults, FIREFOX_BADGE_PREF, hideProfileIcon, iconArgs, planProfileIcon, showProfileIcon } from "./profileIcon";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
 import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, resolveEnvironment } from "./geo";
-import { clearProfileData, isClearMode } from "./profileClean";
+import { clearProfileData, isClearMode, markQuick } from "./profileClean";
 import { pickBrowser } from "./browsers";
 import { chooseUpstream, startProfileProxy, type ProfileProxy } from "./profileProxy";
 import {
@@ -66,6 +66,8 @@ type LaunchProfile = {
   } & HardwareSettings | null;
   /** Imported cookie (normalize করা JSON) */
   cookie?: string | null;
+  /** a temporary profile: its folder is deleted when the browser closes */
+  quick?: boolean;
   /** none | cookies | cache | all — cleared after the browser closes */
   clearOnClose?: string;
   /** bookmarks, startup, home page, colour, downloads, privacy toggles (browserPrefs.ts) */
@@ -198,8 +200,25 @@ const realHints = async (cdp: CdpPipe): Promise<{ brands?: Brand[]; fullVersionL
   }
 };
 
+/**
+ * A quick profile's folder goes for good. On a busy computer Windows can hold its files for a while, so it's
+ * tried again; what still can't be deleted keeps its mark and goes the next time DiceLogin starts.
+ */
+const deleteQuickFolder = async (dir: string) => {
+  for (const ms of [1500, 5000, 20_000, 60_000]) {
+    await new Promise((res) => setTimeout(res, ms));
+    try {
+      return clearProfileData(dir, "chromium", "all");
+    } catch (err) {
+      if (fs.existsSync(dir)) markQuick(dir);
+      console.error("Deleting a quick profile's data failed:", (err as Error).message);
+    }
+  }
+};
+
 /** "When closed, clear …" (profile setting) — after the browser has exited */
-const afterClose = (dir: string, engine: "chromium" | "firefox", mode: unknown) => {
+const afterClose = (dir: string, engine: "chromium" | "firefox", mode: unknown, quick = false) => {
+  if (quick) return void deleteQuickFolder(dir);
   if (!isClearMode(mode) || mode === "none") return;
   // give the browser a moment to release its files
   setTimeout(() => {
@@ -313,6 +332,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
 
   const dir = path.join(profilesRoot(), `${profile.id}-firefox`);
   fs.mkdirSync(dir, { recursive: true });
+  if (profile.quick === true) markQuick(dir);
 
   // Proxy — fail-closed: tunnel না হলে browser খোলে না
   const { proxy: localProxy, warning: proxyWarning } = await openProfileProxy(profile);
@@ -386,7 +406,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
     if (entry?.proc === proc) {
       running.delete(profile.id);
       void closeProxy(entry.proxy);
-      afterClose(dir, "firefox", profile.clearOnClose);
+      afterClose(dir, "firefox", profile.clearOnClose, profile.quick === true);
       broadcast(profile.id, "stopped");
     }
   });
@@ -431,6 +451,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
   const userAgent = alignChromeUa(profile.userAgent, engineVersion);
   const hw = resolveHardware(profile.fingerprint, profile.os);
   fs.mkdirSync(profileDir, { recursive: true });
+  if (profile.quick === true) markQuick(profileDir);
 
   const args = [
     `--user-data-dir=${profileDir}`,
@@ -526,7 +547,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
       if (entry?.proc === proc) {
         running.delete(profile.id);
         void closeProxy(entry.proxy);
-        afterClose(profileDir, "chromium", profile.clearOnClose);
+        afterClose(profileDir, "chromium", profile.clearOnClose, profile.quick === true);
         broadcast(profile.id, "stopped");
       }
     });

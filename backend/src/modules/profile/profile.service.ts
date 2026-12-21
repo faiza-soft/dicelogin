@@ -9,6 +9,7 @@ import { CreateProfileDto } from "./profile.types.js";
 import { decryptSecret, encryptSecret } from "../../shared/utils/secretBox.js";
 import { ownedBackupIds, savedProxyForProfile } from "../proxy/savedProxy.service.js";
 import { findOwnedGroup } from "../group/group.service.js";
+import { findOwnedStatus } from "./status.service.js";
 import { parseCookies } from "./cookies.js";
 import { DEFAULT_OS_VERSION, asEngine, asOs, buildUserAgent, engineVersion } from "./userAgent.js";
 import { LOCK_TTL_MS, activeLock } from "./lock.service.js";
@@ -225,7 +226,7 @@ const assertNoneOpen = async (ids: string[]) => {
 
 // ─── CRUD ────────────────────────────────────────────────────
 
-export const createProfile = async (userId: string, dto: CreateProfileDto) => {
+export const createProfile = async (userId: string, dto: CreateProfileDto, opts: { quickDeviceId?: string } = {}) => {
   const proxy = await proxyData(userId, dto);
   const groupId = await resolveGroupId(userId, dto.groupId);
   const tags = normalizeTags(dto.tags);
@@ -238,15 +239,15 @@ export const createProfile = async (userId: string, dto: CreateProfileDto) => {
   // the counter goes up in one statement, so two profiles made at once never share a number
   return withProfileRoom(userId, async (tx, assertRoom) => {
     await assertRoom(1);
-    const { profileCounter: number } = await tx.user.update({
-      where: { id: userId },
-      data: { profileCounter: { increment: 1 } },
-      select: { profileCounter: true },
-    });
+    // a quick profile is gone in a moment, so it doesn't use up a number
+    const number = opts.quickDeviceId
+      ? 0
+      : (await tx.user.update({ where: { id: userId }, data: { profileCounter: { increment: 1 } }, select: { profileCounter: true } })).profileCounter;
     return tx.profile.create({
       data: {
         userId,
         number,
+        quickDeviceId: opts.quickDeviceId ?? null,
         ...scalarData(dto),
         ...browserPrefsData(dto.browserPrefs),
         ...protectionData(dto.protection),
@@ -265,13 +266,16 @@ export const createProfile = async (userId: string, dto: CreateProfileDto) => {
   });
 };
 
-export const getProfiles = async (userId: string) => {
+/** `viewerId`: whose stars to show */
+export const getProfiles = async (userId: string, viewerId: string) => {
   // list response-এ password / 2FA key পাঠানো হয় না
   const rows = await prisma.profile.findMany({
     where: { userId, deletedAt: null },
     omit: { cookie: true, pinHash: false },
     include: {
       group: { select: { id: true, name: true, color: true } },
+      status: { select: { id: true, name: true, color: true } },
+      favorites: { where: { userId: viewerId }, select: { userId: true } },
       lock: true,
       proxy: { omit: { password: true } },
       platforms: { omit: { password: true, twoFAKey: true } },
@@ -281,7 +285,7 @@ export const getProfiles = async (userId: string) => {
     orderBy: { createdAt: "desc" },
   });
   // শুধু চালু lock — কোন PC-তে খোলা ("Open on …")
-  return rows.map(({ pinHash, ...p }) => ({ ...p, hasPin: !!pinHash, lock: activeLock(p.lock) }));
+  return rows.map(({ pinHash, favorites, quickDeviceId, ...p }) => ({ ...p, hasPin: !!pinHash, favorite: favorites.length > 0, quick: !!quickDeviceId, lock: activeLock(p.lock) }));
 };
 
 /** একটা profile (edit form-এর জন্য — নিজের profile, তাই secret সহ) */
@@ -294,8 +298,8 @@ export const getProfile = async (userId: string, profileId: string) => {
     omit: { pinHash: false },
   });
   if (!profile) return null;
-  const { pinHash, ...rest } = profile;
-  return { ...withDecryptedSecrets(rest), hasPin: !!pinHash };
+  const { pinHash, quickDeviceId, ...rest } = profile;
+  return { ...withDecryptedSecrets(rest), hasPin: !!pinHash, quick: !!quickDeviceId };
 };
 
 /** পুরো profile replace — form যা পাঠায় সেটাই নতুন অবস্থা */
@@ -365,19 +369,20 @@ export const deleteProfiles = async (userId: string, ids: string[]) => {
 };
 
 /**
- * অনেকগুলো profile একসাথে: group বদলানো (groupId: null = No group) ও tag যোগ / বাদ।
+ * অনেকগুলো profile একসাথে: group ও status বদলানো (null = নেই) ও tag যোগ / বাদ।
  * যে field পাঠানো হয়নি সেটা বদলায় না।
  */
 export const bulkUpdateProfiles = async (
   userId: string,
   ids: string[],
-  change: { groupId?: string | null; addTags?: string[]; removeTags?: string[] },
+  change: { groupId?: string | null; statusId?: string | null; addTags?: string[]; removeTags?: string[] },
 ) => {
   const unique = [...new Set(ids)].filter((id) => typeof id === "string" && id);
   if (!unique.length || unique.length > 500) {
     throw new AppError("Choose between 1 and 500 profiles.", 400, "INVALID_SELECTION");
   }
   const groupId = change.groupId === undefined ? undefined : await resolveGroupId(userId, change.groupId);
+  const statusId = change.statusId ? (await findOwnedStatus(userId, change.statusId)).id : change.statusId;
   const add = normalizeTags(change.addTags ?? []);
   const remove = new Set(normalizeTags(change.removeTags ?? []).map((t) => t.toLowerCase()));
 
@@ -389,6 +394,7 @@ export const bulkUpdateProfiles = async (
   const ops = profiles.map((p) => {
     const data: Prisma.ProfileUncheckedUpdateInput = {};
     if (groupId !== undefined) data.groupId = groupId;
+    if (statusId !== undefined) data.statusId = statusId;
     if (add.length || remove.size) {
       data.tags = normalizeTags([...p.tags.filter((t) => !remove.has(t.toLowerCase())), ...add]);
     }

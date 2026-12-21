@@ -367,7 +367,7 @@ const changeOwner = async (t: { fromUserId: string; toUserId: string }, left: st
       let n = counter.profileCounter - left.length;
       for (const p of order) {
         // the sender's group, saved backup proxies and PIN mean nothing in the other account
-        await tx.profile.update({ where: { id: p.id }, data: { userId: t.toUserId, number: ++n, groupId: null, backupProxyIds: [], pinHash: null } });
+        await tx.profile.update({ where: { id: p.id }, data: { userId: t.toUserId, number: ++n, groupId: null, statusId: null, backupProxyIds: [], pinHash: null } });
       }
       await tx.proxy.updateMany({ where: { profileId: { in: left } }, data: { savedProxyId: null } });
       await tx.profileLock.deleteMany({ where: { profileId: { in: left } } });

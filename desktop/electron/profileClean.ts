@@ -30,6 +30,28 @@ const FIREFOX: Record<Exclude<ClearMode, "none" | "all">, string[]> = {
   cache: ["cache2", "startupCache", "thumbnails", "shader-cache"],
 };
 
+/** In the folder of a quick (temporary) profile, so what a crash leaves behind is found and deleted */
+const QUICK_MARK = ".dicelogin-quick";
+export const markQuick = (dir: string) => fs.writeFileSync(path.join(dir, QUICK_MARK), "");
+
+/** At app start: delete the folders of quick profiles that didn't get to close properly */
+export const removeQuickLeftovers = (root: string) => {
+  let removed = 0;
+  for (const name of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+    const dir = path.join(root, name);
+    if (!fs.existsSync(path.join(dir, QUICK_MARK))) continue;
+    try {
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 2, retryDelay: 200 });
+      removed++;
+    } catch (err) {
+      // its browser may still be running; the mark could already be gone, so put it back for next time
+      if (fs.existsSync(dir)) markQuick(dir);
+      console.error("Deleting a quick profile's data failed:", (err as Error).message);
+    }
+  }
+  return removed;
+};
+
 export const isClearMode = (v: unknown): v is ClearMode => v === "none" || v === "cookies" || v === "cache" || v === "all";
 
 /** Delete the chosen parts of a closed profile's folder. Returns how many items were removed. */

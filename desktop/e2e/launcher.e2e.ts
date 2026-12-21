@@ -61,11 +61,13 @@ const until = async (cond: () => boolean, ms: number) => {
 };
 
 // ─── test proxy ──────────────────────────────────────────────
-type Seen = { host: string; auth: string; ua?: string; lang?: string; cookie?: string };
+type Seen = { host: string; auth: string; url: string; ua?: string; lang?: string; cookie?: string };
 const seen: Seen[] = [];
 const PROXY_USER = "e2e-user";
 const PROXY_PASS = "e2e:p@ss"; // ":" ও "@" — encode ঠিক হয় কি না
 const SITE = "dicelogin.test";
+/** long enough to scroll, with one link worth following and two that aren't */
+const ROBOT_PAGE = `<!doctype html><title>robot</title><a href="/robot/more">More</a><a href="/logout">Sign out</a><a href="/robot/setup.exe">Get it</a><div style="height:4000px"></div>`;
 
 // a page for the automation flow checks
 const FORM_PAGE =
@@ -81,6 +83,7 @@ const startProxy = async () => {
         seen.push({
           host: hostname,
           auth,
+          url: request.url ?? "",
           ua: request.headers["user-agent"],
           lang: request.headers["accept-language"] as string | undefined,
           cookie: request.headers.cookie,
@@ -91,8 +94,8 @@ const startProxy = async () => {
       return {
         customResponseFunction: () => ({
           statusCode: hostname === SITE ? 200 : 403,
-          headers: { "content-type": "text/html" },
-          body: request.url?.includes("/form") ? FORM_PAGE : "<!doctype html><title>e2e</title><p>ok</p>",
+          headers: { "content-type": "text/html", ...(request.url?.includes("/robot") ? { "set-cookie": "robot=1; Max-Age=86400; Path=/" } : {}) },
+          body: request.url?.includes("/form") ? FORM_PAGE : request.url?.includes("/robot") ? ROBOT_PAGE : "<!doctype html><title>e2e</title><p>ok</p>",
         }),
       };
     },
@@ -426,7 +429,16 @@ app.whenReady().then(async () => {
         const key = Buffer.alloc(32, 7).toString("base64");
         const snap = await prepareSnapshot(id, "chromium", key);
         await uploadSnapshot(snap.handle, blobUrl);
-        fs.rmSync(path.join(profilesRoot(), id), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+        // Windows can hold a just-closed browser's files for a while on a busy computer
+        const emptied = await until(() => {
+          try {
+            fs.rmSync(path.join(profilesRoot(), id), { recursive: true, force: true });
+            return true;
+          } catch {
+            return false;
+          }
+        }, 60_000);
+        if (!emptied) throw new Error("the profile folder is still in use after a minute");
         const r = await restoreFromCloud(id, "chromium", { id: "snap-e2e", sha256: snap.sha256, url: blobUrl }, key);
         check("restores the cloud copy into an empty folder", r.restored, r);
 
@@ -503,6 +515,22 @@ app.whenReady().then(async () => {
       });
       check("a failing step says which and why", !bad.ok && /^Step 2: /.test(bad.error ?? ""), bad.error);
 
+      const { runCookieRobot } = await import("../electron/cookieRobot");
+      const pagesBefore = seen.length;
+      const robot = await runCookieRobot(cdpOf, {
+        sites: [`http://${SITE}/robot`, "http://127.0.0.1:1/"],
+        pagesPerSite: 2,
+        minSeconds: 1,
+        maxSeconds: 1,
+        isCancelled: () => false,
+      });
+      const robotUrls = seen.slice(pagesBefore).map((x) => x.url).filter((u) => !u.includes("favicon"));
+      check("Cookie Robot visits the sites, goes on after one that's down, and the cookies stay", robot.ok && robot.visited === 1 && robot.failed === 1 && robot.cookiesAfter > robot.cookiesBefore, robot);
+      check("Cookie Robot follows a safe link, never sign out or a download", robotUrls.some((u) => u.includes("/robot/more")) && !robotUrls.some((u) => /logout|setup/.test(u)), robotUrls);
+      let asked = 0;
+      const stopped = await runCookieRobot(cdpOf, { sites: [`http://${SITE}/robot`], pagesPerSite: 1, minSeconds: 60, maxSeconds: 60, isCancelled: () => ++asked > 4 });
+      check("Cookie Robot stops when cancelled", !stopped.ok && stopped.error === "Cancelled", stopped);
+
       const { scriptsDir, ensureScriptsDir, runScript } = await import("../electron/scriptRunner");
       ensureScriptsDir();
       fs.writeFileSync(
@@ -534,6 +562,17 @@ ws.onmessage = (m) => {
       check("scripts stop at their time limit", !slow.ok && /time limit/.test(slow.error ?? ""), slow.error);
       await launcher.stopProfile(ap.id);
       await until(() => !launcher.isProfileRunning(ap.id), 15000);
+
+      // a quick (temporary) profile leaves nothing on the computer
+      console.log("Quick profile");
+      const qp = { ...profile("e2equickprofile01", "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort), quick: true, clearOnClose: "all" };
+      const { profilesRoot: quickRoot } = await import("../electron/appSettings");
+      const quickDir = path.join(quickRoot(), qp.id);
+      await launcher.launchProfile(qp, { automation: true, headless: true });
+      check("a quick profile's folder is marked, so a crash can't leave it behind", fs.existsSync(path.join(quickDir, ".dicelogin-quick")));
+      await launcher.stopProfile(qp.id);
+      await until(() => !fs.existsSync(quickDir), 20000);
+      check("closing a quick profile deletes its folder", !fs.existsSync(quickDir));
 
       // extra protection: seeded canvas, native-looking functions, workers too
       console.log("Extra protection");

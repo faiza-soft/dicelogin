@@ -1,6 +1,8 @@
 import { app, BrowserWindow, Menu, dialog, nativeTheme, shell } from "electron";
 import path from "path";
 import { registerSavedLoginIpc } from "./savedLogin";
+import { removeQuickLeftovers } from "./profileClean";
+import { profilesRoot } from "./appSettings";
 import { isProfileRunning, registerLauncherIpc } from "./launcher";
 import { registerImportIpc } from "./importData";
 import { registerCookieIpc } from "./profileCookies";
@@ -100,6 +102,8 @@ ${(err as Error).message}`,
       return;
     }
   }
+  // after the port check above: a second DiceLogin must not delete what the first one has open
+  removeQuickLeftovers(profilesRoot());
   createWindow();
 });
 

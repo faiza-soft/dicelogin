@@ -9,7 +9,7 @@ import { btn } from "@/components/common/buttons";
 import { cancelRun, getRun, listRuns, type RunDetail, type RunPage, type RunSummary, type TaskStatus } from "@/services/automation.service";
 import Pagination, { PER_PAGE_OPTIONS } from "@/components/common/Pagination";
 
-const KIND: Record<string, string> = { open: "Open", close: "Close", flow: "Flow", script: "Script" };
+const KIND: Record<string, string> = { open: "Open", close: "Close", flow: "Flow", script: "Script", cookies: "Cookie Robot" };
 const SOURCE: Record<string, string> = { app: "", api: "via API", schedule: "scheduled" };
 
 export const StatusIcon = ({ status }: { status: TaskStatus }) =>

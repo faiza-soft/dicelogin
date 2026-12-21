@@ -181,6 +181,7 @@ const readWrite = (area: string) => (req: Request, res: Response, next: NextFunc
 export const buildV1Router = (mounts: {
   profiles: ExpressRouter;
   groups: ExpressRouter;
+  statuses: ExpressRouter;
   proxies: ExpressRouter;
   proxyCheck: ExpressRouter;
   templates: ExpressRouter;
@@ -226,12 +227,13 @@ export const buildV1Router = (mounts: {
   // what the DiceLogin app reports about itself (locks, opens, launch results) — not for API keys,
   // or a key could show a profile as open, or send made-up opens to the activity log and webhooks
   v1.all(
-    ["/profiles/locks/heartbeat", "/profiles/:id/lock", "/profiles/:id/unlock", "/profiles/:id/opened", "/profiles/:id/launch-events", "/profiles/:id/cookies-event"],
+    ["/profiles/locks/heartbeat", "/profiles/:id/lock", "/profiles/:id/unlock", "/profiles/:id/opened", "/profiles/:id/launch-events", "/profiles/:id/cookies-event", "/profiles/:id/favorite", "/profiles/quick", "/profiles/quick/discard"],
     (_req, _res, next) => next(new AppError("Not available with an API key.", 404, "NOT_FOUND")),
   );
   v1.use("/profiles", readWrite("profiles"), mounts.profiles);
   v1.use("/templates", readWrite("profiles"), mounts.templates);
   v1.use("/usage", needScope("profiles:read"), mounts.usage);
+  v1.use("/statuses", readWrite("profiles"), mounts.statuses);
   v1.use("/groups", readWrite("groups"), mounts.groups);
   // checking a proxy changes nothing — read permission is enough
   v1.use("/proxies", readWrite("proxies"), mounts.proxies);

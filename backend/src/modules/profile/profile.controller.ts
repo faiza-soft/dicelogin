@@ -43,7 +43,7 @@ export const getProfilesController = async (req: Request, res: Response, next: N
   try {
     const userId = req.ws!.ownerId;
     const ws = req.ws!;
-    const profiles = (await getProfiles(userId)).filter((p) => canSeeGroup(ws, p.groupId));
+    const profiles = (await getProfiles(userId, req.user!.id)).filter((p) => canSeeGroup(ws, p.groupId));
     res.json({ success: true, profiles });
   } catch (err) {
     next(err);
@@ -170,17 +170,19 @@ export const markOpenedController = async (req: Request, res: Response, next: Ne
 
 export const bulkUpdateProfilesController = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { ids, groupId, addTags, removeTags } = req.body ?? {};
+    const { ids, groupId, statusId, addTags, removeTags } = req.body ?? {};
     await assertProfilesVisible(req.ws!, Array.isArray(ids) ? ids : []);
     if (groupId !== undefined) assertGroupAllowed(req.ws!, groupId);
     const change = {
       groupId: groupId === undefined ? undefined : typeof groupId === "string" ? groupId : null,
+      statusId: statusId === undefined ? undefined : typeof statusId === "string" && statusId ? statusId : null,
       addTags: Array.isArray(addTags) ? addTags : [],
       removeTags: Array.isArray(removeTags) ? removeTags : [],
     };
     const result = await bulkUpdateProfiles(req.ws!.ownerId, Array.isArray(ids) ? ids : [], change);
     await auditProfiles(req, "profile.organize", Array.isArray(ids) ? ids : [], {
       ...(change.groupId !== undefined ? { group: change.groupId ? "changed" : "removed" } : {}),
+      ...(change.statusId !== undefined ? { status: change.statusId ? "changed" : "removed" } : {}),
       ...(change.addTags.length ? { addTags: change.addTags.slice(0, 20) } : {}),
       ...(change.removeTags.length ? { removeTags: change.removeTags.slice(0, 20) } : {}),
     });

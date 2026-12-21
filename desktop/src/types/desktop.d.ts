@@ -50,6 +50,9 @@ type DiceLoginFlowResult = { ok: boolean; outputs: Record<string, string>; scree
 
 interface DiceLoginTasksApi {
   runFlow: (r: { taskId: string; profileId: string; steps: unknown[]; vars: Record<string, string>; label: string; keepTab?: boolean }) => Promise<IpcResult<DiceLoginFlowResult>>;
+  runCookies?: (r: { taskId: string; profileId: string; sites: string[]; pagesPerSite?: number; minSeconds?: number; maxSeconds?: number }) => Promise<
+    IpcResult<{ ok: boolean; visited: number; failed: number; cookiesBefore: number; cookiesAfter: number; log: string; error: string | null }>
+  >;
   runScript: (r: {
     taskId: string;
     profileId: string;

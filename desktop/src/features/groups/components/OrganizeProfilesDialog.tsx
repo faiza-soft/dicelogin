@@ -8,15 +8,17 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { btn } from "@/components/common/buttons";
 import { Select } from "@/features/dashboard/components/newProfile/fields";
 import { bulkUpdateProfiles, type ProfileGroup } from "@/services/group.service";
+import type { ProfileStatus } from "@/services/status.service";
 import TagInput from "./TagInput";
 
 const KEEP = "__keep";
 const NONE = "__none";
 
-/** Profiles page → selected profiles: group বদলানো, tag যোগ / বাদ */
+/** Profiles page → selected profiles: group ও status বদলানো, tag যোগ / বাদ */
 export default function OrganizeProfilesDialog({
   ids,
   groups,
+  statuses,
   tagSuggestions,
   selectedTags,
   onOpenChange,
@@ -25,6 +27,7 @@ export default function OrganizeProfilesDialog({
   /** null হলে dialog বন্ধ */
   ids: string[] | null;
   groups: ProfileGroup[];
+  statuses: ProfileStatus[];
   tagSuggestions: string[];
   /** selected profile-গুলোর এখনকার tag — "remove" suggestion */
   selectedTags: string[];
@@ -32,6 +35,7 @@ export default function OrganizeProfilesDialog({
   onDone: () => void;
 }) {
   const [group, setGroup] = useState(KEEP);
+  const [status, setStatus] = useState(KEEP);
   const [addTags, setAddTags] = useState<string[]>([]);
   const [removeTags, setRemoveTags] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -40,11 +44,12 @@ export default function OrganizeProfilesDialog({
     if (!ids) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setGroup(KEEP);
+    setStatus(KEEP);
     setAddTags([]);
     setRemoveTags([]);
   }, [ids]);
 
-  const changed = group !== KEEP || addTags.length > 0 || removeTags.length > 0;
+  const changed = group !== KEEP || status !== KEEP || addTags.length > 0 || removeTags.length > 0;
   const count = ids?.length ?? 0;
 
   const save = async () => {
@@ -53,6 +58,7 @@ export default function OrganizeProfilesDialog({
     try {
       const { updated } = await bulkUpdateProfiles(ids, {
         ...(group === KEEP ? {} : { groupId: group === NONE ? null : group }),
+        ...(status === KEEP ? {} : { statusId: status === NONE ? null : status }),
         addTags,
         removeTags,
       });
@@ -89,6 +95,21 @@ export default function OrganizeProfilesDialog({
                 { value: KEEP, label: "Keep current group" },
                 { value: NONE, label: "No group" },
                 ...groups.map((g) => ({ value: g.id, label: g.name })),
+              ]}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="organize-status" className="text-sm font-medium text-foreground">
+              Status
+            </label>
+            <Select
+              id="organize-status"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: KEEP, label: "Keep current status" },
+                { value: NONE, label: "No status" },
+                ...statuses.map((s) => ({ value: s.id, label: s.name })),
               ]}
             />
           </div>

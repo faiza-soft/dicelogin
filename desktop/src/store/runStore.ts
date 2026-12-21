@@ -35,7 +35,9 @@ type RunStore = {
   /** open profiles without a window */
   headless: Record<string, boolean>;
   conflict: RunConflict | null;
-  open: (id: string, opts?: { force?: boolean; name?: string; source?: LaunchSource }) => Promise<void>;
+  open: (id: string, opts?: { force?: boolean; name?: string; source?: LaunchSource; retry?: () => void }) => Promise<void>;
+  /** a temporary profile: made, opened, and deleted for good when its browser closes */
+  openQuick: (input: QuickInput) => Promise<void>;
   /** Local API: toast / dialog ছাড়া; automation ঠিকানা ফেরত দেয়, ব্যর্থ হলে LaunchError */
   openForAutomation: (
     id: string,
@@ -63,6 +65,32 @@ const warnIfLowMemory = async () => {
   toast(`This computer has only ${free} GB of memory free. Close some profiles or apps if it gets slow.`, { icon: "⚠️", duration: 8000 });
 };
 const EXIT_IP_MS = 120_000;
+
+// quick (temporary) profiles made here in this session: deleted once their browser closes
+const quickIds = new Set<string>();
+let makingQuick = false;
+
+/** The profile list listens to this and loads again */
+export const PROFILES_CHANGED = "dicelogin:profiles-changed";
+const profilesChanged = () => window.dispatchEvent(new Event(PROFILES_CHANGED));
+
+const discardQuick = async (which: { ids: string[] } | { keep: string[] }) => {
+  const device = await getDevice();
+  if (!device) return 0;
+  const { data } = await api.post("/profiles/quick/discard", { deviceId: device.deviceId, ...which });
+  return data.deleted as number;
+};
+
+/** Quick profiles of this computer that aren't open any more (the app or the computer stopped suddenly) */
+export const cleanUpQuick = async () => {
+  if (makingQuick || !desktop()) return;
+  const running = await desktop()?.running();
+  if (!running?.ok || makingQuick) return;
+  const keep = new Set([...running.data, ...quickIds, ...Object.entries(useRunStore.getState().run).flatMap(([id, s]) => (s === "idle" ? [] : [id]))]);
+  if (await discardQuick({ keep: [...keep].slice(0, 500) }).catch(() => 0)) profilesChanged();
+};
+
+export type QuickInput = { browserType: "chromium" | "firefox"; os: string; savedProxyId: string | null; url: string | null };
 
 export type LaunchSource = "app" | "local-api" | "cloud-api" | "remote" | "schedule";
 
@@ -127,7 +155,17 @@ export const useRunStore = create<RunStore>((set, get) => {
           return { headless };
         });
         if (o) reportLaunch(id, { source: o.source, result: "closed", durationMs: Date.now() - o.at, headless: o.headless });
-        void syncAfterClose(id).finally(() => void unlock(id));
+        void syncAfterClose(id)
+          .then(() => unlock(id))
+          .finally(() => {
+            if (!quickIds.has(id)) return;
+            void discardQuick({ ids: [id] })
+              .catch(() => undefined) // offline: cleanUpQuick or the server does it later
+              .finally(() => {
+                quickIds.delete(id);
+                profilesChanged();
+              });
+          });
       }
     });
 
@@ -345,8 +383,37 @@ export const useRunStore = create<RunStore>((set, get) => {
         setState(id, "idle");
         const text = err instanceof AxiosError ? message(err, "Could not start the browser.") : (err as Error).message;
         // no browser for it on this computer: offer to download the DiceCore engine, then open
-        if (!offerEngine(text, () => void get().open(id, opts))) toast.error(text);
+        if (!offerEngine(text, opts?.retry ?? (() => void get().open(id, opts)))) toast.error(text);
       }
+    },
+
+    openQuick: async (input) => {
+      if (makingQuick) return;
+      const device = await getDevice();
+      if (!device) {
+        toast("Open profiles in the DiceLogin desktop app.", { icon: "🖥️" });
+        return;
+      }
+      makingQuick = true;
+      let id = "";
+      try {
+        const { data } = await api.post("/profiles/quick", { ...device, ...input });
+        id = data.profile.id as string;
+        quickIds.add(id);
+      } catch (err) {
+        toast.error(message(err, "Could not make a quick profile."));
+        return;
+      } finally {
+        makingQuick = false;
+      }
+      profilesChanged();
+      await get().open(id, { name: "Quick profile", retry: () => void get().openQuick(input) });
+      if ((get().run[id] ?? "idle") !== "idle") return;
+      // it didn't open, so nothing will close and delete it
+      await discardQuick({ ids: [id] }).catch(() => undefined);
+      await window.dicelogin?.sync?.forget([id]).catch(() => undefined);
+      quickIds.delete(id);
+      profilesChanged();
     },
 
     stop: async (id) => {

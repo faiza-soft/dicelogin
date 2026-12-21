@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
-import { createRun, markMissed } from "./run.service.js";
+import { assertCookieParams, createRun, markMissed } from "./run.service.js";
 
 // Schedules — stored here; when one is due the server queues tasks for the chosen computer.
 // That computer runs them if DiceLogin is open there with tasks on; otherwise they're marked "missed".
@@ -65,7 +65,7 @@ export type ScheduleInput = {
   name: string;
   profileIds: string[];
   groupId: string | null;
-  action: "open" | "flow" | "script";
+  action: "open" | "flow" | "script" | "cookies";
   flowId: string | null;
   scriptName: string | null;
   params: Record<string, unknown> | null;
@@ -109,6 +109,7 @@ const data = (s: ScheduleInput) => ({
 });
 
 const assertTargets = async (ownerId: string, s: ScheduleInput) => {
+  if (s.action === "cookies") assertCookieParams(s.params);
   if (s.groupId && !(await prisma.profileGroup.findFirst({ where: { id: s.groupId, userId: ownerId }, select: { id: true } }))) {
     throw new AppError("Group not found", 404, "GROUP_NOT_FOUND");
   }
@@ -162,7 +163,7 @@ export const tickSchedules = async (now = new Date()) => {
         : [];
       const run = await createRun({ ownerId: s.ownerId, groupIds: null }, `Schedule "${s.name}"`, {
         name: s.name,
-        kind: s.action as "open" | "flow" | "script",
+        kind: s.action as "open" | "flow" | "script" | "cookies",
         profileIds: [...s.profileIds, ...groupProfiles],
         flowId: s.flowId,
         scriptName: s.scriptName,

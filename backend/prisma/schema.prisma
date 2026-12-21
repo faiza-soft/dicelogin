@@ -62,6 +62,10 @@ model User {
   profiles               Profile[]
   savedProxies           SavedProxy[]
   profileGroups          ProfileGroup[]
+  profileStatuses        ProfileStatus[]
+  favoriteProfiles       ProfileFavorite[]
+  /// the starting statuses (New, Active, Warm-up, Banned) were made once; deleted ones don't come back
+  statusesSeeded         Boolean             @default(false)
   teamMembers            TeamMember[]        @relation("TeamOwner")
   memberships            TeamMember[]        @relation("TeamMembership")
   auditLogs              AuditLog[]          @relation("AuditWorkspace")
@@ -128,6 +132,11 @@ model Profile {
   groupId        String?
   group          ProfileGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
   tags           String[]      @default([])
+  statusId       String?
+  status         ProfileStatus? @relation(fields: [statusId], references: [id], onDelete: SetNull)
+  favorites      ProfileFavorite[]
+  /// a quick (temporary) profile: the computer that made it. Deleted for good when its browser closes
+  quickDeviceId  String?
   lock           ProfileLock?
 
   proxy       Proxy?
@@ -137,7 +146,36 @@ model Profile {
 
   @@index([userId, deletedAt])
   @@index([groupId])
+  @@index([statusId])
+  @@index([quickDeviceId])
   @@index([userId, number])
+}
+
+/// "New", "Active", "Banned"… — one per profile, each workspace has its own list
+model ProfileStatus {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  color     String    @default("slate")
+  order     Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  profiles  Profile[]
+
+  @@unique([userId, name])
+}
+
+/// Starred profiles — each team member has their own
+model ProfileFavorite {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, profileId])
+  @@index([profileId])
 }
 
 /// Groups page — profile সাজানো (পরে team-এ group অনুযায়ী access)

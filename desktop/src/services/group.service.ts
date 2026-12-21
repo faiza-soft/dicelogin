@@ -49,7 +49,7 @@ export const listTags = async (): Promise<TagCount[]> => (await api.get("/profil
 /** groupId: undefined = বদলায় না, null = No group */
 export const bulkUpdateProfiles = async (
   ids: string[],
-  change: { groupId?: string | null; addTags?: string[]; removeTags?: string[] },
+  change: { groupId?: string | null; statusId?: string | null; addTags?: string[]; removeTags?: string[] },
 ): Promise<{ updated: number }> => (await api.post("/profiles/bulk-update", { ids, ...change })).data;
 
 export const TAG_MAX_LENGTH = 30;

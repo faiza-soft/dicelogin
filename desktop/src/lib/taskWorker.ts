@@ -116,6 +116,13 @@ const runTask = async (t: ClaimedTask, deviceId: string) => {
           log: r.data.log,
           error: r.data.error,
         });
+      } else if (t.kind === "cookies") {
+        if (!tasks.runCookies) throw new Error("This version of DiceLogin has no Cookie Robot.");
+        const { sites = [], pagesPerSite, minSeconds, maxSeconds } = params;
+        const r = await tasks.runCookies({ taskId: t.id, profileId: t.profileId, sites, pagesPerSite, minSeconds, maxSeconds });
+        if (!r.ok) throw new Error(r.error);
+        const { visited, failed, cookiesBefore, cookiesAfter, log, error } = r.data;
+        await finish(t, deviceId, { status: r.data.ok ? "done" : "failed", result: { visited, failed, cookiesBefore, cookiesAfter }, log, error });
       } else {
         const r = await tasks.runScript({
           taskId: t.id,
@@ -156,7 +163,7 @@ export const startTaskWorker = () => {
         const enoughMemory = !mem?.ok || mem.data.freeMemory >= LOW_MEMORY;
         const device = await window.dicelogin?.app?.device?.();
         if (room > 0 && enoughMemory && device) {
-          const { data } = await api.post("/tasks/claim", { deviceId: device.id, deviceName: device.name, limit: room });
+          const { data } = await api.post("/tasks/claim", { deviceId: device.id, deviceName: device.name, limit: room, kinds: ["open", "close", "flow", "script", "cookies"] });
           for (const t of data.tasks as ClaimedTask[]) {
             running.add(t.id);
             void runTask(t, device.id).finally(() => running.delete(t.id));
