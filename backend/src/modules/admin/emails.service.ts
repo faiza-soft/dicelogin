@@ -16,6 +16,21 @@ export type CampaignKind = "news" | "service";
 const GAP_MS = process.env.NODE_ENV === "test" ? 0 : 200;
 const BATCH = 100;
 
+// The same mailbox sends sign-up and password-reset codes, and its provider has a daily limit (Gmail: 500):
+// campaigns stop at their own share of it, wait, and carry on when there's room again.
+const DAY_MS = 86_400_000;
+const ROOM_CHECK_MS = process.env.NODE_ENV === "test" ? 50 : 5 * 60_000;
+export const campaignDailyLimit = () => {
+  const n = Number(process.env.CAMPAIGN_DAILY_LIMIT);
+  return Number.isInteger(n) && n > 0 ? n : 300;
+};
+/** Until fewer campaign letters than the limit went out in the last 24 hours */
+const waitForRoom = async () => {
+  while ((await prisma.emailLog.count({ where: { type: "campaign", createdAt: { gte: new Date(Date.now() - DAY_MS) } } })) >= campaignDailyLimit()) {
+    await wait(ROOM_CHECK_MS);
+  }
+};
+
 // ─── Unsubscribe ─────────────────────────────────────────────
 
 const unsubscribeKey = () => `${process.env.JWT_SECRET ?? ""}:unsubscribe`;
@@ -191,6 +206,7 @@ const sendRest = async (id: string) => {
     );
     for (const u of users) {
       if (done.has(u.id)) continue;
+      await waitForRoom();
       // the row first: if a second server got here first, the unique key stops this one
       let logId: string;
       try {

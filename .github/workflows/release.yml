@@ -29,6 +29,9 @@ permissions:
 
 env:
   API_URL: ${{ vars.DICELOGIN_API_URL || 'https://api.dicelogin.com/api' }}
+  # GitHub's machines sometimes can't reach the API for a minute or two: give up on a connection quickly
+  # and try again for up to about ten minutes
+  RETRY: --connect-timeout 20 --retry 12 --retry-delay 30 --retry-max-time 600
   SITE_URL: ${{ vars.DICELOGIN_SITE_URL || 'https://dicelogin.com' }}
 
 jobs:
@@ -55,7 +58,7 @@ jobs:
         run: |
           if [ -z "$TOKEN" ]; then echo "::error::Add the repository secret DICELOGIN_RELEASE_TOKEN (docs/RELEASING.md)"; exit 1; fi
           # an empty upload: 400 = the token works, 401 = wrong token, 503 = RELEASE_TOKEN isn't set on the API
-          code=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" --data-binary '' "$API_URL/ci/downloads/token-check.txt")
+          code=$(curl $RETRY --retry-connrefused -s -o /dev/null -w '%{http_code}' -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" --data-binary '' "$API_URL/ci/downloads/token-check.txt")
           case "$code" in
             400) echo "Token OK" ;;
             401) echo "::error::The API refused DICELOGIN_RELEASE_TOKEN — it must equal RELEASE_TOKEN in Coolify"; exit 1 ;;
@@ -151,7 +154,7 @@ jobs:
         run: |
           while read -r f; do
             echo "Uploading $f ($(wc -c < "release/$f") bytes)"
-            curl --fail-with-body --retry 3 --retry-all-errors -sS -X PUT \
+            curl --fail-with-body $RETRY --retry-all-errors -sS -X PUT \
               -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" \
               --upload-file "release/$f" "$API_URL/ci/downloads/$f"
             echo
@@ -196,7 +199,7 @@ jobs:
           json="{}"
           for k in "${!files[@]}"; do
             url="$D/${files[$k]}"
-            if [ "$(curl -s -o /dev/null -w '%{http_code}' -I "$url")" = "200" ]; then
+            if [ "$(curl $RETRY --retry-connrefused -s -o /dev/null -w '%{http_code}' -I "$url")" = "200" ]; then
               json=$(jq -c --arg k "$k" --arg u "$url" '. + {($k): $u}' <<< "$json")
               echo "✓ $k: $url"
             else
@@ -206,7 +209,7 @@ jobs:
           [ "$json" != "{}" ] || { echo "::error::No installer was uploaded"; exit 1; }
           body=$(jq -n --arg v "$VERSION" --arg n "$NOTES" --argjson d "$json" \
             '{ version: $v, notes: ($n | ltrimstr("\n") | rtrimstr("\n") | .[0:5000]), downloadUrl: ($d.windows // ""), downloads: $d }')
-          curl --fail-with-body -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+          curl --fail-with-body $RETRY --retry-all-errors -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
             --data "$body" "$API_URL/ci/releases"
           echo
           # the website shows it now instead of within 5 minutes

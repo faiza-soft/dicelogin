@@ -146,7 +146,7 @@ describe.skipIf(!hasTestDb)("automation platform (P5)", () => {
     expect(other.status).toBe(200);
   });
 
-  it("creates profiles from only a name; many at once each get their own user agent", async () => {
+  it("creates profiles from only a name; many at once each get a real Chrome user agent for their version", async () => {
     const one = await v1(fullKey).post("/profiles", { name: "Only a name" });
     expect(one.status).toBe(201);
     expect(one.body.profile).toMatchObject({ name: "Only a name", os: "windows", osVersion: "11", browserType: "chromium" });
@@ -164,8 +164,9 @@ describe.skipIf(!hasTestDb)("automation platform (P5)", () => {
     });
     expect(many.status).toBe(201);
     expect(many.body.created.map((c: { name: string }) => c.name)).toEqual(["API 1", "API 2", "API 3"]);
-    const rows = await prisma.profile.findMany({ where: { name: { startsWith: "API " } }, select: { userAgent: true, tags: true } });
-    expect(new Set(rows.map((r) => r.userAgent)).size).toBe(3);
+    const rows = await prisma.profile.findMany({ where: { name: { startsWith: "API " } }, select: { userAgent: true, browserVersion: true, tags: true } });
+    expect(rows).toHaveLength(3);
+    for (const r of rows) expect(r.userAgent).toContain(` Chrome/${r.browserVersion}.0.0.0 Safari/`);
     expect(rows.every((r) => r.tags.includes("api"))).toBe(true);
   });
 

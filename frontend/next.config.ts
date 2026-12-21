@@ -1,5 +1,23 @@
 import type { NextConfig } from "next";
 
+// Where a page may load things from. Scripts only from this site ('unsafe-inline': Next puts its own page data in
+// inline scripts, and the pages are prerendered, so they can't carry a nonce); requests only to this site and the API.
+const dev = process.env.NODE_ENV === "development";
+const api = new URL(process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api").origin;
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  // pictures in posts, banners and wallets can be on any https address
+  `img-src 'self' data: blob: https: ${api}`,
+  "font-src 'self' data:",
+  `connect-src 'self' ${api}${dev ? " ws:" : ""}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
@@ -14,7 +32,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "Content-Security-Policy", value: csp },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },

@@ -167,7 +167,8 @@ export const buildUA = (engine: Engine, os: OS, version: "auto" | string): strin
   const osStr = OS_TOKENS[os];
 
   if (engine === "chromium") {
-    const full = `${major}.0.${Math.floor(Math.random() * 9000 + 1000)}.${Math.floor(Math.random() * 200)}`;
+    // like real Chrome: only the major version is told, the rest is always 0.0.0
+    const full = `${major}.0.0.0`;
     if (os === "android")
       return `Mozilla/5.0 (${osStr}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${full} Mobile Safari/537.36`;
     if (os === "ios")

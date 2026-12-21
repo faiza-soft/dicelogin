@@ -8,6 +8,7 @@ import { pagingFrom } from "../../shared/utils/paging.js";
 import { adminAudit } from "./adminAudit.js";
 import {
   audienceCount,
+  campaignDailyLimit,
   createCampaign,
   deleteCampaign,
   getCampaign,
@@ -61,7 +62,7 @@ router.post(
   CAMPAIGNS,
   validateBody(z.object({ audience: audienceSchema, kind: kindSchema })),
   asyncHandler(async (req, res) => {
-    res.json({ success: true, count: await audienceCount(req.body.audience as Audience, req.body.kind) });
+    res.json({ success: true, count: await audienceCount(req.body.audience as Audience, req.body.kind), dailyLimit: campaignDailyLimit() });
   }),
 );
 router.post(

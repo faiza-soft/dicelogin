@@ -32,7 +32,7 @@ describe("parseProxy (New profile → Quick paste)", () => {
 describe("buildUA", () => {
   it("builds a desktop Chrome UA with the chosen version", () => {
     const ua = buildUA("chromium", "windows", "145");
-    expect(ua).toMatch(/^Mozilla\/5\.0 \(Windows NT 10\.0; Win64; x64\) AppleWebKit\/537\.36 .*Chrome\/145\.0\.\d+\.\d+ Safari\/537\.36$/);
+    expect(ua).toMatch(/^Mozilla\/5\.0 \(Windows NT 10\.0; Win64; x64\) AppleWebKit\/537\.36 .*Chrome\/145\.0\.0\.0 Safari\/537\.36$/);
     expect(versionFromUA(ua)).toBe(145);
   });
 

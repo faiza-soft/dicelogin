@@ -40,7 +40,6 @@ export const DEFAULT_OS_VERSION: Record<OsType, string> = {
 };
 
 const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
-const int = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
 
 export const asEngine = (v: unknown): Engine => (v === "firefox" ? "firefox" : "chromium");
 export const asOs = (v: unknown): OsType => (OS_TYPES.includes(v as OsType) ? (v as OsType) : "windows");
@@ -56,7 +55,8 @@ export const engineVersion = (engine: Engine, asked?: unknown): number => {
 export const buildUserAgent = (engine: Engine, os: OsType, major: number): string => {
   const osStr = OS_TOKENS[os];
   if (engine === "chromium") {
-    const full = `${major}.0.${int(1000, 9999)}.${int(0, 199)}`;
+    // like real Chrome: only the major version is told, the rest is always 0.0.0
+    const full = `${major}.0.0.0`;
     if (os === "android") return `Mozilla/5.0 (${osStr}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${full} Mobile Safari/537.36`;
     if (os === "ios") return `Mozilla/5.0 (${osStr}) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/${full} Mobile/15E148 Safari/604.1`;
     return `Mozilla/5.0 (${osStr}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${full} Safari/537.36`;

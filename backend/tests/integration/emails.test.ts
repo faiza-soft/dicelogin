@@ -93,6 +93,29 @@ describe.skipIf(!hasTestDb)("customer emails, unsubscribe and the email log", ()
     expect(done).toMatchObject({ status: "sent", sentCount: 2, failedCount: 2 });
   });
 
+  it("stops at the daily limit, and carries on when there's room again", async () => {
+    await prisma.emailLog.deleteMany({});
+    testOutbox.length = 0;
+    process.env.CAMPAIGN_DAILY_LIMIT = "2";
+    try {
+      const c = await prisma.emailCampaign.create({
+        data: { subject: "News", body: "Three people get this.", kind: "service", audience: { userIds: [await idOf("ann@test.dev"), await idOf("bob@test.dev"), await idOf("cat@test.dev")] }, status: "sending", total: 3, createdById: "x", createdByEmail: "ops@test.dev" },
+      });
+      const run = runCampaign(c.id);
+      await expect.poll(() => testOutbox.length).toBe(2);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(testOutbox).toHaveLength(2);
+      expect((await prisma.emailCampaign.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("sending");
+      // a day later
+      await prisma.emailLog.updateMany({ data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
+      await run;
+      expect(testOutbox).toHaveLength(3);
+      expect((await prisma.emailCampaign.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("sent");
+    } finally {
+      delete process.env.CAMPAIGN_DAILY_LIMIT;
+    }
+  });
+
   it("the unsubscribe link works only with its token; the account page can turn news back on", async () => {
     const ann = await idOf("ann@test.dev");
     expect((await request(app).post("/api/public/unsubscribe").send({ u: ann, t: "nope" })).status).toBe(400);

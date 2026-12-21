@@ -245,6 +245,7 @@ function CampaignDialog({
   const [verified, setVerified] = useState(campaign?.audience.verified === undefined ? "" : String(campaign.audience.verified));
   const [activeDays, setActiveDays] = useState(campaign?.audience.activeDays ? String(campaign.audience.activeDays) : "");
   const [count, setCount] = useState<number | null>(null);
+  const [dailyLimit, setDailyLimit] = useState(0);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState<"" | "save" | "test" | "send" | "delete">("");
   const [confirm, setConfirm] = useState<"send" | "delete" | null>(null);
@@ -263,8 +264,11 @@ function CampaignDialog({
   useEffect(() => {
     if (readOnly) return;
     const t = setTimeout(() => {
-      api<{ count: number }>("/admin/emails/audience-count", { method: "POST", body: JSON.parse(audienceKey), noWorkspace: true })
-        .then((r) => setCount(r.count))
+      api<{ count: number; dailyLimit: number }>("/admin/emails/audience-count", { method: "POST", body: JSON.parse(audienceKey), noWorkspace: true })
+        .then((r) => {
+          setCount(r.count);
+          setDailyLimit(r.dailyLimit);
+        })
         .catch(() => setCount(null));
     }, 300);
     return () => clearTimeout(t);
@@ -461,7 +465,7 @@ function CampaignDialog({
         open={confirm === "send"}
         onOpenChange={(o) => !o && setConfirm(null)}
         title={`Send to ${count?.toLocaleString()} ${count === 1 ? "person" : "people"}?`}
-        description="It goes out in the background, about 5 emails a second, and can't be stopped or changed once it starts. Send yourself a test first if you haven't."
+        description={`It goes out in the background${dailyLimit ? `, at most ${dailyLimit.toLocaleString()} emails in 24 hours (all campaigns together) — a bigger one carries on over the next days` : ""}. It can't be stopped or changed once it starts. Send yourself a test first if you haven't.`}
         confirmLabel="Send now"
         busy={busy === "send"}
         onConfirm={() =>

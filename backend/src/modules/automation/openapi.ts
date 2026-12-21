@@ -123,7 +123,7 @@ export const openApiSpec = (serverUrl: string) => ({
     },
     "/profiles/{id}/clone": { parameters: [idParam], post: op("Duplicate a profile", "profiles:write", body({ type: "object", properties: { count: { type: "integer" }, withCookies: { type: "boolean" }, namePattern: { type: "string" } } })) },
     "/profiles/bulk-create": {
-      post: op("Create up to 500 profiles from a template or settings — each gets its own user agent unless the settings give one", "profiles:write", {
+      post: op("Create up to 500 profiles from a template or settings — each gets one of the newest browser versions and its user agent, unless the settings give them", "profiles:write", {
         ...body({
           type: "object",
           required: ["count", "namePattern", "proxies"],
