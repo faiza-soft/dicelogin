@@ -101,17 +101,29 @@ const assertNotSuspended = async (user: { id: string; suspendedAt: Date | null; 
   }
 };
 
+/**
+ * The account with this email, capitals or not (Joy@ = joy@); everything else must be the same. Where two
+ * accounts from before differ only in capitals: a verified one first, then the one written exactly like this.
+ * (Not Prisma's insensitive mode: there "_" and "%" match any letter.)
+ */
+const findByEmail = async (email: string) => {
+  const [row] = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "User" WHERE lower("email") = lower(${email.trim()})
+    ORDER BY "isVerified" DESC, ("email" = ${email.trim()}) DESC, "createdAt" ASC LIMIT 1`;
+  return row ? prisma.user.findUnique({ where: { id: row.id } }) : null;
+};
+
 // 🟢 SEND OTP
 export const sendOtpService = async (email: string) => {
   if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new AppError("Valid email is required", 400, "INVALID_EMAIL");
   }
 
-  const existing = await prisma.user.findUnique({ where: { email } });
+  const existing = await findByEmail(email);
   // An account already lives here: never a sign-up code (it would set a new password and sign in
   // without two-step). The owner gets a "you already have an account" email; the answer is the same.
   if (existing?.isVerified) {
-    await sendAccountExistsEmail(email);
+    await sendAccountExistsEmail(existing.email);
     return;
   }
   if (existing?.otpLockedUntil && existing.otpLockedUntil > new Date()) {
@@ -127,13 +139,15 @@ export const sendOtpService = async (email: string) => {
     otpLockedUntil: null,
   };
 
+  // new accounts are kept in small letters
+  const address = existing?.email ?? email.toLowerCase();
   await prisma.user.upsert({
-    where: { email },
+    where: { email: address },
     update: otpFields,
-    create: { email, password: "", ...otpFields },
+    create: { email: address, password: "", ...otpFields },
   });
 
-  await sendEmail(email, otp);
+  await sendEmail(address, otp);
 };
 
 type OtpPurpose = "signup" | "reset";
@@ -143,7 +157,7 @@ const consumeOtp = async (email: string, otp: string, purpose: OtpPurpose) => {
   if (typeof email !== "string" || typeof otp !== "string" || !/^\d{6}$/.test(otp)) {
     throw new AppError("Invalid code", 400, "INVALID_OTP");
   }
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await findByEmail(email);
   if (!user || !user.otp || !user.otpExpiresAt || user.otpPurpose !== purpose || (purpose === "signup" && user.isVerified)) {
     throw new AppError("Invalid code", 400, "INVALID_OTP");
   }
@@ -199,7 +213,7 @@ export const forgotPasswordService = async (email: string) => {
   if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new AppError("Valid email is required", 400, "INVALID_EMAIL");
   }
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await findByEmail(email);
   if (!user || !user.isVerified) return;
   if (user.otpLockedUntil && user.otpLockedUntil > new Date()) return;
 
@@ -213,7 +227,8 @@ export const forgotPasswordService = async (email: string) => {
       otpLockedUntil: null,
     },
   });
-  await sendEmail(email, otp, "reset");
+  // to the address the account has, not the one typed
+  await sendEmail(user.email, otp, "reset");
 };
 
 // 🔑 RESET PASSWORD — নতুন password; সব device-এর session বাতিল
@@ -237,7 +252,7 @@ export const loginService = async (email: string, password: string, info: Client
     throw new AppError("Invalid email or password", 401, "INVALID_CREDENTIALS");
   }
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await findByEmail(email);
 
   // একই message — কোন email-এর account আছে তা ফাঁস না করার জন্য
   if (!user || !user.isVerified || !user.password || !(await bcrypt.compare(password, user.password))) {
