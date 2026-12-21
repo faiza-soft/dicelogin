@@ -27,6 +27,12 @@ A profile on **Auto** uses the newest DiceCore engine on the computer it opens o
 
 *Device* sets what sites can read about the hardware: screen size and pixel ratio, CPU cores, Do Not Track, and whether sites may ask for the camera and microphone. *Real* keeps this computer's values. The user-agent, `navigator.platform` and Client Hints always agree with the operating system you choose. On DiceFox the screen can't change; *Standard fonts only* hides fonts you installed yourself.
 
+### Android and iOS profiles
+
+Sites show these profiles their mobile version. The window opens narrow and tall, and pages get a phone's screen, pixel ratio and touch. Mouse clicks work as taps, and the mouse wheel still scrolls. *Real* means the usual size for that kind of phone; pick *Choose* for another size. If you resize the window, the page is only drawn larger or smaller.
+
+It's still a desktop browser that presents itself as a phone, so careful sites can notice. In DiceFox, pages get the narrow window and touch, but sites still see this computer's screen size.
+
 Check any profile with the [fingerprint check](/check) — open it inside the profile.
 
 ## Settings

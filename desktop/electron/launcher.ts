@@ -4,7 +4,7 @@ import net from "net";
 import { hostOs, killTree } from "./platform";
 import { firefoxProtectionPrefs, protectionScript, readProtection } from "./protection";
 import { applyChromePrefs, applyFirefoxPrefs, readPrefs } from "./browserPrefs";
-import { app, ipcMain, BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { app, ipcMain, BrowserWindow, screen, type IpcMainInvokeEvent } from "electron";
 import { isTrustedSender } from "./origins";
 import { recordAppError } from "./errorLog";
 import { spawn, type ChildProcess } from "child_process";
@@ -369,7 +369,8 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   const bidiPort = opts.automation ? await freePort() : null;
   // the profile's own taskbar / Dock icon (logo with its number)
   const icon = await planProfileIcon(profile, "firefox", !!opts.headless);
-  const extraArgs = [...(bidiPort ? [`--remote-debugging-port=${bidiPort}`] : []), ...(opts.headless ? ["-headless"] : []), ...iconArgs(icon)];
+  const hw = resolveHardware(profile.fingerprint, profile.os);
+  const extraArgs = [...(bidiPort ? [`--remote-debugging-port=${bidiPort}`] : []), ...(opts.headless ? ["-headless"] : []), ...(hw.phone ? ["-width", "450", "-height", "900"] : []), ...iconArgs(icon)];
   const bidiPrefs: [string, string | number | boolean][] = bidiPort
     ? [
         ["remote.active-protocols", 1],
@@ -382,7 +383,6 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   try {
     // the user-agent follows the installed Firefox version, so it never claims another one
     const fxProfile = { ...profile, userAgent: alignFirefoxUa(profile.userAgent, picked.version ?? firefoxVersionOf(firefox)) };
-    const hw = resolveHardware(profile.fingerprint, profile.os);
     proc = await launchFirefox(firefox, dir, fxProfile, fxProxy, urls, [
       ...firefoxIdentityPrefs(profile.os, profile.osVersion, hw),
       ...firefoxEnvironmentPrefs(env),
@@ -469,6 +469,8 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     "--disable-infobars",
     "--disable-signin-promo-on-avatar-pill-for-testing",
     `--user-agent=${userAgent}`,
+    // Android / iOS: every page has touch events from its first moment (DevTools' touch setting can come too late)
+    ...(hw.phone ? ["--touch-events=enabled"] : []),
     ...(opts.headless ? ["--headless=new"] : []),
     // tests only: Chrome's own log, to see why it stopped answering (chrome-stderr.log in the profile folder)
     ...(process.env.DICELOGIN_CHROME_LOG ? ["--enable-logging=stderr"] : []),
@@ -597,6 +599,16 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
       screen: hw.screen,
       cores: hw.cores,
       touch: hw.touch,
+      phone: hw.phone
+        ? {
+            headless: !!opts.headless,
+            mouseAsTouch: !automate,
+            workArea: (w) => {
+              const a = screen.getDisplayMatching({ x: w.left, y: w.top, width: w.width, height: w.height }).workArea;
+              return { left: a.x, top: a.y, width: a.width, height: a.height };
+            },
+          }
+        : undefined,
       protectionScript: shield,
       onProtectionFailed: (type, error) =>
         recordAppError(`Extra protection could not be added to a ${type}; it was closed instead`, { engine: "chromium", type, error }),

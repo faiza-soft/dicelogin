@@ -26,6 +26,8 @@ export type HardwareSettings = {
 };
 
 export type Hardware = {
+  /** Android / iOS: always has a screen */
+  phone?: boolean;
   screen?: { width: number; height: number; dpr: number };
   cores?: number;
   touch: boolean;
@@ -46,6 +48,12 @@ export const parseResolution = (v: string | undefined) => {
   return { width, height, dpr };
 };
 
+/** Pixel 8 and iPhone 15 — the phones the user-agent and Client Hints stand for */
+const PHONE_SCREENS: Record<string, { width: number; height: number; dpr: number }> = {
+  android: { width: 412, height: 915, dpr: 2.625 },
+  ios: { width: 393, height: 852, dpr: 3 },
+};
+
 export const resolveHardware = (fp: HardwareSettings | null | undefined, os: string): Hardware => {
   const hw: Hardware = {
     touch: os === "android" || os === "ios",
@@ -56,6 +64,14 @@ export const resolveHardware = (fp: HardwareSettings | null | undefined, os: str
   if (fp?.screenResolution === "custom") {
     const r = parseResolution(fp.customResolutionValue);
     if (r) hw.screen = r;
+  }
+  const phone = PHONE_SCREENS[os];
+  if (phone) {
+    hw.phone = true;
+    // "Real" would be this computer's screen, and so may a size saved before the system was changed;
+    // no phone has a pixel ratio of 1 (what's saved when none is chosen)
+    if (!hw.screen || hw.screen.width > hw.screen.height || hw.screen.width > 1024) hw.screen = phone;
+    else if (hw.screen.dpr === 1) hw.screen = { ...hw.screen, dpr: phone.dpr };
   }
   if (fp?.cpuMode === "custom") {
     const n = parseInt(String(fp.cpuCore ?? ""), 10);
@@ -157,6 +173,18 @@ export const firefoxIdentityPrefs = (os: string, osVersion: string, hw: Hardware
     ["general.platform.override", p.nav],
     ["general.oscpu.override", p.oscpu],
   ];
+  if (hw.phone) {
+    prefs.push(
+      // the page's own phone layout (<meta name="viewport">), touch, and a finger instead of a mouse
+      ["dom.meta-viewport.enabled", true],
+      ["dom.w3c_touch_events.enabled", 1],
+      ["dom.w3c_touch_events.legacy_apis.enabled", true], // ontouchstart, which sites look for
+      ["dom.maxtouchpoints.testing.value", 5],
+      ["ui.primaryPointerCapabilities", 1],
+      ["ui.allPointerCapabilities", 1],
+      ["ui.useOverlayScrollbars", 1],
+    );
+  }
   if (hw.cores) prefs.push(["dom.maxHardwareConcurrency", hw.cores]);
   if (hw.dnt !== null) prefs.push(["privacy.donottrackheader.enabled", hw.dnt]);
   if (hw.blockMedia) prefs.push(["permissions.default.camera", 2], ["permissions.default.microphone", 2]);

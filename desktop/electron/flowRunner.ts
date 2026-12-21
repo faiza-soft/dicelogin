@@ -104,6 +104,13 @@ export const runFlow = async (
 
   const click = async (sel: string) => {
     const { x, y } = await pointOf(sel);
+    // a phone profile is tapped (one opened by hand turns mouse clicks into taps, and Chrome doesn't answer ours then)
+    if (await evaluate<boolean>("navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches").catch(() => false)) {
+      await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await sleep(rand(40, 110));
+      await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      return;
+    }
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
     await sleep(rand(40, 120));
     await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });

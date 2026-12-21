@@ -26,12 +26,23 @@ describe("fingerprint", () => {
       blockMedia: false,
       standardFonts: false,
     });
-    expect(resolveHardware({ cpuMode: "custom", cpuCore: "8", screenResolution: "custom", customResolutionValue: "1366x768" }, "android")).toMatchObject({
+    expect(resolveHardware({ cpuMode: "custom", cpuCore: "8", screenResolution: "custom", customResolutionValue: "1366x768" }, "windows")).toMatchObject({
       cores: 8,
-      touch: true,
+      touch: false,
       screen: { width: 1366, height: 768, dpr: 1 },
     });
     expect(resolveHardware({ cpuMode: "custom", cpuCore: "7" }, "windows").cores).toBeUndefined();
+  });
+
+  it("Android and iOS always have a phone's screen", () => {
+    expect(resolveHardware(null, "android")).toMatchObject({ phone: true, touch: true, screen: { width: 412, height: 915, dpr: 2.625 } });
+    expect(resolveHardware({ screenResolution: "real" }, "ios").screen).toEqual({ width: 393, height: 852, dpr: 3 });
+    const chosen = (customResolutionValue: string) => resolveHardware({ screenResolution: "custom", customResolutionValue }, "android").screen;
+    expect(chosen("360x800@3")).toEqual({ width: 360, height: 800, dpr: 3 });
+    expect(chosen("360x800")).toEqual({ width: 360, height: 800, dpr: 2.625 });
+    expect(chosen("1920x1080")).toEqual({ width: 412, height: 915, dpr: 2.625 });
+    expect(resolveHardware(null, "windows").screen).toBeUndefined();
+    expect(Object.fromEntries(firefoxIdentityPrefs("android", "14", resolveHardware(null, "android")))["dom.meta-viewport.enabled"]).toBe(true);
   });
 
   it("platform values per OS", () => {

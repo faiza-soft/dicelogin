@@ -17,7 +17,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit && tsc -p tsconfig.e2e.json",
     "test": "vitest run",
-    "test:e2e": "tsup --config tsup.e2e.config.ts && electron dist-e2e/launcher.e2e.js"
+    "test:e2e": "tsup --config tsup.e2e.config.ts && electron dist-e2e/launcher.e2e.js && electron dist-e2e/phone.e2e.js"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",

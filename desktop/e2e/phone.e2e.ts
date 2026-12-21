@@ -1,0 +1,219 @@
+// E2E — Android and iOS profiles opened with the real launcher: do sites get a phone?
+//   npm run test:e2e        (skips a browser that isn't installed; E2E_PHONE=android|ios|firefox runs one part)
+import { app } from "electron";
+import fs from "fs";
+import http from "http";
+import type { AddressInfo } from "net";
+import os from "os";
+import path from "path";
+
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), "dicelogin-phone-"));
+app.setPath("userData", userData);
+app.on("window-all-closed", () => undefined);
+process.env.DICELOGIN_SYSTEM_BROWSERS = "1";
+
+let failed = 0;
+// on a failure: how the tabs were set up (geo.ts)
+process.env.DICELOGIN_CDP_TRACE = "1";
+let trace: string[] = [];
+const check = (label: string, ok: boolean, detail?: unknown) => {
+  if (!ok) failed++;
+  console.log(`${ok ? "  ✓" : "  ✗"} ${label}${!ok ? ` — got ${JSON.stringify(detail)}` : ""}`);
+  if (!ok) for (const line of trace.slice(-60)) console.log(`      · ${line}`);
+};
+const part = (name: string) => !process.env.E2E_PHONE || process.env.E2E_PHONE === name;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const until = async <T>(get: () => Promise<T> | T, ok: (v: T) => boolean, ms = 30_000): Promise<T> => {
+  const end = Date.now() + ms;
+  let v = await get();
+  while (!ok(v) && Date.now() < end) {
+    await wait(250);
+    v = await get();
+  }
+  return v;
+};
+
+// a site with a phone layout, like most
+const PAGE = `<!doctype html><title>phone</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0;background:#cfe}#menu{display:none}@media (max-width:600px){body{background:#fdc}#menu{display:block}}</style>
+<div id="menu">Phone menu</div><button id="go" style="display:block;width:200px;height:60px">Go</button><p id="out"></p><div style="height:3000px"></div>
+<script>window.seen=[];for(const t of ["pointerdown","touchstart","click"])document.getElementById("go").addEventListener(t,(e)=>{seen.push(t+(e.pointerType?":"+e.pointerType:""));document.getElementById("out").textContent=seen.join(" ")})</script>`;
+
+const PROBE = `JSON.stringify({ url: location.href, ready: document.readyState, w: innerWidth, h: innerHeight, sw: screen.width, sh: screen.height, dpr: devicePixelRatio, menu: !!document.getElementById("menu") && getComputedStyle(document.getElementById("menu")).display, coarse: matchMedia("(pointer: coarse)").matches, hover: matchMedia("(hover: hover)").matches, touch: navigator.maxTouchPoints, events: "ontouchstart" in window, portrait: matchMedia("(orientation: portrait)").matches, platform: navigator.platform, mobile: navigator.userAgentData ? navigator.userAgentData.mobile : null })`;
+type Probe = { url: string; ready: string; w: number; h: number; sw: number; sh: number; dpr: number; menu: string | false; coarse: boolean; hover: boolean; touch: number; events: boolean; portrait: boolean; platform: string; mobile: boolean | null };
+
+const UA = {
+  android: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36",
+  ios: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/146.0.0.0 Mobile/15E148 Safari/604.1",
+  firefox: "Mozilla/5.0 (Android 14; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
+};
+
+void app.whenReady().then(async () => {
+  const launcher = await import("../electron/launcher");
+  const { runFlow } = await import("../electron/flowRunner");
+  trace = (await import("../electron/geo")).cdpTrace;
+  const agents: string[] = [];
+  const server = http.createServer((req, res) => {
+    agents.push(String(req.headers["user-agent"]));
+    res.setHeader("content-type", "text/html");
+    res.end(PAGE);
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const site = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const profile = (id: string, phone: "android" | "ios", browserType = "chromium", userAgent = UA[phone]) => ({
+    id,
+    number: 3,
+    name: id,
+    remark: "",
+    browserType,
+    browserVersion: 146,
+    os: phone,
+    osVersion: phone === "ios" ? "17" : "14",
+    userAgent,
+    proxy: null,
+    platforms: [],
+    tabs: [{ url: `${site}/first`, order: 1 }],
+    fingerprint: { screenResolution: "real" },
+    cookie: null,
+    extensions: [],
+  });
+
+  /** a session on the tab with this address, over the launcher's own pipe */
+  const tab = async (id: string, part: string) => {
+    const cdp = launcher.runningInfo(id)?.cdp;
+    if (!cdp) throw new Error("no DevTools pipe");
+    const find = async () =>
+      (await cdp.send<{ targetInfos: { targetId: string; type: string; url: string }[] }>("Target.getTargets")).targetInfos.find((t) => t.type === "page" && t.url.includes(part));
+    const t = await until(find, (x) => !!x);
+    if (!t) throw new Error(`no tab with ${part}`);
+    const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId: t.targetId, flatten: true });
+    const send = <T>(method: string, params: Record<string, unknown> = {}, ms = 30_000) => cdp.send<T>(method, params, ms, sessionId);
+    const evaluate = async <T>(expression: string) => (await send<{ result?: { value?: T } }>("Runtime.evaluate", { expression, returnByValue: true })).result?.value as T;
+    const probe = () => until(async () => JSON.parse(await evaluate<string>(PROBE)) as Probe, (p) => p.url.includes(part) && p.ready === "complete" && p.w > 0);
+    return { cdp, targetId: t.targetId, send, evaluate, probe };
+  };
+  const close = async (id: string) => {
+    await launcher.stopProfile(id);
+    await until(() => launcher.isProfileRunning(id), (on) => !on);
+  };
+  const isPhone = (p: Probe, w: number, h: number, dpr: number) =>
+    p.w === w && p.h < h && p.h > p.w && p.sw === w && p.sh === h && Math.abs(p.dpr - dpr) < 0.01 && p.coarse && !p.hover && p.touch === 5 && p.events && p.portrait;
+
+  try {
+    if (part("android")) {
+      console.log("Android profile (DiceCore)");
+      const a = profile("e2ephoneandroid01", "android");
+      await launcher.launchProfile(a, { automation: true });
+      const first = await tab(a.id, "/first");
+      const p = await first.probe();
+      check("a site gets the phone's screen and shows its phone layout", isPhone(p, 412, 915, 2.625) && p.menu === "block" && p.mobile === true, p);
+      check("the site is asked with the phone's user-agent", agents.some((x) => x.includes("Android 14") && x.includes("Mobile Safari")), agents);
+      const start = await (await tab(a.id, "start_page.html")).probe();
+      check("the start page too", isPhone(start, 412, 915, 2.625), start);
+      await first.cdp.send("Target.createTarget", { url: `${site}/second` });
+      const second = await (await tab(a.id, "/second")).probe();
+      check("and a tab opened later", isPhone(second, 412, 915, 2.625) && second.menu === "block", second);
+
+      const { windowId, bounds } = await first.cdp.send<{ windowId: number; bounds: { width: number; height: number } }>("Browser.getWindowForTarget", { targetId: first.targetId });
+      check("the window is narrow and tall, like a phone", bounds.width < 700 && bounds.height > bounds.width, bounds);
+      await first.cdp.send("Browser.setWindowBounds", { windowId, bounds: { width: bounds.width + 200, height: bounds.height } });
+      await wait(3000);
+      const wide = await (await tab(a.id, "/second")).probe();
+      check("a wider window doesn't change the phone's width", wide.w === 412 && wide.sw === 412, wide);
+
+      // Puppeteer's own mouse clicks must be answered
+      const at = await tab(a.id, "/second");
+      await at.send("Page.bringToFront");
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await at.send("Input.dispatchMouseEvent", { type, x: 60, y: 45, button: "left", clickCount: 1 }, 10_000);
+      }
+      const clicked = await until(() => at.evaluate<string>("seen.join(' ')"), (s) => s.includes("click"), 10_000);
+      check("automation can click", clicked.includes("click"), clicked);
+      const flow = await runFlow(
+        first.cdp,
+        [
+          { type: "goto", url: `${site}/flow` },
+          { type: "click", selector: "#go" },
+          { type: "extract", selector: "#out", saveAs: "events" },
+        ],
+        { vars: {}, screenshotDir: userData, label: "phone", isCancelled: () => false },
+      );
+      check("a flow taps", JSON.stringify(flow).includes("pointerdown:touch touchstart click"), flow);
+      await close(a.id);
+    }
+
+    if (part("ios")) {
+      console.log("iOS profile (DiceCore)");
+      const i = profile("e2ephoneios000001", "ios");
+      await launcher.launchProfile(i); // opened by hand: no automation
+      const it = await tab(i.id, "/first");
+      const ip = await it.probe();
+      check("a site gets an iPhone's screen and shows its phone layout", isPhone(ip, 393, 852, 3) && ip.menu === "block" && ip.platform === "iPhone", ip);
+      await it.send("Page.bringToFront");
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        // (Chrome doesn't answer these when it turns them into touches; they still arrive)
+        await it.send("Input.dispatchMouseEvent", { type, x: 60, y: 45, button: "left", clickCount: 1 }, 1500).catch(() => undefined);
+      }
+      const tapped = await until(() => it.evaluate<string>("seen.join(' ')"), (s) => s.includes("touchstart"), 10_000);
+      check("a mouse click is a tap", tapped.includes("pointerdown:touch") && tapped.includes("touchstart"), tapped);
+      await close(i.id);
+
+      const h = profile("e2ephoneheadless1", "android");
+      await launcher.launchProfile(h, { automation: true, headless: true });
+      const hp = await (await tab(h.id, "/first")).probe();
+      check("without a window too", isPhone(hp, 412, 915, 2.625) && hp.menu === "block", hp);
+      await close(h.id);
+    }
+
+    if (part("firefox")) {
+      console.log("Android profile (DiceFox)");
+      const f = profile("e2ephonefirefox01", "android", "firefox", UA.firefox);
+      const opened = await launcher.launchProfile(f, { automation: true }).catch((err: Error) => err);
+      if (opened instanceof Error && /not (installed|found)|install/i.test(opened.message)) console.log(`  skipped: ${opened.message}`);
+      else if (opened instanceof Error) throw opened;
+      else {
+        const ws = new WebSocket(opened.automation!.wsEndpoint);
+        await new Promise((res, rej) => {
+          ws.onopen = res;
+          ws.onerror = () => rej(new Error("BiDi connection failed"));
+        });
+        let n = 0;
+        const waiting = new Map<number, (v: Record<string, unknown>) => void>();
+        ws.onmessage = (m) => {
+          const msg = JSON.parse(String(m.data)) as { id?: number; result?: Record<string, unknown> };
+          if (msg.id) waiting.get(msg.id)?.(msg.result ?? {});
+        };
+        const call = (method: string, params: Record<string, unknown>) =>
+          new Promise<Record<string, unknown>>((res) => {
+            waiting.set(++n, res);
+            ws.send(JSON.stringify({ id: n, method, params }));
+          });
+        await call("session.new", { capabilities: {} });
+        const contexts = async () => ((await call("browsingContext.getTree", {})).contexts ?? []) as { context: string; url: string }[];
+        const shown = (await until(contexts, (c) => c.some((x) => x.url.includes("/first")))).find((x) => x.url.includes("/first"));
+        const read = async () => {
+          const r = (await call("script.evaluate", { expression: PROBE, target: { context: shown!.context }, awaitPromise: false })) as { result?: { value?: string } };
+          return JSON.parse(r.result?.value ?? "{}") as Probe;
+        };
+        const fp = await until(read, (x) => x.ready === "complete" && x.w > 0);
+        check("a site shows its phone layout, with touch", fp.w <= 600 && fp.h > fp.w && fp.menu === "block" && fp.coarse && fp.events && fp.touch === 5, fp);
+        ws.close();
+        await close(f.id);
+      }
+    }
+  } catch (err) {
+    failed++;
+    console.log(`  ✗ ${(err as Error).message}`);
+  } finally {
+    for (const id of launcher.runningIds()) await launcher.stopProfile(id).catch(() => undefined);
+    await until(() => launcher.runningIds().length, (left) => !left, 15_000);
+    server.close();
+    try {
+      fs.rmSync(userData, { recursive: true, force: true });
+    } catch {
+      /* Windows may still hold a file for a moment */
+    }
+    console.log(failed ? `\n${failed} check(s) failed` : "\nAll phone checks passed");
+    app.exit(failed ? 1 : 0);
+  }
+});

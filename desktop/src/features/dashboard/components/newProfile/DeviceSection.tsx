@@ -19,6 +19,7 @@ export default function DeviceSection() {
   const s = useProfileStore();
   const set = s.set;
   const firefox = s.engine === "firefox";
+  const phone = s.os === "android" || s.os === "ios";
   const sizes = SCREENS[s.os] ?? SCREENS.windows;
 
   return (
@@ -30,7 +31,11 @@ export default function DeviceSection() {
           sites can notice. Windows profiles are the most consistent here.
         </p>
       )}
-      <FormRow label="Screen" hint="Screen size and pixel ratio sites see. The window itself stays as you size it.">
+      <FormRow label="Screen" hint={
+          phone
+            ? "Sites see a phone’s screen and show their mobile version. “Real” is the usual size for this kind of phone."
+            : "Screen size and pixel ratio sites see. The window itself stays as you size it."
+        }>
         <div className="space-y-2">
           <Segmented<"real" | "custom">
             ariaLabel="Screen"
@@ -60,7 +65,7 @@ export default function DeviceSection() {
             </div>
           )}
           {firefox && s.screenMode === "custom" && (
-            <p className="text-xs text-warning">DiceFox (Firefox) can’t report a different screen — it always shows the real one.</p>
+            <p className="text-xs text-warning">DiceFox (Firefox) can’t report a different screen — it always shows the real one.{phone ? " Sites still get a narrow window and their mobile version." : ""}</p>
           )}
         </div>
       </FormRow>

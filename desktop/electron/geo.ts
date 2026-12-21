@@ -1,6 +1,7 @@
 // Time zone, location and language that match the profile's proxy.
 // At launch we ask an IP-location service *through the proxy* where that exit IP is,
 // then DiceCore (Chrome) gets the values over the DevTools pipe and DiceFox (Firefox) through user.js.
+import { startPhoneView, type PhoneOptions, type PhoneView } from "./phoneView";
 import crypto from "crypto";
 import https from "https";
 import tls from "tls";
@@ -248,6 +249,8 @@ export type ChromeIdentity = {
   screen?: { width: number; height: number; dpr: number };
   cores?: number;
   touch?: boolean;
+  /** Android / iOS: pages laid out for the phone's screen (needs `screen`) */
+  phone?: PhoneOptions;
   /** extra protection (protection.ts) — runs before any site code in pages, frames and workers */
   protectionScript?: string | null;
   /** the protection script could not be put into a tab or worker — it was closed instead of running without it */
@@ -278,6 +281,8 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     await cdp.send("Browser.setPermission", { permission: { name: "geolocation" }, setting: "denied" }).catch(() => undefined);
   }
   if (!needed) return;
+
+  let phone: PhoneView | undefined;
 
   // a tab can be attached twice (found at launch and through auto-attach): the script must run once —
   // twice would undo its own changes
@@ -359,8 +364,8 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     const page = type === "page" || type === "iframe" || type === "tab";
     // each setting on its own: one that fails (e.g. a second session on the same tab) never skips the others
     const tag = `${type} ${(targetId ?? "?").slice(0, 6)}`;
-    const step = (method: string, params: Record<string, unknown>) =>
-      cdp.send(method, params, 5000, sessionId).catch((err: Error) => trace(`${tag} ${method} failed: ${err.message}`));
+    const step = (method: string, params: Record<string, unknown>, ms = 5000) =>
+      cdp.send(method, params, ms, sessionId).catch((err: Error) => trace(`${tag} ${method} failed: ${err.message}`));
     // fail closed: without its protection a tab or worker would show the real canvas, graphics card and memory
     let unprotected = "";
     let scriptAdded = false;
@@ -388,7 +393,12 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
             ...(id.acceptLanguage ? { acceptLanguage: id.acceptLanguage } : {}),
             ...(id.metadata ? { userAgentMetadata: id.metadata } : {}),
           });
-          if (id.screen) {
+          if (id.screen && phone) {
+            // extensions' own pages and pop-ups keep their size
+            if (type === "page" && !/^(chrome-extension|devtools):/i.test(url)) {
+              await phone.apply(sessionId, targetId).catch((err: Error) => trace(`${tag} phone screen failed: ${err.message}`));
+            }
+          } else if (id.screen) {
             // width/height 0 = keep the real window; only the screen and pixel ratio are reported differently
             await step("Emulation.setDeviceMetricsOverride", {
               width: 0,
@@ -400,7 +410,7 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
             });
           }
           if (id.cores) await step("Emulation.setHardwareConcurrencyOverride", { hardwareConcurrency: id.cores });
-          if (id.touch) await step("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+          if (id.touch) await step("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 }, 30_000);
         }
         // the protection script (runs before the page's own code: the target is still paused)
         if (id?.protectionScript && firstScript(targetId)) {
@@ -454,6 +464,7 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
   const { targetInfos } = await cdp.send<{ targetInfos: { targetId: string; type: string; attached: boolean }[] }>("Target.getTargets");
   const existing = targetInfos.filter((x) => x.type === "page");
   const existingIds = new Set(existing.map((t) => t.targetId));
+  if (id?.phone && id.screen) phone = await startPhoneView(cdp, id.screen, existing[0]?.targetId, id.phone);
 
   // a page that was already loading when DiceLogin attached: set it up, then show it again with the values,
   // and wait until the new page has loaded, so nothing reads the old one (without the values / protection)
@@ -463,7 +474,11 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
   };
 
   const late: Promise<void>[] = [];
+  /** tabs that got their values when they opened: attaching to one again (a flow, Cookie Robot) must not reload it */
+  const handled = new Set<string>();
   cdp.onEvent((e) => {
+    if (e.method === "Target.targetDestroyed") handled.delete(String(e.params.targetId));
+    if (e.method === "Target.detachedFromTarget") phone?.forget(String(e.params.sessionId));
     if (e.method === "Target.detachedFromTarget" && e.params.targetId) setUpTargets.delete(String(e.params.targetId));
     if (process.env.DICELOGIN_CDP_TRACE && (e.method === "Target.detachedFromTarget" || e.method === "Target.targetCrashed" || e.method === "Inspector.detached")) {
       trace(`${e.method} ${String(e.params.targetId ?? "").slice(0, 6)} ${String(e.params.reason ?? e.params.status ?? "")}`);
@@ -479,6 +494,10 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
       // already running — set up and reloaded below
       void cdp.send("Runtime.runIfWaitingForDebugger", {}, 5000, sessionId).catch(() => undefined);
       return;
+    }
+    if (info?.type === "page" && info.targetId) {
+      if (handled.has(info.targetId)) return;
+      handled.add(info.targetId);
     }
     // opened between the list above and auto-attach: it wasn't paused, so it may have loaded without the values
     if (info?.type === "page" && info.targetId && e.params.waitingForDebugger === false) {
