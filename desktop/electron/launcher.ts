@@ -18,7 +18,7 @@ import { takePendingCookies } from "./syncState";
 import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
 import { dockTileImage, dockTileResults, FIREFOX_BADGE_PREF, hideProfileIcon, iconArgs, planProfileIcon, showProfileIcon } from "./profileIcon";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
-import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, resolveEnvironment } from "./geo";
+import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, openTab, resolveEnvironment } from "./geo";
 import { clearProfileData, isClearMode, markQuick } from "./profileClean";
 import { pickBrowser } from "./browsers";
 import { chooseUpstream, startProfileProxy, type ProfileProxy } from "./profileProxy";
@@ -672,9 +672,14 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
   for (const url of tabs) {
     if (cdp) {
       try {
-        await cdp.send("Target.createTarget", { url });
+        await openTab(cdp, url);
         continue;
-      } catch {
+      } catch (err) {
+        // (opened any other way, the site would see this computer's own values)
+        if (!cdp.isClosed) {
+          warnings.push(`${url} wasn't opened: ${(err as Error).message}`);
+          continue;
+        }
         /* pipe বন্ধ — নিচে আলাদা Chrome command */
       }
     }

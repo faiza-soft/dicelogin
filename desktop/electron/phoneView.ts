@@ -51,8 +51,8 @@ const WAIT_MS = 30_000;
 type Bounds = Rect & { windowState?: string };
 
 export type PhoneView = {
-  /** set a tab up as a phone (a paused one too) */
-  apply: (sessionId: string, targetId: string | undefined) => Promise<void>;
+  /** set a tab up as a phone; resolves once that's on its way (a paused tab answers later: `done`) */
+  apply: (sessionId: string, targetId: string | undefined) => Promise<{ done: Promise<unknown> }>;
   forget: (sessionId: string) => void;
 };
 
@@ -132,8 +132,11 @@ export const startPhoneView = async (cdp: CdpPipe, screen: PhoneScreen, firstTab
   const apply = async (sessionId: string, targetId: string | undefined) => {
     const size = opts.headless ? content : await contentOf(targetId).catch(() => content);
     tabs.set(sessionId, { targetId, key: `${size.width}x${size.height}` });
-    await setMetrics(sessionId, size);
-    if (opts.mouseAsTouch) await cdp.send("Emulation.setEmitTouchEventsForMouse", { enabled: true, configuration: "mobile" }, WAIT_MS, sessionId);
+    const done = [setMetrics(sessionId, size)];
+    if (opts.mouseAsTouch) {
+      done.push(cdp.send<void>("Emulation.setEmitTouchEventsForMouse", { enabled: true, configuration: "mobile" }, WAIT_MS, sessionId));
+    }
+    return { done: Promise.all(done) };
   };
 
   // Chrome doesn't say when its window is resized or a tab moves to another window

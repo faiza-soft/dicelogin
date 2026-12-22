@@ -1,6 +1,7 @@
 // Runs a no-code flow in an open DiceCore profile, through the profile's own DevTools pipe
 // (no network port). Clicks and typing are real input events at the element's position, with small
 // random delays, the way a person would. One new tab per run, so the profile's other tabs stay as they were.
+import { openTab } from "./geo";
 import fs from "fs";
 import path from "path";
 import type { CdpPipe } from "./cdpPipe";
@@ -60,7 +61,7 @@ export const runFlow = async (
   const screenshots: string[] = [];
   let n = 0;
 
-  const { targetId } = await cdp.send<{ targetId: string }>("Target.createTarget", { url: "about:blank" });
+  const targetId = await openTab(cdp, "about:blank");
   const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId, flatten: true });
   const send = <T = unknown>(method: string, params: Record<string, unknown> = {}, timeoutMs = 30000) => cdp.send<T>(method, params, timeoutMs, sessionId);
   await send("Page.enable").catch(() => undefined);

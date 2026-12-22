@@ -1,5 +1,6 @@
-// E2E — Android and iOS profiles opened with the real launcher: do sites get a phone?
-//   npm run test:e2e        (skips a browser that isn't installed; E2E_PHONE=android|ios|firefox runs one part)
+// E2E — what a site sees from its very first script on, and whether Android and iOS profiles are phones,
+// with profiles opened by the real launcher.
+//   npm run test:e2e        (skips a browser that isn't installed; E2E_PHONE=first|android|ios|firefox runs one part)
 import { app } from "electron";
 import fs from "fs";
 import http from "http";
@@ -35,6 +36,7 @@ const until = async <T>(get: () => Promise<T> | T, ok: (v: T) => boolean, ms = 3
 
 // a site with a phone layout, like most
 const PAGE = `<!doctype html><title>phone</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<script>window.first=[navigator.platform,innerWidth,screen.width,devicePixelRatio,navigator.maxTouchPoints,"ontouchstart" in window].join(" ");window.values=[navigator.platform,Intl.DateTimeFormat().resolvedOptions().timeZone,navigator.hardwareConcurrency,screen.width,!!Function.prototype.toString.toString().includes("native")].join(" ");fetch("/seen?"+encodeURIComponent([location.pathname,first,values].join("|")))</script>
 <style>body{margin:0;background:#cfe}#menu{display:none}@media (max-width:600px){body{background:#fdc}#menu{display:block}}</style>
 <div id="menu">Phone menu</div><button id="go" style="display:block;width:200px;height:60px">Go</button><p id="out"></p><div style="height:3000px"></div>
 <script>window.seen=[];for(const t of ["pointerdown","touchstart","click"])document.getElementById("go").addEventListener(t,(e)=>{seen.push(t+(e.pointerType?":"+e.pointerType:""));document.getElementById("out").textContent=seen.join(" ")})</script>`;
@@ -51,9 +53,18 @@ const UA = {
 void app.whenReady().then(async () => {
   const launcher = await import("../electron/launcher");
   const { runFlow } = await import("../electron/flowRunner");
-  trace = (await import("../electron/geo")).cdpTrace;
+  const { cdpTrace, openTab, setUpTargets } = await import("../electron/geo");
+  trace = cdpTrace;
+  /** what each page's own first script saw, told by the page itself (attaching to a tab that's loading changes it) */
+  const reports = new Map<string, { first: string; values: string }>();
+  const reported = async (at: string) => (await until(() => reports.get(at), (v) => !!v)) ?? { first: "nothing", values: "nothing" };
   const agents: string[] = [];
   const server = http.createServer((req, res) => {
+    if (req.url?.startsWith("/seen?")) {
+      const [at, first, values] = decodeURIComponent(req.url.slice(6)).split("|");
+      reports.set(at, { first, values });
+      return void res.end();
+    }
     agents.push(String(req.headers["user-agent"]));
     res.setHeader("content-type", "text/html");
     res.end(PAGE);
@@ -86,11 +97,18 @@ void app.whenReady().then(async () => {
       (await cdp.send<{ targetInfos: { targetId: string; type: string; url: string }[] }>("Target.getTargets")).targetInfos.find((t) => t.type === "page" && t.url.includes(part));
     const t = await until(find, (x) => !!x);
     if (!t) throw new Error(`no tab with ${part}`);
+    // attaching to a tab while DiceLogin is still setting it up lets its page run too early
+    await until(() => setUpTargets.has(t.targetId), (done) => done);
     const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId: t.targetId, flatten: true });
     const send = <T>(method: string, params: Record<string, unknown> = {}, ms = 30_000) => cdp.send<T>(method, params, ms, sessionId);
     const evaluate = async <T>(expression: string) => (await send<{ result?: { value?: T } }>("Runtime.evaluate", { expression, returnByValue: true })).result?.value as T;
     const probe = () => until(async () => JSON.parse(await evaluate<string>(PROBE)) as Probe, (p) => p.url.includes(part) && p.ready === "complete" && p.w > 0);
     return { cdp, targetId: t.targetId, send, evaluate, probe };
+  };
+  const first = (id: string) => {
+    const cdp = launcher.runningInfo(id)?.cdp;
+    if (!cdp) throw new Error("no DevTools pipe");
+    return cdp;
   };
   const close = async (id: string) => {
     await launcher.stopProfile(id);
@@ -100,23 +118,71 @@ void app.whenReady().then(async () => {
     p.w === w && p.h < h && p.h > p.w && p.sw === w && p.sh === h && Math.abs(p.dpr - dpr) < 0.01 && p.coarse && !p.hover && p.touch === 5 && p.events && p.portrait;
 
   try {
+    if (part("first")) {
+      console.log("A site's first script (DiceCore)");
+      const m = {
+        ...profile("e2efirstscript001", "android"),
+        os: "mac",
+        osVersion: "15",
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+        fingerprint: { timezone: "custom", timezoneCustom: "Pacific/Auckland", screenResolution: "custom", customResolutionValue: "1512x982@2", cpuMode: "custom", cpuCore: "6" },
+      };
+      const want = "MacIntel Pacific/Auckland 6 1512 true";
+      await launcher.launchProfile(m, { automation: true });
+      const values = async (address: string) => {
+        const got = (await reported(address)).values;
+        const t = await tab(m.id, address);
+        await t.probe();
+        return { t, got };
+      };
+      const own = await values("/first");
+      check("a start page sees the profile's values, never this computer's", own.got === want, own.got);
+      // most links that open a new tab have no opener, and Chrome then starts a new process for it
+      const opened = Date.now();
+      await own.t.evaluate(`document.body.insertAdjacentHTML("afterbegin", '<a href="${site.replace("127.0.0.1", "localhost")}/link" target="_blank" style="position:fixed;inset:0;background:#eee">link</a>')`);
+      await own.t.send("Page.bringToFront");
+      for (const type of ["mousePressed", "mouseReleased"]) await own.t.send("Input.dispatchMouseEvent", { type, x: 90, y: 90, button: "left", clickCount: 1 });
+      const link = await values("/link");
+      check("so does a link that opens in a new tab", link.got === want, link.got);
+      console.log(`    (it opened in ${((Date.now() - opened) / 1000).toFixed(1)}s)`);
+      await link.t.send("Page.navigate", { url: `${site}/next` });
+      const next = await values("/next");
+      check("and the next site in the same tab", next.got === want, next.got);
+      const flow = await runFlow(first(m.id), [{ type: "goto", url: `${site}/flow` }, { type: "waitFor", selector: "#go", timeoutMs: 10_000 }], {
+        vars: {},
+        screenshotDir: userData,
+        label: "first",
+        isCancelled: () => false,
+        keepTab: true,
+      });
+      const inFlow = await values("/flow");
+      check("and a page a flow opens", flow.ok && inFlow.got === want, { flow, got: inFlow.got });
+      await close(m.id);
+      reports.clear();
+    }
+
     if (part("android")) {
       console.log("Android profile (DiceCore)");
       const a = profile("e2ephoneandroid01", "android");
       await launcher.launchProfile(a, { automation: true });
-      const first = await tab(a.id, "/first");
-      const p = await first.probe();
+      const seen1 = await reported("/first");
+      const site1 = await tab(a.id, "/first");
+      const p = await site1.probe();
       check("a site gets the phone's screen and shows its phone layout", isPhone(p, 412, 915, 2.625) && p.menu === "block" && p.mobile === true, p);
+      check("from the page's first script on", seen1.first === "Linux armv81 412 412 2.625 5 true", seen1);
       check("the site is asked with the phone's user-agent", agents.some((x) => x.includes("Android 14") && x.includes("Mobile Safari")), agents);
       const start = await (await tab(a.id, "start_page.html")).probe();
       check("the start page too", isPhone(start, 412, 915, 2.625), start);
-      await first.cdp.send("Target.createTarget", { url: `${site}/second` });
+      await openTab(site1.cdp, `${site}/second`);
+      const seen2 = await reported("/second");
       const second = await (await tab(a.id, "/second")).probe();
       check("and a tab opened later", isPhone(second, 412, 915, 2.625) && second.menu === "block", second);
 
-      const { windowId, bounds } = await first.cdp.send<{ windowId: number; bounds: { width: number; height: number } }>("Browser.getWindowForTarget", { targetId: first.targetId });
+      const { windowId, bounds } = await site1.cdp.send<{ windowId: number; bounds: { width: number; height: number } }>("Browser.getWindowForTarget", { targetId: site1.targetId });
+      check("… from its first script on", seen2.first === "Linux armv81 412 412 2.625 5 true", seen2);
+
       check("the window is narrow and tall, like a phone", bounds.width < 700 && bounds.height > bounds.width, bounds);
-      await first.cdp.send("Browser.setWindowBounds", { windowId, bounds: { width: bounds.width + 200, height: bounds.height } });
+      await site1.cdp.send("Browser.setWindowBounds", { windowId, bounds: { width: bounds.width + 200, height: bounds.height } });
       await wait(3000);
       const wide = await (await tab(a.id, "/second")).probe();
       check("a wider window doesn't change the phone's width", wide.w === 412 && wide.sw === 412, wide);
@@ -130,7 +196,7 @@ void app.whenReady().then(async () => {
       const clicked = await until(() => at.evaluate<string>("seen.join(' ')"), (s) => s.includes("click"), 10_000);
       check("automation can click", clicked.includes("click"), clicked);
       const flow = await runFlow(
-        first.cdp,
+        site1.cdp,
         [
           { type: "goto", url: `${site}/flow` },
           { type: "click", selector: "#go" },
@@ -140,15 +206,18 @@ void app.whenReady().then(async () => {
       );
       check("a flow taps", JSON.stringify(flow).includes("pointerdown:touch touchstart click"), flow);
       await close(a.id);
+      reports.clear();
     }
 
     if (part("ios")) {
       console.log("iOS profile (DiceCore)");
       const i = profile("e2ephoneios000001", "ios");
       await launcher.launchProfile(i); // opened by hand: no automation
+      const seen = await reported("/first");
       const it = await tab(i.id, "/first");
       const ip = await it.probe();
       check("a site gets an iPhone's screen and shows its phone layout", isPhone(ip, 393, 852, 3) && ip.menu === "block" && ip.platform === "iPhone", ip);
+      check("from the page's first script on", seen.first === "iPhone 393 393 3 5 true", seen);
       await it.send("Page.bringToFront");
       for (const type of ["mousePressed", "mouseReleased"]) {
         // (Chrome doesn't answer these when it turns them into touches; they still arrive)

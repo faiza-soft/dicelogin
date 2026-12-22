@@ -2,6 +2,7 @@
 // opens a page, scrolls and waits, follows a link or two, goes on to the next site. The cookies the sites
 // set stay in the profile. It fills in nothing, clicks no buttons and keeps away from links that change
 // something (sign out, delete, cart…), since the profile may be signed in.
+import { openTab } from "./geo";
 import type { CdpPipe } from "./cdpPipe";
 
 export type CookieRobotOptions = {
@@ -65,7 +66,7 @@ export const runCookieRobot = async (cdp: CdpPipe, opts: CookieRobotOptions): Pr
   let failed = 0;
   let error: string | null = null;
 
-  const { targetId } = await cdp.send<{ targetId: string }>("Target.createTarget", { url: "about:blank" });
+  const targetId = await openTab(cdp, "about:blank");
   const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId, flatten: true });
   const send = <T = unknown>(method: string, params: Record<string, unknown> = {}, timeoutMs = 30_000) => cdp.send<T>(method, params, timeoutMs, sessionId);
   // an "are you sure?" or alert box would hold the page up

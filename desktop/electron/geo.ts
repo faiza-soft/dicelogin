@@ -257,6 +257,13 @@ export type ChromeIdentity = {
   onProtectionFailed?: (type: string, error: string) => void;
 };
 
+const identityOverride = (id: ChromeIdentity) => ({
+  userAgent: id.userAgent,
+  platform: id.platform,
+  ...(id.acceptLanguage ? { acceptLanguage: id.acceptLanguage } : {}),
+  ...(id.metadata ? { userAgentMetadata: id.metadata } : {}),
+});
+
 /** tests only (DICELOGIN_CDP_TRACE): how each tab and worker arrived and what was set, with times */
 export const cdpTrace: string[] = [];
 const t0 = Date.now();
@@ -266,6 +273,32 @@ const trace = (line: string) => {
 
 /** tabs and workers DiceLogin has set up and let run (until they close) — tests wait for a new tab to be here */
 export const setUpTargets = new Set<string>();
+
+/** per browser: the session each tab was set up on; ready = its settings are in */
+type OpenedTab = { sessionId: string; ready: boolean };
+const openedTabs = new WeakMap<CdpPipe, Map<string, OpenedTab>>();
+
+/**
+ * Open a tab. Chrome loads a tab made with an address before its settings are in, so the site's first script would see
+ * this computer's time zone, screen and cores: the tab opens empty, is set up, and only then goes to the address.
+ */
+export const openTab = async (cdp: CdpPipe, url: string): Promise<string> => {
+  const tabs = openedTabs.get(cdp);
+  const { targetId } = await cdp.send<{ targetId: string }>("Target.createTarget", { url: tabs ? "about:blank" : url });
+  if (!tabs) return targetId; // nothing is set on this browser's tabs
+  const end = Date.now() + 30_000;
+  while (!tabs.get(targetId)?.ready && Date.now() < end && !cdp.isClosed) await sleep(20);
+  const tab = tabs.get(targetId);
+  if (!tab?.ready) {
+    await cdp.send("Target.closeTarget", { targetId }, 5000).catch(() => undefined);
+    throw new Error("The new tab couldn't be set up.");
+  }
+  if (url !== "about:blank") {
+    // the answer comes once the site responds; the tab goes on loading by itself
+    void cdp.send("Page.navigate", { url }, 60_000, tab.sessionId).catch(() => undefined);
+  }
+  return targetId;
+};
 
 /** a slow computer may take a while to start a tab's process; never let the tab run without protection */
 const PROTECTION_WAIT_MS = 30_000;
@@ -283,6 +316,8 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
   if (!needed) return;
 
   let phone: PhoneView | undefined;
+  const opened = new Map<string, OpenedTab>();
+  openedTabs.set(cdp, opened);
 
   // a tab can be attached twice (found at launch and through auto-attach): the script must run once —
   // twice would undo its own changes
@@ -366,11 +401,20 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     const tag = `${type} ${(targetId ?? "?").slice(0, 6)}`;
     const step = (method: string, params: Record<string, unknown>, ms = 5000) =>
       cdp.send(method, params, ms, sessionId).catch((err: Error) => trace(`${tag} ${method} failed: ${err.message}`));
+    // A page's settings are sent together, not one answer at a time: a link that opens a new tab answers them only
+    // once it's allowed to run. Chrome takes them in order, so they're all in before the page's own code.
+    const sent: Promise<unknown>[] = [];
+    const queue = (method: string, params: Record<string, unknown>, ms = PROTECTION_WAIT_MS) => void sent.push(step(method, params, ms));
     // fail closed: without its protection a tab or worker would show the real canvas, graphics card and memory
     let unprotected = "";
     let scriptAdded = false;
     let scriptId = "";
     let dropAlways = false;
+    let adding: Promise<void> = Promise.resolve();
+    const closeUnprotected = async () => {
+      id?.onProtectionFailed?.(type, unprotected);
+      if (targetId) await cdp.send("Target.closeTarget", { targetId }, 5000).catch(() => undefined);
+    };
     const protect = (method: string, params: Record<string, unknown>) =>
       // (only when Chrome didn't take it — an exception inside the script is not a reason to close a site's worker)
       cdp.send(method, params, PROTECTION_WAIT_MS, sessionId).then(
@@ -382,25 +426,21 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     try {
       if (page) {
         // follow this target's own iframes / workers too
-        await step("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
-        if (env.timezone) await step("Emulation.setTimezoneOverride", { timezoneId: env.timezone });
-        if (env.geolocation) await step("Emulation.setGeolocationOverride", env.geolocation);
-        if (env.language) await step("Emulation.setLocaleOverride", { locale: env.language });
+        queue("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
+        if (env.timezone) queue("Emulation.setTimezoneOverride", { timezoneId: env.timezone });
+        if (env.geolocation) queue("Emulation.setGeolocationOverride", env.geolocation);
+        if (env.language) queue("Emulation.setLocaleOverride", { locale: env.language });
         if (id) {
-          await step("Emulation.setUserAgentOverride", {
-            userAgent: id.userAgent,
-            platform: id.platform,
-            ...(id.acceptLanguage ? { acceptLanguage: id.acceptLanguage } : {}),
-            ...(id.metadata ? { userAgentMetadata: id.metadata } : {}),
-          });
+          queue("Emulation.setUserAgentOverride", identityOverride(id));
           if (id.screen && phone) {
             // extensions' own pages and pop-ups keep their size
             if (type === "page" && !/^(chrome-extension|devtools):/i.test(url)) {
-              await phone.apply(sessionId, targetId).catch((err: Error) => trace(`${tag} phone screen failed: ${err.message}`));
+              const set = await phone.apply(sessionId, targetId);
+              sent.push(set.done.catch((err: Error) => trace(`${tag} phone screen failed: ${err.message}`)));
             }
           } else if (id.screen) {
             // width/height 0 = keep the real window; only the screen and pixel ratio are reported differently
-            await step("Emulation.setDeviceMetricsOverride", {
+            queue("Emulation.setDeviceMetricsOverride", {
               width: 0,
               height: 0,
               deviceScaleFactor: id.screen.dpr,
@@ -409,8 +449,8 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
               screenHeight: id.screen.height,
             });
           }
-          if (id.cores) await step("Emulation.setHardwareConcurrencyOverride", { hardwareConcurrency: id.cores });
-          if (id.touch) await step("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 }, 30_000);
+          if (id.cores) queue("Emulation.setHardwareConcurrencyOverride", { hardwareConcurrency: id.cores });
+          if (id.touch) queue("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
         }
         // the protection script (runs before the page's own code: the target is still paused)
         if (id?.protectionScript && firstScript(targetId)) {
@@ -424,7 +464,11 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
             dropAlways = always;
             trace(`${tag} test: protection script left out`);
           } else {
-            scriptId = await addScript(sessionId, id.protectionScript, (err) => (unprotected = err));
+            // without this Chrome runs the script only on the tab's first page, not on the ones after it
+            queue("Page.enable", {});
+            adding = addScript(sessionId, id.protectionScript, (err) => (unprotected = err)).then((got) => void (scriptId = got));
+            // refused right away: the tab never runs. No answer yet: it's in the queue ahead of "run" (see `sent`)
+            await Promise.race([adding, sleep(300)]);
           }
           scriptAdded = !unprotected;
         }
@@ -437,10 +481,16 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     } finally {
       trace(`${tag} ${unprotected ? `closed (${unprotected})` : "resumed"}`);
       if (unprotected && targetId) {
-        id?.onProtectionFailed?.(type, unprotected);
-        await cdp.send("Target.closeTarget", { targetId }, 5000).catch(() => undefined);
+        await closeUnprotected();
       } else {
-        await step("Runtime.runIfWaitingForDebugger", {});
+        const run = step("Runtime.runIfWaitingForDebugger", {});
+        await Promise.all([run, ...sent, adding]);
+        if (unprotected) {
+          await closeUnprotected();
+          return;
+        }
+        const opened = targetId ? openedTabs.get(cdp)?.get(targetId) : undefined;
+        if (opened) opened.ready = true;
         if (verify && scriptAdded && targetId && type === "page") {
           // checked in the background: the tab runs on; tests wait for setUpTargets until it's checked
           const source = id!.protectionScript!;
@@ -474,10 +524,13 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
   };
 
   const late: Promise<void>[] = [];
-  /** tabs that got their values when they opened: attaching to one again (a flow, Cookie Robot) must not reload it */
-  const handled = new Set<string>();
+  // A second session on a tab (a flow, Cookie Robot, the recorder): the tab has its values and isn't reloaded, but when
+  // it goes to another site Chrome takes navigator.platform from the last session — so every one must have it.
+  const keepIdentity = (sessionId: string) => {
+    if (id) void cdp.send("Emulation.setUserAgentOverride", identityOverride(id), PROTECTION_WAIT_MS, sessionId).catch(() => undefined);
+  };
   cdp.onEvent((e) => {
-    if (e.method === "Target.targetDestroyed") handled.delete(String(e.params.targetId));
+    if (e.method === "Target.targetDestroyed") opened.delete(String(e.params.targetId));
     if (e.method === "Target.detachedFromTarget") phone?.forget(String(e.params.sessionId));
     if (e.method === "Target.detachedFromTarget" && e.params.targetId) setUpTargets.delete(String(e.params.targetId));
     if (process.env.DICELOGIN_CDP_TRACE && (e.method === "Target.detachedFromTarget" || e.method === "Target.targetCrashed" || e.method === "Inspector.detached")) {
@@ -493,11 +546,12 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     if (info?.targetId && existingIds.has(info.targetId)) {
       // already running — set up and reloaded below
       void cdp.send("Runtime.runIfWaitingForDebugger", {}, 5000, sessionId).catch(() => undefined);
+      keepIdentity(sessionId);
       return;
     }
     if (info?.type === "page" && info.targetId) {
-      if (handled.has(info.targetId)) return;
-      handled.add(info.targetId);
+      if (opened.has(info.targetId)) return keepIdentity(sessionId);
+      opened.set(info.targetId, { sessionId, ready: false });
     }
     // opened between the list above and auto-attach: it wasn't paused, so it may have loaded without the values
     if (info?.type === "page" && info.targetId && e.params.waitingForDebugger === false) {
