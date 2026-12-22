@@ -271,6 +271,9 @@ const trace = (line: string) => {
   if (process.env.DICELOGIN_CDP_TRACE) cdpTrace.push(`${((Date.now() - t0) / 1000).toFixed(2)}s ${line}`);
 };
 
+/** Android / iOS: the frame around the phone is Chrome's DevTools (phoneFrame.ts), which Chrome lists as a tab */
+export const isPhoneFrame = (url: string | undefined) => /^devtools:/i.test(url ?? "");
+
 /** tabs and workers DiceLogin has set up and let run (until they close) — tests wait for a new tab to be here */
 export const setUpTargets = new Set<string>();
 
@@ -435,7 +438,7 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
           if (id.screen && phone) {
             // extensions' own pages and pop-ups keep their size
             if (type === "page" && !/^(chrome-extension|devtools):/i.test(url)) {
-              const set = await phone.apply(sessionId, targetId);
+              const set = await phone.apply(sessionId, targetId, url);
               sent.push(set.done.catch((err: Error) => trace(`${tag} phone screen failed: ${err.message}`)));
             }
           } else if (id.screen) {
@@ -511,8 +514,8 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
 
   // tabs open before now (the start page) are handled below and reloaded; auto-attach handles only
   // the ones opened later — one path per tab, so nothing is applied twice or after the reload
-  const { targetInfos } = await cdp.send<{ targetInfos: { targetId: string; type: string; attached: boolean }[] }>("Target.getTargets");
-  const existing = targetInfos.filter((x) => x.type === "page");
+  const { targetInfos } = await cdp.send<{ targetInfos: { targetId: string; type: string; url: string; attached: boolean }[] }>("Target.getTargets");
+  const existing = targetInfos.filter((x) => x.type === "page" && !isPhoneFrame(x.url));
   const existingIds = new Set(existing.map((t) => t.targetId));
   if (id?.phone && id.screen) phone = await startPhoneView(cdp, id.screen, existing[0]?.targetId, id.phone);
 
@@ -532,6 +535,10 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
   cdp.onEvent((e) => {
     if (e.method === "Target.targetDestroyed") opened.delete(String(e.params.targetId));
     if (e.method === "Target.detachedFromTarget") phone?.forget(String(e.params.sessionId));
+    if (e.method === "Target.targetInfoChanged" && phone) {
+      const t = e.params.targetInfo as { targetId?: string; type?: string; url?: string } | undefined;
+      if (t?.type === "page" && t.targetId && t.url) phone.navigated(t.targetId, t.url);
+    }
     if (e.method === "Target.detachedFromTarget" && e.params.targetId) setUpTargets.delete(String(e.params.targetId));
     if (process.env.DICELOGIN_CDP_TRACE && (e.method === "Target.detachedFromTarget" || e.method === "Target.targetCrashed" || e.method === "Inspector.detached")) {
       trace(`${e.method} ${String(e.params.targetId ?? "").slice(0, 6)} ${String(e.params.reason ?? e.params.status ?? "")}`);
@@ -543,6 +550,12 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     trace(
       `attached ${info?.type} ${(info?.targetId ?? "?").slice(0, 6)} waiting=${e.params.waitingForDebugger} parent=${e.sessionId ? "session" : "browser"} url=${String((info as { url?: string } | undefined)?.url ?? "").slice(-40)}`,
     );
+    if (isPhoneFrame((info as { url?: string } | undefined)?.url)) {
+      // the phone frame (phoneFrame.ts) isn't a site: left as it is
+      void cdp.send("Runtime.runIfWaitingForDebugger", {}, 5000, sessionId).catch(() => undefined);
+      void cdp.send("Target.detachFromTarget", { sessionId }, 5000).catch(() => undefined);
+      return;
+    }
     if (info?.targetId && existingIds.has(info.targetId)) {
       // already running — set up and reloaded below
       void cdp.send("Runtime.runIfWaitingForDebugger", {}, 5000, sessionId).catch(() => undefined);
@@ -563,6 +576,8 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
   });
 
   await cdp.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
+  // the phone frame lays Chrome's own pages out differently: it follows where each tab goes
+  if (phone) await cdp.send("Target.setDiscoverTargets", { discover: true }).catch(() => undefined);
   for (const t of existing) {
     try {
       const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId: t.targetId, flatten: true });

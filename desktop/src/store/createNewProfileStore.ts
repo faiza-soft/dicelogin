@@ -64,6 +64,8 @@ type FormState = {
   dnt: "default" | "on" | "off";
   mediaAllowed: boolean;
   fonts: "real" | "standard";
+  /** Android / iOS: open as a phone */
+  mobileView: boolean;
 };
 
 export type ClearMode = "none" | "cookies" | "cache" | "all";
@@ -110,6 +112,7 @@ export type ApiProfile = {
     doNotTrack?: string;
     mediaDeviceEnabled?: boolean;
     fonts?: string;
+    mobileView?: boolean;
   } | null;
   clearOnClose?: string;
   cloudSync?: boolean;
@@ -386,6 +389,7 @@ const initialState: FormState = {
   dnt: "default",
   mediaAllowed: true,
   fonts: "real",
+  mobileView: true,
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -450,6 +454,7 @@ export const useProfileStore = create<Store>((set, get) => ({
       dnt: fp?.doNotTrack === "on" || fp?.doNotTrack === "off" ? fp.doNotTrack : "default",
       mediaAllowed: fp?.mediaDeviceEnabled !== false,
       fonts: fp?.fonts === "standard" ? "standard" : "real",
+      mobileView: fp?.mobileView !== false,
     });
   },
 
@@ -579,6 +584,7 @@ export const buildPayload = (s: FormState) => {
         doNotTrack: s.dnt,
         mediaDeviceEnabled: s.mediaAllowed,
         fonts: s.fonts,
+        mobileView: s.mobileView,
       },
       clearOnClose: s.clearOnClose,
       cloudSync: s.cloudSync,

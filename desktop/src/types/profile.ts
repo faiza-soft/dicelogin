@@ -44,6 +44,7 @@ export type Fingerprint = {
   portScanProtection: string;
   hardwareAcceleration: string;
   disableTLS: string;
+  mobileView?: boolean;
 };
 
 export type Proxy = {

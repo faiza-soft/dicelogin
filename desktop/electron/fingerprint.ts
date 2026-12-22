@@ -23,10 +23,12 @@ export type HardwareSettings = {
   mediaDeviceEnabled?: boolean;
   /** "real" | "standard" (DiceFox only: only the fonts every Windows / Mac / Linux has) */
   fonts?: string;
+  /** Android / iOS: false = an ordinary window (sites still see the phone's user-agent and touch) */
+  mobileView?: boolean;
 };
 
 export type Hardware = {
-  /** Android / iOS: always has a screen */
+  /** Android / iOS opened as a phone (unless its mobile view is off): always has a screen */
   phone?: boolean;
   screen?: { width: number; height: number; dpr: number };
   cores?: number;
@@ -66,7 +68,7 @@ export const resolveHardware = (fp: HardwareSettings | null | undefined, os: str
     if (r) hw.screen = r;
   }
   const phone = PHONE_SCREENS[os];
-  if (phone) {
+  if (phone && fp?.mobileView !== false) {
     hw.phone = true;
     // "Real" would be this computer's screen, and so may a size saved before the system was changed;
     // no phone has a pixel ratio of 1 (what's saved when none is chosen)

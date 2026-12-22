@@ -59,6 +59,7 @@ export type CreateProfileDto = {
     mediaDeviceEnabled?: boolean;
     predefinedScreenResolution?: string;
     fonts?: string;
+    mobileView?: boolean;
     canvas?: { enabled: boolean; noiseId: string | null };
     webglImage?: { enabled: boolean; noiseId: string | null };
     audioContext?: { enabled: boolean; noiseId: string | null };

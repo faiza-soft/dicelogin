@@ -3,6 +3,7 @@
 // Works through the profile's DevTools pipe; the page gets a small listener and a binding to report back.
 import type { CdpEvent, CdpPipe } from "./cdpPipe";
 import type { Step } from "./flowRunner";
+import { isPhoneFrame } from "./geo";
 
 const BINDING = "__diceRecord";
 
@@ -90,13 +91,13 @@ export class FlowRecorder {
     this.off = this.cdp.onEvent((e: CdpEvent) => void this.onEvent(e));
     await this.cdp.send("Target.setDiscoverTargets", { discover: true }).catch(() => undefined);
     const { targetInfos } = await this.cdp.send<{ targetInfos: { targetId: string; type: string; url: string }[] }>("Target.getTargets");
-    for (const t of targetInfos.filter((x) => x.type === "page")) await this.attach(t.targetId, t.url).catch(() => undefined);
+    for (const t of targetInfos.filter((x) => x.type === "page" && !isPhoneFrame(x.url))) await this.attach(t.targetId, t.url).catch(() => undefined);
   }
 
   private async onEvent(e: CdpEvent) {
     if (e.method === "Target.targetCreated") {
-      const info = e.params.targetInfo as { targetId: string; type: string } | undefined;
-      if (info?.type === "page") await this.attach(info.targetId).catch(() => undefined);
+      const info = e.params.targetInfo as { targetId: string; type: string; url?: string } | undefined;
+      if (info?.type === "page" && !isPhoneFrame(info.url)) await this.attach(info.targetId).catch(() => undefined);
       return;
     }
     if (!e.sessionId || ![...this.sessions.values()].some((s) => s.sessionId === e.sessionId)) return;

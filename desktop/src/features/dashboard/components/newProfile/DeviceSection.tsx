@@ -31,8 +31,28 @@ export default function DeviceSection() {
           sites can notice. Windows profiles are the most consistent here.
         </p>
       )}
+      {phone && (
+        <FormRow
+          label="Mobile view"
+          hint={
+            s.mobileView
+              ? "Opens as a phone in the middle of the window: the sites’ mobile version, and clicks work as taps."
+              : "Opens as an ordinary window. Sites still see an Android / iOS user-agent and touch, but not a phone’s screen — they may show their desktop version."
+          }
+        >
+          <Segmented<"on" | "off">
+            ariaLabel="Mobile view"
+            value={s.mobileView ? "on" : "off"}
+            onChange={(v) => set({ mobileView: v === "on" })}
+            options={[
+              { value: "on", label: "On" },
+              { value: "off", label: "Off" },
+            ]}
+          />
+        </FormRow>
+      )}
       <FormRow label="Screen" hint={
-          phone
+          phone && s.mobileView
             ? "Sites see a phone’s screen and show their mobile version. “Real” is the usual size for this kind of phone."
             : "Screen size and pixel ratio sites see. The window itself stays as you size it."
         }>
@@ -65,7 +85,7 @@ export default function DeviceSection() {
             </div>
           )}
           {firefox && s.screenMode === "custom" && (
-            <p className="text-xs text-warning">DiceFox (Firefox) can’t report a different screen — it always shows the real one.{phone ? " Sites still get a narrow window and their mobile version." : ""}</p>
+            <p className="text-xs text-warning">DiceFox (Firefox) can’t report a different screen — it always shows the real one.{phone && s.mobileView ? " Sites still get the phone view and their mobile version." : ""}</p>
           )}
         </div>
       </FormRow>

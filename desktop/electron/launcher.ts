@@ -10,15 +10,17 @@ import { recordAppError } from "./errorLog";
 import { spawn, type ChildProcess } from "child_process";
 import fs from "fs";
 import path from "path";
+import { framePageHeight, writePhoneFrame } from "./phoneFrame";
 import { getStartPageHtml, startPageHasSecrets, type StartPageContext } from "./startPage";
 import { profilesRoot } from "./appSettings";
 import { CdpPipe } from "./cdpPipe";
 import { applyCookies, COOKIE_WAIT_MS, cookiesPending, readCookies, setCookiesRetrying, toCdp } from "./cookies";
 import { takePendingCookies } from "./syncState";
 import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
+import { FIREFOX_PHONE_PREF, hasFirefoxScript } from "./firefoxDock";
 import { dockTileImage, dockTileResults, FIREFOX_BADGE_PREF, hideProfileIcon, iconArgs, planProfileIcon, showProfileIcon } from "./profileIcon";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
-import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, openTab, resolveEnvironment } from "./geo";
+import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, isPhoneFrame, openTab, resolveEnvironment } from "./geo";
 import { clearProfileData, isClearMode, markQuick } from "./profileClean";
 import { pickBrowser } from "./browsers";
 import { chooseUpstream, startProfileProxy, type ProfileProxy } from "./profileProxy";
@@ -175,8 +177,8 @@ const chromeFullVersion = async (cdp: CdpPipe) => {
 /** The browser's own Client Hint brands (Chrome adds a "GREASE" brand that changes by version) */
 const realHints = async (cdp: CdpPipe): Promise<{ brands?: Brand[]; fullVersionList?: Brand[] } | undefined> => {
   try {
-    const { targetInfos } = await cdp.send<{ targetInfos: { targetId: string; type: string }[] }>("Target.getTargets", {}, 5000);
-    const page = targetInfos.find((t) => t.type === "page");
+    const { targetInfos } = await cdp.send<{ targetInfos: { targetId: string; type: string; url: string }[] }>("Target.getTargets", {}, 5000);
+    const page = targetInfos.find((t) => t.type === "page" && !isPhoneFrame(t.url));
     if (!page) return undefined;
     const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId: page.targetId, flatten: true }, 5000);
     try {
@@ -370,7 +372,37 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   // the profile's own taskbar / Dock icon (logo with its number)
   const icon = await planProfileIcon(profile, "firefox", !!opts.headless);
   const hw = resolveHardware(profile.fingerprint, profile.os);
-  const extraArgs = [...(bidiPort ? [`--remote-debugging-port=${bidiPort}`] : []), ...(opts.headless ? ["-headless"] : []), ...(hw.phone ? ["-width", "450", "-height", "900"] : []), ...iconArgs(icon)];
+  // Android / iOS opened by hand: every tab in Firefox's Responsive Design Mode (dicelogin.cfg in the engine), the
+  // phone in the middle of a window tall enough for it. Automation, and a Firefox without the script, keep a narrow
+  // window shaped like a phone.
+  const phoneView = hw.phone && hw.screen && !bidiPort && !opts.headless && hasFirefoxScript(firefox) ? { width: hw.screen.width, height: framePageHeight(hw.screen.height), dpr: hw.screen.dpr } : null;
+  const phoneWindow = phoneView
+    ? ["-width", "900", "-height", String(Math.min(phoneView.height + 260, screen.getPrimaryDisplay().workArea.height))]
+    : hw.phone
+      ? ["-width", "450", "-height", "900"]
+      : [];
+  const extraArgs = [...(bidiPort ? [`--remote-debugging-port=${bidiPort}`] : []), ...(opts.headless ? ["-headless"] : []), ...phoneWindow, ...iconArgs(icon)];
+  const phonePrefs: [string, string | number | boolean][] = [
+    [FIREFOX_PHONE_PREF, !!phoneView],
+    ...(phoneView
+      ? ([
+          ["devtools.responsive.viewport.width", phoneView.width],
+          ["devtools.responsive.viewport.height", phoneView.height],
+          // (whole numbers only)
+          ["devtools.responsive.viewport.pixelRatio", Math.round(phoneView.dpr)],
+          ["devtools.responsive.touchSimulation.enabled", true],
+          ["devtools.responsive.showUserAgentInput", false],
+          ["devtools.responsive.reloadNotification.enabled", false],
+          // in Responsive Design Mode Firefox itself follows the pages' <meta name="viewport"> (touch is on); the pref
+          // would also lay out pages without one wider than the phone (an earlier launch may have saved it on)
+          ["dom.meta-viewport.enabled", false],
+        ] as [string, string | number | boolean][])
+      : []),
+    // Firefox's New Tab and Home pages are made for a computer and would be cut off at the side: new tabs open blank,
+    // and so does Home unless a home page is chosen (written either way: Firefox keeps what an earlier launch set)
+    ["browser.newtabpage.enabled", !phoneView],
+    ...(customPrefs.some(([k]) => k === "browser.startup.homepage") ? [] : ([["browser.startup.homepage", phoneView ? "about:blank" : "about:home"]] as [string, string][])),
+  ];
   const bidiPrefs: [string, string | number | boolean][] = bidiPort
     ? [
         ["remote.active-protocols", 1],
@@ -384,11 +416,12 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
     // the user-agent follows the installed Firefox version, so it never claims another one
     const fxProfile = { ...profile, userAgent: alignFirefoxUa(profile.userAgent, picked.version ?? firefoxVersionOf(firefox)) };
     proc = await launchFirefox(firefox, dir, fxProfile, fxProxy, urls, [
-      ...firefoxIdentityPrefs(profile.os, profile.osVersion, hw),
+      ...firefoxIdentityPrefs(profile.os, profile.osVersion, hw).filter(([k]) => !(phoneView && k === "dom.meta-viewport.enabled")),
       ...firefoxEnvironmentPrefs(env),
       ...customPrefs,
       ...firefoxProtectionPrefs(readProtection(profile.protection)),
       ...bidiPrefs,
+      ...phonePrefs,
       // macOS: the number on the Dock icon (dicelogin.cfg in the engine reads it)
       ...(icon?.label && process.platform === "darwin" ? [[FIREFOX_BADGE_PREF, icon.label] as [string, string]] : []),
     ], extraArgs);
@@ -453,6 +486,14 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
   fs.mkdirSync(profileDir, { recursive: true });
   if (profile.quick === true) markQuick(profileDir);
 
+  // Android / iOS: the page as a phone in the middle of the window (phoneFrame.ts). Automation keeps a narrow
+  // window shaped like a phone: its scripts expect only the pages' own tabs.
+  const phoneFrame =
+    hw.phone && hw.screen && !automate
+      ? writePhoneFrame(profileDir, { label: profile.os === "ios" ? "iPhone" : "Android", width: hw.screen.width, height: framePageHeight(hw.screen.height) })
+      : undefined;
+  if (!phoneFrame) fs.rmSync(path.join(profileDir, "phone_frame"), { recursive: true, force: true });
+
   const args = [
     `--user-data-dir=${profileDir}`,
     "--no-first-run",
@@ -471,6 +512,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     `--user-agent=${userAgent}`,
     // Android / iOS: every page has touch events from its first moment (DevTools' touch setting can come too late)
     ...(hw.phone ? ["--touch-events=enabled"] : []),
+    ...(phoneFrame ? ["--auto-open-devtools-for-tabs", `--custom-devtools-frontend=${phoneFrame}`] : []),
     ...(opts.headless ? ["--headless=new"] : []),
     // tests only: Chrome's own log, to see why it stopped answering (chrome-stderr.log in the profile folder)
     ...(process.env.DICELOGIN_CHROME_LOG ? ["--enable-logging=stderr"] : []),
@@ -603,6 +645,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
         ? {
             headless: !!opts.headless,
             mouseAsTouch: !automate,
+            frame: !!phoneFrame,
             workArea: (w) => {
               const a = screen.getDisplayMatching({ x: w.left, y: w.top, width: w.width, height: w.height }).workArea;
               return { left: a.x, top: a.y, width: a.width, height: a.height };

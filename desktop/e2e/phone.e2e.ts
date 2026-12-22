@@ -223,6 +223,30 @@ void app.whenReady().then(async () => {
       const ip = await it.probe();
       check("a site gets an iPhone's screen and shows its phone layout", isPhone(ip, 393, 852, 3) && ip.menu === "block" && ip.platform === "iPhone", ip);
       check("from the page's first script on", seen.first === "iPhone 393 393 3 5 true", seen);
+      // opened by hand: the phone sits in the middle of an ordinary window, under a bar (phoneFrame.ts)
+      const { targetInfos } = await it.cdp.send<{ targetInfos: { type: string; url: string }[] }>("Target.getTargets");
+      check("the phone frame is open", targetInfos.some((t) => t.url.startsWith("devtools://")), targetInfos.map((t) => `${t.type} ${t.url.slice(0, 60)}`));
+      const { bounds: ib } = await it.cdp.send<{ bounds: { width: number } }>("Browser.getWindowForTarget", { targetId: it.targetId });
+      check("in a window wider than the phone, at its full height", ib.width >= 700 && ip.w === 393 && ip.h === 733, { window: ib.width, page: [ip.w, ip.h] });
+      // Chrome's New Tab page is made for a computer: in the frame it's laid out to fit, not cut off at the side
+      const { targetId: ntp } = await it.cdp.send<{ targetId: string }>("Target.createTarget", { url: "chrome://newtab/" });
+      const { sessionId: ns } = await it.cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId: ntp, flatten: true });
+      const fits = await until(
+        async () =>
+          (await it.cdp.send<{ result?: { value?: number[] } }>("Runtime.evaluate", { expression: "[innerWidth, document.documentElement.scrollWidth, document.readyState === 'complete' ? 1 : 0]", returnByValue: true }, 10_000, ns)).result?.value ?? [],
+        (v) => v[2] === 1 && v[0] === 393 && v[1] <= 393,
+        10_000,
+      );
+      check("the New Tab page fits the phone", fits[0] === 393 && fits[1] <= 393, fits);
+      // …and a site typed there is a phone's again
+      await it.cdp.send("Page.navigate", { url: `${site}/first?from-new-tab` }, 30_000, ns);
+      const after = await until(
+        async () => JSON.parse((await it.cdp.send<{ result?: { value?: string } }>("Runtime.evaluate", { expression: PROBE, returnByValue: true }, 10_000, ns)).result?.value ?? "{}") as Probe,
+        (p) => !!p.url?.includes("from-new-tab") && p.ready === "complete" && p.menu === "block",
+        15_000,
+      );
+      check("a site opened from the New Tab page gets the phone layout", isPhone(after, 393, 852, 3) && after.menu === "block", after);
+      await it.cdp.send("Target.closeTarget", { targetId: ntp }).catch(() => undefined);
       // (a DevTools mouse event doesn't reach a window in the background on macOS)
       if (process.platform !== "darwin") {
         await it.send("Page.bringToFront");

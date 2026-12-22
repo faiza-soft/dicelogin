@@ -74,6 +74,7 @@ export const profileToDto = (p: FullProfile, opts: { withCookies?: boolean; with
           doNotTrack: fp.doNotTrack,
           mediaDeviceEnabled: fp.mediaDeviceEnabled,
           fonts: fp.fonts,
+          mobileView: fp.mobileView,
         }
       : null,
   };

@@ -13,7 +13,7 @@ import path from "path";
 import extract from "extract-zip";
 import { cftExecutable, cftPlatform, hostOs } from "./platform";
 import { isTrustedSender } from "./origins";
-import { installFirefoxDockScript } from "./firefoxDock";
+import { installFirefoxScript } from "./firefoxDock";
 
 export type EngineKind = "chromium" | "firefox";
 export type AvailableEngine = { major: number; version: string; url: string; stable: boolean };
@@ -371,8 +371,8 @@ const unpackFirefox = async (file: string, dir: string) => {
     os_ === "mac" ? path.join(dir, "Firefox.app", "Contents", "Resources", "distribution") : path.join(path.dirname(program), "distribution");
   fs.mkdirSync(distribution, { recursive: true });
   fs.writeFileSync(path.join(distribution, "policies.json"), JSON.stringify(FIREFOX_POLICIES, null, 2), "utf8");
-  // macOS: the profile's number on the Dock icon
-  if (os_ === "mac") installFirefoxDockScript(path.join(dir, "Firefox.app", "Contents", "Resources"));
+  // the profile's number on the Dock icon (macOS), phone profiles as a phone
+  installFirefoxScript(os_ === "mac" ? path.join(dir, "Firefox.app", "Contents", "Resources") : path.dirname(program));
 };
 
 const installing = new Map<string, Promise<InstalledEngine>>();

@@ -45,6 +45,14 @@ describe("fingerprint", () => {
     expect(Object.fromEntries(firefoxIdentityPrefs("android", "14", resolveHardware(null, "android")))["dom.meta-viewport.enabled"]).toBe(true);
   });
 
+  it("mobile view off: a phone profile opens as an ordinary window", () => {
+    const off = resolveHardware({ mobileView: false }, "android");
+    expect([off.touch, off.phone, off.screen]).toEqual([true, undefined, undefined]);
+    expect(resolveHardware({ mobileView: false, screenResolution: "custom", customResolutionValue: "1920x1080" }, "ios").screen).toEqual({ width: 1920, height: 1080, dpr: 1 });
+    expect(Object.fromEntries(firefoxIdentityPrefs("android", "14", resolveHardware({ mobileView: false }, "android")))["dom.meta-viewport.enabled"]).toBeUndefined();
+    expect(resolveHardware({ mobileView: true }, "ios").phone).toBe(true);
+  });
+
   it("platform values per OS", () => {
     expect(platformFor("windows", "10")).toMatchObject({ nav: "Win32", ch: "Windows", chVersion: "10.0.0" });
     expect(platformFor("mac", "15")).toMatchObject({ nav: "MacIntel", ch: "macOS", chVersion: "15.0.0" });

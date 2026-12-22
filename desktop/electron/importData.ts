@@ -25,6 +25,7 @@ const SKIP = new Set(
     "CrashpadMetrics.pma",
     "lockfile",
     "start_page.html",
+    "phone_frame",
   ].map((s) => s.toLowerCase()),
 );
 

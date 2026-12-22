@@ -11,6 +11,8 @@ export type PhoneOptions = {
   headless?: boolean;
   /** clicks become taps — not for automation: Chrome then doesn't answer Puppeteer's own mouse clicks */
   mouseAsTouch?: boolean;
+  /** the page sits in the middle of an ordinary window (phoneFrame.ts sizes it): the window isn't shaped */
+  frame?: boolean;
   /** the usable part of the display a window is on */
   workArea?: (window: Rect) => Rect;
 };
@@ -45,6 +47,14 @@ const metrics = (screen: PhoneScreen, fit: { width: number; height: number; scal
   ...(window ? { scale: fit.scale, dontSetVisibleSize: true } : {}),
 });
 
+/** Chrome's own pages (New Tab…) are made for a computer: in a phone's mode they'd be cut off at the side */
+const chromePage = (url: string | undefined) => /^chrome:/i.test(url ?? "");
+
+/** an ordinary window around a phone in the middle */
+const FRAME_WINDOW_WIDTH = 900;
+/** a window's title bar, tab strip, toolbar and bookmarks bar */
+const FRAME_WINDOW_TOP = 160;
+
 /** a slow computer may take a while to answer; without these settings the profile isn't a phone */
 const WAIT_MS = 30_000;
 
@@ -52,7 +62,9 @@ type Bounds = Rect & { windowState?: string };
 
 export type PhoneView = {
   /** set a tab up as a phone; resolves once that's on its way (a paused tab answers later: `done`) */
-  apply: (sessionId: string, targetId: string | undefined) => Promise<{ done: Promise<unknown> }>;
+  apply: (sessionId: string, targetId: string | undefined, url?: string) => Promise<{ done: Promise<unknown> }>;
+  /** a tab went to another address (a Chrome page such as the New Tab page is laid out differently) */
+  navigated: (targetId: string, url: string) => void;
   forget: (sessionId: string) => void;
 };
 
@@ -61,7 +73,7 @@ export const startPhoneView = async (cdp: CdpPipe, screen: PhoneScreen, firstTab
   // the window's frame, tab strip and toolbar
   let frame: Size = { width: 16, height: 95 };
   let content = phoneWindow(screen);
-  const tabs = new Map<string, { targetId?: string; key: string }>();
+  const tabs = new Map<string, { targetId?: string; key: string; chrome?: boolean }>();
 
   const windowOf = (targetId: string) => cdp.send<{ windowId: number; bounds: Bounds }>("Browser.getWindowForTarget", { targetId }, WAIT_MS);
   const contentOf = async (targetId: string | undefined): Promise<Size> => {
@@ -93,7 +105,7 @@ export const startPhoneView = async (cdp: CdpPipe, screen: PhoneScreen, firstTab
     }
   };
 
-  if (!opts.headless && firstTab) {
+  if (!opts.headless && !opts.frame && firstTab) {
     try {
       const { windowId, bounds } = await windowOf(firstTab);
       if (bounds.windowState && bounds.windowState !== "normal") {
@@ -124,15 +136,48 @@ export const startPhoneView = async (cdp: CdpPipe, screen: PhoneScreen, firstTab
     }
   }
 
-  const setMetrics = async (sessionId: string, size: Size) => {
+  // the window gets room around the phone and the phone's full height (a window left small, also by an earlier
+  // phone window — Chrome remembers its size — would show only part of the phone)
+  if (!opts.headless && opts.frame && firstTab) {
+    try {
+      const { windowId, bounds } = await windowOf(firstTab);
+      const area = opts.workArea?.(bounds);
+      // the phone's page, the frame's bar and gaps (phoneFrame.ts), and the window's tab strip, toolbar and bookmarks
+      const want = { width: FRAME_WINDOW_WIDTH, height: Math.round(screen.height * PAGE_SHARE) + 60 + FRAME_WINDOW_TOP };
+      if (bounds.windowState === "normal" && (bounds.width < want.width || bounds.height < want.height)) {
+        const width = Math.min(Math.max(bounds.width, want.width), area?.width ?? Infinity);
+        const height = Math.min(Math.max(bounds.height, want.height), area?.height ?? Infinity);
+        const inside = (at: number, length: number, start: number, room: number) => Math.round(Math.max(start, Math.min(at, start + room - length)));
+        await cdp.send(
+          "Browser.setWindowBounds",
+          {
+            windowId,
+            bounds: { width, height, ...(area ? { left: inside(bounds.left, width, area.left, area.width), top: inside(bounds.top, height, area.top, area.height) } : {}) },
+          },
+          WAIT_MS,
+        );
+      }
+    } catch {
+      /* the window stays as it is */
+    }
+  }
+
+  const setMetrics = async (sessionId: string, size: Size, chrome = false) => {
+    if (opts.frame) {
+      // the size the frame gives the page (phoneFrame.ts), from the page's first script on: the frame comes a moment later
+      const fit = { width: screen.width, height: Math.round(screen.height * PAGE_SHARE), scale: 1 };
+      await cdp.send("Emulation.setDeviceMetricsOverride", { ...metrics(screen, fit, false), mobile: !chrome }, WAIT_MS, sessionId);
+      return;
+    }
     const fit = opts.headless ? { width: screen.width, height: Math.round(screen.height * PAGE_SHARE), scale: 1 } : fitPhone(screen, size);
     await cdp.send("Emulation.setDeviceMetricsOverride", metrics(screen, fit, !opts.headless), WAIT_MS, sessionId);
   };
 
-  const apply = async (sessionId: string, targetId: string | undefined) => {
-    const size = opts.headless ? content : await contentOf(targetId).catch(() => content);
-    tabs.set(sessionId, { targetId, key: `${size.width}x${size.height}` });
-    const done = [setMetrics(sessionId, size)];
+  const apply = async (sessionId: string, targetId: string | undefined, url?: string) => {
+    const size = opts.headless || opts.frame ? content : await contentOf(targetId).catch(() => content);
+    const chrome = !!opts.frame && chromePage(url);
+    tabs.set(sessionId, { targetId, key: `${size.width}x${size.height}`, chrome });
+    const done = [setMetrics(sessionId, size, chrome)];
     if (opts.mouseAsTouch) {
       done.push(cdp.send<void>("Emulation.setEmitTouchEventsForMouse", { enabled: true, configuration: "mobile" }, WAIT_MS, sessionId));
     }
@@ -140,7 +185,7 @@ export const startPhoneView = async (cdp: CdpPipe, screen: PhoneScreen, firstTab
   };
 
   // Chrome doesn't say when its window is resized or a tab moves to another window
-  if (!opts.headless) {
+  if (!opts.headless && !opts.frame) {
     const follow = async () => {
       for (const [sessionId, tab] of [...tabs]) {
         if (!tab.targetId) continue;
@@ -159,5 +204,14 @@ export const startPhoneView = async (cdp: CdpPipe, screen: PhoneScreen, firstTab
     setTimeout(() => void follow(), 1000).unref();
   }
 
-  return { apply, forget: (sessionId) => void tabs.delete(sessionId) };
+  const navigated = (targetId: string, url: string) => {
+    if (!opts.frame) return;
+    for (const [sessionId, tab] of tabs) {
+      if (tab.targetId !== targetId || tab.chrome === chromePage(url)) continue;
+      tab.chrome = chromePage(url);
+      void setMetrics(sessionId, content, tab.chrome).catch(() => undefined);
+    }
+  };
+
+  return { apply, navigated, forget: (sessionId) => void tabs.delete(sessionId) };
 };

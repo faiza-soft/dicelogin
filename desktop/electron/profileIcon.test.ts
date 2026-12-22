@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({ app: { getPath: () => os.tmpdir() }, BrowserWindow: class {}, nativeImage: {} }));
 
 import { badgeLabel, desktopEntry, iconTitle, pngIco, windowClassOf } from "./profileIcon";
-import { FIREFOX_AUTOCONFIG, FIREFOX_AUTOCONFIG_PREFS, FIREFOX_BADGE_PREF, installFirefoxDockScript } from "./firefoxDock";
+import { FIREFOX_AUTOCONFIG, FIREFOX_AUTOCONFIG_PREFS, FIREFOX_BADGE_PREF, FIREFOX_PHONE_PREF, hasFirefoxScript, installFirefoxScript } from "./firefoxDock";
 
 describe("profile icon", () => {
   it("shows a number only for a real profile number", () => {
@@ -58,22 +58,29 @@ describe("profile icon", () => {
 describe("DiceFox Dock badge (macOS)", () => {
   it("installs the autoconfig script once into the engine", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dl-fxdock-"));
-    expect(installFirefoxDockScript(dir)).toBe(true);
+    expect(installFirefoxScript(dir)).toBe(true);
     expect(fs.readFileSync(path.join(dir, "dicelogin.cfg"), "utf-8")).toBe(FIREFOX_AUTOCONFIG);
     expect(fs.readFileSync(path.join(dir, "defaults", "pref", "dicelogin-autoconfig.js"), "utf-8")).toBe(FIREFOX_AUTOCONFIG_PREFS);
-    expect(installFirefoxDockScript(dir)).toBe(true);
+    expect(installFirefoxScript(dir)).toBe(true);
+    if (process.platform !== "darwin") {
+      expect(hasFirefoxScript(path.join(dir, "firefox.exe"))).toBe(true);
+      fs.writeFileSync(path.join(dir, "dicelogin.cfg"), "// an older script");
+      expect(hasFirefoxScript(path.join(dir, "firefox.exe"))).toBe(false);
+    }
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
   it("the script starts with a comment line (Firefox skips the first line) and reads the profile's pref", () => {
     expect(FIREFOX_AUTOCONFIG.startsWith("//")).toBe(true);
     expect(FIREFOX_AUTOCONFIG).toContain(`getStringPref("${FIREFOX_BADGE_PREF}"`);
+    expect(FIREFOX_AUTOCONFIG).toContain(`getBoolPref("${FIREFOX_PHONE_PREF}", false)`);
+    expect(FIREFOX_AUTOCONFIG).toContain("devtools/client/responsive/manager");
     expect(FIREFOX_AUTOCONFIG_PREFS).toContain('pref("general.config.filename", "dicelogin.cfg");');
   });
 
   it("says so when the engine can't be written", () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dl-fxdock-")), "not-a-dir");
     fs.writeFileSync(file, "");
-    expect(installFirefoxDockScript(file)).toBe(false);
+    expect(installFirefoxScript(file)).toBe(false);
   });
 });

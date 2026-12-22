@@ -80,7 +80,7 @@ export const openApiSpec = (serverUrl: string) => ({
           backupProxyIds: { type: "array", items: { type: "string" } },
           cookie: { type: ["string", "null"], description: "Cookies as JSON (EditThisCookie / Cookie-Editor) or Netscape text" },
           tabs: { type: "array", items: { type: "object", properties: { url: { type: "string" } } } },
-          fingerprint: { type: "object", description: "webrtc, language, timezone, location, screen, CPU, Do Not Track …" },
+          fingerprint: { type: "object", description: "webrtc, language, timezone, location, screen, CPU, Do Not Track, mobileView (Android / iOS: false opens an ordinary window) …" },
           clearOnClose: { enum: ["none", "cookies", "cache", "all"] },
           cloudSync: { type: "boolean" },
         },

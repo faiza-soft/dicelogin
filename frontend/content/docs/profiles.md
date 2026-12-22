@@ -29,9 +29,15 @@ A profile on **Auto** uses the newest DiceCore engine on the computer it opens o
 
 ### Android and iOS profiles
 
-Sites show these profiles their mobile version. The window opens narrow and tall, and pages get a phone's screen, pixel ratio and touch. Mouse clicks work as taps, and the mouse wheel still scrolls. *Real* means the usual size for that kind of phone; pick *Choose* for another size. If you resize the window, the page is only drawn larger or smaller.
+Sites show these profiles their mobile version. In DiceCore the page is shown as a phone in the middle of the window, under a bar with its size, and pages get a phone's screen, pixel ratio and touch. Mouse clicks work as taps, and the mouse wheel still scrolls. *Real* means the usual size for that kind of phone; pick *Choose* for another size. The window opens large enough for the whole phone; on a small screen its bottom is cut off. These profiles have no developer tools (F12).
 
-It's still a desktop browser that presents itself as a phone, so careful sites can notice. In DiceFox, pages get the narrow window and touch, but sites still see this computer's screen size.
+Profiles opened for automation (Local API, cloud API) open in a narrow, tall window instead; the page is drawn larger or smaller to fill it.
+
+To open one as an ordinary window instead, turn *Mobile view* off under *Device*. Sites still get the phone's user-agent (and touch, in DiceCore), but this computer's screen (or the size you choose), so many show their desktop version.
+
+DiceFox shows the phone the same way, with Firefox's own bar above it, on the DiceFox that DiceLogin downloads (a Firefox you chose yourself gets a narrow window instead). Its pixel ratio is a whole number (Android's 2.625 becomes 3), and new tabs open blank, because Firefox's New Tab page is made for a computer.
+
+It's still a desktop browser that presents itself as a phone, so careful sites can notice. In DiceFox, sites may still see this computer's screen size.
 
 Check any profile with the [fingerprint check](/check) — open it inside the profile.
 

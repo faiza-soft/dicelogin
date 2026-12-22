@@ -175,6 +175,7 @@ const hardwareData = (fp: NonNullable<CreateProfileDto["fingerprint"]>) => {
     doNotTrack: pick(fp.doNotTrack, ["default", "on", "off"] as const, "default"),
     mediaDeviceEnabled: fp.mediaDeviceEnabled !== false,
     fonts: pick(fp.fonts, ["real", "standard"] as const, "real"),
+    mobileView: fp.mobileView !== false,
   };
 };
 

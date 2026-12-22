@@ -359,6 +359,8 @@ model Fingerprint {
   portScanProtection         String  @default("Enable")
   hardwareAcceleration       String  @default("Default")
   disableTLS                 String  @default("Close")
+  /// Android / iOS: open as a phone (narrow window, mobile layout); false = an ordinary window
+  mobileView                 Boolean @default(true)
 }
 
 model RefreshToken {
