@@ -223,13 +223,16 @@ void app.whenReady().then(async () => {
       const ip = await it.probe();
       check("a site gets an iPhone's screen and shows its phone layout", isPhone(ip, 393, 852, 3) && ip.menu === "block" && ip.platform === "iPhone", ip);
       check("from the page's first script on", seen.first === "iPhone 393 393 3 5 true", seen);
-      await it.send("Page.bringToFront");
-      for (const type of ["mousePressed", "mouseReleased"]) {
-        // (Chrome doesn't answer these when it turns them into touches; they still arrive)
-        await it.send("Input.dispatchMouseEvent", { type, x: 60, y: 45, button: "left", clickCount: 1 }, 1500).catch(() => undefined);
+      // (a DevTools mouse event doesn't reach a window in the background on macOS)
+      if (process.platform !== "darwin") {
+        await it.send("Page.bringToFront");
+        for (const type of ["mousePressed", "mouseReleased"]) {
+          // (Chrome doesn't answer these when it turns them into touches; they still arrive)
+          await it.send("Input.dispatchMouseEvent", { type, x: 60, y: 45, button: "left", clickCount: 1 }, 1500).catch(() => undefined);
+        }
+        const tapped = await until(() => it.evaluate<string>("seen.join(' ')"), (s) => s.includes("touchstart"), 10_000);
+        check("a mouse click is a tap", tapped.includes("pointerdown:touch") && tapped.includes("touchstart"), tapped);
       }
-      const tapped = await until(() => it.evaluate<string>("seen.join(' ')"), (s) => s.includes("touchstart"), 10_000);
-      check("a mouse click is a tap", tapped.includes("pointerdown:touch") && tapped.includes("touchstart"), tapped);
       await close(i.id);
 
       const h = profile("e2ephoneheadless1", "android");
