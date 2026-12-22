@@ -58,6 +58,7 @@ void app.whenReady().then(async () => {
   /** what each page's own first script saw, told by the page itself (attaching to a tab that's loading changes it) */
   const reports = new Map<string, { first: string; values: string }>();
   const reported = async (at: string) => (await until(() => reports.get(at), (v) => !!v)) ?? { first: "nothing", values: "nothing" };
+  const asked: string[] = [];
   const agents: string[] = [];
   const server = http.createServer((req, res) => {
     if (req.url?.startsWith("/seen?")) {
@@ -65,11 +66,12 @@ void app.whenReady().then(async () => {
       reports.set(at, { first, values });
       return void res.end();
     }
+    asked.push(String(req.url));
     agents.push(String(req.headers["user-agent"]));
     res.setHeader("content-type", "text/html");
     res.end(PAGE);
   });
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  await new Promise<void>((r) => server.listen(0, r)); // all addresses: "localhost" may be ::1
   const site = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const profile = (id: string, phone: "android" | "ios", browserType = "chromium", userAgent = UA[phone]) => ({
     id,
@@ -96,7 +98,10 @@ void app.whenReady().then(async () => {
     const find = async () =>
       (await cdp.send<{ targetInfos: { targetId: string; type: string; url: string }[] }>("Target.getTargets")).targetInfos.find((t) => t.type === "page" && t.url.includes(part));
     const t = await until(find, (x) => !!x);
-    if (!t) throw new Error(`no tab with ${part}`);
+    if (!t) {
+      const open = (await cdp.send<{ targetInfos: { type: string; url: string }[] }>("Target.getTargets")).targetInfos.filter((x) => x.type === "page");
+      throw new Error(`no tab with ${part} (open: ${open.map((x) => x.url.slice(-40)).join(", ")}; pages asked for: ${asked.join(" ")})`);
+    }
     // attaching to a tab while DiceLogin is still setting it up lets its page run too early
     await until(() => setUpTargets.has(t.targetId), (done) => done);
     const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId: t.targetId, flatten: true });
@@ -141,6 +146,7 @@ void app.whenReady().then(async () => {
       const opened = Date.now();
       await own.t.evaluate(`document.body.insertAdjacentHTML("afterbegin", '<a href="${site.replace("127.0.0.1", "localhost")}/link" target="_blank" style="position:fixed;inset:0;background:#eee">link</a>')`);
       await own.t.send("Page.bringToFront");
+      await own.t.evaluate(`document.querySelector("a").addEventListener("click", () => fetch("/clicked"))`);
       for (const type of ["mousePressed", "mouseReleased"]) await own.t.send("Input.dispatchMouseEvent", { type, x: 90, y: 90, button: "left", clickCount: 1 });
       const link = await values("/link");
       check("so does a link that opens in a new tab", link.got === want, link.got);
@@ -273,6 +279,7 @@ void app.whenReady().then(async () => {
   } catch (err) {
     failed++;
     console.log(`  ✗ ${(err as Error).message}`);
+    for (const line of trace.slice(-40)) console.log(`      · ${line}`);
   } finally {
     for (const id of launcher.runningIds()) await launcher.stopProfile(id).catch(() => undefined);
     await until(() => launcher.runningIds().length, (left) => !left, 15_000);
