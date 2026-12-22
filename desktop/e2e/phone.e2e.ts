@@ -145,9 +145,8 @@ void app.whenReady().then(async () => {
       // most links that open a new tab have no opener, and Chrome then starts a new process for it
       const opened = Date.now();
       await own.t.evaluate(`document.body.insertAdjacentHTML("afterbegin", '<a href="${site.replace("127.0.0.1", "localhost")}/link" target="_blank" style="position:fixed;inset:0;background:#eee">link</a>')`);
-      await own.t.send("Page.bringToFront");
-      await own.t.evaluate(`document.querySelector("a").addEventListener("click", () => fetch("/clicked"))`);
-      for (const type of ["mousePressed", "mouseReleased"]) await own.t.send("Input.dispatchMouseEvent", { type, x: 90, y: 90, button: "left", clickCount: 1 });
+      // clicked as a person would (a user gesture); a mouse event from DevTools doesn't reach a window in the background on macOS
+      await own.t.send("Runtime.evaluate", { expression: `document.querySelector("a").click()`, userGesture: true });
       const link = await values("/link");
       check("so does a link that opens in a new tab", link.got === want, link.got);
       console.log(`    (it opened in ${((Date.now() - opened) / 1000).toFixed(1)}s)`);
