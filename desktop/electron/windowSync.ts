@@ -217,7 +217,9 @@ export const startSync = (main: SyncWindow, followers: SyncWindow[], onStop: (wh
         continue;
       }
       const { e: events, href, v } = JSON.parse(raw) as { e: SyncEvent[]; href: string; v: string };
-      if (v !== "visible") continue;
+      // a background tab's address changes aren't followed; but input only reaches a page the user is
+      // using, even when the system calls the window hidden (macOS does when another window covers it)
+      if (v !== "visible" && !events.length) continue;
       if (events.length) lastInputAt = Date.now();
       // a new address without input just before (typed in the address bar, back / forward): go there too
       const navigated = lastHref && href !== lastHref && Date.now() - lastInputAt > 1500 && /^https?:/i.test(href);

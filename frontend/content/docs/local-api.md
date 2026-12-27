@@ -181,6 +181,59 @@ const browser = await puppeteer.connect({ browserWSEndpoint: data.ws_endpoint, p
 
 Selenium 4 can use the same endpoint through its BiDi support. Playwright can't drive DiceFox: it only works with its own patched Firefox. Use DiceCore profiles with Playwright.
 
+## AI agents (MCP)
+
+The Local API is also an [MCP](https://modelcontextprotocol.io) server, so an AI agent (Claude, Cursor, VS Code and others) can use your profiles: find one, open it, and browse with it. Each profile keeps its own fingerprint, proxy and cookies. Turn the Local API on, then add the server to your agent with the address `http://127.0.0.1:17900/mcp` and the API key as `Authorization: Bearer <API key>`.
+
+Settings → Automation → Local API → **AI agents (MCP)** has these ready to copy, with your port and key filled in.
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http dicelogin http://127.0.0.1:17900/mcp --header "Authorization: Bearer <API key>"
+```
+
+**Cursor, VS Code, Windsurf and others that take a URL** (`mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "dicelogin": {
+      "url": "http://127.0.0.1:17900/mcp",
+      "headers": { "Authorization": "Bearer <API key>" }
+    }
+  }
+}
+```
+
+**Claude Desktop and others that only start programs** use the `mcp-remote` bridge:
+
+```json
+{
+  "mcpServers": {
+    "dicelogin": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://127.0.0.1:17900/mcp", "--header", "Authorization: Bearer <API key>"]
+    }
+  }
+}
+```
+
+| Tool | What it does |
+|---|---|
+| `list_profiles` | Profiles, with id, name, browser, group, tags, proxy (`query`, `group` to filter) |
+| `start_profile` | Opens a profile for automation (`headless` for no window) |
+| `stop_profile` | Closes it; cookies and data are saved |
+| `running_profiles` | Profiles open on this computer |
+| `list_tabs` | The tabs of an open profile, numbered |
+| `open_url` | Opens a page in a tab or a new tab and waits for it to load |
+| `read_page` | The page's title and text, plus its links, buttons and fields, each with a CSS selector |
+| `click` | Clicks an element (a real mouse click) |
+| `type_text` | Types into a field with the keyboard; `submit` presses Enter |
+| `screenshot` | A PNG of the tab |
+
+The tools work in both DiceCore and DiceFox profiles. Clicks and typing are real input events, and the scripts that read the page run apart from the site's own scripts, so the site can't see them. The agent has the same access as the Local API: your role in the team, the profile locks and PINs all apply. A DiceFox profile can be automated by one program at a time, so close your own Selenium or Puppeteer session before the agent uses it.
+
 ## Limits
 
 - The automation port the browser opens is bound to 127.0.0.1 and exists only while that profile runs.

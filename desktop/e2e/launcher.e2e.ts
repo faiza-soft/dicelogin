@@ -154,6 +154,42 @@ const cdp = (ws: string, method: string) =>
     sock.onerror = () => reject(new Error("CDP connection failed"));
   });
 
+/** The MCP tools on a real open profile: open the form, read it, type, click, read the answer, screenshot */
+const mcpChecks = async (label: string, profileId: string, automation: { wsEndpoint: string; debugPort: number; protocol: "cdp" | "webDriverBiDi" }) => {
+  const { handleMcp } = await import("../electron/mcp");
+  const deps = {
+    version: "e2e",
+    listProfiles: async () => [],
+    start: async () => automation,
+    stop: async () => true,
+    running: () => [],
+    automationOf: (id: string) => (id === profileId ? automation : null),
+  };
+  const tool = async (name: string, args: Record<string, unknown>) => {
+    const r = (await handleMcp({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { profile_id: profileId, ...args } } }, deps)) as {
+      result: { content: { type: string; text?: string; data?: string }[]; isError?: boolean };
+    };
+    if (r.result.isError) throw new Error(`${name}: ${r.result.content[0]?.text}`);
+    return r.result.content[0];
+  };
+  try {
+    const opened = JSON.parse((await tool("open_url", { url: `http://${SITE}/form`, new_tab: true })).text!) as { index: number; url: string };
+    check(`${label}: open_url opens the page in a new tab`, opened.url.includes(`${SITE}/form`), opened);
+    const tabs = JSON.parse((await tool("list_tabs", {})).text!) as { index: number; url: string }[];
+    check(`${label}: list_tabs shows it`, tabs.some((t) => t.index === opened.index && t.url.includes("/form")), tabs);
+    const page = JSON.parse((await tool("read_page", { tab: opened.index })).text!) as { title: string; elements: { selector: string; role: string }[] };
+    check(`${label}: read_page gives the title and the fields with selectors`, page.title === "form" && page.elements.some((e) => e.selector === "#q") && page.elements.some((e) => e.selector === "#go"), page);
+    await tool("type_text", { tab: opened.index, selector: "#q", text: "mcp" });
+    await tool("click", { tab: opened.index, selector: "#go" });
+    const after = JSON.parse((await tool("read_page", { tab: opened.index })).text!) as { text: string };
+    check(`${label}: type_text and click work like a person (the page answered "hi mcp")`, after.text.includes("hi mcp"), after.text);
+    const shot = await tool("screenshot", { tab: opened.index });
+    check(`${label}: screenshot is a PNG`, shot.type === "image" && !!shot.data?.startsWith("iVBOR"), shot.type);
+  } catch (err) {
+    check(`${label}: MCP tools`, false, (err as Error).message);
+  }
+};
+
 /** Close the first page whose URL contains `urlPart` */
 const closeTab = (ws: string, urlPart: string) =>
   new Promise<void>((resolve, reject) => {
@@ -674,6 +710,8 @@ ws.onmessage = (m) => {
       fs.writeFileSync(path.join(scriptsDir(), "e2e-slow.js"), "setTimeout(() => {}, 60000);");
       const slow = await runScript({ taskId: "e2e-slow", name: "e2e-slow.js", wsEndpoint: "", protocol: "cdp", profile: { id: ap.id, name: "x" }, vars: {}, timeoutMs: 1500 });
       check("scripts stop at their time limit", !slow.ok && /time limit/.test(slow.error ?? ""), slow.error);
+      console.log("MCP tools (DiceCore)");
+      await mcpChecks("DiceCore", ap.id, ar.automation!);
       await launcher.stopProfile(ap.id);
       await until(() => !launcher.isProfileRunning(ap.id), 15000);
 
@@ -941,13 +979,17 @@ ws.onmessage = (m) => {
           if (msg.id === 1) ws.send(JSON.stringify({ id: 2, method: "browsingContext.getTree", params: {} }));
           if (msg.id === 2) {
             clearTimeout(t);
-            ws.close();
+            // Firefox keeps a session until it's ended, even after the socket closes
+            ws.send(JSON.stringify({ id: 3, method: "session.end", params: {} }));
             resolve(msg.type === "success" ? `contexts:${msg.result.contexts.length}` : JSON.stringify(msg));
           }
+          if (msg.id === 3) ws.close();
         };
         ws.onerror = () => resolve("socket error");
       });
       check("a BiDi session starts and sees the open tabs", bidi.startsWith("contexts:") && bidi !== "contexts:0", bidi);
+      console.log("MCP tools (DiceFox)");
+      await mcpChecks("DiceFox", fp.id, fa!);
       await launcher.stopProfile(fp.id);
       await until(() => !launcher.isProfileRunning(fp.id), 15000);
 

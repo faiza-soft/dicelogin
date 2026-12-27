@@ -8,7 +8,8 @@ import fs from "fs";
 import http from "http";
 import path from "path";
 import { isTrustedSender } from "./origins";
-import { automationOf, isProfileRunning, stopProfile } from "./launcher";
+import { automationOf, isProfileRunning, runningIds, stopProfile } from "./launcher";
+import { handleMcp, type McpDeps } from "./mcp";
 
 type LocalApiSettings = { enabled: boolean; port: number; key: string };
 type LocalApiInfo = LocalApiSettings & { running: boolean; error: string | null };
@@ -146,6 +147,36 @@ export const forwardPath = (method: string, pathname: string) => {
   return null;
 };
 
+type Started = { wsEndpoint: string; debugPort: number; protocol: "cdp" | "webDriverBiDi"; already_open?: boolean };
+
+/** Open a profile for automation through the app (lock, PIN, team rules), or give the one already open */
+const startForAutomation = async (id: string, opts: { force?: boolean; headless?: boolean; pin?: string }): Promise<Started> => {
+  const existing = automationOf(id);
+  if (existing) return { ...existing, already_open: true };
+  if (isProfileRunning(id)) {
+    throw new ApiError(409, "OPEN_WITHOUT_AUTOMATION", "This profile is open in DiceLogin without automation. Stop it first.");
+  }
+  return (await askApp("start", {
+    profileId: id,
+    force: opts.force === true,
+    headless: opts.headless === true,
+    ...(opts.pin ? { pin: opts.pin.slice(0, 20) } : {}),
+  })) as Started;
+};
+
+const mcpDeps = (): McpDeps => ({
+  version: app.getVersion(),
+  listProfiles: (q, group) => askApp("profiles", { q, group }),
+  start: (id, headless) => startForAutomation(id, { headless }),
+  stop: async (id) => {
+    if (!isProfileRunning(id)) return false;
+    await stopProfile(id);
+    return true;
+  },
+  running: () => runningIds().map((id) => ({ profile_id: id, automation: !!automationOf(id) })),
+  automationOf,
+});
+
 const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
   // Website থেকে ডাকা আটকানো: browser সবসময় Origin পাঠায়; Host দিয়ে DNS-rebinding আটকানো
   if (req.headers.origin) return fail(res, new ApiError(403, "FORBIDDEN", "Browsers can't call the Local API."));
@@ -160,6 +191,20 @@ const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
 
   const url = new URL(req.url ?? "/", `http://127.0.0.1:${settings.port}`);
   const route = `${req.method} ${url.pathname.replace(/\/+$/, "")}`;
+
+  // MCP for AI agents — one JSON-RPC message per POST, no streams
+  if (url.pathname.replace(/\/+$/, "") === "/mcp") {
+    if (req.method !== "POST") {
+      res.writeHead(405, { Allow: "POST" });
+      return res.end();
+    }
+    const answer = await handleMcp(await readBody(req, 1024 * 1024).catch((e) => (e instanceof ApiError && e.code === "BAD_JSON" ? null : Promise.reject(e))), mcpDeps());
+    if (!answer) {
+      res.writeHead(202);
+      return res.end();
+    }
+    return send(res, 200, answer);
+  }
 
   const forwardTo = forwardPath(req.method ?? "", url.pathname);
   if (forwardTo) {
@@ -180,22 +225,17 @@ const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     case "POST /api/v1/browser/start": {
       const body = await readBody(req);
       const id = profileIdOf(body.profile_id);
-      const existing = automationOf(id);
-      if (existing) {
-        return send(res, 200, {
-          success: true,
-          data: { profile_id: id, ws_endpoint: existing.wsEndpoint, debug_port: existing.debugPort, protocol: existing.protocol, already_open: true },
-        });
-      }
-      if (isProfileRunning(id)) {
-        throw new ApiError(409, "OPEN_WITHOUT_AUTOMATION", "This profile is open in DiceLogin without automation. Stop it first.");
-      }
-      const result = (await askApp("start", {
-        profileId: id,
+      const result = await startForAutomation(id, {
         force: body.force === true,
         headless: body.headless === true,
-        ...(typeof body.pin === "string" ? { pin: body.pin.slice(0, 20) } : {}),
-      })) as { wsEndpoint: string; debugPort: number; protocol: string };
+        pin: typeof body.pin === "string" ? body.pin : undefined,
+      });
+      if (result.already_open) {
+        return send(res, 200, {
+          success: true,
+          data: { profile_id: id, ws_endpoint: result.wsEndpoint, debug_port: result.debugPort, protocol: result.protocol, already_open: true },
+        });
+      }
       return send(res, 200, {
         success: true,
         data: { profile_id: id, ws_endpoint: result.wsEndpoint, debug_port: result.debugPort, protocol: result.protocol, headless: body.headless === true },
