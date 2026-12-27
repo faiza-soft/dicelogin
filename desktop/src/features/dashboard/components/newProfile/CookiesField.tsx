@@ -167,7 +167,7 @@ function ImportCookiesDialog({
         <DialogHeader>
           <DialogTitle>Import cookies</DialogTitle>
           <DialogDescription>
-            Paste cookies exported as JSON (for example from a cookie editor extension) or a Netscape cookies.txt file.
+            Paste cookies exported as JSON (for example from a cookie editor extension), base64 JSON or a Netscape cookies.txt file.
           </DialogDescription>
         </DialogHeader>
 

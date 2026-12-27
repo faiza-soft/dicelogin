@@ -2,15 +2,16 @@
 // hostOnly flag, expires in Unix seconds or missing for session cookies).
 
 export type Cookie = DiceLoginCookie;
-export type CookieFormat = "json" | "netscape" | "playwright";
+export type CookieFormat = "json" | "base64" | "netscape" | "playwright";
 
 export const FORMAT_LABEL: Record<CookieFormat, string> = {
   json: "JSON (Cookie-Editor, EditThisCookie)",
+  base64: "Base64 JSON",
   netscape: "cookies.txt (Netscape)",
   playwright: "Playwright storage state",
 };
 
-export const FORMAT_EXT: Record<CookieFormat, string> = { json: "json", netscape: "txt", playwright: "json" };
+export const FORMAT_EXT: Record<CookieFormat, string> = { json: "json", base64: "txt", netscape: "txt", playwright: "json" };
 
 const fullDomain = (c: Cookie) => (c.hostOnly ? c.domain : `.${c.domain}`);
 
@@ -72,8 +73,22 @@ export const toPlaywright = (list: Cookie[]) =>
     2,
   );
 
+/** The Cookie-Editor JSON (without spaces) as base64 of its UTF-8 bytes, on one line */
+export const toBase64Json = (list: Cookie[]) => {
+  const bytes = new TextEncoder().encode(JSON.stringify(JSON.parse(toCookieEditorJson(list))));
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+};
+
 export const formatCookies = (list: Cookie[], format: CookieFormat) =>
-  format === "netscape" ? toNetscape(list) : format === "playwright" ? toPlaywright(list) : toCookieEditorJson(list);
+  format === "netscape"
+    ? toNetscape(list)
+    : format === "playwright"
+      ? toPlaywright(list)
+      : format === "base64"
+        ? toBase64Json(list)
+        : toCookieEditorJson(list);
 
 /** Group by site for the editor ("example.com" also holds ".example.com" cookies) */
 export const bySite = (list: Cookie[]) => {

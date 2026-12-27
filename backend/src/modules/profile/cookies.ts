@@ -4,6 +4,7 @@
 //     expirationDate | expires | expiry, httpOnly, secure, sameSite, hostOnly)
 //   • JSON object { cookies: [...] } — Playwright storageState
 //   • Netscape cookies.txt (tab দিয়ে আলাদা ৭টা কলাম; "#HttpOnly_" prefix)
+//   • উপরের যেকোনো JSON base64 করে লেখা (কিছু tool এভাবে cookie দেয়)
 // সংরক্ষণ হয় normalize করা JSON (StoredCookie[]) — launcher সরাসরি Chrome-এ বসায়।
 
 export type StoredCookie = {
@@ -93,12 +94,22 @@ const fromNetscape = (text: string) => {
   return items;
 };
 
+/** JSON written as base64 (some tools share cookies this way) → the JSON text, or null if it isn't that */
+const fromBase64Json = (text: string) => {
+  const compact = text.replace(/\s+/g, "");
+  if (compact.length < 8 || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(compact)) return null;
+  const decoded = Buffer.from(compact.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8").trim();
+  return decoded.startsWith("[") || decoded.startsWith("{") ? decoded : null;
+};
+
 export const parseCookies = (input: string): CookieParseResult => {
-  const text = input.trim();
+  let text = input.trim();
   if (!text) return { cookies: [], errors: [], format: "empty" };
 
   let items: (StoredCookie | string)[];
   let format: string;
+  const fromBase64 = fromBase64Json(text);
+  if (fromBase64) text = fromBase64;
 
   if (text.startsWith("[") || text.startsWith("{")) {
     let data: unknown;
@@ -111,7 +122,7 @@ export const parseCookies = (input: string): CookieParseResult => {
     if (!Array.isArray(list)) {
       return { cookies: [], errors: ["Expected a list of cookies."], format: "json" };
     }
-    format = "json";
+    format = fromBase64 ? "base64-json" : "json";
     items = list.map((c) =>
       c && typeof c === "object" ? toCookie(c as Record<string, unknown>) : "Each cookie must be an object",
     );
@@ -121,7 +132,7 @@ export const parseCookies = (input: string): CookieParseResult => {
   } else {
     return {
       cookies: [],
-      errors: ['Paste cookies exported as JSON or a Netscape "cookies.txt" file. A plain "name=value" list has no website, so it can\'t be used.'],
+      errors: ['Paste cookies exported as JSON (plain or base64) or a Netscape "cookies.txt" file. A plain "name=value" list has no website, so it can\'t be used.'],
       format: "unknown",
     };
   }

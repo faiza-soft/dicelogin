@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bySite, toCookieEditorJson, toNetscape, toPlaywright, type Cookie } from "./cookieFormats";
+import { bySite, formatCookies, toBase64Json, toCookieEditorJson, toNetscape, toPlaywright, type Cookie } from "./cookieFormats";
 
 const list: Cookie[] = [
   { name: "sid", value: "abc", domain: "example.com", hostOnly: false, path: "/", secure: true, httpOnly: true, sameSite: "Lax", expires: 1900000000 },
@@ -25,6 +25,14 @@ describe("cookie export formats", () => {
     const out = JSON.parse(toPlaywright(list));
     expect(out.origins).toEqual([]);
     expect(out.cookies[1]).toMatchObject({ domain: "www.example.com", expires: -1, sameSite: "Lax" });
+  });
+
+  it("Base64 JSON is the Cookie-Editor JSON, on one line", () => {
+    const b64 = toBase64Json([...list, { ...list[0], value: "ä ✓" }]);
+    expect(b64).toMatch(/^[A-Za-z0-9+/]+=*$/);
+    const json = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+    expect(JSON.parse(json)).toEqual(JSON.parse(toCookieEditorJson([...list, { ...list[0], value: "ä ✓" }])));
+    expect(formatCookies(list, "base64")).toBe(toBase64Json(list));
   });
 
   it("groups by site", () => {

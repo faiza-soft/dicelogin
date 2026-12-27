@@ -38,6 +38,15 @@ describe("parseCookies", () => {
     expect(cookies[0].sameSite).toBeUndefined();
   });
 
+  it("reads JSON written as base64, with line breaks too", () => {
+    const json = JSON.stringify([{ domain: ".example.com", name: "sid", value: "a b+c", path: "/", secure: true, expirationDate: 1893456000 }]);
+    const b64 = Buffer.from(json).toString("base64");
+    const r = parseCookies(b64.replace(/(.{20})/g, "$1\n"));
+    expect(r.format).toBe("base64-json");
+    expect(r.cookies).toEqual([expect.objectContaining({ domain: "example.com", name: "sid", value: "a b+c", hostOnly: false })]);
+    expect(parseCookies(Buffer.from("not cookies").toString("base64")).cookies).toEqual([]);
+  });
+
   it("refuses name=value header strings — they have no site", () => {
     const r = parseCookies("a=b; c=d");
     expect(r.cookies).toEqual([]);
