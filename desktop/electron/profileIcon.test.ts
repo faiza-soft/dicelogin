@@ -6,7 +6,16 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("electron", () => ({ app: { getPath: () => os.tmpdir() }, BrowserWindow: class {}, nativeImage: {} }));
 
 import { badgeLabel, desktopEntry, iconTitle, pngIco, windowClassOf } from "./profileIcon";
-import { FIREFOX_AUTOCONFIG, FIREFOX_AUTOCONFIG_PREFS, FIREFOX_BADGE_PREF, FIREFOX_PHONE_PREF, hasFirefoxScript, installFirefoxScript } from "./firefoxDock";
+import {
+  FIREFOX_AUTOCONFIG,
+  FIREFOX_AUTOCONFIG_PREFS,
+  FIREFOX_BADGE_PREF,
+  FIREFOX_CONTROL_PREF,
+  FIREFOX_FRAME_SCRIPT,
+  FIREFOX_PHONE_PREF,
+  hasFirefoxScript,
+  installFirefoxScript,
+} from "./firefoxDock";
 
 describe("profile icon", () => {
   it("shows a number only for a real profile number", () => {
@@ -75,6 +84,12 @@ describe("DiceFox Dock badge (macOS)", () => {
     expect(FIREFOX_AUTOCONFIG).toContain(`getStringPref("${FIREFOX_BADGE_PREF}"`);
     expect(FIREFOX_AUTOCONFIG).toContain(`getBoolPref("${FIREFOX_PHONE_PREF}", false)`);
     expect(FIREFOX_AUTOCONFIG).toContain("devtools/client/responsive/manager");
+    expect(FIREFOX_AUTOCONFIG).toContain(`getStringPref("${FIREFOX_CONTROL_PREF}", "")`);
+    // the window tools' socket: only on 127.0.0.1, and only for whoever sends the secret first
+    expect(FIREFOX_AUTOCONFIG).toContain("server.init(port, true, 4)");
+    expect(FIREFOX_AUTOCONFIG).toContain("if (line !== secret || !secret) { transport.close(0); return; }");
+    expect(() => new Function(FIREFOX_AUTOCONFIG)).not.toThrow();
+    expect(() => new Function(FIREFOX_FRAME_SCRIPT)).not.toThrow();
     expect(FIREFOX_AUTOCONFIG_PREFS).toContain('pref("general.config.filename", "dicelogin.cfg");');
   });
 

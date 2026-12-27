@@ -89,6 +89,8 @@ type WindowSyncState = { mainId: string; followerIds: string[] } | null;
 interface DiceLoginWindowsApi {
   arrange: (layout: "grid" | "cascade", ids?: string[]) => Promise<IpcResult<{ moved: number }>>;
   syncState: () => Promise<IpcResult<WindowSyncState>>;
+  /** open DiceFox profiles that can't use the window tools (a Firefox without DiceLogin's script) */
+  unsupported: () => Promise<IpcResult<string[]>>;
   startSync: (mainId: string, followerIds: string[]) => Promise<IpcResult<WindowSyncState>>;
   stopSync: () => Promise<IpcResult<void>>;
   onSync: (cb: (e: { state: WindowSyncState; message?: string }) => void) => () => void;

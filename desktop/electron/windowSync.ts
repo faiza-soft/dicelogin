@@ -1,13 +1,13 @@
-// Many open DiceCore profiles at once:
+// Many open profiles at once (DiceCore and DiceFox):
 //  - arrange: their windows side by side (grid) or stacked (cascade) on one screen
 //  - synchronizer: what you do in one window (the main one) — clicks, scrolling, typing, keys, and the
 //    addresses you go to — is done in the others too
-// Everything goes over each profile's own DevTools pipe. The listening script runs in an isolated world
-// (the page's own scripts can't see it) and is read by polling, so no Runtime.enable and no bindings.
+// DiceCore goes over each profile's own DevTools pipe: the listening script runs in an isolated world (the page's
+// own scripts can't see it) and is read by polling, so no Runtime.enable and no bindings. DiceFox goes over the
+// socket of its dicelogin.cfg (firefoxControl.ts), which listens and replays from a script apart from the page's.
 import type { CdpPipe } from "./cdpPipe";
+import type { FirefoxControl } from "./firefoxControl";
 import { isPhoneFrame } from "./geo";
-
-export type SyncWindow = { id: string; cdp: CdpPipe };
 
 type PageTarget = { targetId: string; type: string; url: string };
 
@@ -49,45 +49,19 @@ export const layoutBounds = (n: number, area: Area, layout: "grid" | "cascade"):
   }));
 };
 
-const windowIdOf = async (cdp: CdpPipe) => {
-  const page = (await pagesOf(cdp))[0];
-  if (!page) throw new Error("No window");
-  const { windowId } = await cdp.send<{ windowId: number }>("Browser.getWindowForTarget", { targetId: page.targetId }, 5000);
-  return windowId;
-};
-
-/** Put the windows in place; returns how many moved */
-export const arrangeWindows = async (windows: SyncWindow[], area: Area, layout: "grid" | "cascade") => {
-  const spots = layoutBounds(windows.length, area, layout);
-  let moved = 0;
-  await Promise.all(
-    windows.map(async (w, i) => {
-      try {
-        const windowId = await windowIdOf(w.cdp);
-        // a maximized or minimized window can't be moved: make it normal first
-        await w.cdp.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } }, 5000);
-        await w.cdp.send("Browser.setWindowBounds", { windowId, bounds: spots[i] }, 5000);
-        moved++;
-      } catch {
-        /* closed meanwhile */
-      }
-    }),
-  );
-  return moved;
-};
-
 // ─── synchronizer ────────────────────────────────────────────
 
 const WORLD = "dicelogin-sync";
 
 /** Runs in the main window's pages (isolated world): notes trusted input until it's read */
 export const LISTENER = `(() => {
+  window.__dlOff = false;
   if (window.__dlq) return true;
   const q = (window.__dlq = []);
   const mods = (e) => (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
   const size = () => [innerWidth, innerHeight];
   let lastMove = 0;
-  const on = (type, fn) => addEventListener(type, (e) => { if (e.isTrusted) fn(e); }, { capture: true, passive: true });
+  const on = (type, fn) => addEventListener(type, (e) => { if (e.isTrusted && !window.__dlOff) fn(e); }, { capture: true, passive: true });
   for (const type of ["mousedown", "mouseup"]) on(type, (e) => q.push({ k: type, x: e.clientX, y: e.clientY, b: e.button, c: e.detail || 1, m: mods(e), s: size() }));
   on("mousemove", (e) => { const t = performance.now(); if (t - lastMove < 40) return; lastMove = t; q.push({ k: "mousemove", x: e.clientX, y: e.clientY, bs: e.buttons, m: mods(e), s: size() }); });
   on("wheel", (e) => q.push({ k: "wheel", x: e.clientX, y: e.clientY, dx: e.deltaX, dy: e.deltaY, m: mods(e), s: size() }));
@@ -137,6 +111,25 @@ export const replayCommand = (e: SyncEvent, size: [number, number]): { method: s
   };
 };
 
+/** A tab's new input and address, read from the main window */
+export type SyncBatch = { tab: number; events: SyncEvent[]; href: string; visible: boolean };
+
+/** An open profile window the tools can move, listen to, or make do things */
+export interface ToolWindow {
+  readonly id: string;
+  readonly engine: "chromium" | "firefox";
+  closed(): boolean;
+  setBounds(b: Bounds): Promise<void>;
+  /** main window: start / stop noting input */
+  listen(on: boolean): Promise<void>;
+  /** main window: input noted since the last call, by tab */
+  take(): Promise<SyncBatch[]>;
+  /** follower: do the same in the tab at this place (and go to `url` first) */
+  replay(tab: number, events: SyncEvent[], url?: string): Promise<void>;
+}
+
+// ─── DiceCore ────────────────────────────────────────────────
+
 type Attached = { targetId: string; sessionId: string; contextId?: number; size?: [number, number]; sizeAt?: number };
 
 /** A flattened session to a page, kept per target */
@@ -145,13 +138,184 @@ const attach = async (cdp: CdpPipe, targetId: string): Promise<Attached> => {
   return { targetId, sessionId };
 };
 
-const viewport = async (cdp: CdpPipe, a: Attached): Promise<[number, number]> => {
-  if (a.size && Date.now() - (a.sizeAt ?? 0) < 2000) return a.size;
-  const m = await cdp.send<{ cssLayoutViewport: { clientWidth: number; clientHeight: number } }>("Page.getLayoutMetrics", {}, 3000, a.sessionId);
-  a.size = [m.cssLayoutViewport.clientWidth, m.cssLayoutViewport.clientHeight];
-  a.sizeAt = Date.now();
-  return a.size;
+export class ChromeWindow implements ToolWindow {
+  readonly engine = "chromium" as const;
+  private pages = new Map<string, Attached>();
+
+  constructor(
+    readonly id: string,
+    readonly cdp: CdpPipe,
+  ) {}
+
+  closed() {
+    return this.cdp.isClosed;
+  }
+
+  async setBounds(b: Bounds) {
+    const page = (await pagesOf(this.cdp))[0];
+    if (!page) throw new Error("No window");
+    const { windowId } = await this.cdp.send<{ windowId: number }>("Browser.getWindowForTarget", { targetId: page.targetId }, 5000);
+    // a maximized or minimized window can't be moved: make it normal first
+    await this.cdp.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } }, 5000);
+    await this.cdp.send("Browser.setWindowBounds", { windowId, bounds: b }, 5000);
+  }
+
+  private async page(targetId: string) {
+    let a = this.pages.get(targetId);
+    if (!a) {
+      a = await attach(this.cdp, targetId);
+      this.pages.set(targetId, a);
+    }
+    return a;
+  }
+
+  private async ensureListener(a: Attached) {
+    if (a.contextId !== undefined) return a.contextId;
+    const { executionContextId } = await this.cdp.send<{ executionContextId: number }>(
+      "Page.createIsolatedWorld",
+      { frameId: a.targetId, worldName: WORLD, grantUniveralAccess: false },
+      3000,
+      a.sessionId,
+    );
+    await this.cdp.send("Runtime.evaluate", { expression: LISTENER, contextId: executionContextId }, 3000, a.sessionId);
+    a.contextId = executionContextId;
+    return executionContextId;
+  }
+
+  async listen(on: boolean) {
+    if (on) return; // each page is listened to from the first read
+    // stop: the pages stop noting, and the sessions are let go
+    await Promise.all(
+      [...this.pages.values()].map(async (a) => {
+        if (a.contextId !== undefined) {
+          await this.cdp
+            .send("Runtime.evaluate", { expression: "window.__dlOff = true; (window.__dlq || []).length = 0", contextId: a.contextId }, 3000, a.sessionId)
+            .catch(() => undefined);
+        }
+        await this.cdp.send("Target.detachFromTarget", { sessionId: a.sessionId }, 3000).catch(() => undefined);
+      }),
+    );
+    this.pages.clear();
+  }
+
+  async take() {
+    const out: SyncBatch[] = [];
+    for (const [tab, p] of (await pagesOf(this.cdp)).entries()) {
+      const a = await this.page(p.targetId);
+      try {
+        const contextId = await this.ensureListener(a);
+        const r = await this.cdp.send<{ result?: { value?: string }; exceptionDetails?: unknown }>(
+          "Runtime.evaluate",
+          { expression: READ, contextId, returnByValue: true },
+          3000,
+          a.sessionId,
+        );
+        if (r.exceptionDetails || !r.result?.value) throw new Error("gone");
+        const { e, href, v } = JSON.parse(r.result.value) as { e: SyncEvent[]; href: string; v: string };
+        out.push({ tab, events: e, href, visible: v === "visible" });
+      } catch {
+        a.contextId = undefined; // a new document: listen again next time
+      }
+    }
+    return out;
+  }
+
+  private async viewport(a: Attached): Promise<[number, number]> {
+    if (a.size && Date.now() - (a.sizeAt ?? 0) < 2000) return a.size;
+    const m = await this.cdp.send<{ cssLayoutViewport: { clientWidth: number; clientHeight: number } }>("Page.getLayoutMetrics", {}, 3000, a.sessionId);
+    a.size = [m.cssLayoutViewport.clientWidth, m.cssLayoutViewport.clientHeight];
+    a.sizeAt = Date.now();
+    return a.size;
+  }
+
+  async replay(tab: number, events: SyncEvent[], url?: string) {
+    const pages = await pagesOf(this.cdp);
+    const target = pages[Math.min(tab, pages.length - 1)];
+    if (!target) return;
+    const a = await this.page(target.targetId);
+    try {
+      if (url) await this.cdp.send("Page.navigate", { url }, 5000, a.sessionId);
+      if (!events.length) return;
+      const size = await this.viewport(a);
+      for (const ev of events) {
+        const cmd = replayCommand(ev, size);
+        if (cmd) await this.cdp.send(cmd.method, cmd.params, 3000, a.sessionId);
+      }
+    } catch (err) {
+      this.pages.delete(target.targetId); // a closed tab: find it again next time
+      throw err;
+    }
+  }
+}
+
+// ─── DiceFox ─────────────────────────────────────────────────
+
+export class FirefoxWindow implements ToolWindow {
+  readonly engine = "firefox" as const;
+  private queued = new Map<number, SyncEvent[]>();
+  private unsubscribe: (() => void) | null = null;
+
+  constructor(
+    readonly id: string,
+    readonly control: FirefoxControl,
+    private readonly isOpen: () => boolean,
+  ) {}
+
+  closed() {
+    return this.control.closed || !this.isOpen();
+  }
+
+  async setBounds(b: Bounds) {
+    await this.control.request({ t: "bounds", ...b });
+  }
+
+  async listen(on: boolean) {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    this.queued.clear();
+    if (on) {
+      this.unsubscribe = this.control.onEvent((tab, e) => {
+        const q = this.queued.get(tab) ?? [];
+        if (q.length < 500) q.push(e as SyncEvent);
+        this.queued.set(tab, q);
+      });
+    }
+    await this.control.request({ t: "listen", on });
+  }
+
+  async take() {
+    const { tabs = [] } = await this.control.request({ t: "tabs" });
+    const out = tabs.map((t, tab) => ({ tab, events: this.queued.get(tab) ?? [], href: t.href, visible: t.v }));
+    this.queued.clear();
+    return out;
+  }
+
+  async replay(tab: number, events: SyncEvent[], url?: string) {
+    // DiceFox scales the places itself, to its own page size
+    await this.control.request({ t: "replay", tab, e: events, ...(url ? { url } : {}) });
+  }
+}
+
+// ─── arrange ─────────────────────────────────────────────────
+
+/** Put the windows in place; returns how many moved */
+export const arrangeWindows = async (windows: ToolWindow[], area: Area, layout: "grid" | "cascade") => {
+  const spots = layoutBounds(windows.length, area, layout);
+  let moved = 0;
+  await Promise.all(
+    windows.map(async (w, i) => {
+      try {
+        await w.setBounds(spots[i]);
+        moved++;
+      } catch {
+        /* closed meanwhile */
+      }
+    }),
+  );
+  return moved;
 };
+
+// ─── synchronizer ────────────────────────────────────────────
 
 export type Synchronizer = { stop: () => Promise<void>; readonly running: boolean };
 
@@ -159,94 +323,31 @@ export type Synchronizer = { stop: () => Promise<void>; readonly running: boolea
  * Start repeating the main window's input in the followers. Returns a handle to stop it; it also stops by
  * itself when the main window closes.
  */
-export const startSync = (main: SyncWindow, followers: SyncWindow[], onStop: (why: string) => void): Synchronizer => {
+export const startSync = (main: ToolWindow, followers: ToolWindow[], onStop: (why: string) => void): Synchronizer => {
   let alive = true;
-  const mainPages = new Map<string, Attached>();
-  const followerPages = new Map<string, Map<string, Attached>>(followers.map((f) => [f.id, new Map()]));
   let lastInputAt = 0;
-  let lastHref = "";
-
-  /** the follower's page in the same place (tab order) as the main page */
-  const followerPage = async (f: SyncWindow, index: number) => {
-    const pages = await pagesOf(f.cdp);
-    const target = pages[Math.min(index, pages.length - 1)];
-    if (!target) return null;
-    const known = followerPages.get(f.id)!;
-    let a = known.get(target.targetId);
-    if (!a) {
-      a = await attach(f.cdp, target.targetId);
-      known.set(target.targetId, a);
-    }
-    return a;
-  };
-
-  const ensureListener = async (a: Attached) => {
-    if (a.contextId !== undefined) return a.contextId;
-    const { executionContextId } = await main.cdp.send<{ executionContextId: number }>(
-      "Page.createIsolatedWorld",
-      { frameId: a.targetId, worldName: WORLD, grantUniveralAccess: false },
-      3000,
-      a.sessionId,
-    );
-    await main.cdp.send("Runtime.evaluate", { expression: LISTENER, contextId: executionContextId }, 3000, a.sessionId);
-    a.contextId = executionContextId;
-    return executionContextId;
-  };
+  const lastHref = new Map<number, string>();
+  const started = main.listen(true).catch(() => undefined);
 
   const tick = async () => {
-    const pages = await pagesOf(main.cdp);
-    for (const [i, p] of pages.entries()) {
-      let a = mainPages.get(p.targetId);
-      if (!a) {
-        a = await attach(main.cdp, p.targetId);
-        mainPages.set(p.targetId, a);
-      }
-      let raw: string | undefined;
-      try {
-        const contextId = await ensureListener(a);
-        const r = await main.cdp.send<{ result?: { value?: string }; exceptionDetails?: unknown }>(
-          "Runtime.evaluate",
-          { expression: READ, contextId, returnByValue: true },
-          3000,
-          a.sessionId,
-        );
-        if (r.exceptionDetails || !r.result?.value) throw new Error("gone");
-        raw = r.result.value;
-      } catch {
-        a.contextId = undefined; // a new document: listen again next time
-        continue;
-      }
-      const { e: events, href, v } = JSON.parse(raw) as { e: SyncEvent[]; href: string; v: string };
-      // a background tab's address changes aren't followed; but input only reaches a page the user is
-      // using, even when the system calls the window hidden (macOS does when another window covers it)
-      if (v !== "visible" && !events.length) continue;
-      if (events.length) lastInputAt = Date.now();
+    for (const b of await main.take()) {
+      const before = lastHref.get(b.tab);
+      lastHref.set(b.tab, b.href);
+      // input only reaches a page the person is using, even when the system calls the window hidden (macOS
+      // does when another window covers it); a background tab's own address changes aren't followed
+      if (!b.visible && !b.events.length) continue;
+      if (b.events.length) lastInputAt = Date.now();
       // a new address without input just before (typed in the address bar, back / forward): go there too
-      const navigated = lastHref && href !== lastHref && Date.now() - lastInputAt > 1500 && /^https?:/i.test(href);
-      lastHref = href;
-      await Promise.all(
-        followers.map(async (f) => {
-          try {
-            const fa = await followerPage(f, i);
-            if (!fa) return;
-            if (navigated) await f.cdp.send("Page.navigate", { url: href }, 5000, fa.sessionId);
-            if (!events.length) return;
-            const size = await viewport(f.cdp, fa);
-            for (const ev of events) {
-              const cmd = replayCommand(ev, size);
-              if (cmd) await f.cdp.send(cmd.method, cmd.params, 3000, fa.sessionId);
-            }
-          } catch {
-            followerPages.get(f.id)?.clear(); // a closed tab: find it again next time
-          }
-        }),
-      );
+      const navigated = !!before && b.href !== before && Date.now() - lastInputAt > 1500 && /^https?:/i.test(b.href);
+      if (!navigated && !b.events.length) continue;
+      await Promise.all(followers.map((f) => (f.closed() ? undefined : f.replay(b.tab, b.events, navigated ? b.href : undefined).catch(() => undefined))));
     }
   };
 
   const loop = async () => {
+    await started;
     while (alive) {
-      if (main.cdp.isClosed) {
+      if (main.closed()) {
         alive = false;
         onStop("The main window was closed.");
         break;
@@ -267,11 +368,8 @@ export const startSync = (main: SyncWindow, followers: SyncWindow[], onStop: (wh
     },
     stop: async () => {
       alive = false;
-      const detach = (cdp: CdpPipe, a: Attached) => cdp.send("Target.detachFromTarget", { sessionId: a.sessionId }, 3000).catch(() => undefined);
-      await Promise.all([
-        ...[...mainPages.values()].map((a) => detach(main.cdp, a)),
-        ...followers.flatMap((f) => [...(followerPages.get(f.id)?.values() ?? [])].map((a) => detach(f.cdp, a))),
-      ]);
+      // (followers too: lets go of the DiceCore pages they were driven through)
+      await Promise.all([main, ...followers].map((w) => w.listen(false).catch(() => undefined)));
     },
   };
 };

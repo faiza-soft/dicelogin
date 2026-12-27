@@ -73,6 +73,10 @@ const ROBOT_PAGE = `<!doctype html><title>robot</title><a href="/robot/more">Mor
 const FORM_PAGE =
   "<!doctype html><title>form</title><input id=\"q\" name=\"q\"><button id=\"go\" onclick=\"document.getElementById('out').textContent='hi '+document.getElementById('q').value\">Go</button><p id=\"out\"></p><div class=\"total\">42.00</div>";
 
+/** The same form for DiceFox: the answer also goes in the title, which the window tools can read */
+const FX_FORM_PAGE =
+  "<!doctype html><title>fxform</title><input id=\"q\" style=\"width:300px\" oninput=\"document.title='hi '+this.value\">";
+
 const startProxy = async () => {
   const server = new ProxyChain.Server({
     port: 0,
@@ -95,7 +99,7 @@ const startProxy = async () => {
         customResponseFunction: () => ({
           statusCode: hostname === SITE ? 200 : 403,
           headers: { "content-type": "text/html", ...(request.url?.includes("/robot") ? { "set-cookie": "robot=1; Max-Age=86400; Path=/" } : {}) },
-          body: request.url?.includes("/form") ? FORM_PAGE : request.url?.includes("/robot") ? ROBOT_PAGE : "<!doctype html><title>e2e</title><p>ok</p>",
+          body: request.url?.includes("/fxform") ? FX_FORM_PAGE : request.url?.includes("/form") ? FORM_PAGE : request.url?.includes("/robot") ? ROBOT_PAGE : "<!doctype html><title>e2e</title><p>ok</p>",
         }),
       };
     },
@@ -526,7 +530,8 @@ app.whenReady().then(async () => {
         const b = mk("e2esyncfollow001");
         await launcher.launchProfile(a);
         await launcher.launchProfile(b);
-        const wins = launcher.runningChromeWindows();
+        const { ChromeWindow, arrangeWindows, startSync } = await import("../electron/windowSync");
+        const wins = launcher.runningWindows().filter((w): w is InstanceType<typeof ChromeWindow> => w instanceof ChromeWindow);
         const wa = wins.find((w) => w.id === a.id)!;
         const wb = wins.find((w) => w.id === b.id)!;
         check("both profiles are listed as DiceCore windows", !!wa && !!wb, wins.map((w) => w.id));
@@ -547,7 +552,6 @@ app.whenReady().then(async () => {
         };
         const sa = await formSession(wa.cdp);
         const sb = await formSession(wb.cdp);
-        const { arrangeWindows, startSync } = await import("../electron/windowSync");
         const moved = await arrangeWindows([wa, wb], { x: 0, y: 0, width: 1280, height: 800 }, "grid");
         check("the two windows are arranged side by side", moved === 2, moved);
         await wait(1000);
@@ -924,6 +928,78 @@ ws.onmessage = (m) => {
     if (findFirefox()) {
       console.log("DiceFox (Firefox)");
       await runOne("firefox", "e2efirefox000001", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0 DiceLoginE2E", false);
+
+      // the window tools on DiceFox: arrange, and the synchronizer (through dicelogin.cfg in the engine)
+      console.log("DiceFox windows and synchronizer");
+      {
+        const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0 DiceLoginE2E";
+        const mk = (id: string) => ({ ...profile(id, "firefox", ua, proxyPort), tabs: [{ url: `http://${SITE}/fxform`, order: 1 }], cookie: null });
+        const a = mk("e2efxsyncmain001");
+        const b = mk("e2efxsyncfollow1");
+        await launcher.launchProfile(a);
+        await launcher.launchProfile(b);
+        const { FirefoxWindow, arrangeWindows, startSync } = await import("../electron/windowSync");
+        const wins = launcher.runningWindows().filter((w): w is InstanceType<typeof FirefoxWindow> => w instanceof FirefoxWindow);
+        const wa = wins.find((w) => w.id === a.id);
+        const wb = wins.find((w) => w.id === b.id);
+        if (!wa || !wb) {
+          console.log("  skipped: this Firefox doesn't have DiceLogin's script (DICELOGIN_E2E_FIREFOX=download uses the DiceFox engine)");
+        } else {
+          // the start page is the first tab, the form the second
+          const tabsOf = async (w: typeof wa) => (await w.control.request({ t: "tabs" })).tabs ?? [];
+          const formTab = async (w: typeof wa) => {
+            const tabs = await tabsOf(w).catch(() => []);
+            const i = tabs.findIndex((t) => t.href.includes("/fxform"));
+            return i < 0 ? undefined : { ...tabs[i], index: i };
+          };
+          const waitTab = async (w: typeof wa, ok: (t: { href: string; title: string; s: [number, number] }) => boolean) => {
+            for (let i = 0; i < 80; i++) {
+              const t = await formTab(w);
+              if (t && ok(t)) return t;
+              await wait(250);
+            }
+            return formTab(w);
+          };
+          const ready = await waitTab(wa, (t) => t.title === "fxform");
+          const readyB = await waitTab(wb, (t) => t.title === "fxform");
+          check("DiceFox windows answer the window tools", ready?.title === "fxform" && readyB?.title === "fxform", { ready, readyB });
+          const tab = ready?.index ?? 0;
+          const moved = await arrangeWindows([wa, wb], { x: 0, y: 0, width: 1280, height: 800 }, "grid");
+          check("the two DiceFox windows are arranged side by side", moved === 2, moved);
+          await wait(1000);
+          const sync = startSync(wa, [wb], () => undefined);
+          await wait(1000);
+          // a person in the main window: click the field, type "hey" (real input in the main window, which it notes)
+          const size = (await formTab(wa))?.s ?? [800, 600];
+          const keys = [..."hey"].flatMap((ch) => [
+            { k: "keydown" as const, key: ch, code: `Key${ch.toUpperCase()}`, kc: ch.toUpperCase().charCodeAt(0), m: 0, loc: 0 },
+            { k: "keyup" as const, key: ch, code: `Key${ch.toUpperCase()}`, kc: ch.toUpperCase().charCodeAt(0), m: 0, loc: 0 },
+          ]);
+          await wa.replay(tab, [
+            { k: "mousedown", x: 40, y: 18, b: 0, c: 1, m: 0, s: size },
+            { k: "mouseup", x: 40, y: 18, b: 0, c: 1, m: 0, s: size },
+            ...keys,
+          ]);
+          const mainTab = await waitTab(wa, (t) => t.title === "hi hey");
+          const followTab = await waitTab(wb, (t) => t.title === "hi hey");
+          check("the DiceFox main window got the click and typing", mainTab?.title === "hi hey", mainTab?.title);
+          check("the other DiceFox window did the same: clicked the field and typed \"hey\"", followTab?.title === "hi hey", followTab?.title);
+          // going to an address in the main window's front tab (no input just before): the other goes there too
+          await wait(1800);
+          const front = (await tabsOf(wa)).findIndex((t) => t.v);
+          await wa.replay(front, [], `http://${SITE}/fxform?n=2`);
+          let went: { href: string } | undefined;
+          for (let i = 0; i < 60 && !went?.href.includes("?n=2"); i++) {
+            await wait(250);
+            went = (await tabsOf(wb))[front];
+          }
+          check("a new address in the main window is opened in the other", !!went?.href.includes("?n=2"), went?.href);
+          await sync.stop();
+          check("the DiceFox synchronizer stops", !sync.running);
+        }
+        for (const p of [a, b]) await launcher.stopProfile(p.id);
+        await until(() => !launcher.isProfileRunning(a.id) && !launcher.isProfileRunning(b.id), 15000);
+      }
 
       // automation through WebDriver BiDi (Puppeteer protocol: "webDriverBiDi", Selenium 4)
       console.log("DiceFox automation (WebDriver BiDi)");

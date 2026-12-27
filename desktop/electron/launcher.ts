@@ -17,7 +17,9 @@ import { CdpPipe } from "./cdpPipe";
 import { applyCookies, COOKIE_WAIT_MS, cookiesPending, readCookies, setCookiesRetrying, toCdp } from "./cookies";
 import { takePendingCookies } from "./syncState";
 import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
-import { FIREFOX_PHONE_PREF, hasFirefoxScript } from "./firefoxDock";
+import { FIREFOX_CONTROL_PREF, FIREFOX_PHONE_PREF, hasFirefoxScript } from "./firefoxDock";
+import { FirefoxControl, newControlSecret } from "./firefoxControl";
+import { ChromeWindow, FirefoxWindow, type ToolWindow } from "./windowSync";
 import { dockTileImage, dockTileResults, FIREFOX_BADGE_PREF, hideProfileIcon, iconArgs, planProfileIcon, showProfileIcon } from "./profileIcon";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
 import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, isPhoneFrame, openTab, resolveEnvironment } from "./geo";
@@ -130,6 +132,8 @@ type Running = {
   automation?: Automation;
   /** no window (automation only) */
   headless?: boolean;
+  /** DiceFox: the window tools' connection (arrange, synchronizer) */
+  control?: FirefoxControl;
 };
 const running = new Map<string, Running>();
 
@@ -142,11 +146,21 @@ export const runningPids = () => [...running.entries()].flatMap(([id, e]) => (e.
 /** The proxy an open profile goes through (for traffic and exit-IP checks) */
 export const runningProxies = () => [...running.entries()].filter(([, e]) => !!e.proxy).map(([id, e]) => ({ id, proxy: e.proxy! }));
 
-/** Open DiceCore profiles with a window (arrange / synchronizer); DiceFox and headless ones aren't included */
-export const runningChromeWindows = () =>
-  [...running.entries()]
-    .filter(([, e]) => e.engine === "chromium" && !e.headless && e.cdp && !e.cdp.isClosed)
-    .map(([id, e]) => ({ id, cdp: e.cdp! }));
+/**
+ * Open profiles with a window that can be arranged and synchronized: DiceCore, and DiceFox on an engine with
+ * dicelogin.cfg. Headless ones aren't included.
+ */
+export const runningWindows = (): ToolWindow[] =>
+  [...running.entries()].flatMap(([id, e]): ToolWindow[] => {
+    if (e.headless) return [];
+    if (e.engine === "chromium") return e.cdp && !e.cdp.isClosed ? [new ChromeWindow(id, e.cdp)] : [];
+    const proc = e.proc;
+    return e.control && !e.control.closed ? [new FirefoxWindow(id, e.control, () => running.get(id)?.proc === proc)] : [];
+  });
+
+/** Open DiceFox profiles that can't use the window tools (a Firefox without DiceLogin's script) */
+export const runningWithoutWindowTools = () =>
+  [...running.entries()].filter(([, e]) => !e.headless && e.engine === "firefox" && !e.control).map(([id]) => id);
 
 /** Cookie export / editor: the open profile's DevTools pipe (Chrome) or its engine */
 export const runningInfo = (id: string) => {
@@ -375,6 +389,8 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
 
   // automation: WebDriver BiDi on a port of 127.0.0.1 (Puppeteer, Selenium 4)
   const bidiPort = opts.automation ? await freePort() : null;
+  // the window tools (arrange, synchronizer): dicelogin.cfg listens on this port of 127.0.0.1 for DiceLogin only
+  const control = !opts.headless && hasFirefoxScript(firefox) ? { port: await freePort(), secret: newControlSecret() } : null;
   // the profile's own taskbar / Dock icon (logo with its number)
   const icon = await planProfileIcon(profile, "firefox", !!opts.headless);
   const hw = resolveHardware(profile.fingerprint, profile.os);
@@ -428,6 +444,8 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
       ...firefoxProtectionPrefs(readProtection(profile.protection)),
       ...bidiPrefs,
       ...phonePrefs,
+      // (empty clears what an earlier launch saved)
+      [FIREFOX_CONTROL_PREF, control ? `${control.port}:${control.secret}` : ""] as [string, string],
       // macOS: the number on the Dock icon (dicelogin.cfg in the engine reads it)
       ...(icon?.label && process.platform === "darwin" ? [[FIREFOX_BADGE_PREF, icon.label] as [string, string]] : []),
     ], extraArgs);
@@ -436,7 +454,13 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
     await closeProxy(localProxy);
     throw err;
   }
-  running.set(profile.id, { proc, proxy: localProxy, engine: "firefox", headless: !!opts.headless });
+  running.set(profile.id, {
+    proc,
+    proxy: localProxy,
+    engine: "firefox",
+    headless: !!opts.headless,
+    control: control ? new FirefoxControl(control.port, control.secret) : undefined,
+  });
   broadcast(profile.id, "running");
   showProfileIcon(icon, proc.pid);
   proc.once("exit", () => {
@@ -444,6 +468,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
     const entry = running.get(profile.id);
     if (entry?.proc === proc) {
       running.delete(profile.id);
+      entry.control?.close();
       void closeProxy(entry.proxy);
       afterClose(dir, "firefox", profile.clearOnClose, profile.quick === true);
       broadcast(profile.id, "stopped");

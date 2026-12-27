@@ -1,6 +1,6 @@
-// Window tools from the app: arrange the open DiceCore windows, and the synchronizer
+// Window tools from the app: arrange the open DiceCore and DiceFox windows, and the synchronizer
 import { BrowserWindow, ipcMain, screen, type IpcMainInvokeEvent } from "electron";
-import { runningChromeWindows } from "./launcher";
+import { runningWindows, runningWithoutWindowTools } from "./launcher";
 import { isTrustedSender } from "./origins";
 import { arrangeWindows, startSync, type Synchronizer } from "./windowSync";
 
@@ -36,8 +36,8 @@ export function registerWindowIpc() {
     "windows:arrange",
     guarded(async (layout, ids) => {
       const wanted = Array.isArray(ids) && ids.length ? new Set(ids.map(String)) : null;
-      const windows = runningChromeWindows().filter((w) => !wanted || wanted.has(w.id));
-      if (!windows.length) throw new Error("No open DiceCore window to arrange.");
+      const windows = runningWindows().filter((w) => !wanted || wanted.has(w.id));
+      if (!windows.length) throw new Error("No open window to arrange.");
       const app = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
       const display = app ? screen.getDisplayMatching(app.getBounds()) : screen.getPrimaryDisplay();
       const moved = await arrangeWindows(windows, display.workArea, layout === "cascade" ? "cascade" : "grid");
@@ -45,12 +45,14 @@ export function registerWindowIpc() {
     }),
   );
   ipcMain.handle("windows:sync-state", guarded(() => syncState()));
+  /** open DiceFox profiles that can't be arranged or synchronized (a Firefox without DiceLogin's script) */
+  ipcMain.handle("windows:unsupported", guarded(() => runningWithoutWindowTools()));
   ipcMain.handle(
     "windows:sync-start",
     guarded(async (mainId, followerIds) => {
-      const open = new Map(runningChromeWindows().map((w) => [w.id, w]));
+      const open = new Map(runningWindows().map((w) => [w.id, w]));
       const main = open.get(String(mainId));
-      if (!main) throw new Error("The main profile isn't open (DiceCore only).");
+      if (!main) throw new Error("The main profile isn't open.");
       const followers = (Array.isArray(followerIds) ? followerIds.map(String) : []).filter((id) => id !== main.id).flatMap((id) => (open.has(id) ? [open.get(id)!] : []));
       if (!followers.length) throw new Error("Choose at least one other open profile to follow the main one.");
       await stopSync();

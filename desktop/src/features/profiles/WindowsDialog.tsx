@@ -28,7 +28,13 @@ export function useWindowSync() {
 /** Profiles → Windows: arrange the open windows, and the synchronizer */
 export default function WindowsDialog({ open, profiles, sync, onClose }: { open: boolean; profiles: Open[]; sync: SyncState; onClose: () => void }) {
   const api = typeof window !== "undefined" ? window.dicelogin?.windows : undefined;
-  const chrome = profiles.filter((p) => p.browserType !== "firefox");
+  // DiceFox on a Firefox without DiceLogin's script (one chosen in Settings) can't be moved or followed
+  const [unsupported, setUnsupported] = useState<string[]>([]);
+  useEffect(() => {
+    if (!open || !api) return;
+    void api.unsupported?.().then((r) => r.ok && setUnsupported(r.data));
+  }, [open, api]);
+  const chrome = profiles.filter((p) => !unsupported.includes(p.id));
   const firefox = profiles.length - chrome.length;
   const [pickedMain, setMainId] = useState<string | null>(null);
   const [pickedFollowers, setFollowers] = useState<Set<string> | null>(null);
@@ -95,14 +101,17 @@ export default function WindowsDialog({ open, profiles, sync, onClose }: { open:
             side by side first, so each page has the same layout.
           </p>
           {chrome.length < 2 ? (
-            <p className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">Open at least two DiceCore profiles.</p>
+            <p className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">Open at least two profiles.</p>
           ) : (
             <div className="max-h-64 overflow-auto rounded-md border border-border">
               {chrome.map((p) => {
                 const isMain = p.id === mainId;
                 return (
                   <div key={p.id} className="flex items-center gap-3 border-b border-border px-3 py-2 text-sm last:border-0">
-                    <span className="min-w-0 flex-1 truncate">{label(p)}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {label(p)}
+                      {p.browserType === "firefox" && <span className="ml-1.5 text-xs text-muted-foreground">DiceFox</span>}
+                    </span>
                     <label className={cn("flex items-center gap-1.5 text-xs", running && "opacity-60")}>
                       <input type="radio" name="sync-main" disabled={running} checked={isMain} onChange={() => setMainId(p.id)} /> Main
                     </label>
@@ -125,7 +134,12 @@ export default function WindowsDialog({ open, profiles, sync, onClose }: { open:
               })}
             </div>
           )}
-          {firefox > 0 && <p className="text-xs text-muted-foreground">DiceFox profiles can’t be arranged or synchronized yet ({firefox} open).</p>}
+          {firefox > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {firefox} DiceFox profile{firefox === 1 ? " runs" : "s run"} on a Firefox you chose in Settings, which can’t be arranged or synchronized. The
+              DiceFox that DiceLogin downloads can.
+            </p>
+          )}
           <div className="flex justify-end">
             {running ? (
               <button type="button" disabled={busy === "sync"} onClick={() => void stop()} className={btn.secondary}>

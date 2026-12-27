@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { layoutBounds, replayCommand } from "./windowSync";
+import { FirefoxWindow, layoutBounds, replayCommand, startSync, type SyncBatch, type ToolWindow } from "./windowSync";
+import { FirefoxControl } from "./firefoxControl";
 
 vi.mock("./geo", () => ({ isPhoneFrame: (url?: string) => /^devtools:/i.test(url ?? "") }));
 
@@ -56,4 +57,108 @@ describe("synchronizer: what's done again in the other windows", () => {
     expect(replayCommand({ k: "wheel", x: 10, y: 10, dx: 0, dy: 120, m: 0, s: [100, 100] }, [200, 200])?.params).toMatchObject({ type: "mouseWheel", x: 20, y: 20, deltaY: 120 });
     expect(replayCommand({ k: "mousemove", x: 10, y: 10, bs: 1, m: 0, s: [100, 100] }, [100, 100])?.params).toMatchObject({ type: "mouseMoved", button: "left", buttons: 1 });
   });
+});
+
+describe("synchronizer: main window to followers, any engine", () => {
+  const fake = (id: string, batches: SyncBatch[][] = []) => {
+    const replays: { tab: number; n: number; url?: string }[] = [];
+    let listening = false;
+    const w: ToolWindow = {
+      id,
+      engine: "firefox",
+      closed: () => false,
+      setBounds: async () => undefined,
+      listen: async (on) => void (listening = on),
+      take: async () => batches.shift() ?? [],
+      replay: async (tab, events, url) => void replays.push({ tab, n: events.length, ...(url ? { url } : {}) }),
+    };
+    return { w, replays, isListening: () => listening };
+  };
+  const click = { k: "mousedown" as const, x: 1, y: 1, b: 0, c: 1, m: 0, s: [10, 10] as [number, number] };
+
+  it("passes input on by tab, follows a new address only without input just before, and stops", async () => {
+    const main = fake("main", [
+      [{ tab: 0, events: [], href: "https://a.test/", visible: true }],
+      [{ tab: 0, events: [click], href: "https://a.test/", visible: true }, { tab: 1, events: [], href: "https://b.test/", visible: false }],
+      // a background tab moving on by itself isn't followed
+      [{ tab: 1, events: [], href: "https://b.test/next", visible: false }],
+      // covered window (macOS calls it hidden), but the person clicks in it
+      [{ tab: 0, events: [click, click], href: "https://a.test/", visible: false }],
+    ]);
+    const f = fake("f");
+    const sync = startSync(main.w, [f.w], () => undefined);
+    await vi.waitFor(() => expect(f.replays).toHaveLength(2), { timeout: 2000 });
+    expect(main.isListening()).toBe(true);
+    expect(f.replays).toEqual([
+      { tab: 0, n: 1 },
+      { tab: 0, n: 2 },
+    ]);
+    await sync.stop();
+    expect(sync.running).toBe(false);
+    expect(main.isListening()).toBe(false);
+  });
+
+  it("a new address in the main window's tab, with no input before it, is opened in the followers", async () => {
+    const main = fake("main", [
+      [{ tab: 0, events: [], href: "https://a.test/", visible: true }],
+      [{ tab: 0, events: [], href: "https://a.test/page2", visible: true }],
+    ]);
+    const f = fake("f");
+    const sync = startSync(main.w, [f.w], () => undefined);
+    await vi.waitFor(() => expect(f.replays).toEqual([{ tab: 0, n: 0, url: "https://a.test/page2" }]), { timeout: 2000 });
+    await sync.stop();
+  });
+
+  it("stops by itself when the main window closes", async () => {
+    const main = fake("main");
+    let closed = false;
+    main.w.closed = () => closed;
+    const onStop = vi.fn();
+    const sync = startSync(main.w, [fake("f").w], onStop);
+    closed = true;
+    await vi.waitFor(() => expect(onStop).toHaveBeenCalledWith("The main window was closed."), { timeout: 2000 });
+    expect(sync.running).toBe(false);
+  });
+});
+
+describe("DiceFox window tools connection", () => {
+  it("sends the secret first, then requests; passes noted input on; refuses nothing else", async () => {
+    const net = await import("net");
+    const lines: string[] = [];
+    const server = net.createServer((s) => {
+      let buf = "";
+      s.on("data", (d) => {
+        buf += d.toString();
+        let nl: number;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl);
+          buf = buf.slice(nl + 1);
+          lines.push(line);
+          if (line === "secret!") continue;
+          const msg = JSON.parse(line);
+          if (msg.t === "listen") s.write(`${JSON.stringify({ t: "ev", tab: 1, e: click })}\n`);
+          if (msg.t === "tabs") s.write(`${JSON.stringify({ t: "ok", id: msg.id, tabs: [{ href: "https://a.test/", title: "A", v: true, s: [800, 600] }, { href: "https://b.test/", title: "B", v: false, s: [800, 600] }] })}\n`);
+          else if (msg.t === "bounds") s.write(`${JSON.stringify({ t: "err", id: msg.id, m: "no window" })}\n`);
+          else s.write(`${JSON.stringify({ t: "ok", id: msg.id })}\n`);
+        }
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    const port = (server.address() as { port: number }).port;
+    const control = new FirefoxControl(port, "secret!");
+    const w = new FirefoxWindow("fx", control, () => true);
+    await w.listen(true);
+    await vi.waitFor(async () => {
+      const batches = await w.take();
+      expect(batches[1]).toMatchObject({ tab: 1, events: [click], href: "https://b.test/", visible: false });
+    });
+    await w.replay(0, [click], "https://c.test/");
+    await expect(w.setBounds({ left: 0, top: 0, width: 10, height: 10 })).rejects.toThrow("no window");
+    expect(lines[0]).toBe("secret!");
+    expect(JSON.parse(lines.find((l) => l.includes('"replay"'))!)).toMatchObject({ t: "replay", tab: 0, e: [click], url: "https://c.test/" });
+    control.close();
+    expect(w.closed()).toBe(true);
+    server.close();
+  });
+  const click = { k: "mousedown" as const, x: 1, y: 1, b: 0, c: 1, m: 0, s: [10, 10] as [number, number] };
 });

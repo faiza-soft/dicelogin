@@ -119,10 +119,11 @@ contextBridge.exposeInMainWorld("dicelogin", {
     exitIp: (id: string) => ipcRenderer.invoke("proxy:exit-ip", id),
     changeIp: (url: string) => ipcRenderer.invoke("proxy:change-ip", url),
   },
-  // Open DiceCore windows: arrange them, and repeat one window's actions in the others
+  // Open DiceCore and DiceFox windows: arrange them, and repeat one window's actions in the others
   windows: {
     arrange: (layout: "grid" | "cascade", ids?: string[]) => ipcRenderer.invoke("windows:arrange", layout, ids ?? []),
     syncState: () => ipcRenderer.invoke("windows:sync-state"),
+    unsupported: () => ipcRenderer.invoke("windows:unsupported"),
     startSync: (mainId: string, followerIds: string[]) => ipcRenderer.invoke("windows:sync-start", mainId, followerIds),
     stopSync: () => ipcRenderer.invoke("windows:sync-stop"),
     onSync: (cb: (e: { state: { mainId: string; followerIds: string[] } | null; message?: string }) => void) => {
