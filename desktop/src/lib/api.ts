@@ -44,6 +44,8 @@ export const getStoredRefreshToken = async () => (await session()?.get()) ?? nul
 // ─── Team (workspace) ────────────────────────────────────────
 // অন্য কারো team-এ কাজ করলে তার id — প্রতিটা request-এ পাঠানো হয়
 export const WORKSPACE_KEY = "dicelogin.workspace";
+/** a message to show after the app leaves a team on its own (sessionStorage) */
+export const WORKSPACE_NOTICE_KEY = "dicelogin.workspace-notice";
 
 export const readStoredWorkspace = () => {
   try {
@@ -117,9 +119,12 @@ api.interceptors.response.use(
 
     // Team থেকে বাদ দেওয়া হয়েছে — নিজের workspace-এ ফিরে নতুন করে লোড
     const code = (error.response.data as { error?: { code?: string } } | undefined)?.error?.code;
-    if (error.response.status === 403 && code === "NOT_A_MEMBER" && readStoredWorkspace()) {
+    // (or the team's owner allows only some internet addresses, and this isn't one)
+    if (error.response.status === 403 && (code === "NOT_A_MEMBER" || code === "TEAM_IP_NOT_ALLOWED") && readStoredWorkspace()) {
       try {
         localStorage.removeItem(WORKSPACE_KEY);
+        const message = (error.response.data as { message?: string } | undefined)?.message;
+        if (code === "TEAM_IP_NOT_ALLOWED" && message) sessionStorage.setItem(WORKSPACE_NOTICE_KEY, message);
       } catch {
         /* storage নেই */
       }

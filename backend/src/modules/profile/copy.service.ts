@@ -5,7 +5,7 @@ import AppError from "../../shared/errors/AppError.js";
 import { assertGroupAllowed, type Workspace } from "../../middlewares/workspace.js";
 import { assertProfileRoom } from "../billing/billing.service.js";
 import { parseProxyList } from "../proxy/savedProxy.parse.js";
-import { createProfile, getProfile } from "./profile.service.js";
+import { assertMemberRoom, createProfile, getProfile } from "./profile.service.js";
 import type { CreateProfileDto } from "./profile.types.js";
 
 // Profiles made from other profiles: duplicate, templates and creating many at once.
@@ -117,6 +117,7 @@ export const cloneProfile = async (
   if (!source) throw new AppError("Profile not found", 404, "PROFILE_NOT_FOUND");
   assertGroupAllowed(ws, source.groupId);
   await assertProfileRoom(ws.ownerId, count);
+  await assertMemberRoom(ws.ownerId, ws, count);
 
   const base = profileToDto(source, { withCookies: input.withCookies === true });
   const sourceName = source.name || "Untitled profile";
@@ -127,7 +128,7 @@ export const cloneProfile = async (
       : count === 1
         ? `${sourceName} (copy)`
         : `${sourceName} (copy ${i})`;
-    const p = await createProfile(ws.ownerId, { ...base, name: name.slice(0, 100) });
+    const p = await createProfile(ws.ownerId, { ...base, name: name.slice(0, 100) }, { createdBy: ws });
     created.push({ id: p.id, name: p.name });
   }
   return created;
@@ -240,6 +241,7 @@ export const bulkCreate = async (ws: Workspace, input: BulkCreateInput) => {
   }
 
   await assertProfileRoom(ws.ownerId, count);
+  await assertMemberRoom(ws.ownerId, ws, count);
 
   const width = String(count).length;
   const created: { id: string; name: string }[] = [];
@@ -254,11 +256,11 @@ export const bulkCreate = async (ws: Workspace, input: BulkCreateInput) => {
         groupId,
         cookie: undefined,
         proxy,
-      });
+      }, { createdBy: ws });
       created.push({ id: p.id, name: p.name });
     } catch (err) {
       failed.push({ n: i, reason: (err as Error).message });
-      if (err instanceof AppError && err.code === "PLAN_LIMIT_PROFILES") break;
+      if (err instanceof AppError && (err.code === "PLAN_LIMIT_PROFILES" || err.code === "MEMBER_PROFILE_LIMIT")) break;
     }
   }
   return { created, failed };

@@ -9,11 +9,13 @@ import {
   acceptInvitation,
   declineInvitation,
   getContext,
+  getTeamSettings,
   inviteMember,
   leaveTeam,
   listMembers,
   removeMember,
   updateMember,
+  updateTeamSettings,
 } from "./team.service.js";
 import { audit } from "../audit/audit.service.js";
 
@@ -29,6 +31,11 @@ const inviteSchema = z.object({
 const updateSchema = z.object({
   role: z.enum(ROLES),
   groupIds: z.array(z.string()).max(500).default([]),
+  /** how many profiles this member may make; null: no limit of their own */
+  profileLimit: z.number().int().min(0).max(100000).nullable().optional(),
+});
+const settingsSchema = z.object({
+  allowedIps: z.array(z.string().max(60)).max(500),
 });
 
 // Each invite emails someone, and removing then inviting again sends another — so invites are limited.
@@ -67,7 +74,7 @@ router.use(isAuth);
 router.get(
   "/context",
   asyncHandler(async (req, res) => {
-    res.json({ success: true, ...(await getContext(me(req), req.get("x-dicelogin-workspace") || undefined)) });
+    res.json({ success: true, ...(await getContext(me(req), req.get("x-dicelogin-workspace") || undefined, req.ip)) });
   }),
 );
 
@@ -125,6 +132,7 @@ router.patch(
     audit(req, "member.update", { type: "member", id: member.id, name: member.email }, {
       role: member.role,
       groups: member.groups.map((g) => g.name).slice(0, 20),
+      profileLimit: member.profileLimit,
     });
     res.json({ success: true, member });
   }),
@@ -136,6 +144,25 @@ router.delete(
     const result = await removeMember(req.ws!, pid(req));
     audit(req, "member.remove", { type: "member", id: pid(req), name: result.email });
     res.json({ success: true, removed: result.removed });
+  }),
+);
+
+// Where members may use the team from — the owner sets it, admins can see it
+router.get(
+  "/settings",
+  ...manage,
+  asyncHandler(async (req, res) => {
+    res.json({ success: true, ...(await getTeamSettings(req.ws!)), yourIp: req.ip ?? null });
+  }),
+);
+router.put(
+  "/settings",
+  ...manage,
+  validateBody(settingsSchema),
+  asyncHandler(async (req, res) => {
+    const result = await updateTeamSettings(req.ws!, req.body);
+    audit(req, "team.settings", { type: "team", name: req.user!.email }, { allowedIps: result.allowedIps.slice(0, 20) });
+    res.json({ success: true, ...result, yourIp: req.ip ?? null });
   }),
 );
 

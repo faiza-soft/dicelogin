@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { groupDot, listGroups, type ProfileGroup } from "@/services/group.service";
 import { useCan, useWorkspace } from "@/store/workspaceStore";
 import MemberDialog, { ROLE_INFO, type TeamMemberRow } from "@/features/team/MemberDialog";
+import AllowedIpsCard from "@/features/team/AllowedIpsCard";
 
 const errorMessage = (err: unknown, fallback: string) =>
   (err as AxiosError<{ message?: string }>).response?.data?.message || fallback;
@@ -186,6 +187,7 @@ export default function TeamPage() {
                     <th className="px-5 py-2.5">Person</th>
                     <th className="py-2.5 pr-3">Role</th>
                     <th className="py-2.5 pr-3">Groups</th>
+                    <th className="py-2.5 pr-3">Profiles made</th>
                     <th className="py-2.5 pr-3">Status</th>
                     <th className="w-28 py-2.5 pr-5 text-right">Actions</th>
                   </tr>
@@ -199,6 +201,7 @@ export default function TeamPage() {
                       </span>
                     </td>
                     <td className="py-3 pr-3 text-muted-foreground">All</td>
+                    <td className="py-3 pr-3 text-muted-foreground">—</td>
                     <td className="py-3 pr-3 text-muted-foreground">—</td>
                     <td />
                   </tr>
@@ -224,6 +227,22 @@ export default function TeamPage() {
                             </div>
                           ) : (
                             <span className="text-xs text-warning">No groups — sees nothing</span>
+                          )}
+                        </td>
+                        <td className="py-3 pr-3 text-xs tabular-nums">
+                          {m.role === "MEMBER" ? (
+                            <span className="text-muted-foreground">—</span>
+                          ) : (
+                            <span
+                              className={cn(
+                                m.profileLimit !== null && m.profileLimit !== undefined && (m.profilesMade ?? 0) >= m.profileLimit
+                                  ? "font-medium text-warning"
+                                  : "text-foreground",
+                              )}
+                            >
+                              {m.profilesMade ?? 0}
+                              {m.profileLimit !== null && m.profileLimit !== undefined ? ` / ${m.profileLimit}` : ""}
+                            </span>
                           )}
                         </td>
                         <td className="py-3 pr-3 text-xs">
@@ -282,6 +301,8 @@ export default function TeamPage() {
           </p>
         </Card>
       )}
+
+      {can.manage && <AllowedIpsCard isOwner={isOwner} />}
 
       {otherTeams.length > 0 && (
         <Card title="Teams you're in" description="Switch teams from the top of the sidebar.">

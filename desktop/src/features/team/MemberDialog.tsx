@@ -21,6 +21,10 @@ export type TeamMemberRow = {
   invitedAt: string;
   joinedAt: string | null;
   groups: { id: string; name: string; color: string }[];
+  /** how many profiles they may make here; null: no limit of their own */
+  profileLimit?: number | null;
+  /** how many they've made (not counting the trash) */
+  profilesMade?: number;
 };
 
 export const ROLE_INFO: Record<TeamRoleValue, { label: string; text: string }> = {
@@ -49,6 +53,7 @@ export default function MemberDialog({
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<TeamRoleValue>("MEMBER");
   const [groupIds, setGroupIds] = useState<string[]>([]);
+  const [limit, setLimit] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -57,11 +62,16 @@ export default function MemberDialog({
     setEmail(member?.email ?? "");
     setRole(member?.role ?? "MEMBER");
     setGroupIds(member?.groups.map((g) => g.id) ?? []);
+    setLimit(member?.profileLimit === null || member?.profileLimit === undefined ? "" : String(member.profileLimit));
   }, [open, member]);
 
   const roles: TeamRoleValue[] = isOwner ? ["ADMIN", "MANAGER", "MEMBER"] : ["MANAGER", "MEMBER"];
   const needsGroups = role !== "ADMIN";
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  // a Member can't make profiles, so a limit means nothing for them
+  const canCreate = role !== "MEMBER";
+  const limitValue = limit.trim() === "" ? null : Number(limit);
+  const validLimit = limitValue === null || (Number.isInteger(limitValue) && limitValue >= 0 && limitValue <= 100000);
 
   const toggle = (id: string) => setGroupIds((g) => (g.includes(id) ? g.filter((x) => x !== id) : [...g, id]));
 
@@ -70,7 +80,7 @@ export default function MemberDialog({
     try {
       const body = { role, groupIds: needsGroups ? groupIds : [] };
       if (member) {
-        await api.patch(`/team/members/${member.id}`, body);
+        await api.patch(`/team/members/${member.id}`, { ...body, ...(canCreate ? { profileLimit: limitValue } : {}) });
         toast.success("Member updated");
       } else {
         const { data } = await api.post("/team/members", { email: email.trim(), ...body });
@@ -151,6 +161,26 @@ export default function MemberDialog({
             </div>
           </div>
 
+          {member && canCreate && (
+            <div className="space-y-1.5">
+              <label htmlFor="member-limit" className="text-sm font-medium text-foreground">
+                Profile limit
+              </label>
+              <TextInput
+                id="member-limit"
+                inputMode="numeric"
+                value={limit}
+                onChange={(e) => setLimit(e.target.value.replace(/[^\d]/g, "").slice(0, 6))}
+                placeholder="No limit"
+                className="w-40"
+              />
+              <p className="text-xs text-muted-foreground">
+                How many profiles they can make in your team (copies count, the trash doesn&apos;t).
+                {member.profilesMade !== undefined && ` They have ${member.profilesMade} now.`} Leave empty for no limit.
+              </p>
+            </div>
+          )}
+
           {needsGroups && (
             <div className="space-y-1.5">
               <p className="text-sm font-medium text-foreground">Groups</p>
@@ -200,7 +230,7 @@ export default function MemberDialog({
           <button type="button" className={btn.ghost} onClick={() => onOpenChange(false)} disabled={saving}>
             Cancel
           </button>
-          <button type="button" className={btn.primary} onClick={save} disabled={saving || (!member && !validEmail)}>
+          <button type="button" className={btn.primary} onClick={save} disabled={saving || (!member && !validEmail) || !validLimit}>
             {saving && <Loader2 size={15} className="animate-spin" />}
             {member ? "Save changes" : "Send invitation"}
           </button>

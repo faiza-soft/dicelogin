@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import api, { WORKSPACE_KEY } from "@/lib/api";
+import toast from "react-hot-toast";
+import api, { WORKSPACE_KEY, WORKSPACE_NOTICE_KEY } from "@/lib/api";
 
 // কোন team-এ কাজ হচ্ছে (workspace), role, কোন কোন team-এ আছি, invitation।
 // নির্বাচিত team localStorage-এ — api.ts প্রতিটা request-এ X-DiceLogin-Workspace পাঠায়।
@@ -32,6 +33,15 @@ export const useWorkspace = create<Store>((set) => ({
           /* storage নেই */
         }
       }
+      // why we're back in our own workspace (the team allows only some addresses)
+      let notice: string | null = data.fallbackReason ?? null;
+      try {
+        notice ??= sessionStorage.getItem(WORKSPACE_NOTICE_KEY);
+        sessionStorage.removeItem(WORKSPACE_NOTICE_KEY);
+      } catch {
+        /* storage নেই */
+      }
+      if (notice) toast.error(notice, { id: "workspace-notice", duration: 10000 });
       set({ ctx: { workspace: data.workspace, workspaces: data.workspaces, invitations: data.invitations } });
     } catch {
       /* network — পরে আবার */

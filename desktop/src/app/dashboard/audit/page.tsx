@@ -73,6 +73,7 @@ const VERB: Record<string, string> = {
   "member.remove": "removed",
   "team.join": "joined the team",
   "team.leave": "left the team",
+  "team.settings": "changed the allowed IP addresses",
   "extension.add": "added extension",
   "extension.update": "changed extension",
   "extension.remove": "removed extension",
@@ -96,6 +97,8 @@ const describe = (it: AuditItem) => {
   if (typeof d.profiles === "number") parts.push(`in ${d.profiles} profile${d.profiles === 1 ? "" : "s"}`);
   if (typeof d.role === "string" && ROLE[d.role]) parts.push(`as ${ROLE[d.role]}`);
   if (Array.isArray(d.groups)) parts.push(d.groups.length ? `groups: ${d.groups.join(", ")}` : "no groups");
+  if (typeof d.profileLimit === "number") parts.push(`up to ${d.profileLimit} profile${d.profileLimit === 1 ? "" : "s"}`);
+  if (Array.isArray(d.allowedIps)) parts.push(d.allowedIps.length ? d.allowedIps.join(", ") : "any address");
   if (typeof d.in === "string") parts.push(`in ${d.in}`);
   if (d.enabled === false) parts.push("turned off");
   if (Array.isArray(d.names) && d.names.length) parts.push(d.names.join(", "));

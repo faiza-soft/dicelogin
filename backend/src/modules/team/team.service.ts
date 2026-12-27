@@ -3,7 +3,7 @@ import prisma from "../../database/prisma.js";
 import AppError from "../../shared/errors/AppError.js";
 import { withMemberRoom } from "../billing/billing.service.js";
 import { sendInviteEmail } from "../../shared/utils/sendEmail.js";
-import { resolveWorkspace, type Workspace } from "../../middlewares/workspace.js";
+import { parseIpRule, resolveWorkspace, type Workspace } from "../../middlewares/workspace.js";
 
 // Team / Members — owner-এর workspace-এ অন্যদের email দিয়ে invite।
 // Invite পাওয়া মানুষ সেই email-এ login করে Team page থেকে accept করেন (link লাগে না)।
@@ -19,6 +19,7 @@ const memberSelect = {
   status: true,
   invitedAt: true,
   joinedAt: true,
+  profileLimit: true,
   groups: { select: { group: { select: { id: true, name: true, color: true } } } },
 } as const;
 
@@ -48,15 +49,17 @@ const ownedGroupIds = async (ownerId: string, groupIds: string[]) => {
 
 // ─── Context (app শুরুতে) ────────────────────────────────────
 
-export const getContext = async (user: SessionUser, requested?: string) => {
+export const getContext = async (user: SessionUser, requested?: string, ip?: string) => {
   let workspace: Workspace;
   let fallback = false;
+  let fallbackReason: string | null = null;
   try {
-    workspace = await resolveWorkspace(user, requested);
-  } catch {
-    // বাদ দেওয়া হয়েছে / ভুল id — নিজের workspace-এ ফেরা
+    workspace = await resolveWorkspace(user, requested, ip);
+  } catch (err) {
+    // বাদ দেওয়া হয়েছে / ভুল id / not from an approved address — নিজের workspace-এ ফেরা
     workspace = await resolveWorkspace(user);
     fallback = true;
+    if (err instanceof AppError && err.code === "TEAM_IP_NOT_ALLOWED") fallbackReason = err.message;
   }
 
   const [memberships, invitations] = await Promise.all([
@@ -75,6 +78,7 @@ export const getContext = async (user: SessionUser, requested?: string) => {
   return {
     workspace,
     fallback,
+    fallbackReason,
     workspaces: [
       { ownerId: user.id, ownerEmail: user.email, role: "OWNER" as const },
       ...memberships.map((m) => ({ ownerId: m.ownerId, ownerEmail: m.owner.email, role: m.role })),
@@ -88,10 +92,45 @@ export const getContext = async (user: SessionUser, requested?: string) => {
 export const listMembers = async (ws: Workspace) => {
   const rows = await prisma.teamMember.findMany({
     where: { ownerId: ws.ownerId },
-    select: memberSelect,
+    select: { ...memberSelect, userId: true },
     orderBy: [{ status: "asc" }, { invitedAt: "asc" }],
   });
-  return rows.map(shape);
+  // how many profiles each member has made here (not those in the trash), next to their limit
+  const userIds = rows.flatMap((r) => (r.userId ? [r.userId] : []));
+  const counts = userIds.length
+    ? await prisma.profile.groupBy({
+        by: ["createdById"],
+        where: { userId: ws.ownerId, createdById: { in: userIds }, deletedAt: null, quickDeviceId: null },
+        _count: { _all: true },
+      })
+    : [];
+  const made = new Map(counts.map((c) => [c.createdById, c._count._all]));
+  return rows.map(({ userId, ...r }) => ({ ...shape(r), profilesMade: userId ? (made.get(userId) ?? 0) : 0 }));
+};
+
+// ─── Team settings (who may sign in from where) ──────────────
+
+/** The addresses members may use the team from; empty: anywhere */
+export const getTeamSettings = async (ws: Workspace) => {
+  const owner = await prisma.user.findUniqueOrThrow({ where: { id: ws.ownerId }, select: { teamAllowedIps: true } });
+  return { allowedIps: owner.teamAllowedIps };
+};
+
+export const MAX_ALLOWED_IPS = 100;
+
+export const updateTeamSettings = async (ws: Workspace, input: { allowedIps: string[] }) => {
+  // members could lock each other (and themselves) out, so only the owner sets this
+  if (ws.role !== "OWNER") throw new AppError("Only the team owner can change where members can sign in from.", 403, "OWNER_ONLY");
+  const rules: string[] = [];
+  for (const raw of input.allowedIps) {
+    if (!raw.trim()) continue;
+    const rule = parseIpRule(raw);
+    if (!rule) throw new AppError(`"${raw.trim().slice(0, 60)}" isn't an IP address or a range like 203.0.113.0/24.`, 400, "INVALID_IP");
+    if (!rules.includes(rule)) rules.push(rule);
+  }
+  if (rules.length > MAX_ALLOWED_IPS) throw new AppError(`Up to ${MAX_ALLOWED_IPS} addresses.`, 400, "TOO_MANY_IPS");
+  await prisma.user.update({ where: { id: ws.ownerId }, data: { teamAllowedIps: rules } });
+  return { allowedIps: rules };
 };
 
 export const inviteMember = async (ws: Workspace, input: { email: string; role: TeamRole; groupIds: string[] }) => {
@@ -128,7 +167,11 @@ export const inviteMember = async (ws: Workspace, input: { email: string; role: 
   return { member: shape(member), emailed };
 };
 
-export const updateMember = async (ws: Workspace, id: string, input: { role: TeamRole; groupIds: string[] }) => {
+export const updateMember = async (
+  ws: Workspace,
+  id: string,
+  input: { role: TeamRole; groupIds: string[]; profileLimit?: number | null },
+) => {
   const member = await prisma.teamMember.findFirst({ where: { id, ownerId: ws.ownerId } });
   if (!member) throw new AppError("Member not found", 404, "MEMBER_NOT_FOUND");
   assertCanTouch(ws, member.role, input.role);
@@ -138,7 +181,12 @@ export const updateMember = async (ws: Workspace, id: string, input: { role: Tea
     prisma.teamMemberGroup.deleteMany({ where: { memberId: id } }),
     prisma.teamMember.update({
       where: { id },
-      data: { role: input.role, groups: { create: groupIds.map((groupId) => ({ groupId })) } },
+      data: {
+        role: input.role,
+        // left out: kept as it was
+        ...(input.profileLimit !== undefined ? { profileLimit: input.profileLimit } : {}),
+        groups: { create: groupIds.map((groupId) => ({ groupId })) },
+      },
     }),
   ]);
   const updated = await prisma.teamMember.findUniqueOrThrow({ where: { id }, select: memberSelect });

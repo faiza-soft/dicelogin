@@ -21,6 +21,16 @@ Your account is your team. Invite people by email; they sign in with their own D
 
 When you invite a Manager or Member, choose the groups they can see. Owners and Admins always see everything.
 
+## Profile limit for a member
+
+To stop one person making too many profiles, open **Edit** on a Manager or Admin in **Team** and set **Profile limit**. They can then make (or copy) only that many profiles in your team. Profiles in the trash don't count, and you as the Owner are never limited by it. Leave the field empty for no limit of their own; your plan's limit still applies to the whole team. The members list shows how many each person has made.
+
+## Allowed IP addresses
+
+To let members work only from your office or VPN, add its addresses under **Team → Allowed IP addresses**: one address (`203.0.113.7`) or a range (`203.0.113.0/24`) per line. **Add my IP** adds the address you're on now. From anywhere else, members can't open or see the team's profiles, and the app switches them back to their own workspace with a message saying why. Leave the list empty to allow every address.
+
+Only the Owner can change this list, and the Owner is never blocked by it.
+
 ## Working in more than one team
 
 If you've been invited to other teams, switch between them with the team switcher. Each team has its own profiles, and your role can be different in each.

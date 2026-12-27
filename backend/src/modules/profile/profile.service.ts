@@ -227,7 +227,32 @@ const assertNoneOpen = async (ids: string[]) => {
 
 // ─── CRUD ────────────────────────────────────────────────────
 
-export const createProfile = async (userId: string, dto: CreateProfileDto, opts: { quickDeviceId?: string } = {}) => {
+/** Who makes a profile, and their own limit in the team (from the workspace) */
+export type ProfileCreator = { userId?: string; profileLimit?: number | null };
+
+const memberLimitError = (limit: number, made: number) =>
+  new AppError(
+    limit === 0
+      ? "The team owner hasn't allowed you to make profiles in this team."
+      : `You can make up to ${limit} profiles in this team, and you have ${made}. Ask the team owner for more.`,
+    403,
+    "MEMBER_PROFILE_LIMIT",
+  );
+
+/** Before making several at once: does a member's own limit leave room for `count` more? */
+export const assertMemberRoom = async (ownerId: string, by: ProfileCreator, count: number) => {
+  if (!by.userId || by.userId === ownerId || by.profileLimit === null || by.profileLimit === undefined) return;
+  const made = await prisma.profile.count({ where: { userId: ownerId, createdById: by.userId, deletedAt: null } });
+  if (made + count > by.profileLimit) throw memberLimitError(by.profileLimit, made);
+};
+
+export const createProfile = async (
+  userId: string,
+  dto: CreateProfileDto,
+  opts: { quickDeviceId?: string; createdBy?: ProfileCreator } = {},
+) => {
+  const creator = opts.createdBy?.userId;
+  const memberLimit = creator && creator !== userId ? (opts.createdBy?.profileLimit ?? null) : null;
   const proxy = await proxyData(userId, dto);
   const groupId = await resolveGroupId(userId, dto.groupId);
   const tags = normalizeTags(dto.tags);
@@ -240,6 +265,11 @@ export const createProfile = async (userId: string, dto: CreateProfileDto, opts:
   // the counter goes up in one statement, so two profiles made at once never share a number
   return withProfileRoom(userId, async (tx, assertRoom) => {
     await assertRoom(1);
+    // the owner may let a team member make only so many profiles (those in the trash don't count)
+    if (memberLimit !== null) {
+      const made = await tx.profile.count({ where: { userId, createdById: creator, deletedAt: null } });
+      if (made >= memberLimit) throw memberLimitError(memberLimit, made);
+    }
     // a quick profile is gone in a moment, so it doesn't use up a number
     const number = opts.quickDeviceId
       ? 0
@@ -249,6 +279,7 @@ export const createProfile = async (userId: string, dto: CreateProfileDto, opts:
         userId,
         number,
         quickDeviceId: opts.quickDeviceId ?? null,
+        createdById: creator ?? null,
         ...scalarData(dto),
         ...browserPrefsData(dto.browserPrefs),
         ...protectionData(dto.protection),

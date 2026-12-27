@@ -31,6 +31,8 @@ model User {
   isVerified             Boolean             @default(false)
   /// the last profile number handed out (#1, #2 …); only goes up, so a number is never reused
   profileCounter         Int                 @default(0)
+  /// team members may use this workspace only from these IPs / ranges (empty: from anywhere); the owner always can
+  teamAllowedIps         String[]            @default([])
   otp                    String?
   otpPurpose             String?
   otpExpiresAt           DateTime?
@@ -129,6 +131,8 @@ model Profile {
   /// optional PIN asked before the profile opens or its cookies are read (bcrypt hash; a team guard, not encryption)
   pinHash        String?
   deletedAt      DateTime?
+  /// who made it (a team member's own limit counts these); null for older profiles
+  createdById    String?
   groupId        String?
   group          ProfileGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
   tags           String[]      @default([])
@@ -145,6 +149,7 @@ model Profile {
   fingerprint Fingerprint?
 
   @@index([userId, deletedAt])
+  @@index([userId, createdById])
   @@index([groupId])
   @@index([statusId])
   @@index([quickDeviceId])
@@ -205,6 +210,8 @@ model TeamMember {
   email     String // lowercase
   role      TeamRole          @default(MEMBER)
   status    String            @default("pending") // pending, active
+  /// most profiles this member may make in the team (null: no limit of their own)
+  profileLimit Int?
   invitedAt DateTime          @default(now())
   joinedAt  DateTime?
   groups    TeamMemberGroup[]

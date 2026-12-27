@@ -30,7 +30,7 @@ export const createProfileController = async (req: Request, res: Response, next:
     const userId = req.ws!.ownerId;
     const dto: CreateProfileDto = req.body;
     assertGroupAllowed(req.ws!, dto?.groupId);
-    const profile = await createProfile(userId, dto);
+    const profile = await createProfile(userId, dto, { createdBy: req.ws! });
     audit(req, "profile.create", { type: "profile", id: profile.id, name: profile.name || "Untitled profile" });
     emitEvent(req.ws!.ownerId, "profile.created", { profileId: profile.id, profileName: profile.name, by: req.user!.email });
     res.status(201).json({ success: true, profile });
