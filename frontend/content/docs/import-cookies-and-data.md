@@ -25,9 +25,9 @@ The cookies are added to the profile the next time it opens. Up to 3,000 cookies
 In the profile list, open **⋯ → Cookies**. You see the profile's cookies on this computer, grouped by site. You can:
 
 - change a value or expiry date, delete one cookie or a whole site, or add a cookie
-- **Export** them as JSON (Cookie-Editor), `cookies.txt` (Netscape) or Playwright storage state
+- **Export** them as JSON (Cookie-Editor), `cookies.txt` (Netscape) or Playwright storage state — or **Copy** the same text to paste it somewhere
 
-This works with the profile open or closed. For DiceFox profiles, close the profile before saving changes. Every export is written to your team's audit log.
+This works with the profile open or closed. For DiceFox profiles, close the profile before saving changes. Every export and copy is written to your team's audit log.
 
 ## Data from another browser folder
 

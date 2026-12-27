@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { ChevronDown, ChevronRight, Download, Loader2, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, Download, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { btn } from "@/components/common/buttons";
 import { Select } from "@/features/dashboard/components/newProfile/fields";
@@ -115,6 +115,19 @@ export default function CookiesDialog({ profile, running, onClose }: { profile: 
       void logCookiesEvent(profile.id, "export", cookies.length, format);
       toast.success("Cookies exported");
     }
+  };
+
+  /** the same text Export saves, put on the clipboard to paste somewhere */
+  const copyText = async () => {
+    if (!cookies?.length) return;
+    try {
+      await navigator.clipboard.writeText(formatCookies(cookies, format));
+    } catch {
+      toast.error("Couldn't copy the cookies");
+      return;
+    }
+    void logCookiesEvent(profile.id, "export", cookies.length, format);
+    toast.success(`Copied ${cookies.length} cookies`);
   };
 
   return (
@@ -259,6 +272,9 @@ export default function CookiesDialog({ profile, running, onClose }: { profile: 
             />
             <button type="button" onClick={exportFile} disabled={!cookies?.length} className={btn.secondary}>
               <Download size={14} /> Export
+            </button>
+            <button type="button" onClick={copyText} disabled={!cookies?.length} className={btn.secondary}>
+              <Copy size={14} /> Copy
             </button>
           </div>
           <div className="flex gap-2">
