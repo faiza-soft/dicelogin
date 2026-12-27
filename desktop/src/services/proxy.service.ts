@@ -2,7 +2,7 @@ import api from "@/lib/api";
 
 // Proxies page — /api/proxies
 
-export type ProxyProtocol = "http" | "https" | "socks5" | "socks4";
+export type ProxyProtocol = "http" | "https" | "socks5" | "socks4" | "ssh";
 
 export type SavedProxy = {
   id: string;
@@ -25,6 +25,9 @@ export type SavedProxy = {
   checkKind?: string | null;
   checkLatencyMs?: number | null;
   checkTimezone?: string | null;
+  /** spam lists naming the IP, comma separated ("" = none, null = not known) */
+  checkSpamLists?: string | null;
+  checkKnownProxy?: boolean | null;
   createdAt: string;
   profileCount?: number;
 };

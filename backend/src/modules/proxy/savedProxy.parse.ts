@@ -2,9 +2,9 @@
 //   host:port
 //   host:port:username:password
 //   username:password@host:port
-//   socks5://username:password@host:port   (scheme দিলে সেটাই type)
+//   socks5://username:password@host:port   (scheme দিলে সেটাই type; ssh://user:pass@host:22 = SSH)
 //   CSV: type,host,port,username,password[,name]   (header লাইন বাদ যায়)
-export const PROXY_TYPES = ["http", "https", "socks5", "socks4"] as const;
+export const PROXY_TYPES = ["http", "https", "socks5", "socks4", "ssh"] as const;
 export type SavedProxyType = (typeof PROXY_TYPES)[number];
 
 export type ParsedProxy = {

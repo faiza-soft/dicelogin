@@ -84,6 +84,16 @@ interface DiceLoginProxyApi {
   changeIp: (url: string) => Promise<IpcResult<{ status: number; body: string }>>;
 }
 
+type WindowSyncState = { mainId: string; followerIds: string[] } | null;
+
+interface DiceLoginWindowsApi {
+  arrange: (layout: "grid" | "cascade", ids?: string[]) => Promise<IpcResult<{ moved: number }>>;
+  syncState: () => Promise<IpcResult<WindowSyncState>>;
+  startSync: (mainId: string, followerIds: string[]) => Promise<IpcResult<WindowSyncState>>;
+  stopSync: () => Promise<IpcResult<void>>;
+  onSync: (cb: (e: { state: WindowSyncState; message?: string }) => void) => () => void;
+}
+
 interface DiceLoginSyncApi {
   state: (id: string, engine: string) => Promise<IpcResult<{ snapshotId: string | null; dirty: boolean; at: number }>>;
   markDirty: (id: string, engine: string) => Promise<IpcResult<unknown>>;
@@ -193,6 +203,7 @@ interface Window {
     sync?: DiceLoginSyncApi;
     engines?: DiceLoginEnginesApi;
     proxy?: DiceLoginProxyApi;
+    windows?: DiceLoginWindowsApi;
     resources?: DiceLoginResourcesApi;
     tasks?: DiceLoginTasksApi;
     app?: DiceLoginAppApi;

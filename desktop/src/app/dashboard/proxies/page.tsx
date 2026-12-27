@@ -31,6 +31,7 @@ import { inputClass } from "@/features/dashboard/components/newProfile/fields";
 import ProxyFormDialog from "@/features/proxies/components/ProxyFormDialog";
 import ImportProxiesDialog from "@/features/proxies/components/ImportProxiesDialog";
 import AssignProxyDialog from "@/features/proxies/components/AssignProxyDialog";
+import { reputationNote, savedSpamLists } from "@/lib/proxyReputation";
 import {
   checkProxies,
   deleteProxies,
@@ -75,6 +76,7 @@ function Status({ p, checking }: { p: SavedProxy; checking: boolean }) {
     ]
       .filter(Boolean)
       .join(" · ");
+    const reputation = reputationNote(savedSpamLists(p.checkSpamLists), p.checkKnownProxy);
     return (
       <span className="flex items-start gap-1.5">
         <CircleCheck size={14} className="mt-0.5 shrink-0 text-success" />
@@ -82,6 +84,14 @@ function Status({ p, checking }: { p: SavedProxy; checking: boolean }) {
           <span className="block font-mono text-xs text-foreground">{p.checkIp}</span>
           {place && <span className="block truncate text-xs text-muted-foreground">{place}</span>}
           {details && <span className="block max-w-[260px] truncate text-[11px] text-subtle-foreground" title={details}>{details}</span>}
+          {reputation && (
+            <span
+              className={cn("block max-w-[260px] truncate text-[11px]", reputation.warn ? "text-warning" : "text-subtle-foreground")}
+              title={reputation.warn ? `${reputation.text} — sites may distrust this IP` : reputation.text}
+            >
+              {reputation.text}
+            </span>
+          )}
         </span>
       </span>
     );

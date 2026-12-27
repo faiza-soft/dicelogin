@@ -6,7 +6,7 @@ order: 3
 cover: /images/docs-proxies.jpg
 ---
 
-DiceLogin works with the proxies you already have. It supports **HTTP**, **HTTPS**, **SOCKS5** and **SOCKS4**, with or without a username and password (SOCKS4 has no passwords — only a user id).
+DiceLogin works with the proxies you already have. It supports **HTTP**, **HTTPS**, **SOCKS5**, **SOCKS4** and **SSH**, with or without a username and password (SOCKS4 has no passwords — only a user id).
 
 ## Set a proxy on one profile
 
@@ -17,7 +17,7 @@ In the profile's settings, open **Proxy**, choose the type, and enter host, port
 The **Proxies** page keeps a list you can reuse:
 
 - **Add** one proxy, or **Import** many at once by pasting a list.
-- **Check** proxies to see which ones work. A check shows the exit IP, city and country, how fast the proxy answered, the provider (ISP) and whether the address looks residential, mobile or datacenter.
+- **Check** proxies to see which ones work. A check shows the exit IP, city and country, how fast the proxy answered, the provider (ISP) and whether the address looks residential, mobile or datacenter. It also asks well-known spam lists (SpamCop, Barracuda, UCEPROTECT, PSBL, Spamhaus) about the IP and says whether it's known as a proxy or VPN — an IP on a spam list is distrusted by many sites, so pick another one for important accounts.
 - **Change IP**: if your provider gives you a rotation link, add it to the proxy as *IP refresh link*. The rotate button calls it from your computer and checks the proxy again so you see the new address.
 - **Assign** a saved proxy to many profiles in one step.
 
@@ -29,7 +29,14 @@ host:port:username:password
 username:password@host:port
 socks5://username:password@host:port
 socks4://host:port
+ssh://username:password@host:22
 ```
+
+## SSH proxies
+
+Any server you can log in to with SSH works as a proxy — a cheap VPS is enough. Choose **SSH**, enter the server, port (usually 22), user name and password. To log in with a key instead, paste the private key (the whole `-----BEGIN … PRIVATE KEY-----` text) into the password field; keys protected with a passphrase aren't supported. The server must allow TCP forwarding (`AllowTcpForwarding yes`, the default).
+
+When the profile opens, DiceLogin keeps one SSH connection for it and sends the browser's traffic through it, as `ssh -D` would. If the connection drops, the profile loses its internet instead of falling back to yours.
 
 ## Backup proxies
 

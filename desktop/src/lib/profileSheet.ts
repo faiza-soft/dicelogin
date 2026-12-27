@@ -117,6 +117,7 @@ const osFrom = (text: string): OS | null => {
 
 const proxyTypeFrom = (text: string): ProxyType | null => {
   const t = text.toLowerCase();
+  if (/ssh/.test(t)) return "ssh";
   if (/socks4/.test(t)) return "socks4";
   if (/socks/.test(t)) return "socks5";
   if (/https/.test(t)) return "https";

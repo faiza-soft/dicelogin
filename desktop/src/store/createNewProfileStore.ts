@@ -4,7 +4,7 @@ import { AUTO_POOL, ENGINES, type Engine } from "@/constants/engines";
 
 // ─── Types ───────────────────────────────────────────────────
 export type OS = "windows" | "mac" | "linux" | "android" | "ios";
-export type ProxyType = "http" | "https" | "socks5" | "socks4";
+export type ProxyType = "http" | "https" | "socks5" | "socks4" | "ssh";
 export type WebRtcMode = "protect" | "public_only" | "default";
 
 export type Account = {
@@ -300,7 +300,7 @@ export const parseProxy = (
   let s = raw.trim();
   if (!s) return null;
   let type: ProxyType | undefined;
-  const scheme = s.match(/^(https?|socks5h?|socks4a?):\/\//i);
+  const scheme = s.match(/^(https?|socks5h?|socks4a?|ssh):\/\//i);
   if (scheme) {
     const t = scheme[1].toLowerCase();
     type = t.startsWith("socks4") ? "socks4" : t.startsWith("socks") ? "socks5" : (t as ProxyType);
@@ -395,7 +395,7 @@ const initialState: FormState = {
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 const OS_VALUES: OS[] = ["windows", "mac", "linux", "android", "ios"];
-const PROXY_TYPES: ProxyType[] = ["http", "https", "socks5", "socks4"];
+const PROXY_TYPES: ProxyType[] = ["http", "https", "socks5", "socks4", "ssh"];
 const WEBRTC_VALUES: WebRtcMode[] = ["protect", "public_only", "default"];
 const CLEAR_VALUES: ClearMode[] = ["none", "cookies", "cache", "all"];
 

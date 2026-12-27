@@ -4,6 +4,8 @@ import nodeFetch from "node-fetch";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import { SocksProxyAgent } from "socks-proxy-agent";
 import { isPrivateAddress } from "../automation/webhook.service.js";
+import { spamListsFor } from "./ipReputation.js";
+import { ipApiOverSsh } from "./sshCheck.js";
 import { CheckProxyRequest, CheckProxyResponse } from "./proxy.types.js";
 
 const HOSTNAME_RE = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i;
@@ -26,6 +28,8 @@ export const proxyTarget = async (host: string, port: unknown): Promise<{ addres
   return { address: net.isIPv6(addrs[0]) ? `[${addrs[0]}]` : addrs[0] };
 };
 
+const IP_API_PATH = "/json/?fields=status,message,query,countryCode,regionName,city,isp,org,timezone,mobile,proxy,hosting";
+
 export const checkProxyService = async (
   body: CheckProxyRequest
 ): Promise<CheckProxyResponse> => {
@@ -34,25 +38,23 @@ export const checkProxyService = async (
   if ("error" in target) return { success: false, error: target.error };
 
   try {
-    const auth = username && password ? `${encodeURIComponent(username)}:${encodeURIComponent(password)}@` : "";
-    let agent: any;
-
-    if (type === "socks5" || type === "socks4") {
-      agent = new SocksProxyAgent(`${type}://${auth}${target.address}:${Number(port)}`);
-    } else {
-      agent = new HttpsProxyAgent(`http://${auth}${target.address}:${Number(port)}`);
-    }
-
     const started = Date.now();
-    const response = await nodeFetch("http://ip-api.com/json/?fields=status,message,query,countryCode,regionName,city,isp,org,timezone,mobile,hosting", {
-      agent,
-      timeout: 15000,
-    } as any);
+    let data: any;
+    if (type === "ssh") {
+      data = await ipApiOverSsh({ host: target.address, port: Number(port), username: username ?? null, password: password ?? null }, IP_API_PATH);
+    } else {
+      const auth = username && password ? `${encodeURIComponent(username)}:${encodeURIComponent(password)}@` : "";
+      const agent: any =
+        type === "socks5" || type === "socks4"
+          ? new SocksProxyAgent(`${type}://${auth}${target.address}:${Number(port)}`)
+          : new HttpsProxyAgent(`http://${auth}${target.address}:${Number(port)}`);
+      const response = await nodeFetch(`http://ip-api.com${IP_API_PATH}`, { agent, timeout: 15000 } as any);
+      data = await response.json();
+    }
     const latencyMs = Date.now() - started;
 
-    const data = await response.json() as any;
-
     if (data.status === "success") {
+      const spam = await spamListsFor(String(data.query ?? ""));
       return {
         success: true,
         ip:      data.query,
@@ -63,6 +65,9 @@ export const checkProxyService = async (
         kind:    data.mobile ? "mobile" : data.hosting ? "datacenter" : "residential",
         timezone: data.timezone || undefined,
         latencyMs,
+        spamLists: spam.listed,
+        spamListsChecked: spam.checked,
+        knownProxy: !!data.proxy,
       };
     }
 

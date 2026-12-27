@@ -283,6 +283,10 @@ model SavedProxy {
   /// residential | datacenter | mobile (from the IP’s network)
   checkKind      String?
   checkTimezone  String?
+  /// spam lists that name the IP, comma separated; "" = clean, null = not known
+  checkSpamLists String?
+  /// the IP is known as a proxy, VPN or Tor exit
+  checkKnownProxy Boolean?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   profileProxies Proxy[]

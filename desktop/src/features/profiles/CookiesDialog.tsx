@@ -62,6 +62,10 @@ export default function CookiesDialog({ profile, running, onClose }: { profile: 
     return bySite((cookies ?? []).filter((c) => !term || c.domain.includes(term) || c.name.toLowerCase().includes(term)));
   }, [cookies, q]);
 
+  /** with a search: only the cookies it shows are exported or copied (a small export of the one site you need) */
+  const filtered = q.trim() !== "";
+  const picked = filtered ? sites.flatMap(([, list]) => list) : (cookies ?? []);
+
   if (!profile) return null;
 
   const update = (key: string, patch: Partial<Cookie>) => {
@@ -107,27 +111,28 @@ export default function CookiesDialog({ profile, running, onClose }: { profile: 
   };
 
   const exportFile = async () => {
-    if (!cookies || !desktop?.saveFile) return;
+    if (!picked.length || !desktop?.saveFile) return;
     const safe = (profile.name || "profile").replace(/[^\w.-]+/g, "-").slice(0, 60);
-    const r = await desktop.saveFile(`${safe}-cookies.${FORMAT_EXT[format]}`, formatCookies(cookies, format));
+    const site = filtered ? `-${q.trim().replace(/[^\w.-]+/g, "-").slice(0, 40)}` : "";
+    const r = await desktop.saveFile(`${safe}${site}-cookies.${FORMAT_EXT[format]}`, formatCookies(picked, format));
     if (!r.ok) toast.error(r.error);
     else if (r.data.saved) {
-      void logCookiesEvent(profile.id, "export", cookies.length, format);
+      void logCookiesEvent(profile.id, "export", picked.length, format);
       toast.success("Cookies exported");
     }
   };
 
   /** the same text Export saves, put on the clipboard to paste somewhere */
   const copyText = async () => {
-    if (!cookies?.length) return;
+    if (!picked.length) return;
     try {
-      await navigator.clipboard.writeText(formatCookies(cookies, format));
+      await navigator.clipboard.writeText(formatCookies(picked, format));
     } catch {
       toast.error("Couldn't copy the cookies");
       return;
     }
-    void logCookiesEvent(profile.id, "export", cookies.length, format);
-    toast.success(`Copied ${cookies.length} cookies`);
+    void logCookiesEvent(profile.id, "export", picked.length, format);
+    toast.success(`Copied ${picked.length} cookies`);
   };
 
   return (
@@ -270,11 +275,23 @@ export default function CookiesDialog({ profile, running, onClose }: { profile: 
               className="h-9 w-64"
               options={(Object.keys(FORMAT_LABEL) as CookieFormat[]).map((f) => ({ value: f, label: FORMAT_LABEL[f] }))}
             />
-            <button type="button" onClick={exportFile} disabled={!cookies?.length} className={btn.secondary}>
-              <Download size={14} /> Export
+            <button
+              type="button"
+              onClick={exportFile}
+              disabled={!picked.length}
+              className={btn.secondary}
+              title={filtered ? "Only the cookies the search shows" : "All the cookies — search a site to export only its cookies"}
+            >
+              <Download size={14} /> Export{filtered ? ` ${picked.length}` : ""}
             </button>
-            <button type="button" onClick={copyText} disabled={!cookies?.length} className={btn.secondary}>
-              <Copy size={14} /> Copy
+            <button
+              type="button"
+              onClick={copyText}
+              disabled={!picked.length}
+              className={btn.secondary}
+              title={filtered ? "Only the cookies the search shows" : "All the cookies — search a site to copy only its cookies"}
+            >
+              <Copy size={14} /> Copy{filtered ? ` ${picked.length}` : ""}
             </button>
           </div>
           <div className="flex gap-2">

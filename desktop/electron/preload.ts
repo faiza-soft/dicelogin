@@ -119,6 +119,18 @@ contextBridge.exposeInMainWorld("dicelogin", {
     exitIp: (id: string) => ipcRenderer.invoke("proxy:exit-ip", id),
     changeIp: (url: string) => ipcRenderer.invoke("proxy:change-ip", url),
   },
+  // Open DiceCore windows: arrange them, and repeat one window's actions in the others
+  windows: {
+    arrange: (layout: "grid" | "cascade", ids?: string[]) => ipcRenderer.invoke("windows:arrange", layout, ids ?? []),
+    syncState: () => ipcRenderer.invoke("windows:sync-state"),
+    startSync: (mainId: string, followerIds: string[]) => ipcRenderer.invoke("windows:sync-start", mainId, followerIds),
+    stopSync: () => ipcRenderer.invoke("windows:sync-stop"),
+    onSync: (cb: (e: { state: { mainId: string; followerIds: string[] } | null; message?: string }) => void) => {
+      const listener = (_: unknown, e: { state: { mainId: string; followerIds: string[] } | null; message?: string }) => cb(e);
+      ipcRenderer.on("windows:sync", listener);
+      return () => ipcRenderer.removeListener("windows:sync", listener);
+    },
+  },
   // Browser engines DiceLogin downloads itself: DiceCore (Chrome for Testing) and DiceFox (Firefox)
   engines: {
     list: () => ipcRenderer.invoke("engines:list"),

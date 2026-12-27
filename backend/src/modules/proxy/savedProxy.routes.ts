@@ -30,7 +30,8 @@ const proxySchema = z.object({
     .regex(/^(?:[a-zA-Z0-9-]+\.)*[a-zA-Z0-9-]+$/, "Invalid host"),
   port: z.coerce.number().int("Invalid port").min(1, "Invalid port").max(65535, "Invalid port"),
   username: z.string().max(255).nullish(),
-  password: z.string().max(255).nullish(),
+  // an SSH proxy's password may be a private key
+  password: z.string().max(8000).nullish(),
   changeIpUrl: z
     .string()
     .trim()

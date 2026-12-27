@@ -1,0 +1,144 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import { Layers, LayoutGrid, Loader2, Play, Square } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { btn } from "@/components/common/buttons";
+import { cn } from "@/lib/utils";
+
+type Open = { id: string; name: string; number?: number; browserType: string };
+type SyncState = { mainId: string; followerIds: string[] } | null;
+
+/** The synchronizer's state, kept up to date from the app (it can stop by itself when the main window closes) */
+export function useWindowSync() {
+  const [state, setState] = useState<SyncState>(null);
+  useEffect(() => {
+    const api = window.dicelogin?.windows;
+    if (!api) return;
+    void api.syncState().then((r) => r.ok && setState(r.data));
+    return api.onSync((e) => {
+      setState(e.state);
+      if (e.message) toast(e.message);
+    });
+  }, []);
+  return state;
+}
+
+/** Profiles → Windows: arrange the open windows, and the synchronizer */
+export default function WindowsDialog({ open, profiles, sync, onClose }: { open: boolean; profiles: Open[]; sync: SyncState; onClose: () => void }) {
+  const api = typeof window !== "undefined" ? window.dicelogin?.windows : undefined;
+  const chrome = profiles.filter((p) => p.browserType !== "firefox");
+  const firefox = profiles.length - chrome.length;
+  const [pickedMain, setMainId] = useState<string | null>(null);
+  const [pickedFollowers, setFollowers] = useState<Set<string> | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  // while it runs: what runs; otherwise what was picked, or the first open profile as main and all others following
+  const ids = chrome.map((p) => p.id);
+  const mainId = sync ? sync.mainId : pickedMain && ids.includes(pickedMain) ? pickedMain : (ids[0] ?? null);
+  const followers = sync ? new Set(sync.followerIds) : (pickedFollowers ?? new Set(ids.filter((id) => id !== mainId)));
+
+  const arrange = async (layout: "grid" | "cascade") => {
+    if (!api) return;
+    setBusy(layout);
+    const r = await api.arrange(layout);
+    setBusy(null);
+    if (!r.ok) toast.error(r.error);
+    else toast.success(`Arranged ${r.data.moved} window${r.data.moved === 1 ? "" : "s"}`);
+  };
+
+  const start = async () => {
+    if (!api || !mainId) return;
+    setBusy("sync");
+    const r = await api.startSync(mainId, [...followers].filter((id) => id !== mainId));
+    setBusy(null);
+    if (!r.ok) toast.error(r.error);
+    else toast.success("Synchronizer on — what you do in the main window is done in the others");
+  };
+
+  const stop = async () => {
+    if (!api) return;
+    setBusy("sync");
+    await api.stopSync();
+    setBusy(null);
+  };
+
+  const label = (p: Open) => `${p.number ? `#${p.number} ` : ""}${p.name}`;
+  const running = !!sync;
+  const chosen = [...followers].filter((id) => id !== mainId).length;
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Windows</DialogTitle>
+          <DialogDescription>Arrange the open profiles’ windows, or work in many at once with the synchronizer.</DialogDescription>
+        </DialogHeader>
+
+        <section className="space-y-2">
+          <p className="text-sm font-medium text-foreground">Arrange</p>
+          <div className="flex gap-2">
+            <button type="button" disabled={!chrome.length || !!busy} onClick={() => void arrange("grid")} className={btn.secondary}>
+              {busy === "grid" ? <Loader2 size={14} className="animate-spin" /> : <LayoutGrid size={14} />} Side by side
+            </button>
+            <button type="button" disabled={!chrome.length || !!busy} onClick={() => void arrange("cascade")} className={btn.secondary}>
+              {busy === "cascade" ? <Loader2 size={14} className="animate-spin" /> : <Layers size={14} />} Stacked
+            </button>
+          </div>
+        </section>
+
+        <section className="space-y-2">
+          <p className="text-sm font-medium text-foreground">Synchronizer</p>
+          <p className="text-xs text-muted-foreground">
+            Clicks, scrolling, typing, keys and the addresses you go to in the main window are done in the windows that follow it. Arrange them
+            side by side first, so each page has the same layout.
+          </p>
+          {chrome.length < 2 ? (
+            <p className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">Open at least two DiceCore profiles.</p>
+          ) : (
+            <div className="max-h-64 overflow-auto rounded-md border border-border">
+              {chrome.map((p) => {
+                const isMain = p.id === mainId;
+                return (
+                  <div key={p.id} className="flex items-center gap-3 border-b border-border px-3 py-2 text-sm last:border-0">
+                    <span className="min-w-0 flex-1 truncate">{label(p)}</span>
+                    <label className={cn("flex items-center gap-1.5 text-xs", running && "opacity-60")}>
+                      <input type="radio" name="sync-main" disabled={running} checked={isMain} onChange={() => setMainId(p.id)} /> Main
+                    </label>
+                    <label className={cn("flex items-center gap-1.5 text-xs", (running || isMain) && "opacity-60")}>
+                      <input
+                        type="checkbox"
+                        disabled={running || isMain}
+                        checked={!isMain && followers.has(p.id)}
+                        onChange={(e) => {
+                          const next = new Set(followers);
+                          if (e.target.checked) next.add(p.id);
+                          else next.delete(p.id);
+                          setFollowers(next);
+                        }}
+                      />{" "}
+                      Follows
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {firefox > 0 && <p className="text-xs text-muted-foreground">DiceFox profiles can’t be arranged or synchronized yet ({firefox} open).</p>}
+          <div className="flex justify-end">
+            {running ? (
+              <button type="button" disabled={busy === "sync"} onClick={() => void stop()} className={btn.secondary}>
+                <Square size={14} /> Stop synchronizer
+              </button>
+            ) : (
+              <button type="button" disabled={chrome.length < 2 || !mainId || !chosen || busy === "sync"} onClick={() => void start()} className={btn.primary}>
+                {busy === "sync" ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />} Start{chosen ? ` (${chosen} following)` : ""}
+              </button>
+            )}
+          </div>
+        </section>
+      </DialogContent>
+    </Dialog>
+  );
+}

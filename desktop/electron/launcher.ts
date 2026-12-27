@@ -142,6 +142,12 @@ export const runningPids = () => [...running.entries()].flatMap(([id, e]) => (e.
 /** The proxy an open profile goes through (for traffic and exit-IP checks) */
 export const runningProxies = () => [...running.entries()].filter(([, e]) => !!e.proxy).map(([id, e]) => ({ id, proxy: e.proxy! }));
 
+/** Open DiceCore profiles with a window (arrange / synchronizer); DiceFox and headless ones aren't included */
+export const runningChromeWindows = () =>
+  [...running.entries()]
+    .filter(([, e]) => e.engine === "chromium" && !e.headless && e.cdp && !e.cdp.isClosed)
+    .map(([id, e]) => ({ id, cdp: e.cdp! }));
+
 /** Cookie export / editor: the open profile's DevTools pipe (Chrome) or its engine */
 export const runningInfo = (id: string) => {
   const e = running.get(id);
@@ -289,7 +295,7 @@ const validate = (raw: unknown): LaunchProfile => {
   }
   if (p.proxy) {
     const { type, host, port } = p.proxy;
-    if (!["http", "https", "socks5", "socks4"].includes(type) || typeof host !== "string" || !/^[\w.-]{1,253}$/.test(host)) {
+    if (!["http", "https", "socks5", "socks4", "ssh"].includes(type) || typeof host !== "string" || !/^[\w.-]{1,253}$/.test(host)) {
       throw new Error("Invalid proxy.");
     }
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid proxy port.");
@@ -316,9 +322,9 @@ export const osMismatchWarning = (profileOs: string, host = hostOs()) =>
 /** The profile's local proxy (with failover to backup proxies); fail-closed — no proxy, no browser */
 const openProfileProxy = async (profile: LaunchProfile) => {
   if (!profile.proxy) return { proxy: undefined, warning: null as string | null };
-  const backups = (profile.backupProxies ?? []).filter((b) => b && ["http", "https", "socks5", "socks4"].includes(b.type) && b.host && b.port);
-  const { upstream, warning } = await chooseUpstream(profile.proxy, backups);
-  return { proxy: await startProfileProxy(upstream), warning };
+  const backups = (profile.backupProxies ?? []).filter((b) => b && ["http", "https", "socks5", "socks4", "ssh"].includes(b.type) && b.host && b.port);
+  const { upstream, close, warning } = await chooseUpstream(profile.proxy, backups);
+  return { proxy: await startProfileProxy(upstream, close), warning };
 };
 
 const tabsOf = (profile: LaunchProfile) =>
@@ -358,7 +364,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   syncFirefoxExtensions(dir, ext.ready);
 
   // Location and language matched to the proxy (stock Firefox can't change its time zone)
-  const env = await resolveEnvironment(profile.fingerprint, profile.proxy);
+  const env = await resolveEnvironment(profile.fingerprint, localProxy?.upstream ?? profile.proxy);
   env.timezone = undefined;
   // written now that the proxy's place is known (the page shows it)
   writeStartPage(startPage, { ...profile, userAgent: alignFirefoxUa(profile.userAgent, picked.version ?? firefoxVersionOf(firefox)) }, {
@@ -543,7 +549,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
   };
   if (fp?.webrtc && webrtcPolicy[fp.webrtc]) args.push(`--force-webrtc-ip-handling-policy=${webrtcPolicy[fp.webrtc]}`);
   // Time zone, location and language — chosen, or matched to the proxy (looked up through it)
-  const env = await resolveEnvironment(fp, profile.proxy);
+  const env = await resolveEnvironment(fp, localProxy?.upstream ?? profile.proxy);
   if (env.language) args.push(`--lang=${env.language}`, `--accept-lang=${acceptLanguages(env.language).join(",")}`);
 
   // Start page দিয়ে খোলে; account site ও start pages (শুধু http/https) cookie বসানোর পরে

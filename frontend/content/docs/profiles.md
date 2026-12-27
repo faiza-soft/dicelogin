@@ -105,6 +105,15 @@ The arrow next to the button sets the browser, a saved proxy and a start page. D
 - **Create many** (top of the profile list) makes up to 500 profiles from a template, with numbered names like `Shop {n}`, and hands out one proxy to each — from your Proxies list or a pasted list.
 - **Edit settings** (select profiles first) changes proxy, time zone, location, language, WebRTC, start pages, notes or *When closed* for all of them. Everything you leave on *Keep as it is* stays.
 
+## Windows and the synchronizer
+
+With profiles open, **Windows** (top of the profile list) has:
+
+- **Arrange** — *Side by side* gives every open window its own part of the screen the DiceLogin window is on; *Stacked* lays them over each other, each a little further down.
+- **Synchronizer** — choose a **main** window and the ones that **follow** it, then **Start**. Clicks, scrolling, typing, keys, and addresses you go to (typed in the address bar, back and forward) in the main window are done in the others, in the same tab. Arrange the windows side by side first: a click lands on the same place relative to each page, so pages should look alike. Stop it in the same place; it also stops when the main window closes.
+
+Sites can't see the synchronizer: what the followers get is ordinary input, and the main window's pages can't see what listens to them. Arranging and the synchronizer work with DiceCore profiles; DiceFox windows aren't moved or synchronized yet.
+
 ## When the profile closes
 
 *Privacy → When closed* can clear the cache, the cookies (signs you out of sites), or everything each time the profile closes. Imported cookies are added again the next time it opens.

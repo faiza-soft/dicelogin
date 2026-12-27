@@ -119,6 +119,7 @@ export default function ImportProxiesDialog({
                   { value: "https", label: "HTTPS" },
                   { value: "socks5", label: "SOCKS5" },
                 { value: "socks4", label: "SOCKS4" },
+                { value: "ssh", label: "SSH" },
                 ]}
               />
             </div>

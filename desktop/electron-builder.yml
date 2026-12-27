@@ -17,6 +17,8 @@ extraResources:
     to: renderer
 
 asar: true
+# Every dependency is plain JavaScript (ssh2's optional speed-ups are never built), so nothing is rebuilt for Electron
+npmRebuild: false
 
 win:
   target:

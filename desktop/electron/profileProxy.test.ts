@@ -12,7 +12,10 @@ describe("upstreamUrl", () => {
     expect(upstreamUrl({ type: "http", host: "h", port: 1, username: "u@x", password: "p:w@d" })).toBe("http://u%40x:p%3Aw%40d@h:1");
   });
   it("socks4 carries only the user id", () => {
-    expect(upstreamUrl({ type: "socks4", host: "h", port: 1080, username: "id", password: "ignored" })).toBe("socks4://id@h:1080");
+    expect(upstreamUrl({ type: "socks4", host: "h", port: 1080, username: "id", password: "ignored" })).toBe("socks4a://id@h:1080");
+  });
+  it("SOCKS proxies look up site names themselves (no DNS on this computer)", () => {
+    expect(upstreamUrl({ type: "socks5", host: "h", port: 1080, username: "u", password: "p" })).toBe("socks5h://u:p@h:1080");
   });
   it("https proxies are reached with CONNECT (http scheme)", () => {
     expect(upstreamUrl({ type: "https", host: "h", port: 8443, username: null, password: null })).toBe("http://h:8443");

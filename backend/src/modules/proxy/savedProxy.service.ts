@@ -183,6 +183,8 @@ const runCheck = async (p: Connection & { id: string }) => {
       checkKind: result.kind ?? null,
       checkTimezone: result.timezone ?? null,
       checkLatencyMs: result.latencyMs ?? null,
+      checkSpamLists: result.success && result.spamListsChecked ? (result.spamLists ?? []).join(",") : null,
+      checkKnownProxy: result.success ? (result.knownProxy ?? null) : null,
       checkError: result.success ? null : (result.error ?? "Check failed").slice(0, 300),
     },
   });

@@ -36,6 +36,7 @@ import {
   ArrowRightLeft,
   Star,
   Zap,
+  LayoutGrid,
 } from "lucide-react";
 import PinSettingsDialog from "@/features/pin/PinSettingsDialog";
 import ActivityDialog from "@/features/profiles/ActivityDialog";
@@ -71,6 +72,7 @@ import BackupsDialog from "@/features/profiles/BackupsDialog";
 import HistoryDialog from "@/features/profiles/HistoryDialog";
 import { ExportFileDialog, ImportFileDialog } from "@/features/profiles/TransferFileDialogs";
 import { ImportSheetDialog } from "@/features/profiles/ImportSheetDialog";
+import WindowsDialog, { useWindowSync } from "@/features/profiles/WindowsDialog";
 import SendToAccountDialog from "@/features/profiles/SendToAccountDialog";
 import TransfersDialog from "@/features/profiles/TransfersDialog";
 import { useTransfers } from "@/store/transferStore";
@@ -176,6 +178,8 @@ function ProfilesPage() {
   const [exportIds, setExportIds] = useState<string[] | null>(null);
   const [importing, setImporting] = useState(false);
   const [importingSheet, setImportingSheet] = useState(false);
+  const [showWindows, setShowWindows] = useState(false);
+  const windowSync = useWindowSync();
   const [sendOf, setSendOf] = useState<{ id: string; name: string }[] | null>(null);
   const [showTransfers, setShowTransfers] = useState(false);
   const inTransferIds = useTransfers((s) => s.inTransfer);
@@ -367,6 +371,14 @@ function ProfilesPage() {
         }
         actions={
           <>
+            {(runningCount > 0 || windowSync) && (
+              <button onClick={() => setShowWindows(true)} className={cn(btn.secondary, "relative")} title="Arrange the open windows, synchronizer">
+                <LayoutGrid size={16} /> Windows
+                {windowSync && (
+                  <span className="absolute -right-1.5 -top-1.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">Sync</span>
+                )}
+              </button>
+            )}
             <button onClick={() => setShowTransfers(true)} className={cn(btn.secondary, "relative")} title="Profiles moving between accounts">
               <ArrowRightLeft size={16} /> Transfers
               {transfersWaiting > 0 && (
@@ -873,6 +885,12 @@ function ProfilesPage() {
         }}
       />
       <ImportSheetDialog open={importingSheet} onClose={() => setImportingSheet(false)} onDone={() => void load()} />
+      <WindowsDialog
+        open={showWindows}
+        profiles={profiles.filter((p) => run[p.id] === "running")}
+        sync={windowSync}
+        onClose={() => setShowWindows(false)}
+      />
       {backupsOf && <BackupsDialog profile={backupsOf} running={run[backupsOf.id] === "running"} onClose={() => setBackupsOf(null)} />}
       <CreateManyDialog open={creatingMany} groups={groups} onClose={() => setCreatingMany(false)} onDone={() => void load()} />
       <OrganizeProfilesDialog

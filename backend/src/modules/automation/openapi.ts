@@ -69,7 +69,7 @@ export const openApiSpec = (serverUrl: string) => ({
             type: ["object", "null"],
             properties: {
               setting: { enum: ["custom", "saved"] },
-              type: { enum: ["http", "https", "socks5", "socks4"] },
+              type: { enum: ["http", "https", "socks5", "socks4", "ssh"] },
               host: { type: "string" },
               port: { type: "integer" },
               username: { type: ["string", "null"] },
@@ -90,7 +90,7 @@ export const openApiSpec = (serverUrl: string) => ({
         required: ["type", "host", "port"],
         properties: {
           name: { type: "string" },
-          type: { enum: ["http", "https", "socks5", "socks4"] },
+          type: { enum: ["http", "https", "socks5", "socks4", "ssh"] },
           host: { type: "string" },
           port: { type: "integer" },
           username: { type: ["string", "null"] },

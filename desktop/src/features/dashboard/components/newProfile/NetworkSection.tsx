@@ -9,8 +9,9 @@ import { parseProxy, splitProxyLine, useProfileStore, type ProxyType } from "@/s
 import { FormRow, Segmented, TextInput } from "./fields";
 import SavedProxyPicker from "./SavedProxyPicker";
 import BackupProxiesPicker from "./BackupProxiesPicker";
+import { reputationNote } from "@/lib/proxyReputation";
 
-type TestResult = { ok: true; ip: string; place: string } | { ok: false; error: string };
+type TestResult = { ok: true; ip: string; place: string; reputation: ReturnType<typeof reputationNote> } | { ok: false; error: string };
 
 export default function NetworkSection() {
   const s = useProfileStore();
@@ -46,7 +47,7 @@ export default function NetworkSection() {
       });
       if (data.success) {
         const place = [data.city, data.region, data.country?.toUpperCase()].filter(Boolean).join(", ");
-        setResult({ ok: true, ip: data.ip, place });
+        setResult({ ok: true, ip: data.ip, place, reputation: reputationNote(data.spamListsChecked ? data.spamLists ?? [] : null, data.knownProxy) });
       } else {
         setResult({ ok: false, error: data.error || "The proxy did not respond." });
       }
@@ -112,6 +113,7 @@ export default function NetworkSection() {
                 { value: "https", label: "HTTPS" },
                 { value: "socks5", label: "SOCKS5" },
                 { value: "socks4", label: "SOCKS4" },
+                { value: "ssh", label: "SSH" },
               ]}
             />
           </FormRow>
@@ -189,6 +191,12 @@ export default function NetworkSection() {
                     <div>
                       <p className="font-medium text-foreground">Connected · {result.ip}</p>
                       {result.place && <p className="text-xs text-muted-foreground">{result.place}</p>}
+                      {result.reputation && (
+                        <p className={result.reputation.warn ? "text-xs text-warning" : "text-xs text-muted-foreground"}>
+                          {result.reputation.text}
+                          {result.reputation.warn ? " — sites may distrust this IP" : ""}
+                        </p>
+                      )}
                     </div>
                   </div>
                 ) : (

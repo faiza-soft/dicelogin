@@ -10,6 +10,7 @@ import { registerSyncIpc } from "./sync";
 import { registerEnginesIpc } from "./engines";
 import { startEngineUpkeep } from "./browsers";
 import { registerProxyIpc } from "./proxyIpc";
+import { registerWindowIpc } from "./windowIpc";
 import { registerResourcesIpc } from "./resources";
 import { registerTasksIpc } from "./tasksIpc";
 import { registerErrorLog } from "./errorLog";
@@ -84,6 +85,7 @@ app.whenReady().then(async () => {
   // DiceCore (and DiceFox once used) downloaded and kept up to date in the background
   startEngineUpkeep();
   registerProxyIpc();
+  registerWindowIpc();
   registerResourcesIpc();
   registerTasksIpc();
   registerUpdater();

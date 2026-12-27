@@ -475,6 +475,120 @@ app.whenReady().then(async () => {
       await launcher.stopProfile(hp.id);
       await until(() => !launcher.isProfileRunning(hp.id), 15000);
 
+      // SSH proxy: the profile's pages go through an SSH server (ssh2's own server, on this computer)
+      console.log("SSH proxy");
+      {
+        const ssh2 = await import("ssh2");
+        const { Server, utils } = ((ssh2 as unknown as { default?: typeof ssh2 }).default ?? ssh2) as typeof ssh2;
+        const forwarded: string[] = [];
+        const sshServer = new Server({ hostKeys: [utils.generateKeyPairSync("ed25519").private] }, (client) => {
+          client.on("authentication", (ctx) =>
+            ctx.method === "password" && ctx.username === "e2e" && ctx.password === "ssh:p@ss" ? ctx.accept() : ctx.reject(["password"]),
+          );
+          client.on("ready", () =>
+            client.on("tcpip", (accept, reject, info) => {
+              forwarded.push(`${info.destIP}:${info.destPort}`);
+              if (info.destIP !== SITE) return reject();
+              const ch = accept();
+              ch.once("data", () => ch.end("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n<!doctype html><title>via ssh</title>"));
+            }),
+          );
+          client.on("error", () => undefined);
+        });
+        await new Promise<void>((r) => sshServer.listen(0, "127.0.0.1", r));
+        const sshPort = (sshServer.address() as { port: number }).port;
+        const sp = {
+          ...profile("e2esshproxy00001", "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort),
+          proxy: { type: "ssh", host: "127.0.0.1", port: sshPort, username: "e2e", password: "ssh:p@ss" },
+          cookie: null,
+        };
+        const s = await launcher.launchProfile(sp, { automation: true, headless: true });
+        // a headless profile has only its start page: open the site in a new tab
+        const title = String(await cdpEval(s.automation!.wsEndpoint, "document.title", { openUrl: `http://${SITE}/ssh` }).catch((e: Error) => e.message));
+        check("the page went through the SSH server (by name, not looked up on this computer)", forwarded.includes(`${SITE}:80`), forwarded.filter((f) => !/google|gstatic/.test(f)));
+        check("the page the SSH server sent is shown", title === "via ssh", title);
+        const wrong = await launcher.launchProfile({ ...sp, id: "e2esshproxy00002", proxy: { ...sp.proxy, password: "wrong" } }).then(
+          () => "opened",
+          (err: Error) => err.message,
+        );
+        check("a wrong SSH password stops the profile from opening (never without its proxy)", /refused the user name or password/.test(wrong), wrong);
+        await launcher.stopProfile(sp.id);
+        await until(() => !launcher.isProfileRunning(sp.id), 15000);
+        sshServer.close();
+      }
+
+      // Arranging windows and the synchronizer: what is done in one window is done in the other
+      console.log("Arrange windows and synchronizer");
+      {
+        const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E";
+        const mk = (id: string) => ({ ...profile(id, "chromium", ua, proxyPort), tabs: [{ url: `http://${SITE}/form`, order: 1 }], cookie: null });
+        const a = mk("e2esyncmain00001");
+        const b = mk("e2esyncfollow001");
+        await launcher.launchProfile(a);
+        await launcher.launchProfile(b);
+        const wins = launcher.runningChromeWindows();
+        const wa = wins.find((w) => w.id === a.id)!;
+        const wb = wins.find((w) => w.id === b.id)!;
+        check("both profiles are listed as DiceCore windows", !!wa && !!wb, wins.map((w) => w.id));
+        /** a session on the profile's form page once it has loaded */
+        const formSession = async (cdp: typeof wa.cdp) => {
+          for (let i = 0; i < 120; i++) {
+            const { targetInfos } = await cdp.send<{ targetInfos: { targetId: string; type: string; url: string }[] }>("Target.getTargets");
+            const t = targetInfos.find((x) => x.type === "page" && x.url.includes(`${SITE}/form`));
+            if (t) {
+              const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId: t.targetId, flatten: true });
+              const r = await cdp.send<{ result?: { value?: string } }>("Runtime.evaluate", { expression: "document.readyState + (document.getElementById('q') ? ' form' : '')", returnByValue: true }, 5000, sessionId);
+              if (r.result?.value === "complete form") return sessionId;
+              await cdp.send("Target.detachFromTarget", { sessionId }).catch(() => undefined);
+            }
+            await wait(500);
+          }
+          throw new Error("The form page didn't load");
+        };
+        const sa = await formSession(wa.cdp);
+        const sb = await formSession(wb.cdp);
+        const { arrangeWindows, startSync } = await import("../electron/windowSync");
+        const moved = await arrangeWindows([wa, wb], { x: 0, y: 0, width: 1280, height: 800 }, "grid");
+        check("the two windows are arranged side by side", moved === 2, moved);
+        await wait(1000);
+        const sync = startSync(wa, [wb], () => undefined);
+        await wait(1500); // the main window's pages are listened to from the first round
+        const centre = async (sel: string) => {
+          const r = await wa.cdp.send<{ result?: { value?: string } }>(
+            "Runtime.evaluate",
+            { expression: `(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return JSON.stringify([r.x + r.width / 2, r.y + r.height / 2]); })()`, returnByValue: true },
+            5000,
+            sa,
+          );
+          return JSON.parse(r.result!.value!) as [number, number];
+        };
+        const click = async ([x, y]: [number, number]) => {
+          await wa.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 }, 5000, sa);
+          await wa.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 }, 5000, sa);
+        };
+        await click(await centre("#q"));
+        for (const ch of "hey") {
+          await wa.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: ch, code: `Key${ch.toUpperCase()}`, text: ch, windowsVirtualKeyCode: ch.toUpperCase().charCodeAt(0) }, 5000, sa);
+          await wa.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: ch, code: `Key${ch.toUpperCase()}`, windowsVirtualKeyCode: ch.toUpperCase().charCodeAt(0) }, 5000, sa);
+        }
+        await click(await centre("#go"));
+        const read = async (cdp: typeof wa.cdp, session: string) =>
+          (await cdp.send<{ result?: { value?: string } }>("Runtime.evaluate", { expression: "document.getElementById('out').textContent", returnByValue: true }, 5000, session)).result?.value;
+        let followed: string | undefined;
+        for (let i = 0; i < 40 && followed !== "hi hey"; i++) {
+          await wait(250);
+          followed = await read(wb.cdp, sb);
+        }
+        check("the main window itself got the clicks and typing", (await read(wa.cdp, sa)) === "hi hey", await read(wa.cdp, sa));
+        check("the other window did the same: clicked, typed \"hey\", clicked Go", followed === "hi hey", followed);
+        const seenByPage = await wa.cdp.send<{ result?: { value?: unknown } }>("Runtime.evaluate", { expression: "typeof window.__dlq", returnByValue: true }, 5000, sa);
+        check("the page's own scripts can't see the synchronizer", seenByPage.result?.value === "undefined", seenByPage.result?.value);
+        await sync.stop();
+        check("the synchronizer stops", !sync.running);
+        for (const p of [a, b]) await launcher.stopProfile(p.id);
+        await until(() => !launcher.isProfileRunning(a.id) && !launcher.isProfileRunning(b.id), 15000);
+      }
+
       // automation: a no-code flow (real clicks and typing), the recorder, and a script in its sandbox
       console.log("Flows, recorder and scripts");
       const ap = profile("e2eflowrunner001", "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort);

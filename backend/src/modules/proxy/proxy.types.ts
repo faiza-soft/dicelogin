@@ -19,5 +19,11 @@ export interface CheckProxyResponse {
   kind?:    string;
   timezone?: string;
   latencyMs?: number;
+  /** spam lists that name the IP (empty: none of those that answered) */
+  spamLists?: string[];
+  /** how many spam lists answered (0: unknown) */
+  spamListsChecked?: number;
+  /** the IP is known as a proxy, VPN or Tor exit */
+  knownProxy?: boolean;
   error?:   string;
 }
