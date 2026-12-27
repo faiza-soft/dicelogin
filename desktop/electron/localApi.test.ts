@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ app: { getPath: () => "", getVersion: () => "0.0.0", on: vi.fn() }, BrowserWindow: { getAllWindows: () => [] }, ipcMain: { handle: vi.fn(), on: vi.fn() } }));
-vi.mock("./launcher", () => ({ automationOf: () => null, isProfileRunning: () => false, runningIds: () => [], stopProfile: vi.fn() }));
+vi.mock("./launcher", () => ({ automationOf: () => null, isProfileRunning: () => false, stopProfile: vi.fn() }));
 
 import { forwardPath } from "./localApi";
 

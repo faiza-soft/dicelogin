@@ -64,25 +64,6 @@ await page.goto("https://example.com");
 await browser.disconnect();
 await fetch(\`\${api}/browser/stop\`, { method: "POST", headers, body: JSON.stringify({ profile_id: "<profile id>" }) });`;
 
-  const mcpUrl = `${base}/mcp`;
-  const mcpSnippets = [
-    { id: "mcp-claude-code", label: "Claude Code", text: `claude mcp add --transport http dicelogin ${mcpUrl} --header "Authorization: Bearer ${info.key}"` },
-    {
-      id: "mcp-url",
-      label: "Cursor, VS Code and others that take a URL (mcp.json)",
-      text: JSON.stringify({ mcpServers: { dicelogin: { url: mcpUrl, headers: { Authorization: `Bearer ${info.key}` } } } }, null, 2),
-    },
-    {
-      id: "mcp-remote",
-      label: "Claude Desktop and others that start a program",
-      text: JSON.stringify(
-        { mcpServers: { dicelogin: { command: "npx", args: ["-y", "mcp-remote", mcpUrl, "--header", `Authorization: Bearer ${info.key}`] } } },
-        null,
-        2,
-      ),
-    },
-  ];
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -173,29 +154,6 @@ await fetch(\`\${api}/browser/stop\`, { method: "POST", headers, body: JSON.stri
       </div>
 
       <details className="rounded-md border border-border">
-        <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium text-foreground">AI agents (MCP)</summary>
-        <div className="space-y-3 border-t border-border p-3 text-sm">
-          <p className="text-xs text-muted-foreground">
-            Let an AI agent (Claude, Cursor, VS Code …) find, open and browse with your profiles: open a page, read it, click, type and take a
-            screenshot. It has the same access as the Local API. The key is filled in below, so keep these private.
-          </p>
-          {mcpSnippets.map((s) => (
-            <div key={s.id} className="space-y-1">
-              <p className="text-xs font-medium text-foreground">{s.label}</p>
-              <div className="relative">
-                <pre className="custom-scrollbar overflow-x-auto rounded-md bg-muted/60 p-3 pr-12 font-mono text-xs leading-relaxed text-foreground">
-                  {showKey ? s.text : s.text.split(info.key).join("<API key>")}
-                </pre>
-                <button onClick={() => copy(s.text, s.id)} className={cn(btn.icon, "absolute right-2 top-2 size-8")} title="Copy" aria-label={`Copy ${s.label}`}>
-                  {copied === s.id ? <Check size={14} className="text-success" /> : <Copy size={14} />}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </details>
-
-      <details className="rounded-md border border-border">
         <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium text-foreground">Endpoints and example</summary>
         <div className="space-y-3 border-t border-border p-3 text-sm">
           <ul className="space-y-1 font-mono text-xs text-foreground">
@@ -204,7 +162,6 @@ await fetch(\`\${api}/browser/stop\`, { method: "POST", headers, body: JSON.stri
             <li>POST /api/v1/browser/start {"{"} &quot;profile_id&quot;, &quot;force&quot;? {"}"} → ws_endpoint</li>
             <li>POST /api/v1/browser/stop {"{"} &quot;profile_id&quot; {"}"}</li>
             <li>GET  /api/v1/browser/status?profile_id=</li>
-            <li>POST /mcp (Model Context Protocol, for AI agents)</li>
           </ul>
           <p className="text-xs text-muted-foreground">
             Works in the team selected in the app, with your permissions. DiceCore (Chrome) profiles only for now.
