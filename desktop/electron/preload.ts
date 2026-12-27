@@ -104,6 +104,8 @@ contextBridge.exposeInMainWorld("dicelogin", {
     setCookies: (id: string, engine: string, json: string) => ipcRenderer.invoke("cookies:set", id, engine, json),
     saveFile: (defaultName: string, content: string) => ipcRenderer.invoke("cookies:save-file", defaultName, content),
     openTextFile: () => ipcRenderer.invoke("files:open-text"),
+    /** a CSV / TSV / TXT or Excel file from another tool → its rows */
+    openSheetFile: () => ipcRenderer.invoke("files:open-sheet"),
     /** running / stopped events; returns an unsubscribe function */
     onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => {
       const listener = (_: unknown, e: { id: string; state: "running" | "stopped" }) => cb(e);

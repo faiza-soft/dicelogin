@@ -14,6 +14,7 @@ import { fromCdp, readCookies, toCdp, type StoredCookie } from "./cookies";
 import { readFirefoxCookies, replaceFirefoxCookies } from "./firefox";
 import { runningInfo, withProfileBusy } from "./launcher";
 import { isTrustedSender } from "./origins";
+import { readSheetFile } from "./spreadsheet";
 
 type Engine = "chromium" | "firefox";
 const ID_RE = /^[a-z0-9]{10,40}$/i;
@@ -121,6 +122,22 @@ export function registerCookieIpc() {
       const file = result.filePaths[0];
       if (fs.statSync(file).size > 50 * 1024 * 1024) throw new Error("The file is larger than 50 MB.");
       return { name: path.basename(file), text: fs.readFileSync(file, "utf8") };
+    }),
+  );
+  // Import from another tool: a CSV / TSV / TXT or Excel file → its rows (max 20 MB)
+  ipcMain.handle(
+    "files:open-sheet",
+    guarded(async () => {
+      const win = BrowserWindow.getFocusedWindow() ?? undefined;
+      const result = await dialog.showOpenDialog(win!, {
+        title: "Import profiles from a spreadsheet",
+        properties: ["openFile"],
+        filters: [{ name: "Spreadsheet", extensions: ["xlsx", "csv", "tsv", "txt"] }],
+      });
+      if (result.canceled || !result.filePaths[0]) return null;
+      const file = result.filePaths[0];
+      if (fs.statSync(file).size > 20 * 1024 * 1024) throw new Error("The file is larger than 20 MB.");
+      return { name: path.basename(file), rows: readSheetFile(file, fs.readFileSync(file)) };
     }),
   );
   // Export: the renderer formats the file, we only ask where to save it

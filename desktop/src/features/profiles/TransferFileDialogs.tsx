@@ -79,7 +79,18 @@ export function ExportFileDialog({ ids, onClose }: { ids: string[] | null; onClo
 }
 
 /** Profiles → Import from file */
-export function ImportFileDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
+export function ImportFileDialog({
+  open,
+  onClose,
+  onDone,
+  onOtherTool,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onDone: () => void;
+  /** switch to importing another tool's spreadsheet */
+  onOtherTool?: () => void;
+}) {
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
   const [password, setPassword] = useState("");
   const [content, setContent] = useState<ProfileFileContent | null>(null);
@@ -156,6 +167,18 @@ export function ImportFileDialog({ open, onClose, onDone }: { open: boolean; onC
           <DialogTitle>Import profiles from a file</DialogTitle>
           <DialogDescription>A .dicelogin file exported from DiceLogin, and the password it was locked with.</DialogDescription>
         </DialogHeader>
+        {onOtherTool && (
+          <button
+            type="button"
+            onClick={() => {
+              reset();
+              onOtherTool();
+            }}
+            className="-mt-2 justify-self-start text-left text-sm font-medium text-primary hover:underline"
+          >
+            From AdsPower, Dolphin Anty, GoLogin or another tool (Excel, CSV) →
+          </button>
+        )}
         <button type="button" onClick={() => void pick()} className={`${btn.secondary} w-full justify-start`}>
           <FileUp size={14} /> {file ? file.name : "Choose a file…"}
         </button>

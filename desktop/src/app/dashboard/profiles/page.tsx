@@ -70,6 +70,7 @@ import CreateManyDialog from "@/features/profiles/CreateManyDialog";
 import BackupsDialog from "@/features/profiles/BackupsDialog";
 import HistoryDialog from "@/features/profiles/HistoryDialog";
 import { ExportFileDialog, ImportFileDialog } from "@/features/profiles/TransferFileDialogs";
+import { ImportSheetDialog } from "@/features/profiles/ImportSheetDialog";
 import SendToAccountDialog from "@/features/profiles/SendToAccountDialog";
 import TransfersDialog from "@/features/profiles/TransfersDialog";
 import { useTransfers } from "@/store/transferStore";
@@ -174,6 +175,7 @@ function ProfilesPage() {
   const [historyOf, setHistoryOf] = useState<{ id: string; name: string } | null>(null);
   const [exportIds, setExportIds] = useState<string[] | null>(null);
   const [importing, setImporting] = useState(false);
+  const [importingSheet, setImportingSheet] = useState(false);
   const [sendOf, setSendOf] = useState<{ id: string; name: string }[] | null>(null);
   const [showTransfers, setShowTransfers] = useState(false);
   const inTransferIds = useTransfers((s) => s.inTransfer);
@@ -376,7 +378,7 @@ function ProfilesPage() {
             {can.edit && (
               <>
                 <QuickProfileButton />
-                <button onClick={() => setImporting(true)} className={btn.secondary} title="Import a .dicelogin file">
+                <button onClick={() => setImporting(true)} className={btn.secondary} title="Import a .dicelogin file, or profiles from another tool">
                   <FileUp size={16} /> Import
                 </button>
                 <button onClick={() => setCreatingMany(true)} className={btn.secondary}>
@@ -861,7 +863,16 @@ function ProfilesPage() {
       <ExportFileDialog ids={exportIds} onClose={() => setExportIds(null)} />
       <SendToAccountDialog profiles={sendOf} onClose={() => setSendOf(null)} onSent={() => setSelected(new Set())} />
       <TransfersDialog open={showTransfers} onClose={() => setShowTransfers(false)} onChanged={() => void load()} />
-      <ImportFileDialog open={importing} onClose={() => setImporting(false)} onDone={() => void load()} />
+      <ImportFileDialog
+        open={importing}
+        onClose={() => setImporting(false)}
+        onDone={() => void load()}
+        onOtherTool={() => {
+          setImporting(false);
+          setImportingSheet(true);
+        }}
+      />
+      <ImportSheetDialog open={importingSheet} onClose={() => setImportingSheet(false)} onDone={() => void load()} />
       {backupsOf && <BackupsDialog profile={backupsOf} running={run[backupsOf.id] === "running"} onClose={() => setBackupsOf(null)} />}
       <CreateManyDialog open={creatingMany} groups={groups} onClose={() => setCreatingMany(false)} onDone={() => void load()} />
       <OrganizeProfilesDialog

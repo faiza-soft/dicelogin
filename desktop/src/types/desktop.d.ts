@@ -110,6 +110,7 @@ interface DiceLoginBrowserApi {
   setCookies: (id: string, engine: string, json: string) => Promise<IpcResult<number>>;
   saveFile: (defaultName: string, content: string) => Promise<IpcResult<{ saved: boolean; path?: string }>>;
   openTextFile: () => Promise<IpcResult<{ name: string; text: string } | null>>;
+  openSheetFile: () => Promise<IpcResult<{ name: string; rows: string[][] } | null>>;
   onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => () => void;
 }
 

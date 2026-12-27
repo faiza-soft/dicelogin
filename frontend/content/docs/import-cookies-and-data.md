@@ -1,10 +1,28 @@
 ---
-title: Import cookies and browser data
-description: Move existing sign-ins into a profile.
+title: Import profiles, cookies and browser data
+description: Move profiles from AdsPower, Dolphin Anty, GoLogin and other tools, and existing sign-ins into a profile.
 section: Basics
 order: 4
 cover: /images/docs-import.jpg
 ---
+
+## Profiles from another tool
+
+Moving from AdsPower, Dolphin Anty, GoLogin, Multilogin or another antidetect browser? Export your profile list there as Excel (`.xlsx`), CSV or TXT, then in DiceLogin go to **Profiles → Import → From AdsPower, Dolphin Anty, GoLogin or another tool**.
+
+The first row must name the columns. DiceLogin recognises the usual names each tool uses (`name`, `remark`, `group`, `proxy`, `proxy_host`, `proxy_port`, `domain_name`, `username`, `fakey`, `cookie`, `user_agent` and many more). It reads:
+
+| Column | What it becomes |
+|---|---|
+| Name, Notes, Group, Tags | The profile's name, notes, group (made if it doesn't exist) and tags |
+| OS / System, Browser | Windows, macOS, Linux, Android or iOS; DiceCore, or DiceFox for Firefox-based profiles |
+| Proxy (`socks5://user:pass@host:port`, `host:port:user:pass`), or Proxy type / host / port / user / password | The profile's proxy |
+| Account site, Login, Password, 2FA key | A saved account, and the site as a start page |
+| Start pages, Cookies, User-agent | The same in the profile. Any cookie format below works |
+
+Before importing you see every row, and rows with a problem (like a proxy without a port) are left out with the reason. Everything the file doesn't say — fingerprint, screen, fonts — gets DiceLogin's own settings. Up to 1,000 profiles per file. **Template** saves a CSV with every column, ready to fill in.
+
+Old Excel files (`.xls`) can't be read: save them as `.xlsx` or CSV first.
 
 ## Cookies
 
