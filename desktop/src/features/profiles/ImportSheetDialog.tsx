@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
-import { CircleAlert, Download, FileSpreadsheet, Loader2 } from "lucide-react";
+import { CircleAlert, CloudDownload, Download, FileSpreadsheet, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { btn } from "@/components/common/buttons";
 import api from "@/lib/api";
 import { FIELD_LABEL, SHEET_TEMPLATE, readProfileSheet, sheetProfilePayload, type SheetProfile } from "@/lib/profileSheet";
 import { createGroup, listGroups } from "@/services/group.service";
+import { Select, TextInput } from "@/features/dashboard/components/newProfile/fields";
 
 const errMsg = (err: unknown) => (err as AxiosError<{ message?: string }>).response?.data?.message || (err as Error).message || "failed";
 const OS_LABEL: Record<SheetProfile["os"], string> = { windows: "Windows", mac: "macOS", linux: "Linux", android: "Android", ios: "iOS" };
@@ -20,12 +21,29 @@ export function ImportSheetDialog({ open, onClose, onDone }: { open: boolean; on
   const sheet = useMemo(() => (file ? readProfileSheet(file.rows) : null), [file]);
   const ready = sheet?.profiles.filter((p) => !p.error) ?? [];
   const skipped = sheet?.profiles.filter((p) => p.error) ?? [];
-  const busy = progress !== null;
+  // straight from the other tool's API
+  const [tool, setTool] = useState<"gologin" | "adspower">("gologin");
+  const [token, setToken] = useState("");
+  const [withCookies, setWithCookies] = useState(true);
+  const [loading, setLoading] = useState<string | null>(null);
+  const busy = progress !== null || loading !== null;
+  useEffect(() => window.dicelogin?.browser?.onImportProgress?.((text) => setLoading(text)), []);
 
   const close = () => {
     if (busy) return;
     setFile(null);
     onClose();
+  };
+
+  const loadFromTool = async () => {
+    const run = window.dicelogin?.browser?.importFromTool;
+    if (!run) return;
+    setLoading("Connecting…");
+    const r = await run({ tool, token: token.trim(), cookies: withCookies });
+    setLoading(null);
+    if (!r.ok) toast.error(r.error);
+    else if (r.data.rows.length < 2) toast.error(`No profiles found in ${tool === "gologin" ? "GoLogin" : "AdsPower"}.`);
+    else setFile(r.data);
   };
 
   const pick = async () => {
@@ -103,6 +121,47 @@ export function ImportSheetDialog({ open, onClose, onDone }: { open: boolean; on
             <Download size={14} /> Template
           </button>
         </div>
+
+        {window.dicelogin?.browser?.importFromTool && (
+          <div className="space-y-2 rounded-md border border-border p-3">
+            <p className="text-sm font-medium text-foreground">Or straight from the app</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                aria-label="Tool"
+                value={tool}
+                onChange={(v) => setTool(v as "gologin" | "adspower")}
+                className="w-auto min-w-36"
+                options={[
+                  { value: "gologin", label: "GoLogin" },
+                  { value: "adspower", label: "AdsPower" },
+                ]}
+              />
+              <TextInput
+                type="password"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                placeholder={tool === "gologin" ? "API token" : "API key (if AdsPower asks for one)"}
+                aria-label={tool === "gologin" ? "GoLogin API token" : "AdsPower API key"}
+                className="min-w-0 flex-1"
+                autoComplete="off"
+              />
+              <button type="button" onClick={() => void loadFromTool()} disabled={busy || (tool === "gologin" && !token.trim())} className={btn.secondary}>
+                {loading ? <Loader2 size={14} className="animate-spin" /> : <CloudDownload size={14} />} Load
+              </button>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-foreground">
+              <input type="checkbox" checked={withCookies} onChange={(e) => setWithCookies(e.target.checked)} /> Cookies too
+              {tool === "adspower" && <span className="text-muted-foreground">(AdsPower gives one profile&apos;s cookies a second)</span>}
+            </label>
+            <p className="text-xs text-muted-foreground">
+              {tool === "gologin"
+                ? "GoLogin → Settings → API: create a token. Names, notes, tags, folder, system, user-agent, proxy and cookies are read."
+                : "AdsPower must be open on this computer (its Local API). Names, notes, group, proxy, account and cookies are read."}{" "}
+              Nothing is changed in {tool === "gologin" ? "GoLogin" : "AdsPower"}, and the token isn&apos;t kept.
+            </p>
+            {loading && <p className="text-xs text-muted-foreground">{loading}</p>}
+          </div>
+        )}
 
         {sheet?.error && (
           <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">

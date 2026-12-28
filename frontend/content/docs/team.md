@@ -23,7 +23,16 @@ When you invite a Manager or Member, choose the groups they can see. Owners and 
 
 ## Profile limit for a member
 
-To stop one person making too many profiles, open **Edit** on a Manager or Admin in **Team** and set **Profile limit**. They can then make (or copy) only that many profiles in your team. Profiles in the trash don't count, and you as the Owner are never limited by it. Leave the field empty for no limit of their own; your plan's limit still applies to the whole team. The members list shows how many each person has made.
+To stop one person making too many profiles, open **Edit** on a Manager or Admin in **Team** and set **Profile limit**. They can then make (or copy) only that many profiles in your team. Profiles in the trash don't count, and you as the Owner are never limited by it. Leave the field empty for no limit of their own; your plan's limit still applies to the whole team. The members list shows how many each person has made. Profiles brought back from the trash count too: if that would take someone past their limit, raise it first.
+
+## What a member may do
+
+In the same **Edit** window, **They may** has two switches for a Manager or Admin:
+
+- **Delete profiles**: moving profiles to the trash, and (for an Admin) emptying it.
+- **Export profiles and cookies**: exporting profiles to a file, exporting or copying cookies, and sending profiles to another DiceLogin account.
+
+Both are on for a new member. Turn one off and the buttons disappear for them, and DiceLogin refuses the action if they try another way. An Admin can't give a Manager something they haven't been given themselves. Proxy passwords can't be hidden from a member: the app needs them to open the profiles.
 
 ## Allowed IP addresses
 

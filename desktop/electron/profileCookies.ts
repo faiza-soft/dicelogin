@@ -90,6 +90,17 @@ export const setProfileCookies = async (id: string, engine: Engine, raw: string)
   return list.length;
 };
 
+/** Add cookies to the profile's own (the same site, path and name: the new one wins); several profiles at once */
+export const addProfileCookies = async (id: string, engine: Engine, raw: string) => {
+  const incoming = readCookies(raw);
+  if (!incoming.length) return 0;
+  const key = (c: StoredCookie) => `${c.hostOnly ? "" : "."}${c.domain}|${c.path}|${c.name}`;
+  const merged = new Map((await getProfileCookies(id, engine)).map((c) => [key(c), c]));
+  for (const c of incoming) merged.set(key(c), c);
+  await setProfileCookies(id, engine, JSON.stringify([...merged.values()]));
+  return incoming.length;
+};
+
 // ─── IPC ─────────────────────────────────────────────────────
 
 const guarded =
@@ -108,6 +119,7 @@ const engineOf = (v: unknown): Engine => (v === "firefox" ? "firefox" : "chromiu
 export function registerCookieIpc() {
   ipcMain.handle("cookies:get", guarded((id, engine) => getProfileCookies(String(id), engineOf(engine))));
   ipcMain.handle("cookies:set", guarded((id, engine, raw) => setProfileCookies(String(id), engineOf(engine), String(raw))));
+  ipcMain.handle("cookies:add", guarded((id, engine, raw) => addProfileCookies(String(id), engineOf(engine), String(raw))));
   // Import: pick a .dicelogin (or JSON) file and read it (max 50 MB)
   ipcMain.handle(
     "files:open-text",

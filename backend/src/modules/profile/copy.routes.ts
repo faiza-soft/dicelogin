@@ -14,6 +14,7 @@ import { emitEvent } from "../automation/webhook.service.js";
 import { bulkCreate, cloneProfile, createTemplate, deleteTemplate, listTemplates, renameTemplate } from "./copy.service.js";
 import type { CreateProfileDto } from "./profile.types.js";
 import prisma from "../../database/prisma.js";
+import AppError from "../../shared/errors/AppError.js";
 
 const pid = (req: Request) => String(req.params.id);
 // OS, browser and user agent may be left out: each new profile then gets its own
@@ -164,6 +165,10 @@ export const cookiesEventHandler: RequestHandler[] = [
   validateBody(z.object({ action: z.enum(["export", "edit"]), count: z.number().int().min(0).max(100_000), format: z.string().max(20).optional() })),
   asyncHandler(async (req, res) => {
     await assertProfilesVisible(req.ws!, [pid(req)]);
+    // the app asks first (an export it may not make is refused here)
+    if (req.body.action === "export" && req.ws!.canExport === false) {
+      throw new AppError("The team owner hasn't allowed you to export profiles or cookies from this team.", 403, "FORBIDDEN");
+    }
     const p = await prisma.profile.findFirst({ where: { id: pid(req), userId: req.ws!.ownerId }, select: { name: true } });
     audit(req, req.body.action === "export" ? "profile.cookies-export" : "profile.cookies-edit", {
       type: "profile",

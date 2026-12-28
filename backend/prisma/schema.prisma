@@ -212,6 +212,10 @@ model TeamMember {
   status    String            @default("pending") // pending, active
   /// most profiles this member may make in the team (null: no limit of their own)
   profileLimit Int?
+  /// may move profiles to the trash
+  canDelete Boolean @default(true)
+  /// may export profiles (a .dicelogin file) and their cookies
+  canExport Boolean @default(true)
   invitedAt DateTime          @default(now())
   joinedAt  DateTime?
   groups    TeamMemberGroup[]

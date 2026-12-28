@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 import { Loader2, RefreshCw, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useCan } from "@/store/workspaceStore";
 import { engineName } from "@/constants/engines";
 import PageHeader from "@/components/common/PageHeader";
 import EmptyState from "@/components/common/EmptyState";
@@ -39,6 +40,7 @@ export default function TrashPage() {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ ids: string[] | "all"; label: string } | null>(null);
   const { pageItems, pager } = useClientPage(items, "trash");
+  const can = useCan();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -110,7 +112,7 @@ export default function TrashPage() {
             <button onClick={load} disabled={loading} className={btn.icon} title="Refresh">
               <RefreshCw size={16} className={cn(loading && "animate-spin")} />
             </button>
-            {items.length > 0 && (
+            {items.length > 0 && can.delete && (
               <button
                 onClick={() => setConfirm({ ids: "all", label: `all ${items.length} profiles in the trash` })}
                 className={cn(btn.secondary, "border-destructive/40 text-destructive hover:bg-destructive/10")}
@@ -133,13 +135,15 @@ export default function TrashPage() {
             >
               <RotateCcw size={14} /> Restore
             </button>
-            <button
-              onClick={() => setConfirm({ ids: [...selected], label: `${selected.size} profiles` })}
-              disabled={busy}
-              className="inline-flex items-center gap-1.5 font-medium text-destructive hover:underline"
-            >
-              <Trash2 size={14} /> Delete forever
-            </button>
+            {can.delete && (
+              <button
+                onClick={() => setConfirm({ ids: [...selected], label: `${selected.size} profiles` })}
+                disabled={busy}
+                className="inline-flex items-center gap-1.5 font-medium text-destructive hover:underline"
+              >
+                <Trash2 size={14} /> Delete forever
+              </button>
+            )}
           </div>
         )}
 
@@ -211,13 +215,15 @@ export default function TrashPage() {
                         <button onClick={() => restore([p.id])} disabled={busy} className={cn(btn.secondary, "h-8 px-3 text-xs")}>
                           <RotateCcw size={13} /> Restore
                         </button>
-                        <button
-                          onClick={() => setConfirm({ ids: [p.id], label: `"${p.name || "Untitled profile"}"` })}
-                          disabled={busy}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-destructive hover:bg-destructive/10"
-                        >
-                          <Trash2 size={13} /> Delete forever
-                        </button>
+                        {can.delete && (
+                          <button
+                            onClick={() => setConfirm({ ids: [p.id], label: `"${p.name || "Untitled profile"}"` })}
+                            disabled={busy}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-destructive hover:bg-destructive/10"
+                          >
+                            <Trash2 size={13} /> Delete forever
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

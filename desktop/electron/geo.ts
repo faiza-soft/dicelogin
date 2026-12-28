@@ -253,6 +253,8 @@ export type ChromeIdentity = {
   phone?: PhoneOptions;
   /** extra protection (protection.ts) — runs before any site code in pages, frames and workers */
   protectionScript?: string | null;
+  /** the same for workers, with their cores (null = nothing to change) */
+  workerScript?: string | null;
   /** the protection script could not be put into a tab or worker — it was closed instead of running without it */
   onProtectionFailed?: (type: string, error: string) => void;
 };
@@ -479,7 +481,8 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
         // workers have their own navigator
         await step("Network.setUserAgentOverride", { userAgent: id.userAgent, platform: id.platform, ...(id.metadata ? { userAgentMetadata: id.metadata } : {}) });
         // the worker is still paused — the script runs before its own code
-        if (id.protectionScript && firstScript(targetId)) await protect("Runtime.evaluate", { expression: id.protectionScript });
+        const workerScript = id.workerScript !== undefined ? id.workerScript : id.protectionScript;
+        if (workerScript && firstScript(targetId)) await protect("Runtime.evaluate", { expression: workerScript });
       }
     } finally {
       trace(`${tag} ${unprotected ? `closed (${unprotected})` : "resumed"}`);

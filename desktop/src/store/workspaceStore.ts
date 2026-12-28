@@ -8,7 +8,7 @@ import api, { WORKSPACE_KEY, WORKSPACE_NOTICE_KEY } from "@/lib/api";
 export type WorkspaceRole = "OWNER" | "ADMIN" | "MANAGER" | "MEMBER";
 
 export type TeamContext = {
-  workspace: { ownerId: string; ownerEmail: string; role: WorkspaceRole; groupIds: string[] | null };
+  workspace: { ownerId: string; ownerEmail: string; role: WorkspaceRole; groupIds: string[] | null; canDelete?: boolean; canExport?: boolean };
   workspaces: { ownerId: string; ownerEmail: string; role: WorkspaceRole }[];
   invitations: { id: string; role: WorkspaceRole; invitedAt: string; ownerEmail: string }[];
 };
@@ -62,11 +62,21 @@ export const useWorkspace = create<Store>((set) => ({
 }));
 
 /** Role অনুযায়ী কী করা যায় — UI লুকানোর জন্য (আসল নিয়ম backend-এ) */
-export const permissions = (role: WorkspaceRole | undefined) => ({
+export const permissions = (role: WorkspaceRole | undefined, allowed?: { canDelete?: boolean; canExport?: boolean }) => {
   /** Profile তৈরি / edit / delete, proxies */
-  edit: role === "OWNER" || role === "ADMIN" || role === "MANAGER",
-  /** Groups, trash, members */
-  manage: role === "OWNER" || role === "ADMIN",
-});
+  const edit = role === "OWNER" || role === "ADMIN" || role === "MANAGER";
+  return {
+    edit,
+    /** Groups, trash, members */
+    manage: role === "OWNER" || role === "ADMIN",
+    /** move profiles to the trash (the team owner can take it away) */
+    delete: edit && allowed?.canDelete !== false,
+    /** export profiles to a file, export or copy cookies, send profiles to another account */
+    export: edit && allowed?.canExport !== false,
+  };
+};
 
-export const useCan = () => permissions(useWorkspace((s) => s.ctx?.workspace.role));
+export const useCan = () => {
+  const ws = useWorkspace((s) => s.ctx?.workspace);
+  return permissions(ws?.role, ws);
+};

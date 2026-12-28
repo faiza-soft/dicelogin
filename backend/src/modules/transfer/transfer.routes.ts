@@ -2,7 +2,7 @@ import { Router, type Router as ExpressRouter, Request, RequestHandler } from "e
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { isAuth } from "../../middlewares/isAuth.js";
-import { CAN_MANAGE, requireRole, withWorkspace } from "../../middlewares/workspace.js";
+import { CAN_MANAGE, requirePermission, requireRole, withWorkspace } from "../../middlewares/workspace.js";
 import { validateBody } from "../../middlewares/validate.js";
 import AppError from "../../shared/errors/AppError.js";
 import { asyncHandler } from "../../shared/utils/asyncHandler.js";
@@ -63,6 +63,8 @@ router.get(
 router.post(
   "/",
   requireRole(...CAN_MANAGE),
+  // sending profiles to another account takes them out of the team
+  requirePermission("export"),
   sendLimiter,
   validateBody(sendSchema),
   asyncHandler(async (req, res) => {

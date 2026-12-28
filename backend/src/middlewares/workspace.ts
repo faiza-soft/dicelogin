@@ -19,6 +19,9 @@ export type Workspace = {
   userId?: string;
   /** a member's own profile limit in this team (null: none) */
   profileLimit?: number | null;
+  /** what the owner (or an admin) allows this member; the owner may do everything */
+  canDelete?: boolean;
+  canExport?: boolean;
 };
 
 /** "1.2.3.4", "1.2.3.0/24", "2001:db8::/32" → a valid allowlist entry, or null */
@@ -55,7 +58,7 @@ const ID_RE = /^[a-z0-9]{10,40}$/i;
 
 export const resolveWorkspace = async (user: { id: string; email: string }, requested?: string, ip?: string): Promise<Workspace> => {
   if (!requested || requested === user.id) {
-    return { ownerId: user.id, ownerEmail: user.email, role: "OWNER", groupIds: null, userId: user.id, profileLimit: null };
+    return { ownerId: user.id, ownerEmail: user.email, role: "OWNER", groupIds: null, userId: user.id, profileLimit: null, canDelete: true, canExport: true };
   }
   if (!ID_RE.test(requested)) throw new AppError("Unknown team.", 400, "INVALID_WORKSPACE");
   const membership = await prisma.teamMember.findFirst({
@@ -79,6 +82,8 @@ export const resolveWorkspace = async (user: { id: string; email: string }, requ
     groupIds: membership.role === "ADMIN" ? null : membership.groups.map((g) => g.groupId),
     userId: user.id,
     profileLimit: membership.profileLimit,
+    canDelete: membership.canDelete,
+    canExport: membership.canExport,
   };
 };
 
@@ -99,6 +104,21 @@ export const requireRole =
   (req: Request, _res: Response, next: NextFunction) => {
     if (req.ws && roles.includes(req.ws.role)) return next();
     next(new AppError("You don't have permission to do this in this team.", 403, "FORBIDDEN"));
+  };
+
+/** a permission the owner can take away from a member (see TeamMember) */
+export const requirePermission =
+  (what: "delete" | "export") =>
+  (req: Request, _res: Response, next: NextFunction) => {
+    const allowed = what === "delete" ? req.ws?.canDelete : req.ws?.canExport;
+    if (allowed !== false) return next();
+    next(
+      new AppError(
+        what === "delete" ? "The team owner hasn't allowed you to delete profiles in this team." : "The team owner hasn't allowed you to export profiles or cookies from this team.",
+        403,
+        "FORBIDDEN",
+      ),
+    );
   };
 
 export const CAN_EDIT: WorkspaceRole[] = ["OWNER", "ADMIN", "MANAGER"];

@@ -33,6 +33,9 @@ const updateSchema = z.object({
   groupIds: z.array(z.string()).max(500).default([]),
   /** how many profiles this member may make; null: no limit of their own */
   profileLimit: z.number().int().min(0).max(100000).nullable().optional(),
+  /** may move profiles to the trash / export profiles and cookies (left out: kept) */
+  canDelete: z.boolean().optional(),
+  canExport: z.boolean().optional(),
 });
 const settingsSchema = z.object({
   allowedIps: z.array(z.string().max(60)).max(500),
@@ -133,6 +136,8 @@ router.patch(
       role: member.role,
       groups: member.groups.map((g) => g.name).slice(0, 20),
       profileLimit: member.profileLimit,
+      canDelete: member.canDelete,
+      canExport: member.canExport,
     });
     res.json({ success: true, member });
   }),

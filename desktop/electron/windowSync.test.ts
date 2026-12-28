@@ -109,6 +109,18 @@ describe("synchronizer: main window to followers, any engine", () => {
     await sync.stop();
   });
 
+  it("a covered main window (hidden, says macOS): a new address in the tab last worked in is still followed", async () => {
+    const main = fake("main", [
+      [{ tab: 0, events: [], href: "https://a.test/", visible: true }],
+      [{ tab: 0, events: [], href: "https://a.test/", visible: false }],
+      [{ tab: 0, events: [], href: "https://a.test/next", visible: false }],
+    ]);
+    const f = fake("f");
+    const sync = startSync(main.w, [f.w], () => undefined);
+    await vi.waitFor(() => expect(f.replays).toEqual([{ tab: 0, n: 0, url: "https://a.test/next" }]), { timeout: 2000 });
+    await sync.stop();
+  });
+
   it("stops by itself when the main window closes", async () => {
     const main = fake("main");
     let closed = false;

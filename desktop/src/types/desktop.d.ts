@@ -120,9 +120,13 @@ interface DiceLoginBrowserApi {
   running: () => Promise<IpcResult<string[]>>;
   getCookies: (id: string, engine: string) => Promise<IpcResult<DiceLoginCookie[]>>;
   setCookies: (id: string, engine: string, json: string) => Promise<IpcResult<number>>;
+  /** adds to the profile's cookies (same site, path and name: replaced) — older apps don't have it */
+  addCookies?: (id: string, engine: string, json: string) => Promise<IpcResult<number>>;
   saveFile: (defaultName: string, content: string) => Promise<IpcResult<{ saved: boolean; path?: string }>>;
   openTextFile: () => Promise<IpcResult<{ name: string; text: string } | null>>;
   openSheetFile: () => Promise<IpcResult<{ name: string; rows: string[][] } | null>>;
+  importFromTool?: (o: { tool: "gologin" | "adspower"; token?: string; port?: number; cookies?: boolean }) => Promise<IpcResult<{ name: string; rows: string[][] }>>;
+  onImportProgress?: (cb: (text: string) => void) => () => void;
   onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => () => void;
 }
 

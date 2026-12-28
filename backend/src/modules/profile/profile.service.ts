@@ -481,6 +481,26 @@ export const restoreProfiles = async (userId: string, ids: string[]) => {
   const where: Prisma.ProfileWhereInput = { id: { in: unique }, userId, deletedAt: { not: null } };
   return withProfileRoom(userId, async (tx, assertRoom) => {
     await assertRoom(await tx.profile.count({ where }));
+    // a member's own limit counts the profiles they made that come back from the trash
+    const byCreator = await tx.profile.groupBy({ by: ["createdById"], where: { ...where, createdById: { not: null } }, _count: { _all: true } });
+    const creators = byCreator.filter((c) => c.createdById && c.createdById !== userId);
+    if (creators.length) {
+      const limited = await tx.teamMember.findMany({
+        where: { ownerId: userId, userId: { in: creators.map((c) => c.createdById!) }, profileLimit: { not: null } },
+        select: { userId: true, email: true, profileLimit: true },
+      });
+      for (const m of limited) {
+        const back = creators.find((c) => c.createdById === m.userId)!._count._all;
+        const made = await tx.profile.count({ where: { userId, createdById: m.userId, deletedAt: null } });
+        if (made + back > m.profileLimit!) {
+          throw new AppError(
+            `${m.email} may make up to ${m.profileLimit} profiles in this team and has ${made}, so ${back === 1 ? "this profile" : `these ${back} profiles`} can't come back. Raise their limit in Team first.`,
+            403,
+            "MEMBER_PROFILE_LIMIT",
+          );
+        }
+      }
+    }
     const { count } = await tx.profile.updateMany({ where, data: { deletedAt: null } });
     return { restored: count };
   });

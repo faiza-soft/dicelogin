@@ -10,6 +10,7 @@ import { FORMAT_EXT, FORMAT_LABEL, bySite, cookieKey, formatCookies, type Cookie
 import { logCookiesEvent } from "@/services/template.service";
 import { cn } from "@/lib/utils";
 import { askPin } from "@/store/pinStore";
+import { useCan } from "@/store/workspaceStore";
 
 type Target = { id: string; name: string; browserType: string; hasPin?: boolean } | null;
 
@@ -19,6 +20,7 @@ const isoDay = (sec?: number) => (sec ? new Date(sec * 1000).toISOString().slice
 
 /** Profile → Cookies: see, edit, delete and export the profile's cookies on this computer */
 export default function CookiesDialog({ profile, running, onClose }: { profile: Target; running: boolean; onClose: () => void }) {
+  const can = useCan();
   const [cookies, setCookies] = useState<Cookie[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -267,7 +269,8 @@ export default function CookiesDialog({ profile, running, onClose }: { profile: 
         )}
 
         <DialogFooter className="flex-wrap items-center gap-2 sm:justify-between">
-          <div className="flex items-center gap-2">
+          {/* the team owner may keep a member from taking cookies out */}
+          <div className={cn("flex items-center gap-2", !can.export && "invisible")}>
             <Select
               aria-label="Export format"
               value={format}

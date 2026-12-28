@@ -102,10 +102,18 @@ contextBridge.exposeInMainWorld("dicelogin", {
     /** Cookie export / editor (works with the profile open or closed) */
     getCookies: (id: string, engine: string) => ipcRenderer.invoke("cookies:get", id, engine),
     setCookies: (id: string, engine: string, json: string) => ipcRenderer.invoke("cookies:set", id, engine, json),
+    addCookies: (id: string, engine: string, json: string) => ipcRenderer.invoke("cookies:add", id, engine, json),
     saveFile: (defaultName: string, content: string) => ipcRenderer.invoke("cookies:save-file", defaultName, content),
     openTextFile: () => ipcRenderer.invoke("files:open-text"),
     /** a CSV / TSV / TXT or Excel file from another tool → its rows */
     openSheetFile: () => ipcRenderer.invoke("files:open-sheet"),
+    // profiles straight from GoLogin (API token) or AdsPower (running on this computer), as sheet rows
+    importFromTool: (o: { tool: "gologin" | "adspower"; token?: string; port?: number; cookies?: boolean }) => ipcRenderer.invoke("import:from-tool", o),
+    onImportProgress: (cb: (text: string) => void) => {
+      const listener = (_e: unknown, text: unknown) => cb(String(text));
+      ipcRenderer.on("import:progress", listener);
+      return () => ipcRenderer.removeListener("import:progress", listener);
+    },
     /** running / stopped events; returns an unsubscribe function */
     onStatus: (cb: (e: { id: string; state: "running" | "stopped" }) => void) => {
       const listener = (_: unknown, e: { id: string; state: "running" | "stopped" }) => cb(e);

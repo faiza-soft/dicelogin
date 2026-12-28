@@ -71,6 +71,7 @@ import CreateManyDialog from "@/features/profiles/CreateManyDialog";
 import BackupsDialog from "@/features/profiles/BackupsDialog";
 import HistoryDialog from "@/features/profiles/HistoryDialog";
 import { ExportFileDialog, ImportFileDialog } from "@/features/profiles/TransferFileDialogs";
+import BulkCookiesDialog from "@/features/profiles/BulkCookiesDialog";
 import { ImportSheetDialog } from "@/features/profiles/ImportSheetDialog";
 import WindowsDialog, { useWindowSync } from "@/features/profiles/WindowsDialog";
 import SendToAccountDialog from "@/features/profiles/SendToAccountDialog";
@@ -172,6 +173,7 @@ function ProfilesPage() {
   const [duplicateOf, setDuplicateOf] = useState<{ id: string; name: string } | null>(null);
   const [templateOf, setTemplateOf] = useState<{ profileId: string; name: string } | null>(null);
   const [cookiesOf, setCookiesOf] = useState<{ id: string; name: string; browserType: string; hasPin?: boolean } | null>(null);
+  const [bulkCookiesIds, setBulkCookiesIds] = useState<string[] | null>(null);
   const [creatingMany, setCreatingMany] = useState(false);
   const [backupsOf, setBackupsOf] = useState<{ id: string; name: string; browserType: string } | null>(null);
   const [historyOf, setHistoryOf] = useState<{ id: string; name: string } | null>(null);
@@ -526,12 +528,20 @@ function ProfilesPage() {
                   <SlidersHorizontal size={14} /> Edit settings
                 </button>
                 <button
-                  onClick={() => setExportIds([...selected])}
+                  onClick={() => setBulkCookiesIds([...selected])}
                   className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
                 >
-                  <FileDown size={14} /> Export
+                  <Cookie size={14} /> Cookies
                 </button>
-                {can.manage && (
+                {can.export && (
+                  <button
+                    onClick={() => setExportIds([...selected])}
+                    className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
+                  >
+                    <FileDown size={14} /> Export
+                  </button>
+                )}
+                {can.manage && can.export && (
                   <button
                     onClick={() => askTransfer([...selected])}
                     className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
@@ -539,12 +549,14 @@ function ProfilesPage() {
                     <Send size={14} /> Transfer
                   </button>
                 )}
-                <button
-                  onClick={() => askDelete([...selected])}
-                  className="inline-flex items-center gap-1.5 font-medium text-destructive hover:underline"
-                >
-                  <Trash2 size={14} /> Delete selected
-                </button>
+                {can.delete && (
+                  <button
+                    onClick={() => askDelete([...selected])}
+                    className="inline-flex items-center gap-1.5 font-medium text-destructive hover:underline"
+                  >
+                    <Trash2 size={14} /> Delete selected
+                  </button>
+                )}
               </>
             )}
             {allOnPageSelected && !allFilteredSelected && (
@@ -813,14 +825,14 @@ function ProfilesPage() {
                             <RowMenu
                               disabled={state !== "idle"}
                               onEdit={() => router.push(`/dashboard/new-profiles?edit=${p.id}`)}
-                              onDelete={() => askDelete([p.id])}
+                              onDelete={can.delete ? () => askDelete([p.id]) : undefined}
                               onDuplicate={() => setDuplicateOf({ id: p.id, name: p.name })}
                               onTemplate={() => setTemplateOf({ profileId: p.id, name: p.name })}
                               onCookies={() => setCookiesOf({ id: p.id, name: p.name, browserType: p.browserType, hasPin: !!p.hasPin })}
                               onBackups={() => setBackupsOf({ id: p.id, name: p.name, browserType: p.browserType })}
                               onHistory={() => setHistoryOf({ id: p.id, name: p.name })}
-                              onExport={() => setExportIds([p.id])}
-                              onTransfer={can.manage ? () => askTransfer([p.id]) : undefined}
+                              onExport={can.export ? () => setExportIds([p.id]) : undefined}
+                              onTransfer={can.manage && can.export ? () => askTransfer([p.id]) : undefined}
                               hasPin={!!p.hasPin}
                               onActivity={() => setActivityOf({ id: p.id, name: p.name })}
                               onPin={() => setPinOf({ id: p.id, name: p.name, hasPin: !!p.hasPin })}
@@ -858,6 +870,13 @@ function ProfilesPage() {
           profile={pinOf}
           onClose={() => setPinOf(null)}
           onChanged={(hasPin) => setProfiles((list) => list.map((x) => (x.id === pinOf.id ? { ...x, hasPin } : x)))}
+        />
+      )}
+      {bulkCookiesIds && (
+        <BulkCookiesDialog
+          profiles={profiles.filter((p) => bulkCookiesIds.includes(p.id) && !p.quick).map((p) => ({ id: p.id, name: p.name, browserType: p.browserType, hasPin: !!p.hasPin }))}
+          running={new Set(bulkCookiesIds.filter((id) => run[id] === "running"))}
+          onClose={() => setBulkCookiesIds(null)}
         />
       )}
       {cookiesOf && <CookiesDialog profile={cookiesOf} running={run[cookiesOf.id] === "running"} onClose={() => setCookiesOf(null)} />}
@@ -931,13 +950,13 @@ function RowMenu({
   onPin: () => void;
   disabled: boolean;
   onEdit: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   onDuplicate: () => void;
   onTemplate: () => void;
   onCookies: () => void;
   onBackups: () => void;
   onHistory: () => void;
-  onExport: () => void;
+  onExport?: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -973,9 +992,11 @@ function RowMenu({
         <DropdownMenuItem onSelect={onHistory}>
           <History size={14} /> History
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onExport}>
-          <FileDown size={14} /> Export to file
-        </DropdownMenuItem>
+        {onExport && (
+          <DropdownMenuItem onSelect={onExport}>
+            <FileDown size={14} /> Export to file
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={onPin}>
           <KeyRound size={14} /> {hasPin ? "Change PIN" : "Protect with PIN"}
         </DropdownMenuItem>
@@ -984,10 +1005,14 @@ function RowMenu({
             <Send size={14} /> Transfer to another account
           </DropdownMenuItem>
         )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={onDelete} disabled={disabled}>
-          <Trash2 size={14} /> Delete
-        </DropdownMenuItem>
+        {onDelete && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={onDelete} disabled={disabled}>
+              <Trash2 size={14} /> Delete
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -11,6 +11,7 @@ import { registerEnginesIpc } from "./engines";
 import { startEngineUpkeep } from "./browsers";
 import { registerProxyIpc } from "./proxyIpc";
 import { registerWindowIpc } from "./windowIpc";
+import { registerToolImport } from "./toolImport";
 import { registerResourcesIpc } from "./resources";
 import { registerTasksIpc } from "./tasksIpc";
 import { registerErrorLog } from "./errorLog";
@@ -86,6 +87,7 @@ app.whenReady().then(async () => {
   startEngineUpkeep();
   registerProxyIpc();
   registerWindowIpc();
+  registerToolImport();
   registerResourcesIpc();
   registerTasksIpc();
   registerUpdater();

@@ -1,6 +1,6 @@
 import { Router, type Router as ExpressRouter } from "express";
 import { isAuth } from "../../middlewares/isAuth.js";
-import { CAN_EDIT, CAN_MANAGE, requireRole, withWorkspace } from "../../middlewares/workspace.js";
+import { CAN_EDIT, CAN_MANAGE, requirePermission, requireRole, withWorkspace } from "../../middlewares/workspace.js";
 import {
   createProfileController,
   getProfilesController,
@@ -45,15 +45,15 @@ router.post("/quick", edit, ...quickHandler); // POST   /api/profiles/quick { de
 router.post("/quick/discard", ...quickDiscardHandler); // POST   /api/profiles/quick/discard { deviceId, ids | keep }
 router.post("/bulk-create", edit, ...bulkCreateHandler); // POST   /api/profiles/bulk-create { templateId | settings, count, namePattern, proxies }
 router.post("/bulk-edit", edit, ...bulkEditHandler); // POST   /api/profiles/bulk-edit { ids, remark?, proxy?, fingerprint?, tabs? }
-router.post("/export", edit, ...exportHandler); // POST   /api/profiles/export { ids, withCookies } — settings for a .dicelogin file
-router.post("/bulk-delete", edit, bulkDeleteProfilesController); // POST   /api/profiles/bulk-delete { ids }
+router.post("/export", edit, requirePermission("export"), ...exportHandler); // POST   /api/profiles/export { ids, withCookies } — settings for a .dicelogin file
+router.post("/bulk-delete", edit, requirePermission("delete"), bulkDeleteProfilesController); // POST   /api/profiles/bulk-delete { ids }
 router.post("/bulk-update", edit, bulkUpdateProfilesController); // POST   /api/profiles/bulk-update { ids, groupId?, statusId?, addTags?, removeTags? }
 router.get("/tags", listTagsController);
 router.post("/cookies/preview", edit, previewCookiesController); // POST   /api/profiles/cookies/preview { text } // GET    /api/profiles/tags
 router.post("/locks/heartbeat", heartbeatController); // POST   /api/profiles/locks/heartbeat { deviceId, deviceName, profileIds }
 router.get("/trash", manage, getTrashController); // GET    /api/profiles/trash
 router.post("/trash/restore", manage, restoreProfilesController); // POST   /api/profiles/trash/restore { ids }
-router.post("/trash/purge", manage, purgeProfilesController); // POST   /api/profiles/trash/purge { ids } | { all: true }
+router.post("/trash/purge", manage, requirePermission("delete"), purgeProfilesController); // POST   /api/profiles/trash/purge { ids } | { all: true }
 router.get("/:id", getProfileController); // GET    /api/profiles/:id
 router.patch("/:id", edit, updateProfileController);
 router.post("/:id/cookies-event", edit, ...cookiesEventHandler); // POST   /api/profiles/:id/cookies-event { action, count, format? }
@@ -61,7 +61,7 @@ router.put("/:id/favorite", ...favoriteHandler); // PUT    /api/profiles/:id/fav
 router.get("/:id/revisions", ...revisionsHandler); // GET    /api/profiles/:id/revisions — settings history
 router.post("/:id/revisions/:rid/restore", edit, ...restoreRevisionHandler);
 router.post("/:id/clone", edit, ...cloneHandler); // POST   /api/profiles/:id/clone { count?, withCookies?, namePattern? }
-router.delete("/:id", edit, deleteProfileController); // DELETE /api/profiles/:id (soft)
+router.delete("/:id", edit, requirePermission("delete"), deleteProfileController); // DELETE /api/profiles/:id (soft)
 router.post("/:id/lock", lockProfileController); // POST   /api/profiles/:id/lock { deviceId, deviceName, force? } — 409 অন্য PC-তে খোলা
 router.post("/:id/unlock", unlockProfileController); // POST   /api/profiles/:id/unlock { deviceId }
 router.post("/:id/opened", markOpenedController);

@@ -276,6 +276,43 @@ const checkProfileIcon = async (engine: "chromium" | "firefox", id: string) => {
   }
 };
 
+/**
+ * What a page, a Worker and a new iframe each say about the browser: antidetect browsers are often caught by a
+ * worker or a fresh iframe that shows the real values while the page shows the profile's
+ */
+const CONSISTENCY_EXPR = `new Promise((resolve) => {
+  const read = "({ ua: navigator.userAgent, platform: navigator.platform, langs: navigator.languages.join(','), cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, off: new Date('2026-01-15T00:00:00Z').getTimezoneOffset(), webdriver: navigator.webdriver })";
+  const main = eval(read);
+  const f = document.createElement('iframe');
+  document.body.appendChild(f);
+  const frame = f.contentWindow.eval(read);
+  const screens = { main: [screen.width, screen.height], frame: [f.contentWindow.screen.width, f.contentWindow.screen.height] };
+  const done = (worker) => resolve(JSON.stringify({ main, frame, worker, screens }));
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob(['postMessage(' + read + ')'], { type: 'text/javascript' })));
+    w.onmessage = (e) => done(e.data);
+    w.onerror = () => done('error');
+  } catch (e) { done('error: ' + e.message); }
+  setTimeout(() => done('timeout'), 5000);
+})`;
+
+/** The differences between the page and its worker / iframe ("" when they agree) */
+const inconsistencies = (raw: unknown) => {
+  type Values = Record<string, unknown>;
+  const r = JSON.parse(String(raw)) as { main: Values; frame: Values; worker: Values | string; screens: { main: number[]; frame: number[] } };
+  const out: string[] = [];
+  for (const [where, other] of [["iframe", r.frame], ["worker", r.worker]] as const) {
+    if (typeof other !== "object") {
+      out.push(`${where}: ${other}`);
+      continue;
+    }
+    // workers have no navigator.webdriver
+    for (const k of Object.keys(r.main)) if (!(where === "worker" && k === "webdriver") && JSON.stringify(r.main[k]) !== JSON.stringify(other[k])) out.push(`${where}.${k}: ${JSON.stringify(other[k])} ≠ ${JSON.stringify(r.main[k])}`);
+  }
+  if (r.screens.main.join("x") !== r.screens.frame.join("x")) out.push(`iframe screen ${r.screens.frame.join("x")} ≠ ${r.screens.main.join("x")}`);
+  return { text: out.join("; "), main: r.main };
+};
+
 const TZ_EXPR = "Intl.DateTimeFormat().resolvedOptions().timeZone + ' ' + new Date('2026-01-15T00:00:00Z').getTimezoneOffset()";
 
 app.whenReady().then(async () => {
@@ -355,6 +392,9 @@ app.whenReady().then(async () => {
         check("closing another tab of the site keeps the time zone", tz3 === "Asia/Tokyo -540", tz3);
         const loc = await cdpEval(a.wsEndpoint, "Intl.DateTimeFormat().resolvedOptions().locale", { urlPart: SITE });
         check("Intl locale follows the profile language (de-DE)", loc === "de-DE", loc);
+        const same = inconsistencies(await cdpEval(a.wsEndpoint, CONSISTENCY_EXPR, { urlPart: SITE }));
+        check("a Worker and a new iframe say the same as the page (user-agent, platform, languages, CPU, memory, time zone)", same.text === "", same.text);
+        check("… and they say the profile's values", same.main.cores === 6 && same.main.tz === "Asia/Tokyo" && String(same.main.langs).startsWith("de-DE"), same.main);
         const ident = (await cdpEval(
           a.wsEndpoint,
           "navigator.userAgentData.getHighEntropyValues(['platformVersion','fullVersionList']).then(h => JSON.stringify({ platform: navigator.platform, ch: navigator.userAgentData.platform, chv: h.platformVersion, brands: navigator.userAgentData.brands.map(b => b.brand), w: screen.width, h: screen.height, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, dnt: navigator.doNotTrack, ua: navigator.userAgent, webdriver: navigator.webdriver }))",
@@ -1007,23 +1047,63 @@ ws.onmessage = (m) => {
       const fr = await launcher.launchProfile(fp, { automation: true, headless: true });
       const fa = fr.automation;
       check("BiDi endpoint on 127.0.0.1", !!fa && fa.protocol === "webDriverBiDi" && /^ws:\/\/127\.0\.0\.1:\d+\/session$/.test(fa.wsEndpoint), fa);
+      let fxConsistency: unknown;
       const bidi = await new Promise<string>((resolve) => {
         const ws = new WebSocket(fa!.wsEndpoint);
         // a brand-new profile on a slow machine can take a while to answer
         const t = setTimeout(() => resolve("timeout"), 45000);
         ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "session.new", params: { capabilities: {} } }));
+        let tries = 0;
+        let seen = "";
         ws.onmessage = (m) => {
           const msg = JSON.parse(String(m.data));
           if (msg.id === 1) ws.send(JSON.stringify({ id: 2, method: "browsingContext.getTree", params: {} }));
           if (msg.id === 2) {
+            if (msg.type !== "success") {
+              clearTimeout(t);
+              ws.close();
+              return resolve(JSON.stringify(msg));
+            }
+            seen = `contexts:${msg.result.contexts.length}`;
+            // the same page / worker / iframe check as DiceCore, once the site's tab has loaded
+            const site = (msg.result.contexts as { context: string; url: string }[]).find((c) => c.url.includes(SITE));
+            if (!site && ++tries < 40) return void setTimeout(() => ws.send(JSON.stringify({ id: 2, method: "browsingContext.getTree", params: {} })), 500);
+            if (!site) {
+              clearTimeout(t);
+              ws.close();
+              return resolve(seen);
+            }
+            ws.send(
+              JSON.stringify({
+                id: 3,
+                method: "script.evaluate",
+                params: { expression: `new Promise((r) => { const go = () => r(${CONSISTENCY_EXPR}); document.readyState === "complete" ? go() : addEventListener("load", go); })`, target: { context: site.context }, awaitPromise: true },
+              }),
+            );
+          }
+          if (msg.id === 3) {
             clearTimeout(t);
             ws.close();
-            resolve(msg.type === "success" ? `contexts:${msg.result.contexts.length}` : JSON.stringify(msg));
+            fxConsistency = msg.type === "success" ? msg.result.result?.value : JSON.stringify(msg);
+            resolve(seen);
           }
         };
         ws.onerror = () => resolve("socket error");
       });
       check("a BiDi session starts and sees the open tabs", bidi.startsWith("contexts:") && bidi !== "contexts:0", bidi);
+      if (fxConsistency === undefined) check("DiceFox: the consistency check ran", false, bidi);
+      else {
+        const same = (() => {
+          try {
+            return inconsistencies(fxConsistency);
+          } catch {
+            return { text: String(fxConsistency), main: {} as Record<string, unknown> };
+          }
+        })();
+        check("DiceFox: a Worker and a new iframe say the same as the page", same.text === "", same.text);
+        // (stock Firefox keeps this computer's time zone, so only CPU and languages)
+        check("DiceFox: … and they say the profile's values", same.main.cores === 6 && String(same.main.langs).startsWith("de-DE"), same.main);
+      }
       await launcher.stopProfile(fp.id);
       await until(() => !launcher.isProfileRunning(fp.id), 15000);
 

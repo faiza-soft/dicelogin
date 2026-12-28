@@ -149,7 +149,8 @@ try {
           const shown = !!win && win.windowState !== win.STATE_MINIMIZED;
           return send({ t: "ok", id: msg.id, tabs: tabs.map((t) => ({ href: t.linkedBrowser.currentURI.spec, title: t.label, v: shown && t.selected, s: [t.linkedBrowser.clientWidth, t.linkedBrowser.clientHeight] })) });
         } else if (msg.t === "replay") {
-          const tab = tabAt(win, msg.tab);
+          // front: the tab this window shows (what the person sees in the main window happens in what's shown here)
+          const tab = msg.front && win && win.gBrowser ? win.gBrowser.selectedTab : tabAt(win, msg.tab);
           if (!tab) throw new Error("no tab");
           if (msg.url) tab.linkedBrowser.fixupAndLoadURIString(msg.url, { triggeringPrincipal: system });
           if (msg.e && msg.e.length) tab.linkedBrowser.messageManager.sendAsyncMessage("dicelogin:replay", msg.e);

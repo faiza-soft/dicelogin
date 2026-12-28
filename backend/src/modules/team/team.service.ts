@@ -20,6 +20,8 @@ const memberSelect = {
   invitedAt: true,
   joinedAt: true,
   profileLimit: true,
+  canDelete: true,
+  canExport: true,
   groups: { select: { group: { select: { id: true, name: true, color: true } } } },
 } as const;
 
@@ -170,11 +172,15 @@ export const inviteMember = async (ws: Workspace, input: { email: string; role: 
 export const updateMember = async (
   ws: Workspace,
   id: string,
-  input: { role: TeamRole; groupIds: string[]; profileLimit?: number | null },
+  input: { role: TeamRole; groupIds: string[]; profileLimit?: number | null; canDelete?: boolean; canExport?: boolean },
 ) => {
   const member = await prisma.teamMember.findFirst({ where: { id, ownerId: ws.ownerId } });
   if (!member) throw new AppError("Member not found", 404, "MEMBER_NOT_FOUND");
   assertCanTouch(ws, member.role, input.role);
+  // an admin can't give what they haven't been given
+  if ((input.canDelete && ws.canDelete === false) || (input.canExport && ws.canExport === false)) {
+    throw new AppError("You can't give a permission you don't have yourself.", 403, "FORBIDDEN");
+  }
   const groupIds = input.role === "ADMIN" ? [] : await ownedGroupIds(ws.ownerId, input.groupIds);
 
   await prisma.$transaction([
@@ -185,6 +191,8 @@ export const updateMember = async (
         role: input.role,
         // left out: kept as it was
         ...(input.profileLimit !== undefined ? { profileLimit: input.profileLimit } : {}),
+        ...(input.canDelete !== undefined ? { canDelete: input.canDelete } : {}),
+        ...(input.canExport !== undefined ? { canExport: input.canExport } : {}),
         groups: { create: groupIds.map((groupId) => ({ groupId })) },
       },
     }),

@@ -117,4 +117,41 @@ describe.skipIf(!hasTestDb)("team: a member's profile limit, and where members m
     expect((await as(member, OWNER).get("/api/profiles")).status).toBe(200);
     await as(owner).put("/api/team/settings", { allowedIps: [] });
   });
+
+  it("a member's limit counts the profiles that come back from the trash", async () => {
+    await as(owner).patch(`/api/team/members/${MID}`, { role: "MANAGER", groupIds: [GA], profileLimit: null });
+    const p = (await as(member, OWNER).post("/api/profiles", { ...baseProfile, name: "back", groupId: GA })).body.profile.id;
+    expect((await as(owner).delete(`/api/profiles/${p}`)).status).toBe(200);
+    const made = await prisma.profile.count({ where: { userId: OWNER, createdById: (await prisma.teamMember.findUniqueOrThrow({ where: { id: MID } })).userId, deletedAt: null } });
+    await as(owner).patch(`/api/team/members/${MID}`, { role: "MANAGER", groupIds: [GA], profileLimit: made });
+    const full = await as(owner).post("/api/profiles/trash/restore", { ids: [p] });
+    expect(full.status).toBe(403);
+    expect(full.body.error.code).toBe("MEMBER_PROFILE_LIMIT");
+    expect(full.body.message).toMatch(/member@test\.dev/);
+    await as(owner).patch(`/api/team/members/${MID}`, { role: "MANAGER", groupIds: [GA], profileLimit: made + 1 });
+    expect((await as(owner).post("/api/profiles/trash/restore", { ids: [p] })).body.restored).toBe(1);
+    await as(owner).patch(`/api/team/members/${MID}`, { role: "MANAGER", groupIds: [GA], profileLimit: null });
+  });
+
+  it("the owner can keep a member from deleting and from exporting", async () => {
+    const m = as(member, OWNER);
+    const p = (await m.post("/api/profiles", { ...baseProfile, name: "kept", groupId: GA })).body.profile.id;
+    const set = await as(owner).patch(`/api/team/members/${MID}`, { role: "MANAGER", groupIds: [GA], canDelete: false, canExport: false });
+    expect(set.body.member).toMatchObject({ canDelete: false, canExport: false });
+    expect((await m.get("/api/team/context")).body.workspace).toMatchObject({ canDelete: false, canExport: false });
+
+    expect((await m.delete(`/api/profiles/${p}`)).status).toBe(403);
+    expect((await m.post("/api/profiles/bulk-delete", { ids: [p] })).status).toBe(403);
+    expect((await m.post("/api/profiles/export", { ids: [p], withCookies: true })).status).toBe(403);
+    expect((await m.post(`/api/profiles/${p}/cookies-event`, { action: "export", count: 1 })).status).toBe(403);
+    expect((await m.post(`/api/profiles/${p}/cookies-event`, { action: "edit", count: 1 })).status).toBe(200);
+    // changing the role keeps them; the owner isn't held to them
+    await as(owner).patch(`/api/team/members/${MID}`, { role: "MANAGER", groupIds: [GA] });
+    expect((await m.delete(`/api/profiles/${p}`)).status).toBe(403);
+    expect((await as(owner).post("/api/profiles/export", { ids: [p], withCookies: false })).status).toBe(200);
+
+    await as(owner).patch(`/api/team/members/${MID}`, { role: "MANAGER", groupIds: [GA], canDelete: true, canExport: true });
+    expect((await m.post("/api/profiles/export", { ids: [p], withCookies: false })).status).toBe(200);
+    expect((await m.delete(`/api/profiles/${p}`)).status).toBe(200);
+  });
 });

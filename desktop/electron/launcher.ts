@@ -652,6 +652,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
 
   // Time zone / location / language in every tab — before any site opens
   const shield = protectionScript(readProtection(profile.protection), profile.os);
+  const workerShield = protectionScript(readProtection(profile.protection), profile.os, hw.cores);
   try {
     if (!cdp) throw new Error("DevTools pipe unavailable.");
     if (hw.blockMedia) {
@@ -684,6 +685,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
           }
         : undefined,
       protectionScript: shield,
+      workerScript: workerShield,
       onProtectionFailed: (type, error) =>
         recordAppError(`Extra protection could not be added to a ${type}; it was closed instead`, { engine: "chromium", type, error }),
     });

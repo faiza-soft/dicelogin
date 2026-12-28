@@ -10,6 +10,7 @@ import { btn } from "@/components/common/buttons";
 import { TextInput } from "@/features/dashboard/components/newProfile/fields";
 import { groupDot, type ProfileGroup } from "@/services/group.service";
 import { cn } from "@/lib/utils";
+import { useCan } from "@/store/workspaceStore";
 
 export type TeamRoleValue = "ADMIN" | "MANAGER" | "MEMBER";
 
@@ -25,6 +26,9 @@ export type TeamMemberRow = {
   profileLimit?: number | null;
   /** how many they've made (not counting the trash) */
   profilesMade?: number;
+  /** may move profiles to the trash / export profiles and cookies */
+  canDelete?: boolean;
+  canExport?: boolean;
 };
 
 export const ROLE_INFO: Record<TeamRoleValue, { label: string; text: string }> = {
@@ -54,7 +58,11 @@ export default function MemberDialog({
   const [role, setRole] = useState<TeamRoleValue>("MEMBER");
   const [groupIds, setGroupIds] = useState<string[]>([]);
   const [limit, setLimit] = useState("");
+  const [mayDelete, setMayDelete] = useState(true);
+  const [mayExport, setMayExport] = useState(true);
   const [saving, setSaving] = useState(false);
+  // you can't give what you haven't been given
+  const can = useCan();
 
   useEffect(() => {
     if (!open) return;
@@ -63,6 +71,8 @@ export default function MemberDialog({
     setRole(member?.role ?? "MEMBER");
     setGroupIds(member?.groups.map((g) => g.id) ?? []);
     setLimit(member?.profileLimit === null || member?.profileLimit === undefined ? "" : String(member.profileLimit));
+    setMayDelete(member?.canDelete !== false);
+    setMayExport(member?.canExport !== false);
   }, [open, member]);
 
   const roles: TeamRoleValue[] = isOwner ? ["ADMIN", "MANAGER", "MEMBER"] : ["MANAGER", "MEMBER"];
@@ -80,7 +90,12 @@ export default function MemberDialog({
     try {
       const body = { role, groupIds: needsGroups ? groupIds : [] };
       if (member) {
-        await api.patch(`/team/members/${member.id}`, { ...body, ...(canCreate ? { profileLimit: limitValue } : {}) });
+        await api.patch(`/team/members/${member.id}`, {
+          ...body,
+          ...(canCreate ? { profileLimit: limitValue } : {}),
+          ...(canCreate && mayDelete !== (member.canDelete !== false) ? { canDelete: mayDelete } : {}),
+          ...(canCreate && mayExport !== (member.canExport !== false) ? { canExport: mayExport } : {}),
+        });
         toast.success("Member updated");
       } else {
         const { data } = await api.post("/team/members", { email: email.trim(), ...body });
@@ -178,6 +193,32 @@ export default function MemberDialog({
                 How many profiles they can make in your team (copies count, the trash doesn&apos;t).
                 {member.profilesMade !== undefined && ` They have ${member.profilesMade} now.`} Leave empty for no limit.
               </p>
+            </div>
+          )}
+
+          {member && canCreate && (
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium text-foreground">They may</p>
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <input
+                  type="checkbox"
+                  className="accent-primary"
+                  checked={mayDelete}
+                  disabled={!mayDelete && !can.delete}
+                  onChange={(e) => setMayDelete(e.target.checked)}
+                />
+                Delete profiles
+              </label>
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <input
+                  type="checkbox"
+                  className="accent-primary"
+                  checked={mayExport}
+                  disabled={!mayExport && !can.export}
+                  onChange={(e) => setMayExport(e.target.checked)}
+                />
+                Export profiles and cookies, and send profiles to another account
+              </label>
             </div>
           )}
 

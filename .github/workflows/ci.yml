@@ -306,11 +306,13 @@ jobs:
       - name: Electron program
         run: node node_modules/electron/install.js
 
-      # GitHub's macOS image ships Google Chrome and Firefox
+      # GitHub's macOS image ships Google Chrome; the Firefox tests use the official build DiceLogin downloads
+      # (DiceFox, with its own script: Dock badge, phone view, window tools), not the image's own
       - name: Launcher E2E (real Chrome and Firefox)
         run: pnpm test:e2e
         env:
           DICELOGIN_E2E_DOWNLOAD: "1"
+          DICELOGIN_E2E_FIREFOX: download
 
       # unsigned unless the signing secrets are set (see docs/RELEASING.md)
       - name: macOS app (.dmg and .zip)
@@ -365,11 +367,12 @@ jobs:
           sudo apt-get install -y xvfb
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
 
-      # GitHub's Ubuntu image ships Google Chrome and Firefox
+      # GitHub's Ubuntu image ships Google Chrome; the Firefox tests use the DiceFox build DiceLogin downloads
       - name: Launcher E2E (real Chrome and Firefox)
         run: xvfb-run -a pnpm test:e2e
         env:
           DICELOGIN_E2E_DOWNLOAD: "1"
+          DICELOGIN_E2E_FIREFOX: download
 
       - name: Linux packages (.AppImage and .deb)
         run: pnpm dist

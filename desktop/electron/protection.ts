@@ -95,9 +95,10 @@ const VOICE_OS: Record<string, RegExp> = {
   linux: /^(espeak|English \(|default)/i,
 };
 
-/** The script for this profile (null = nothing to change) */
-export const protectionScript = (p: ProtectionSettings | null, os: string): string | null => {
-  if (!p) return null;
+/** The script for this profile (null = nothing to change). `cores`: workers only, where
+ * DevTools' hardwareConcurrency override doesn't reach */
+export const protectionScript = (p: ProtectionSettings | null, os: string, cores?: number): string | null => {
+  if (!p) return cores ? SCRIPT.replace("__CFG__", JSON.stringify({ seed: 0, voicesForeign: [], cores })) : null;
   const gpu = p.webgl === "masked" ? gpuFor(os, p.seed) : null;
   const hideWebgpu = p.webgpu === "hide" || (p.webgpu === "auto" && p.webgl === "masked");
   const voicesForeign = p.voices === "os" ? Object.entries(VOICE_OS).filter(([k]) => k !== os).map(([, re]) => re.source) : [];
@@ -114,6 +115,7 @@ export const protectionScript = (p: ProtectionSettings | null, os: string): stri
     media: p.mediaDevices,
     network: p.network === "masked" ? { effectiveType: "4g", downlink: 10, rtt: 50, saveData: false, type: "ethernet" } : null,
     voicesForeign,
+    cores: cores ?? null,
   };
   return SCRIPT.replace("__CFG__", JSON.stringify(cfg));
 };
@@ -324,6 +326,7 @@ const SCRIPT = String.raw`(() => {
   }
 
   // ── device details ──
+  if (C.cores && G.WorkerNavigator) getter(G.WorkerNavigator.prototype, "hardwareConcurrency", () => C.cores);
   if (C.deviceMemory) {
     for (const proto of [G.Navigator && G.Navigator.prototype, G.WorkerNavigator && G.WorkerNavigator.prototype]) getter(proto, "deviceMemory", () => C.deviceMemory);
   }

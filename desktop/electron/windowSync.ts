@@ -124,8 +124,11 @@ export interface ToolWindow {
   listen(on: boolean): Promise<void>;
   /** main window: input noted since the last call, by tab */
   take(): Promise<SyncBatch[]>;
-  /** follower: do the same in the tab at this place (and go to `url` first) */
-  replay(tab: number, events: SyncEvent[], url?: string): Promise<void>;
+  /**
+   * follower: do the same (and go to `url` first) in the tab it shows when `front` (the person is working in the
+   * main window's front tab), otherwise in the tab at the same place
+   */
+  replay(tab: number, events: SyncEvent[], url?: string, front?: boolean): Promise<void>;
 }
 
 // ─── DiceCore ────────────────────────────────────────────────
@@ -228,9 +231,30 @@ export class ChromeWindow implements ToolWindow {
     return a.size;
   }
 
-  async replay(tab: number, events: SyncEvent[], url?: string) {
+  private front: { index: number; at: number } | null = null;
+
+  /** the tab the window shows (its page is "visible"); -1 when none is (minimized, or covered on macOS) */
+  private async frontIndex(pages: PageTarget[]) {
+    if (this.front && Date.now() - this.front.at < 500) return this.front.index;
+    let index = -1;
+    for (const [i, p] of pages.entries()) {
+      const a = await this.page(p.targetId);
+      const r = await this.cdp
+        .send<{ result?: { value?: string } }>("Runtime.evaluate", { expression: "document.visibilityState", returnByValue: true }, 2000, a.sessionId)
+        .catch(() => undefined);
+      if (r?.result?.value === "visible") {
+        index = i;
+        break;
+      }
+    }
+    this.front = { index, at: Date.now() };
+    return index;
+  }
+
+  async replay(tab: number, events: SyncEvent[], url?: string, front?: boolean) {
     const pages = await pagesOf(this.cdp);
-    const target = pages[Math.min(tab, pages.length - 1)];
+    const shown = front ? await this.frontIndex(pages) : -1;
+    const target = pages[shown >= 0 ? shown : Math.min(tab, pages.length - 1)];
     if (!target) return;
     const a = await this.page(target.targetId);
     try {
@@ -290,9 +314,9 @@ export class FirefoxWindow implements ToolWindow {
     return out;
   }
 
-  async replay(tab: number, events: SyncEvent[], url?: string) {
+  async replay(tab: number, events: SyncEvent[], url?: string, front?: boolean) {
     // DiceFox scales the places itself, to its own page size
-    await this.control.request({ t: "replay", tab, e: events, ...(url ? { url } : {}) });
+    await this.control.request({ t: "replay", tab, e: events, ...(url ? { url } : {}), ...(front ? { front: true } : {}) });
   }
 }
 
@@ -327,20 +351,31 @@ export const startSync = (main: ToolWindow, followers: ToolWindow[], onStop: (wh
   let alive = true;
   let lastInputAt = 0;
   const lastHref = new Map<number, string>();
+  /** the tab the person last worked in (macOS calls a covered window hidden, so "visible" isn't enough) */
+  let activeTab = -1;
   const started = main.listen(true).catch(() => undefined);
 
   const tick = async () => {
-    for (const b of await main.take()) {
+    const batches = await main.take();
+    // nothing shown: the window is covered (macOS) or minimized, so the tab worked in stands for the front one
+    const covered = !batches.some((b) => b.visible);
+    for (const b of batches) {
       const before = lastHref.get(b.tab);
       lastHref.set(b.tab, b.href);
       // input only reaches a page the person is using, even when the system calls the window hidden (macOS
       // does when another window covers it); a background tab's own address changes aren't followed
-      if (!b.visible && !b.events.length) continue;
-      if (b.events.length) lastInputAt = Date.now();
+      if (b.events.length) {
+        lastInputAt = Date.now();
+        activeTab = b.tab;
+      } else if (b.visible) activeTab = b.tab;
+      const inUse = b.visible || b.tab === activeTab;
+      if (!inUse) continue;
       // a new address without input just before (typed in the address bar, back / forward): go there too
       const navigated = !!before && b.href !== before && Date.now() - lastInputAt > 1500 && /^https?:/i.test(b.href);
       if (!navigated && !b.events.length) continue;
-      await Promise.all(followers.map((f) => (f.closed() ? undefined : f.replay(b.tab, b.events, navigated ? b.href : undefined).catch(() => undefined))));
+      await Promise.all(
+        followers.map((f) => (f.closed() ? undefined : f.replay(b.tab, b.events, navigated ? b.href : undefined, b.visible || covered).catch(() => undefined))),
+      );
     }
   };
 
