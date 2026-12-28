@@ -56,7 +56,14 @@ type Prefs = Record<string, string | number | boolean>;
 export type StealthIdentity = { v: 1; key: string; config: Record<string, unknown>; prefs: Prefs; env?: Record<string, string> };
 
 /** What the identity is drawn for: a change here draws a new one */
-export type IdentityInput = { os: "windows" | "macos" | "linux"; major: number; cores?: number; screen?: { width: number; height: number } };
+export type IdentityInput = {
+  os: "windows" | "macos" | "linux";
+  major: number;
+  cores?: number;
+  screen?: { width: number; height: number };
+  /** this monitor's work area: a window drawn larger than it is made smaller (not part of the device) */
+  display?: { width: number; height: number };
+};
 
 const keyOf = (i: IdentityInput) => JSON.stringify([i.os, i.major, i.cores ?? null, i.screen ? `${i.screen.width}x${i.screen.height}` : null]);
 
@@ -117,9 +124,10 @@ const draw = async (exe: string, input: IdentityInput): Promise<StealthIdentity>
     },
   };
   const o = await launchOptions(options).catch((err: Error) => {
-    // a window drawn larger than this monitor: a window of an ordinary size instead
+    // a window drawn larger than this monitor: one of an ordinary size that fits it instead
     if (!/needs \d+ pixels/.test(err.message)) throw err;
-    return launchOptions({ ...options, window: [1280, 720] });
+    const d = input.display ?? { width: 1024, height: 768 };
+    return launchOptions({ ...options, window: [Math.min(1280, d.width - 40), Math.min(720, d.height - 60)] });
   });
   const config = joinConfig(o.env);
   // add-ons and per-launch values are DiceLogin's own

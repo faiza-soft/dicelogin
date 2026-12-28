@@ -454,6 +454,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
         major: Number((picked.version ?? "0").split(".")[0]),
         cores: hw.cores,
         screen: hw.screen ? { width: hw.screen.width, height: hw.screen.height } : undefined,
+        display: screen.getPrimaryDisplay().workAreaSize,
       }).catch((err: Error) => {
         // still the stealth engine (time zone, place, language), with this computer's own device
         prefWarnings.push(`The profile's device couldn't be made (${err.message}), so it shows this computer's.`);
