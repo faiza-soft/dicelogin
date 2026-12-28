@@ -61,8 +61,8 @@ export default async function SiteFooter({ lang = "en" }: { lang?: Locale }) {
   const links = socialLinks(social);
   return (
     <footer className="border-t border-border bg-card">
-      <div className="site-container grid gap-10 py-14 md:grid-cols-[1.2fr_repeat(4,1fr)]">
-        <div className="space-y-4">
+      <div className="site-container grid gap-10 py-14 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-[1.2fr_repeat(4,1fr)]">
+        <div className="space-y-4 sm:col-span-2 md:col-span-4 lg:col-span-1">
           <Logo height={28} />
           <p className="max-w-xs text-sm text-muted-foreground">
             {t.tagline}
