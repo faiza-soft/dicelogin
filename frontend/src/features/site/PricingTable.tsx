@@ -6,11 +6,15 @@ import { ArrowRight, Check, Layers, Minus, MessageSquare, Plus, Sparkles, Users 
 import type { Plan } from "@/content/site";
 import { addonsPeriod, discountOf, dollars, MAX_EXTRA_MEMBERS, maxMembersOf, maxProfilesOf, periodPrice, perMonth, sellsMembers, sellsProfiles } from "@/lib/addons";
 import { cn } from "@/lib/utils";
+import { localHref, type Locale } from "@/i18n/config";
+import { count as countIn, fmt, plural } from "@/i18n/format";
+import { planFeature } from "@/i18n/planFeature";
+import { en, type Messages } from "@/i18n/messages/en";
+
+type Words = Messages["pricingTable"];
 
 /** per-profile cost: two decimals, or three below ten cents */
 const perProfile = (n: number) => `$${n >= 0.1 ? n.toFixed(2) : n.toFixed(3).replace(/0$/, "")}`;
-const count = (n: number) => n.toLocaleString("en-US");
-const membersText = (n: number) => (n === 0 ? "Just you" : `You + ${n}`);
 
 /** a size: profiles and team members in all (what a plan includes plus add-ons) */
 type Size = { profiles: number; members: number };
@@ -41,7 +45,9 @@ const sizesOf = (p: Plan) => {
  * `paidFrom` (e.g. "1 January 2027") is set during the launch offer: the prices are the prices after the
  * offer, and every button starts a free account instead of a payment.
  */
-export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidFrom?: string }) {
+export default function PricingTable({ plans, paidFrom, t = en.pricingTable, lang = "en" }: { plans: Plan[]; paidFrom?: string; t?: Words; lang?: Locale }) {
+  const count = (n: number) => countIn(n, lang);
+  const membersText = (n: number) => (n === 0 ? t.justYou : fmt(t.youPlus, { n }));
   const [yearly, setYearly] = useState(true);
   const sorted = useMemo(() => [...plans].sort((a, b) => a.monthly - b.monthly), [plans]);
   // the yearly discount the plans are sold with (one setting, the same for every plan)
@@ -79,20 +85,20 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
   const teamNote = !plan
     ? null
     : isFixed(plan)
-      ? `${plan.name} is just you — team members come with ${resizable[0]?.name ?? "a paid plan"}.`
+      ? fmt(t.teamFixed, { plan: plan.name, next: resizable[0]?.name ?? t.aPaidPlan })
       : plan.max?.members && members >= plan.max.members
-        ? `${plan.name} goes up to ${plan.max.members} team members — talk to us about a Custom plan for more.`
+        ? fmt(t.teamMax, { plan: plan.name, n: plan.max.members })
         : plan.members
-          ? `${membersText(plan.members)} included in ${plan.name}; more cost ${dollars(plan.addons.member)}/mo each.`
-          : `${dollars(plan.addons.member)}/mo each — your plan stays ${plan.name}.`;
+          ? fmt(t.teamIncluded, { members: membersText(plan.members), plan: plan.name, price: dollars(plan.addons.member) })
+          : fmt(t.teamEach, { price: dollars(plan.addons.member), plan: plan.name });
 
   return (
     <div>
       <div className="flex flex-col items-center gap-3">
-        <div role="radiogroup" aria-label="Billing period" className="inline-flex rounded-full border border-border bg-card p-1 shadow-xs">
+        <div role="radiogroup" aria-label={t.billingPeriod} className="inline-flex rounded-full border border-border bg-card p-1 shadow-xs">
           {[
-            { v: false, label: "Pay monthly" },
-            { v: true, label: "Pay yearly" },
+            { v: false, label: t.payMonthly },
+            { v: true, label: t.payYearly },
           ].map((o) => (
             <button
               key={o.label}
@@ -105,57 +111,57 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
               )}
             >
               {o.label}
-              {o.v && <span className={cn("rounded-full px-1.5 py-px text-[10px] font-semibold", yearly ? "bg-background/20" : "bg-primary-soft text-primary")}>{discount}% off</span>}
+              {o.v && <span className={cn("rounded-full px-1.5 py-px text-[10px] font-semibold", yearly ? "bg-background/20" : "bg-primary-soft text-primary")}>{fmt(t.off, { n: discount })}</span>}
             </button>
           ))}
         </div>
-        {paidFrom && <p className="text-center text-xs text-muted-foreground">These prices start on {paidFrom}. Until then, every plan is free.</p>}
+        {paidFrom && <p className="text-center text-xs text-muted-foreground">{fmt(t.pricesStart, { date: paidFrom })}</p>}
       </div>
 
       {/* the builder */}
       <div className="mx-auto mt-10 grid max-w-6xl overflow-hidden rounded-3xl border border-border bg-card shadow-sm lg:grid-cols-[1.45fr_1fr]">
         <div className="p-6 sm:p-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Build your plan</p>
-          <h3 className="mt-1 text-xl font-semibold text-foreground">How big is your setup?</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Every plan has every feature. Tell us the size — we pick the plan and work out the price.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">{t.buildEyebrow}</p>
+          <h3 className="mt-1 text-xl font-semibold text-foreground">{t.buildTitle}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{t.buildText}</p>
 
           {/* profiles */}
           <div className="mt-8">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                <Layers size={15} className="text-muted-foreground" /> Browser profiles
+                <Layers size={15} className="text-muted-foreground" /> {t.browserProfiles}
               </p>
               <div className="flex items-center gap-2">
-                <RoundButton label="Fewer profiles" disabled={stopIndex <= 0} onClick={() => setProfiles(stops[stopIndex - 1])}>
+                <RoundButton label={t.fewerProfiles} disabled={stopIndex <= 0} onClick={() => setProfiles(stops[stopIndex - 1])}>
                   <Minus size={15} />
                 </RoundButton>
                 <output aria-live="polite" className="min-w-24 text-center text-3xl font-semibold tabular-nums text-foreground">
                   {isCustom ? `${count(highest)}+` : count(sized.profiles)}
                 </output>
-                <RoundButton label="More profiles" disabled={stopIndex >= stops.length - 1} onClick={() => setProfiles(stops[stopIndex + 1])}>
+                <RoundButton label={t.moreProfiles} disabled={stopIndex >= stops.length - 1} onClick={() => setProfiles(stops[stopIndex + 1])}>
                   <Plus size={15} />
                 </RoundButton>
               </div>
             </div>
-            <TierRail stops={stops} index={stopIndex} tiers={sorted} hasCustom={hasCustom} highest={highest} onPick={(i) => setProfiles(stops[i])} active={plan?.id ?? "custom"} />
+            <TierRail stops={stops} index={stopIndex} tiers={sorted} hasCustom={hasCustom} highest={highest} onPick={(i) => setProfiles(stops[i])} active={plan?.id ?? "custom"} t={t} count={count} />
           </div>
 
           {/* team members */}
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-border pt-6">
             <div>
               <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                <Users size={15} className="text-muted-foreground" /> Team members
+                <Users size={15} className="text-muted-foreground" /> {t.teamMembers}
               </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">People who work in your profiles with you</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t.teamMembersText}</p>
             </div>
             <div className="flex items-center gap-2">
-              <RoundButton label="Fewer team members" disabled={members <= memberMin} onClick={() => setMembers(members - 1)}>
+              <RoundButton label={t.fewerMembers} disabled={members <= memberMin} onClick={() => setMembers(members - 1)}>
                 <Minus size={15} />
               </RoundButton>
               <output aria-live="polite" className="min-w-24 text-center text-base font-semibold tabular-nums text-foreground">
                 {membersText(members)}
               </output>
-              <RoundButton label="More team members" disabled={members >= memberMax} onClick={() => setMembers(members + 1)}>
+              <RoundButton label={t.moreMembers} disabled={members >= memberMax} onClick={() => setMembers(members + 1)}>
                 <Plus size={15} />
               </RoundButton>
             </div>
@@ -164,7 +170,7 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
         </div>
 
         {/* the result */}
-        <Receipt plan={plan} sized={sized} extras={extras} yearly={yearly} paidFrom={paidFrom} top={top} />
+        <Receipt plan={plan} sized={sized} extras={extras} yearly={yearly} paidFrom={paidFrom} top={top} t={t} lang={lang} />
       </div>
 
       {/* the tiers */}
@@ -186,19 +192,19 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
               <span className="flex items-center justify-between gap-2">
                 <span className="text-base font-semibold text-foreground">{p.name}</span>
                 {active ? (
-                  <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-background">Your size</span>
+                  <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-background">{t.yourSize}</span>
                 ) : p.highlight ? (
-                  <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">Popular</span>
+                  <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">{t.popular}</span>
                 ) : null}
               </span>
-              <span className="mt-1 text-sm text-muted-foreground">{rangeOf(p)}</span>
+              <span className="mt-1 text-sm text-muted-foreground">{rangeOf(p, t, lang)}</span>
               <span className="mt-3 text-lg font-semibold tabular-nums text-foreground">
-                {p.monthly === 0 ? <>$0<span className="text-xs font-normal text-muted-foreground"> forever</span></> : <>from {dollars(perMonth(p, { profiles: 0, members: 0 }, yearly))}<span className="text-xs font-normal text-muted-foreground">/mo</span></>}
+                {p.monthly === 0 ? <>$0<span className="text-xs font-normal text-muted-foreground">{t.forever}</span></> : <>{fmt(t.from, { price: dollars(perMonth(p, { profiles: 0, members: 0 }, yearly)) })}<span className="text-xs font-normal text-muted-foreground">{t.perMonthShort}</span></>}
               </span>
               <ul className="mt-4 space-y-2 text-sm">
                 {p.features.map((f) => (
                   <li key={f} className="flex gap-2 text-foreground">
-                    <Check size={15} className="mt-0.5 shrink-0 text-primary" /> {f}
+                    <Check size={15} className="mt-0.5 shrink-0 text-primary" /> {planFeature(f, t, lang)}
                   </li>
                 ))}
               </ul>
@@ -217,15 +223,15 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
             )}
           >
             <span className="flex items-center justify-between gap-2">
-              <span className="text-base font-semibold text-foreground">Custom</span>
-              {isCustom && <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-background">Your size</span>}
+              <span className="text-base font-semibold text-foreground">{t.custom}</span>
+              {isCustom && <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-background">{t.yourSize}</span>}
             </span>
             <span className="mt-1 text-sm text-muted-foreground">
-              {top.max?.profiles ? `More than ${count(top.max.profiles)} profiles` : "Any size"}
+              {top.max?.profiles ? plural(t.moreThan, top.max.profiles, lang) : t.anySize}
             </span>
-            <span className="mt-3 text-lg font-semibold text-foreground">Let&apos;s talk</span>
+            <span className="mt-3 text-lg font-semibold text-foreground">{t.letsTalk}</span>
             <ul className="mt-4 space-y-2 text-sm">
-              {[`Everything in ${top.name}`, "Storage, API limits and payment terms to suit you", "Help moving in from another browser", "A person to talk to when you need one"].map((f) => (
+              {t.customPoints.map((f) => fmt(f, { plan: top.name })).map((f) => (
                 <li key={f} className="flex gap-2 text-foreground">
                   <Check size={15} className="mt-0.5 shrink-0 text-primary" /> {f}
                 </li>
@@ -239,13 +245,13 @@ export default function PricingTable({ plans, paidFrom }: { plans: Plan[]; paidF
 }
 
 /** "Up to 100 profiles · 2 members": the most a plan goes to */
-function rangeOf(p: Plan) {
-  const profiles = isFixed(p) || !p.max?.profiles ? `${count(p.profiles)} profiles` : `Up to ${count(p.max.profiles)} profiles`;
+function rangeOf(p: Plan, t: Words, lang: Locale) {
+  const profiles = isFixed(p) || !p.max?.profiles ? plural(t.profiles, p.profiles, lang) : plural(t.upToProfiles, p.max.profiles, lang);
   const members = isFixed(p)
-    ? p.members ? `you + ${p.members}` : "just you"
+    ? p.members ? fmt(t.youPlusLower, { n: p.members }) : t.justYouLower
     : p.max?.members
-      ? `${p.max.members} members`
-      : "any team size";
+      ? plural(t.membersCount, p.max.members, lang)
+      : t.anyTeam;
   return `${profiles} · ${members}`;
 }
 
@@ -274,7 +280,11 @@ function TierRail({
   highest,
   active,
   onPick,
+  t,
+  count,
 }: {
+  t: Words;
+  count: (n: number) => string;
   stops: number[];
   index: number;
   tiers: Plan[];
@@ -287,7 +297,7 @@ function TierRail({
   // a plan you size yourself a wide one, its sizes spread on a log scale inside it
   const bands = [
     ...tiers.map((p) => ({ id: p.id, name: p.name, sizes: sizesOf(p) })),
-    ...(hasCustom ? [{ id: "custom", name: "Custom", sizes: [highest + 1] }] : []),
+    ...(hasCustom ? [{ id: "custom", name: t.custom, sizes: [highest + 1] }] : []),
   ];
   const weight = (b: { sizes: number[] }) => (b.sizes.length > 1 ? 2 : 1);
   const total = bands.reduce((t, b) => t + weight(b), 0);
@@ -323,8 +333,8 @@ function TierRail({
         />
         <input
           type="range"
-          aria-label="Browser profiles"
-          aria-valuetext={`${shown(stops[index])} profiles`}
+          aria-label={t.profilesSlider}
+          aria-valuetext={`${shown(stops[index])} · ${t.profilesSlider}`}
           min={0}
           max={1000}
           value={Math.round(pos * 10)}
@@ -345,7 +355,7 @@ function TierRail({
             style={{ left: `${e.left}%`, width: `${e.right - e.left}%` }}
           >
             <span className={cn("truncate text-xs font-semibold", e.id === active && "text-primary")}>{e.name}</span>
-            <span className="hidden truncate text-[11px] tabular-nums sm:block">{e.from === e.to ? shown(e.from) : `up to ${count(e.to)}`}</span>
+            <span className="hidden truncate text-[11px] tabular-nums sm:block">{e.from === e.to ? shown(e.from) : fmt(t.upTo, { n: count(e.to) })}</span>
           </button>
         ))}
       </div>
@@ -361,7 +371,11 @@ function Receipt({
   yearly,
   paidFrom,
   top,
+  t,
+  lang,
 }: {
+  t: Words;
+  lang: Locale;
   plan?: Plan;
   sized: Size;
   extras: Size;
@@ -370,20 +384,19 @@ function Receipt({
   top?: Plan;
 }) {
   const shell = "relative flex flex-col bg-foreground p-6 text-background sm:p-8";
-  const region = { role: "region", "aria-label": "Your plan" } as const;
+  const region = { role: "region", "aria-label": t.yourPlan } as const;
+  const membersText = (n: number) => (n === 0 ? t.justYou : fmt(t.youPlus, { n }));
   if (!plan) {
     return (
       <div className={shell} {...region}>
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-background/60">Your plan</p>
-        <p className="mt-2 text-3xl font-semibold">Custom</p>
-        <p className="mt-2 text-sm text-background/70">
-          Bigger than {top?.name ?? "our plans"} goes. Tell us your size and we&apos;ll send you a price made for it — with storage, API limits and payment terms to suit you.
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-background/60">{t.yourPlan}</p>
+        <p className="mt-2 text-3xl font-semibold">{t.custom}</p>
+        <p className="mt-2 text-sm text-background/70">{fmt(t.customText, { plan: top?.name ?? t.ourPlans })}</p>
         <div className="mt-auto pt-8">
           <Link
-            href={`/contact?plan=custom&profiles=${sized.profiles}&members=${sized.members}#custom`}
+            href={localHref(lang, `/contact?plan=custom&profiles=${sized.profiles}&members=${sized.members}#custom`)}
             className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-background text-sm font-semibold text-foreground transition-opacity hover:opacity-90">
-            <MessageSquare size={15} /> Talk to us
+            <MessageSquare size={15} /> {t.talkToUs}
           </Link>
         </div>
       </div>
@@ -400,30 +413,33 @@ function Receipt({
   if (extras.members) query.set("members", String(extras.members));
 
   const lines = [
-    { label: `${plan.name} — ${count(plan.profiles)} profiles, ${membersText(plan.members).toLowerCase()}`, value: isFree ? "Free" : dollars(yearly ? plan.yearly : plan.monthly) },
-    ...(extras.profiles ? [{ label: `+${count(extras.profiles)} profiles`, value: dollars(profilesCost) }] : []),
-    ...(extras.members ? [{ label: `+${extras.members} team member${extras.members === 1 ? "" : "s"}`, value: dollars(membersCost) }] : []),
+    {
+      label: fmt(t.planLine, { plan: plan.name, profiles: plural(t.profiles, plan.profiles, lang), members: membersText(plan.members).toLocaleLowerCase() }),
+      value: isFree ? t.free : dollars(yearly ? plan.yearly : plan.monthly),
+    },
+    ...(extras.profiles ? [{ label: plural(t.plusProfiles, extras.profiles, lang), value: dollars(profilesCost) }] : []),
+    ...(extras.members ? [{ label: plural(t.plusMembers, extras.members, lang), value: dollars(membersCost) }] : []),
   ];
 
   return (
     <div className={shell} {...region}>
       <p className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-background/60">
-        Your plan
+        {t.yourPlan}
         <span className="flex items-center gap-1 normal-case tracking-normal text-background/70">
-          <Sparkles size={12} /> picked for your size
+          <Sparkles size={12} /> {t.pickedForSize}
         </span>
       </p>
       <p className="mt-2 text-3xl font-semibold">{plan.name}</p>
       <p className="mt-1 text-sm text-background/70">
-        {count(sized.profiles)} profiles · {membersText(sized.members).toLowerCase()}
+        {plural(t.profiles, sized.profiles, lang)} · {membersText(sized.members).toLocaleLowerCase()}
       </p>
 
       <p className="mt-6 text-5xl font-semibold tabular-nums tracking-tight" aria-live="polite">
         {dollars(price)}
-        <span className="text-base font-normal text-background/60"> /month</span>
+        <span className="text-base font-normal text-background/60">{t.month}</span>
       </p>
       <p className="mt-1 text-xs text-background/60">
-        {isFree ? "free for good, no card needed" : `${perProfile(price / Math.max(sized.profiles, 1))} per profile · billed ${yearly ? "yearly" : "monthly"}`}
+        {isFree ? t.freeForGood : fmt(t.perProfile, { price: perProfile(price / Math.max(sized.profiles, 1)), period: yearly ? t.yearly : t.monthly })}
       </p>
 
       {!isFree && (
@@ -435,10 +451,10 @@ function Receipt({
             </div>
           ))}
           <div className="flex justify-between gap-3 border-t border-dashed border-background/15 pt-2 font-semibold">
-            <dt>Every {yearly ? "year" : "month"}</dt>
+            <dt>{yearly ? t.everyYear : t.everyMonth}</dt>
             <dd className="tabular-nums">{dollars(periodPrice(plan, extras, yearly))}</dd>
           </div>
-          {yearly && <p className="text-xs text-background/60">Paying yearly takes {discountOf(plan)}% off.</p>}
+          {yearly && <p className="text-xs text-background/60">{fmt(t.yearlyOff, { n: discountOf(plan) })}</p>}
         </dl>
       )}
 
@@ -447,9 +463,9 @@ function Receipt({
           href={startsFree ? "/signup" : `/account/billing?${query}`}
           className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
         >
-          {startsFree ? "Start free" : `Get ${plan.name}`} <ArrowRight size={15} />
+          {startsFree ? t.startFree : fmt(t.get, { plan: plan.name })} <ArrowRight size={15} />
         </Link>
-        {paidFrom && !isFree && <p className="mt-2 text-center text-xs text-background/60">Free until {paidFrom}, then this price.</p>}
+        {paidFrom && !isFree && <p className="mt-2 text-center text-xs text-background/60">{fmt(t.freeUntilThen, { date: paidFrom })}</p>}
       </div>
     </div>
   );

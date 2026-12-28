@@ -3,9 +3,11 @@ import { CHECKED_ON, ROWS, type Competitor, type RowId } from "@/content/compare
 import type { Plan } from "@/content/site";
 import type { Pricing } from "@/lib/plans";
 import { lastFreeDay } from "@/lib/launchOffer";
+import { localHref, type Locale } from "@/i18n/config";
+import { count, day, fmt, plural } from "@/i18n/format";
+import { COMPARE_PAGE } from "@/i18n/pages/compare";
 
 const money = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
-const count = (n: number) => n.toLocaleString("en-US");
 
 /** What a plan costs a month sized to this many profiles (with profile packs), or null when it can't grow that far */
 const sizedPrice = (p: Plan, profiles: number) => {
@@ -15,57 +17,70 @@ const sizedPrice = (p: Plan, profiles: number) => {
   return p.monthly + Math.ceil((profiles - p.profiles) / p.addons.profileStep) * p.addons.profilePack;
 };
 
-/** The cheapest plan line for this many profiles: "$10/month — Business sized to 300 profiles" */
-const sizeLine = (plans: Plan[], profiles: number) => {
-  const best = plans
-    .map((p) => ({ p, price: sizedPrice(p, profiles) }))
-    .filter((x): x is { p: Plan; price: number } => x.price !== null)
-    .sort((a, b) => a.price - b.price)[0];
-  if (!best) return "Custom plan — talk to us";
-  return profiles <= best.p.profiles
-    ? `${money(best.price)}/month — ${best.p.name}: ${count(best.p.profiles)} profiles`
-    : `${money(best.price)}/month — ${best.p.name} sized to ${count(profiles)} profiles`;
-};
+/** The lowest monthly price for this many profiles on the live plans ("$21"), or null when no plan grows that far */
+export function priceFor({ plans }: Pricing, profiles: number): string | null {
+  const prices = plans
+    .filter((p) => p.monthly > 0)
+    .map((p) => sizedPrice(p, profiles))
+    .filter((x): x is number => x !== null);
+  return prices.length ? money(Math.min(...prices)) : null;
+}
+
+/** A competitor's words in this language */
+export const competitorIn = (c: Competitor, lang: Locale) => ({ ...c, ...(COMPARE_PAGE[lang].competitors[c.slug] ?? COMPARE_PAGE.en.competitors[c.slug]) });
 
 /** DiceLogin's side of the table, from the live plans (so it follows price changes in Admin) */
-export function diceFacts({ plans, launchPromoUntil }: Pricing): Record<RowId, string> {
+export function diceFacts({ plans, launchPromoUntil }: Pricing, lang: Locale = "en"): Record<RowId, string> {
+  const t = COMPARE_PAGE[lang].dice;
+  const profiles = (n: number) => plural(t.profiles, n, lang);
+  /** The cheapest plan line for this many profiles: "$10/month — Business sized to 300 profiles" */
+  const sizeLine = (list: Plan[], n: number) => {
+    const best = list
+      .map((p) => ({ p, price: sizedPrice(p, n) }))
+      .filter((x): x is { p: Plan; price: number } => x.price !== null)
+      .sort((a, b) => a.price - b.price)[0];
+    if (!best) return t.custom;
+    return n <= best.p.profiles
+      ? fmt(t.planLine, { price: money(best.price), plan: best.p.name, profiles: profiles(best.p.profiles) })
+      : fmt(t.sizedLine, { price: money(best.price), plan: best.p.name, profiles: profiles(n) });
+  };
   const paid = plans.filter((p) => p.monthly > 0).sort((a, b) => a.monthly - b.monthly);
   const cheapest = paid[0];
   const free = plans.find((p) => p.monthly === 0 && p.profiles > 0);
   const withMembers = paid.find((p) => p.addons.member > 0);
   return {
-    free: launchPromoUntil
-      ? `Everything free, unlimited profiles, until ${lastFreeDay(launchPromoUntil)}`
-      : free
-        ? `${count(free.profiles)} profiles with every feature, free for good`
-        : "No free plan",
-    entry: cheapest ? `${money(cheapest.monthly)}/month — ${cheapest.name}: ${count(cheapest.profiles)} profiles` : "Custom plan — talk to us",
+    free: launchPromoUntil ? fmt(t.freeUntil, { date: lastFreeDay(launchPromoUntil, lang) }) : free ? plural(t.freeForGood, free.profiles, lang) : t.noFree,
+    entry: cheapest ? fmt(t.planLine, { price: money(cheapest.monthly), plan: cheapest.name, profiles: profiles(cheapest.profiles) }) : t.custom,
     p300: sizeLine(paid, 300),
     p1000: sizeLine(paid, 1000),
     team: withMembers
-      ? `${money(withMembers.addons.member)}/month each${withMembers.max?.members ? `, up to ${withMembers.max.members} on ${withMembers.name}` : ""}; more with a Custom plan`
-      : "Custom plan — talk to us",
-    engines: "DiceCore (Chromium) and DiceFox (Firefox)",
-    systems: "Windows 10/11, macOS 12+ (Apple silicon and Intel), Linux",
-    automation: "Cloud API (up to 300 requests a minute) with webhooks; Local API with Puppeteer, Playwright and Selenium; no-code flows — in every plan",
-    extras: "Cloud sync and backups, profile PINs, roles and an audit log",
+      ? fmt(t.team, { price: money(withMembers.addons.member) }) +
+        (withMembers.max?.members ? fmt(t.teamMax, { n: count(withMembers.max.members, lang), plan: withMembers.name }) : "") +
+        t.teamMore
+      : t.custom,
+    engines: t.engines,
+    systems: t.systems,
+    automation: t.automation,
+    extras: t.extras,
   };
 }
 
 /** DiceLogin next to one or more other products */
-export function CompareTable({ dice, others }: { dice: Record<RowId, string>; others: Competitor[] }) {
+export function CompareTable({ dice, others, lang = "en" }: { dice: Record<RowId, string>; others: Competitor[]; lang?: Locale }) {
+  const t = COMPARE_PAGE[lang];
+  const facts = others.map((o) => competitorIn(o, lang));
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
       <table className="w-full min-w-[640px] text-left text-sm">
         <thead>
           <tr className="border-b border-border">
             <th scope="col" className="w-40 px-4 py-3 font-medium text-muted-foreground">
-              <span className="sr-only">What</span>
+              <span className="sr-only">{t.what}</span>
             </th>
             <th scope="col" className="px-4 py-3 font-semibold text-primary">
               DiceLogin
             </th>
-            {others.map((o) => (
+            {facts.map((o) => (
               <th key={o.slug} scope="col" className="px-4 py-3 font-semibold text-foreground">
                 {o.name}
               </th>
@@ -76,10 +91,10 @@ export function CompareTable({ dice, others }: { dice: Record<RowId, string>; ot
           {ROWS.map((r) => (
             <tr key={r.id} className="align-top">
               <th scope="row" className="px-4 py-3 font-medium text-foreground">
-                {r.label}
+                {t.rows[r.id]}
               </th>
               <td className="bg-primary/5 px-4 py-3 text-foreground">{dice[r.id]}</td>
-              {others.map((o) => (
+              {facts.map((o) => (
                 <td key={o.slug} className="px-4 py-3 text-muted-foreground">
                   {o.facts[r.id]}
                 </td>
@@ -93,10 +108,12 @@ export function CompareTable({ dice, others }: { dice: Record<RowId, string>; ot
 }
 
 /** Where the other products' details come from */
-export function CompareSources({ others }: { others: Competitor[] }) {
+export function CompareSources({ others, lang = "en" }: { others: Competitor[]; lang?: Locale }) {
+  const t = COMPARE_PAGE[lang];
+  const names = others.map((o) => o.name).join(", ");
   return (
     <p className="text-xs leading-5 text-muted-foreground">
-      Details of other products are taken from their own pricing pages on {CHECKED_ON} (
+      {fmt(t.sourcesBefore, { date: day(new Date(`${CHECKED_ON}T00:00:00Z`), lang) })}
       {others.map((o, i) => (
         <span key={o.slug}>
           {i > 0 && ", "}
@@ -105,13 +122,11 @@ export function CompareSources({ others }: { others: Competitor[] }) {
           </a>
         </span>
       ))}
-      ). Prices are monthly, in US dollars, before any yearly discount, and they change — check each site before you decide.{" "}
-      {others.map((o) => o.name).join(", ")} {others.length > 1 ? "are trademarks of their owners" : "is a trademark of its owner"}; DiceLogin
-      isn&apos;t connected with {others.length > 1 ? "them" : "it"}. Spotted something out of date?{" "}
-      <Link href="/contact" className="underline hover:text-foreground">
-        Tell us
+      {t.sourcesAfter} {fmt(others.length > 1 ? t.trademarkMany : t.trademarkOne, { names })} {t.outdated}{" "}
+      <Link href={localHref(lang, "/contact")} className="underline hover:text-foreground">
+        {t.tellUs}
       </Link>
-      .
+      {t.tellUsAfter}
     </p>
   );
 }

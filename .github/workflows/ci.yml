@@ -121,7 +121,7 @@ jobs:
       - name: Starts and shows its help
         run: |
           node bin/dicelogin.mjs --version
-          node bin/dicelogin.mjs help | grep -q "dicelogin profiles"
+          node bin/dicelogin.mjs help | grep -q "profiles create"
       - name: The npm package has only what it needs
         run: npm pack --dry-run 2>&1 | tee /tmp/pack.txt && ! grep -q "test/" /tmp/pack.txt
 

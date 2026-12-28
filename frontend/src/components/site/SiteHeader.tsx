@@ -24,43 +24,54 @@ import { FEATURES, USE_CASES, type IconName } from "@/content/site";
 import { useAuth } from "@/provider/authProvider";
 import { homeFor } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { localHref, splitLocale, type Locale } from "@/i18n/config";
+import type { Messages } from "@/i18n/messages/en";
+import LanguagePicker from "@/components/site/LanguagePicker";
 
 type Item = { href: string; title: string; text: string; icon: IconName | LucideIcon };
 
 
-const MENUS: { id: string; label: string; items: Item[]; side: "product" | "usecases" | "resources" }[] = [
-  {
-    id: "product",
-    label: "Product",
-    side: "product",
-    items: FEATURES.map((f) => ({ href: `/features/${f.slug}`, title: f.title, text: f.summary, icon: f.icon })),
-  },
-  {
-    id: "usecases",
-    label: "Use cases",
-    side: "usecases",
-    items: USE_CASES.map((u) => ({ href: `/use-cases/${u.slug}`, title: u.title, text: u.summary, icon: u.icon })),
-  },
-  {
-    id: "resources",
-    label: "Resources",
-    side: "resources",
-    items: [
-      { href: "/docs", title: "Documentation", text: "Set up profiles, proxies and your team, step by step.", icon: BookOpen },
-      { href: "/docs/local-api", title: "Local API", text: "Drive profiles with Puppeteer, Playwright or Selenium.", icon: Terminal },
-      { href: "/docs/api", title: "Cloud API and webhooks", text: "Create and open profiles from your own servers.", icon: Cloud },
-      { href: "/check", title: "Browser check", text: "See what sites can tell about a browser — free.", icon: Fingerprint },
-      { href: "/blog", title: "Blog", text: "Guides for running many accounts safely.", icon: Newspaper },
-      { href: "/changelog", title: "Changelog", text: "What is new in every DiceLogin release.", icon: History },
-      { href: "/contact", title: "Contact and support", text: "Questions, sales or help with your account.", icon: LifeBuoy },
-    ],
-  },
-];
+/** The words the header needs, picked on the server (plain strings, so they can come to the browser) */
+export type HeaderWords = {
+  header: Messages["header"];
+  features: Messages["features"];
+  useCases: Messages["useCases"];
+};
 
-const LINKS = [
-  { href: "/pricing", label: "Pricing" },
-  { href: "/download", label: "Download" },
-];
+type Menu = { id: string; label: string; items: Item[]; side: "product" | "usecases" | "resources" };
+
+const menusFor = (w: HeaderWords, lang: Locale): Menu[] => {
+  const t = w.header;
+  const at = (href: string) => localHref(lang, href);
+  return [
+    {
+      id: "product",
+      label: t.product,
+      side: "product",
+      items: FEATURES.map((f) => ({ href: at(`/features/${f.slug}`), title: w.features[f.slug]?.title ?? f.title, text: w.features[f.slug]?.summary ?? f.summary, icon: f.icon })),
+    },
+    {
+      id: "usecases",
+      label: t.useCases,
+      side: "usecases",
+      items: USE_CASES.map((u) => ({ href: at(`/use-cases/${u.slug}`), title: w.useCases[u.slug]?.title ?? u.title, text: w.useCases[u.slug]?.summary ?? u.summary, icon: u.icon })),
+    },
+    {
+      id: "resources",
+      label: t.resources,
+      side: "resources",
+      items: [
+        { href: at("/docs"), ...t.docs, icon: BookOpen },
+        { href: at("/docs/local-api"), ...t.localApi, icon: Terminal },
+        { href: at("/docs/api"), ...t.cloudApi, icon: Cloud },
+        { href: at("/check"), ...t.check, icon: Fingerprint },
+        { href: at("/blog"), ...t.blog, icon: Newspaper },
+        { href: at("/changelog"), ...t.changelog, icon: History },
+        { href: at("/contact"), ...t.contact, icon: LifeBuoy },
+      ],
+    },
+  ];
+};
 
 function ItemIcon({ icon }: { icon: Item["icon"] }) {
   if (typeof icon === "string") return <SiteIcon name={icon} size={18} />;
@@ -87,11 +98,11 @@ function MenuItem({ item, onPick }: { item: Item; onPick: () => void }) {
 }
 
 /** The right-hand card of each panel */
-function SideCard({ side, onPick }: { side: "product" | "usecases" | "resources"; onPick: () => void }) {
+function SideCard({ side, onPick, t, lang }: { side: "product" | "usecases" | "resources"; onPick: () => void; t: HeaderWords["header"]; lang: Locale }) {
   if (side === "product")
     return (
       <Link
-        href="/features"
+        href={localHref(lang, "/features")}
         onClick={onPick}
         className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-muted/40 transition-colors hover:border-primary/40"
       >
@@ -100,10 +111,10 @@ function SideCard({ side, onPick }: { side: "product" | "usecases" | "resources"
           <Image src="/images/app/app-profiles-dark.jpg" alt="" fill sizes="320px" className="hidden object-cover object-left-top dark:block" />
         </div>
         <div className="p-4">
-          <p className="text-sm font-semibold text-foreground">Every feature in every plan</p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">Profiles, proxies, team, automation and extensions — nothing locked.</p>
+          <p className="text-sm font-semibold text-foreground">{t.everyFeatureTitle}</p>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">{t.everyFeatureText}</p>
           <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary">
-            All features <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+            {t.allFeatures} <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
           </span>
         </div>
       </Link>
@@ -112,30 +123,30 @@ function SideCard({ side, onPick }: { side: "product" | "usecases" | "resources"
     return (
       <div className="flex h-full flex-col justify-between rounded-xl border border-border bg-muted/40 p-5">
         <div>
-          <p className="text-sm font-semibold text-foreground">Your work isn&apos;t listed?</p>
+          <p className="text-sm font-semibold text-foreground">{t.notListedTitle}</p>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            If you sign in to many accounts, DiceLogin keeps each one in its own clean browser.
+            {t.notListedText}
           </p>
         </div>
         <div className="mt-4 flex flex-col gap-2">
-          <Link href="/docs/getting-started" onClick={onPick} className="btn-secondary w-full">
-            Getting started
+          <Link href={localHref(lang, "/docs/getting-started")} onClick={onPick} className="btn-secondary w-full">
+            {t.gettingStarted}
           </Link>
           <Link href="/signup" onClick={onPick} className="btn-primary w-full">
-            Try it free
+            {t.tryFree}
           </Link>
         </div>
       </div>
     );
   return (
     <Link
-      href="/docs/api"
+      href={localHref(lang, "/docs/api")}
       onClick={onPick}
       className="group flex h-full flex-col justify-between rounded-xl border border-border bg-muted/40 p-5 transition-colors hover:border-primary/40"
     >
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary">For developers</p>
-        <p className="mt-2 text-sm font-semibold text-foreground">Create 500 profiles with one request</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary">{t.forDevelopers}</p>
+        <p className="mt-2 text-sm font-semibold text-foreground">{t.bulkCreate}</p>
         {/* coloured by hand like the docs (GitHub light / dark colours) — too small to send a highlighter for */}
         <pre className="mt-3 overflow-hidden rounded-lg border border-border bg-[var(--code-bg)] p-3 font-mono text-[11px] leading-5 text-foreground">
           <span className="font-semibold text-[#cf222e] dark:text-[#ff7b72]">POST</span>{" "}
@@ -149,14 +160,21 @@ function SideCard({ side, onPick }: { side: "product" | "usecases" | "resources"
         </pre>
       </div>
       <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary">
-        Read the API docs <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+        {t.readApiDocs} <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
       </span>
     </Link>
   );
 }
 
-export default function SiteHeader() {
-  const pathname = usePathname();
+export default function SiteHeader({ lang = "en", words }: { lang?: Locale; words: HeaderWords }) {
+  // the page's own path without the language (/ru/pricing → /pricing): the same on the server and in the browser
+  const pathname = splitLocale(usePathname()).path;
+  const t = words.header;
+  const MENUS = menusFor(words, lang);
+  const LINKS = [
+    { href: "/pricing", label: t.pricing },
+    { href: "/download", label: t.download },
+  ];
   const { user, loading } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -204,15 +222,15 @@ export default function SiteHeader() {
     <span className="h-9 w-32" />
   ) : user ? (
     <Link href={homeFor(user.role)} className="btn-primary">
-      Open account
+      {t.openAccount}
     </Link>
   ) : (
     <>
       <Link href="/login" className="btn-ghost">
-        Log in
+        {t.logIn}
       </Link>
       <Link href="/signup" className="btn-primary">
-        Get started
+        {t.getStarted}
       </Link>
     </>
   );
@@ -226,7 +244,7 @@ export default function SiteHeader() {
   return (
     <header ref={headerRef} className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
       <div className="site-container flex h-16 items-center gap-8">
-        <Link href="/" aria-label="DiceLogin home" className="shrink-0">
+        <Link href={localHref(lang, "/")} aria-label={t.home} className="shrink-0">
           <Logo height={28} priority />
         </Link>
 
@@ -251,7 +269,7 @@ export default function SiteHeader() {
           {LINKS.map((l) => (
             <Link
               key={l.href}
-              href={l.href}
+              href={localHref(lang, l.href)}
               onMouseEnter={() => setOpenMenu(null)}
               className={cn(
                 "rounded-md px-3 py-2 text-sm font-medium transition-colors",
@@ -263,9 +281,12 @@ export default function SiteHeader() {
           ))}
         </nav>
 
-        <div className="ml-auto hidden items-center gap-2 lg:flex">{actions}</div>
+        <div className="ml-auto hidden items-center gap-2 lg:flex">
+          <LanguagePicker lang={lang} path={pathname} label={t.language} />
+          {actions}
+        </div>
         <button
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
+          aria-label={mobileOpen ? t.closeMenu : t.openMenu}
           aria-expanded={mobileOpen}
           onClick={() => setMobileOpen((v) => !v)}
           className="ml-auto inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent lg:hidden"
@@ -289,16 +310,16 @@ export default function SiteHeader() {
               ))}
               {active.id !== "resources" && (
                 <Link
-                  href={active.id === "product" ? "/features" : "/use-cases"}
+                  href={localHref(lang, active.id === "product" ? "/features" : "/use-cases")}
                   onClick={close}
                   className="flex items-center gap-1 rounded-lg p-3 text-sm font-medium text-primary hover:bg-accent"
                 >
-                  {active.id === "product" ? "All features" : "All use cases"} <ArrowRight size={14} />
+                  {active.id === "product" ? t.allFeatures : t.allUseCases} <ArrowRight size={14} />
                 </Link>
               )}
             </div>
             <div className="hidden lg:block">
-              <SideCard side={active.side} onPick={close} />
+              <SideCard side={active.side} onPick={close} t={t} lang={lang} />
             </div>
           </div>
         </div>
@@ -331,14 +352,17 @@ export default function SiteHeader() {
             {LINKS.map((l) => (
               <Link
                 key={l.href}
-                href={l.href}
+                href={localHref(lang, l.href)}
                 onClick={close}
                 className="rounded-md px-3 py-2.5 text-sm font-medium text-foreground hover:bg-accent"
               >
                 {l.label}
               </Link>
             ))}
-            <div className="mt-2 flex gap-2 border-t border-border pt-3">{actions}</div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+              {actions}
+              <LanguagePicker lang={lang} path={pathname} label={t.language} />
+            </div>
           </nav>
         </div>
       )}

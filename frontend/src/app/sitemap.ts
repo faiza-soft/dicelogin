@@ -3,6 +3,7 @@ import { COMPETITORS, SYSTEMS_SEO } from "@/content/compare";
 import { FEATURES, USE_CASES } from "@/content/site";
 import { listEntries } from "@/lib/content";
 import { SITE_URL } from "@/lib/site";
+import { LOCALIZED_PATHS, OTHER_LOCALES, localHref } from "@/i18n/config";
 
 export const revalidate = 3600;
 
@@ -20,6 +21,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages = ["/", "/features", "/use-cases", "/pricing", "/download", "/docs", "/blog", "/changelog", "/about", "/contact", "/report-abuse", "/check", "/compare", "/antidetect-browser", "/signup"];
   return [
     ...pages.map((p) => ({ url: url(p), ...(changed[p] ? { lastModified: changed[p] } : {}) })),
+    // the translated pages (/ru, /zh …)
+    ...OTHER_LOCALES.flatMap((lang) =>
+      [...LOCALIZED_PATHS, ...FEATURES.map((f) => `/features/${f.slug}`), ...USE_CASES.map((u) => `/use-cases/${u.slug}`), ...SYSTEMS_SEO.map((o) => `/antidetect-browser/${o.slug}`), ...COMPETITORS.map((c) => `/compare/${c.slug}`)].map((p) => ({
+        url: url(localHref(lang, p)),
+      })),
+    ),
     ...FEATURES.map((f) => ({ url: url(`/features/${f.slug}`) })),
     ...USE_CASES.map((u) => ({ url: url(`/use-cases/${u.slug}`) })),
     ...COMPETITORS.map((c) => ({ url: url(`/compare/${c.slug}`) })),

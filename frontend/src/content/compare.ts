@@ -1,8 +1,10 @@
 // Comparison pages (/compare/…) and system pages (/antidetect-browser/…).
 // Other products' details come from their own websites — keep CHECKED_ON and the sources up to date,
 // and never write anything about them that their site doesn't say.
+// The other languages are in src/i18n/pages/compare.ts and src/i18n/pages/guide.ts: change them too.
 
-export const CHECKED_ON = "8 December 2026";
+/** The day the other products' pricing pages were read (YYYY-MM-DD) */
+export const CHECKED_ON = "2026-12-08";
 
 export type Competitor = {
   slug: string;
@@ -88,7 +90,7 @@ export const COMPETITORS: Competitor[] = [
       "Higher API limits on its biggest plans.",
     ],
     weDoBetter: [
-      "Far more for the money: 300 profiles and 3 members for $14 a month, where its Business plan is $99 for 300 profiles and 1 member.",
+      "Far more for the money: 300 profiles and 3 members for {price} a month, where its Business plan is $99 for 300 profiles and 1 member.",
       "Team members for $2 a month each.",
       "Two engines — DiceCore (Chromium) and DiceFox (Firefox).",
       "No-code flows, a recorder, scripts and schedules on your own computers, in every plan.",
@@ -98,7 +100,7 @@ export const COMPETITORS: Competitor[] = [
     slug: "adspower",
     name: "AdsPower",
     pricingUrl: "https://www.adspower.com/pricing",
-    fitIf: "a window synchronizer or ready-made RPA automations",
+    fitIf: "ready-made RPA automations or mobile apps",
     summary: "AdsPower is popular with marketers for its RPA robot and window synchronizer. DiceLogin is simpler to price: one plan you size yourself, team members at $2 a month, and the Local API in every plan.",
     facts: {
       free: "2 profiles, no team members, no Local API",
@@ -112,13 +114,12 @@ export const COMPETITORS: Competitor[] = [
       extras: "Window synchronizer, RPA marketplace, mobile apps",
     },
     theyDoBetter: [
-      "A window synchronizer that repeats your clicks in many profiles at once.",
       "An RPA marketplace of ready-made automations.",
       "Mobile apps.",
     ],
     weDoBetter: [
       "Team members cost $2 a month, not $5.",
-      "A price that's easy to predict: 300 profiles and 3 team members for $14 a month.",
+      "A price that's easy to predict: 300 profiles and 3 team members for {price} a month.",
       "The Local API, cloud API, no-code flows and scripts are in every plan, the free one too.",
     ],
   },

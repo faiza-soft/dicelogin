@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { localHref, type Locale } from "@/i18n/config";
+import { messages } from "@/i18n/messages";
 import { cn } from "@/lib/utils";
 
 /** Page intro at the top of website pages */
@@ -39,26 +41,21 @@ export function SectionTitle({ eyebrow, title, text, className }: { eyebrow?: st
 }
 
 /** "Start free" band at the bottom of pages */
-export function CtaBand({
-  title = "Start running your profiles today",
-  text = "Download DiceLogin for Windows, macOS or Linux and create your first profiles in minutes.",
-}: {
-  title?: string;
-  text?: string;
-}) {
+export function CtaBand({ title, text, lang = "en" }: { title?: string; text?: string; lang?: Locale }) {
+  const t = messages(lang).cta;
   return (
     <section className="site-container py-20">
       <div className="relative overflow-hidden rounded-2xl border border-border bg-card px-6 py-14 text-center sm:px-12">
         <div aria-hidden className="bg-pips mask-fade pointer-events-none absolute inset-0" />
         <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 size-80 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
-        <h2 className="relative text-3xl font-semibold text-foreground">{title}</h2>
-        <p className="relative mx-auto mt-3 max-w-xl text-muted-foreground">{text}</p>
+        <h2 className="relative text-3xl font-semibold text-foreground">{title ?? t.title}</h2>
+        <p className="relative mx-auto mt-3 max-w-xl text-muted-foreground">{text ?? t.text}</p>
         <div className="relative mt-8 flex flex-wrap justify-center gap-3">
           <Link href="/signup" className="btn-primary btn-lg">
-            Create free account
+            {t.create}
           </Link>
-          <Link href="/download" className="btn-secondary btn-lg">
-            Download the app
+          <Link href={localHref(lang, "/download")} className="btn-secondary btn-lg">
+            {t.download}
           </Link>
         </div>
       </div>
