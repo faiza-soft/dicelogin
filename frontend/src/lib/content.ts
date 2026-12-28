@@ -97,7 +97,8 @@ const sorted = (kind: ContentKind, entries: Entry[], order: string[]) =>
   kind === "blog"
     ? applyOrder(entries, order)
     : kind === "changelog"
-      ? entries.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
+      ? // newest first; releases of the same day by version (0-1-6 before 0-1-5)
+        entries.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.slug.localeCompare(a.slug, "en", { numeric: true }))
       : entries.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
 
 /** All entries — blog in the order set in the admin area (else newest first), changelog newest first, docs and legal by `order` */
