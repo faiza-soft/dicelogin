@@ -45,6 +45,10 @@ An old browser version is one of the easiest things for a site to notice, so Dic
 
 To stop automatic updates, turn off *Update automatically* in **Settings → Browser engines**.
 
+## Test results
+
+Every change to DiceLogin, and every Monday against the newest Chrome and Firefox, runs real DiceCore and DiceFox browsers on Windows, macOS and Linux and checks what a page, a Worker and a new iframe report: the user-agent and Client Hints, the platform, languages, screen, CPU and memory, the time zone behind a proxy, and that `navigator.webdriver` is off. The results of each run, with the date and every check, are public in the job summaries of [DiceLogin's CI](https://github.com/faiza-soft/dicelogin/actions/workflows/ci.yml), and the test itself is in [`desktop/e2e/launcher.e2e.ts`](https://github.com/faiza-soft/dicelogin/blob/main/desktop/e2e/launcher.e2e.ts).
+
 ## Check it yourself
 
 Open the [fingerprint check](/check) inside a profile to see what sites read. Public tests like BrowserLeaks, CreepJS and Pixelscan work too; compare them with the same proxy, because the time zone, language and WebRTC address depend on it.

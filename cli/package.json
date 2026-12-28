@@ -1,0 +1,27 @@
+{
+  "name": "dicelogin",
+  "version": "0.1.0",
+  "description": "Command line for DiceLogin: manage profiles, proxies and runs from a terminal or a script.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bin": {
+    "dicelogin": "bin/dicelogin.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "homepage": "https://dicelogin.com/docs/cli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/faiza-soft/dicelogin.git",
+    "directory": "cli"
+  }
+}

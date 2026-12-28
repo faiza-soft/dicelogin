@@ -8,6 +8,9 @@ on:
   pull_request:
   # run by hand (Actions → CI → Run workflow) to also keep the built installers for 3 days
   workflow_dispatch:
+  # every Monday: the real-browser checks against the newest Chrome and Firefox (their results are in each job's summary)
+  schedule:
+    - cron: "0 5 * * 1"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -98,6 +101,29 @@ jobs:
         run: pnpm test
       - name: Build (Next static export + Electron main)
         run: pnpm build
+
+  cli:
+    name: Command line (CLI)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [18, 24]
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Unit tests
+        run: node --test test/*.test.mjs
+      - name: Starts and shows its help
+        run: |
+          node bin/dicelogin.mjs --version
+          node bin/dicelogin.mjs help | grep -q "dicelogin profiles"
+      - name: The npm package has only what it needs
+        run: npm pack --dry-run 2>&1 | tee /tmp/pack.txt && ! grep -q "test/" /tmp/pack.txt
 
   frontend:
     name: Website and portal

@@ -31,12 +31,39 @@ let trace: string[] | null = null;
 void app.whenReady().then(async () => {
   trace = (await import("../electron/geo")).cdpTrace;
 });
+/** every check in order, for the run's public summary (GitHub Actions job summary) */
+const results: { label: string; ok: boolean }[] = [];
 const check = (label: string, ok: boolean, detail?: unknown) => {
   if (!ok) failed++;
+  results.push({ label, ok });
   console.log(`${ok ? "  ✓" : "  ✗"} ${label}${!ok && detail !== undefined ? ` — got ${JSON.stringify(detail)}` : ""}`);
   if (!trace) return;
   if (!ok) for (const line of trace.slice(Math.max(traceMark, trace.length - 250))) console.log(`      · ${line}`);
   traceMark = trace.length;
+};
+
+/** The checks as Markdown in the job summary: the public record of each (weekly) real-browser test */
+const writeSummary = () => {
+  const file = process.env.GITHUB_STEP_SUMMARY;
+  if (!file) return;
+  const system = { win32: "Windows", darwin: "macOS", linux: "Linux" }[process.platform as string] ?? process.platform;
+  const lines = [
+    `### Real-browser checks — ${system}, ${new Date().toISOString().slice(0, 10)}`,
+    "",
+    `${results.filter((r) => r.ok).length} of ${results.length} passed${process.env.DICELOGIN_E2E_FIREFOX ? ` · DiceFox: ${process.env.DICELOGIN_E2E_FIREFOX}` : ""}`,
+    "",
+    "<details><summary>Every check</summary>",
+    "",
+    ...results.map((r) => `- ${r.ok ? "✅" : "❌"} ${r.label.replace(/[\r\n<>]/g, " ")}`),
+    "",
+    "</details>",
+    "",
+  ];
+  try {
+    fs.appendFileSync(file, lines.join("\n"));
+  } catch {
+    /* the summary is a bonus */
+  }
 };
 
 /** the end of each Chrome log written in the last few minutes (Chrome's own words when it stops answering) */
@@ -1269,6 +1296,7 @@ ws.onmessage = (m) => {
       /* Windows may still hold a file for a moment */
     }
     console.log(failed ? `\n${failed} check(s) failed` : "\nAll launcher checks passed");
+    writeSummary();
     app.exit(failed ? 1 : 0);
   }
 });
