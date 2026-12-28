@@ -10,7 +10,7 @@ cover: /images/docs-troubleshooting.jpg
 
 - **Proxy problem** — use **Check** on the proxy. If it doesn't answer, the profile can't open through it.
 - **Open somewhere else** — a teammate (or you on another computer) has it open. Wait for them to close it.
-- **Couldn't download DiceCore / DiceFox** — the first time a profile opens, DiceLogin downloads its browser engine (about 150–250 MB). Check the internet connection and choose **Try again**. Engines are listed in **Settings → Browser engines**.
+- **Couldn't download DiceCore / DiceFox** — the first time a profile opens, DiceLogin downloads its browser engine (about 150–250 MB; DiceFox's stealth engine about 1.3 GB). Check the internet connection and choose **Try again**. Engines are listed in **Settings → Browser engines**.
 
 ## "You were signed out on this device"
 

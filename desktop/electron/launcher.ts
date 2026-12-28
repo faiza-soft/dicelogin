@@ -19,6 +19,7 @@ import { takePendingCookies } from "./syncState";
 import { launchFirefox, stopFirefox, type FxProxy } from "./firefox";
 import { FIREFOX_CONTROL_PREF, FIREFOX_PHONE_PREF, hasFirefoxScript } from "./firefoxDock";
 import { FirefoxControl, newControlSecret } from "./firefoxControl";
+import { isStealthExe, stealthConfig, stealthEnv, stealthIdentity, stealthOsOf, type StealthIdentity } from "./stealthFox";
 import { ChromeWindow, FirefoxWindow, type ToolWindow } from "./windowSync";
 import { dockTileImage, dockTileResults, FIREFOX_BADGE_PREF, hideProfileIcon, iconArgs, planProfileIcon, showProfileIcon } from "./profileIcon";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
@@ -182,7 +183,13 @@ export const withProfileBusy = async <T>(id: string, fn: () => Promise<T>): Prom
 
 /** The program for this profile: DiceLogin's own engine of its version (downloaded first if needed) */
 const pickProgram = (profile: LaunchProfile) =>
-  pickBrowser(profile.browserType === "firefox" ? "firefox" : "chromium", profile.versionMode === "manual" ? "manual" : "auto", profile.browserVersion || null);
+  pickBrowser(
+    profile.browserType === "firefox" ? "firefox" : "chromium",
+    profile.versionMode === "manual" ? "manual" : "auto",
+    profile.browserVersion || null,
+    // DiceFox on a computer may open in the stealth engine (phones keep stock Firefox)
+    profile.browserType === "firefox" && !!stealthOsOf(profile.os),
+  );
 
 /** "Chrome/146.0.7680.153" from the running browser */
 const chromeFullVersion = async (cdp: CdpPipe) => {
@@ -377,9 +384,10 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   const ext = await prepareExtensions("firefox", profile.extensions ?? []);
   syncFirefoxExtensions(dir, ext.ready);
 
-  // Location and language matched to the proxy (stock Firefox can't change its time zone)
+  // Location and language matched to the proxy (stock Firefox can't change its time zone; the stealth engine can)
+  const stealth = isStealthExe(firefox) ? stealthOsOf(profile.os) : undefined;
   const env = await resolveEnvironment(profile.fingerprint, localProxy?.upstream ?? profile.proxy);
-  env.timezone = undefined;
+  if (!stealth) env.timezone = undefined;
   // written now that the proxy's place is known (the page shows it)
   writeStartPage(startPage, { ...profile, userAgent: alignFirefoxUa(profile.userAgent, picked.version ?? firefoxVersionOf(firefox)) }, {
     engineVersion: picked.version ?? firefoxVersionOf(firefox),
@@ -437,7 +445,35 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
   try {
     // the user-agent follows the installed Firefox version, so it never claims another one
     const fxProfile = { ...profile, userAgent: alignFirefoxUa(profile.userAgent, picked.version ?? firefoxVersionOf(firefox)) };
+    // the stealth engine: the profile's device (kept in its folder), with this start's place and language
+    let stealthPrefs: [string, string | number | boolean][] = [];
+    let stealthVars: Record<string, string> | undefined;
+    if (stealth) {
+      const identity = await stealthIdentity(dir, firefox, {
+        os: stealth,
+        major: Number((picked.version ?? "0").split(".")[0]),
+        cores: hw.cores,
+        screen: hw.screen ? { width: hw.screen.width, height: hw.screen.height } : undefined,
+      }).catch((err: Error) => {
+        // still the stealth engine (time zone, place, language), with this computer's own device
+        prefWarnings.push(`The profile's device couldn't be made (${err.message}), so it shows this computer's.`);
+        return { v: 1, key: "", config: {}, prefs: {} } as StealthIdentity;
+      });
+      const config = stealthConfig(identity, {
+        timezone: env.timezone,
+        geolocation: env.blockLocation ? undefined : env.geolocation,
+        language: env.language,
+        publicIp: env.place?.ip,
+        dpr: screen.getPrimaryDisplay().scaleFactor,
+      });
+      // what pages read and what the server is sent say the same
+      if (fxProfile.userAgent) Object.assign(config, { "navigator.userAgent": fxProfile.userAgent, "headers.User-Agent": fxProfile.userAgent });
+      stealthVars = { ...identity.env, ...stealthEnv(config) };
+      stealthPrefs = Object.entries(identity.prefs);
+    }
     proc = await launchFirefox(firefox, dir, fxProfile, fxProxy, urls, [
+      // (the identity's own first: DiceLogin's settings below win)
+      ...stealthPrefs,
       ...firefoxIdentityPrefs(profile.os, profile.osVersion, hw).filter(([k]) => !(phoneView && k === "dom.meta-viewport.enabled")),
       ...firefoxEnvironmentPrefs(env),
       ...customPrefs,
@@ -448,7 +484,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
       [FIREFOX_CONTROL_PREF, control ? `${control.port}:${control.secret}` : ""] as [string, string],
       // macOS: the number on the Dock icon (dicelogin.cfg in the engine reads it)
       ...(icon?.label && process.platform === "darwin" ? [[FIREFOX_BADGE_PREF, icon.label] as [string, string]] : []),
-    ], extraArgs);
+    ], extraArgs, stealthVars);
   } catch (err) {
     hideProfileIcon(icon, undefined);
     await closeProxy(localProxy);

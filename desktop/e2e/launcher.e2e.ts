@@ -330,6 +330,12 @@ app.whenReady().then(async () => {
     const got = await engines.installEngine(stable.major, () => {}, "firefox");
     process.env.FIREFOX_PATH = got.exe;
   }
+  // DICELOGIN_E2E_FIREFOX=stealth: on DiceFox's stealth engine (what profiles on Auto open in)
+  if (process.env.DICELOGIN_E2E_FIREFOX === "stealth") {
+    const engines = await import("../electron/engines");
+    engines.setEnginesDir(path.join(userData, "engines firefox-tests"));
+    process.env.FIREFOX_PATH = (await engines.installStealth()).exe;
+  }
   {
     const { firefoxVersionOf } = await import("../electron/fingerprint");
     const fx = findFirefox();
@@ -1101,8 +1107,10 @@ ws.onmessage = (m) => {
           }
         })();
         check("DiceFox: a Worker and a new iframe say the same as the page", same.text === "", same.text);
-        // (stock Firefox keeps this computer's time zone, so only CPU and languages)
-        check("DiceFox: … and they say the profile's values", same.main.cores === 6 && String(same.main.langs).startsWith("de-DE"), same.main);
+        // stock Firefox keeps this computer's time zone and can only lower the CPU count; the stealth engine sets both
+        const stealthFx = /^camoucat(\.exe)?$/i.test(path.basename(findFirefox() ?? ""));
+        const cores = stealthFx ? 6 : Math.min(6, os.cpus().length);
+        check("DiceFox: … and they say the profile's values", same.main.cores === cores && String(same.main.langs).startsWith("de-DE") && (!stealthFx || same.main.tz === "Asia/Tokyo"), same.main);
       }
       await launcher.stopProfile(fp.id);
       await until(() => !launcher.isProfileRunning(fp.id), 15000);
@@ -1203,6 +1211,9 @@ ws.onmessage = (m) => {
       const fxPath = process.env.FIREFOX_PATH;
       delete process.env.FIREFOX_PATH;
       const engines = await import("../electron/engines");
+      // the standard DiceFox here (its stealth engine is tested above with DICELOGIN_E2E_FIREFOX=stealth)
+      const settingsMod = await import("../electron/appSettings");
+      settingsMod.writeSettings({ ...settingsMod.readSettings(), stealthFox: false });
       const enginesDir = path.join(userData, "engines e2e");
       engines.setEnginesDir(enginesDir);
       const progress: string[] = [];
@@ -1242,6 +1253,7 @@ ws.onmessage = (m) => {
       }
       process.env.DICELOGIN_SYSTEM_BROWSERS = "1";
       if (fxPath) process.env.FIREFOX_PATH = fxPath;
+      settingsMod.writeSettings({ ...settingsMod.readSettings(), stealthFox: true });
     }
   } catch (err) {
     failed++;

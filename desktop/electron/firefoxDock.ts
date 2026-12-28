@@ -207,14 +207,29 @@ pref("general.config.obscure_value", 0);
 pref("general.config.sandbox_enabled", false);
 `;
 
+/**
+ * The script for the engine in `resources`. The stealth DiceFox engine (Camoucat) has its own camoucat.cfg, and
+ * only one .cfg file runs, so its settings go in ours, first and in a block of their own.
+ */
+export const firefoxScriptFor = (resources: string) => {
+  let own = "";
+  try {
+    own = fs.readFileSync(path.join(resources, "camoucat.cfg"), "utf-8");
+  } catch {
+    return FIREFOX_AUTOCONFIG;
+  }
+  return `${FIREFOX_AUTOCONFIG}\n// ── The stealth engine's own settings (camoucat.cfg) ──\n{\ntry {\n${own}\n} catch (e) {}\n}\n`;
+};
+
 /** Put the script in a DiceFox engine (next to firefox.exe; macOS: Firefox.app/Contents/Resources); false if it can't be written */
 export const installFirefoxScript = (resources: string) => {
   try {
     const cfg = path.join(resources, "dicelogin.cfg");
-    if (fs.existsSync(cfg) && fs.readFileSync(cfg, "utf-8") === FIREFOX_AUTOCONFIG) return true;
+    const script = firefoxScriptFor(resources);
+    if (fs.existsSync(cfg) && fs.readFileSync(cfg, "utf-8") === script) return true;
     fs.mkdirSync(path.join(resources, "defaults", "pref"), { recursive: true });
     fs.writeFileSync(path.join(resources, "defaults", "pref", "dicelogin-autoconfig.js"), FIREFOX_AUTOCONFIG_PREFS, "utf-8");
-    fs.writeFileSync(cfg, FIREFOX_AUTOCONFIG, "utf-8");
+    fs.writeFileSync(cfg, script, "utf-8");
     return true;
   } catch {
     return false;
@@ -227,7 +242,7 @@ export const firefoxScriptDir = (exe: string) => (process.platform === "darwin" 
 /** This Firefox runs the current script (DiceFox engines do; a Firefox chosen in Settings usually doesn't) */
 export const hasFirefoxScript = (exe: string) => {
   try {
-    return fs.readFileSync(path.join(firefoxScriptDir(exe), "dicelogin.cfg"), "utf-8") === FIREFOX_AUTOCONFIG;
+    return fs.readFileSync(path.join(firefoxScriptDir(exe), "dicelogin.cfg"), "utf-8") === firefoxScriptFor(firefoxScriptDir(exe));
   } catch {
     return false;
   }

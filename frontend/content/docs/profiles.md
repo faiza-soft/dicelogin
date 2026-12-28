@@ -23,9 +23,21 @@ A profile on **Auto** uses the newest DiceCore engine on the computer it opens o
 
 > A profile opened once with a newer Chrome can't go back to an older one — Chrome refuses older versions of its data.
 
+### DiceFox's stealth engine
+
+A Windows, macOS or Linux DiceFox profile on **Auto** opens in DiceFox's stealth engine. It's a Firefox that sets the fingerprint inside the browser itself, not with scripts a site could find:
+
+- the time zone, place and language that match the proxy
+- the screen, the CPU cores, the graphics card (with the WebGL details that belong to it), the fonts, the voices, the camera and microphone list
+- the address WebRTC shows: the proxy's
+
+Pages, frames and workers all see the same values. The device is drawn from real computers, so its parts belong together, and the profile keeps it every time it opens. It changes only if you change the profile's system, CPU or screen.
+
+The engine is [Camoucat](https://github.com/daijro/camoucat), an open-source Firefox (MPL-2.0). It's about 1.3 GB, because it brings the fonts of all three systems. It downloads the first time a profile needs it; until it's ready, profiles open in the standard DiceFox. Profiles with a fixed version, and Android and iOS profiles, use the standard DiceFox. To always use the standard one, turn off *Stealth DiceFox engine* in **Settings → Browser engines**.
+
 ## Device
 
-*Device* sets what sites can read about the hardware: screen size and pixel ratio, CPU cores, Do Not Track, and whether sites may ask for the camera and microphone. *Real* keeps this computer's values. The user-agent, `navigator.platform` and Client Hints always agree with the operating system you choose. On DiceFox the screen can't change; *Standard fonts only* hides fonts you installed yourself.
+*Device* sets what sites can read about the hardware: screen size and pixel ratio, CPU cores, Do Not Track, and whether sites may ask for the camera and microphone. *Real* keeps this computer's values. The user-agent, `navigator.platform` and Client Hints always agree with the operating system you choose. On the standard DiceFox the screen can't change; *Standard fonts only* hides fonts you installed yourself. The stealth engine sets both.
 
 ### Android and iOS profiles
 
@@ -44,7 +56,7 @@ Check any profile with the [fingerprint check](/check) — open it inside the pr
 ## Settings
 
 - **User agent** — what the browser reports about itself. DiceLogin fills in a sensible one for the engine and version.
-- **Time zone** — *Match the proxy* (the default) looks up where the proxy is every time the profile opens and uses that time zone. Or use this computer's, or choose one. DiceFox (Firefox) always uses the computer's time zone.
+- **Time zone** — *Match the proxy* (the default) looks up where the proxy is every time the profile opens and uses that time zone. Or use this computer's, or choose one. The standard DiceFox (Firefox) always uses the computer's time zone; its stealth engine follows this setting.
 - **Location** — what sites get when they ask for your location: *Match the proxy*, *Block*, or this computer's. Sites still have to ask you first.
 - **Language** — the main language of the proxy's country, the computer's language, or one you choose like `en-US` or `de-DE`.
 - **WebRTC** — choose whether WebRTC can reveal your real IP address. *Protect* is the default and recommended with a proxy.

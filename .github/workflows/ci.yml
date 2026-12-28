@@ -262,13 +262,13 @@ jobs:
           if (Test-Path $d) { Write-Output "== $d"; Get-Content $d }
           Get-ChildItem env: | Where-Object { $_.Name -match 'MOZ|FIREFOX' } | Format-Table -AutoSize | Out-String
 
-      # GitHub's Windows image ships Google Chrome; the Firefox tests use the official build DiceLogin
-      # downloads (DiceFox, what customers run), not the image's own
+      # GitHub's Windows image ships Google Chrome; the Firefox tests use DiceFox's stealth engine, which DiceLogin
+      # downloads (what profiles on Auto open in; macOS tests the standard DiceFox), not the image's own Firefox
       - name: Launcher E2E (real Chrome and Firefox — proxy, user-agent, language, cookies, automation, stop)
         run: pnpm test:e2e
         env:
           DICELOGIN_E2E_DOWNLOAD: "1"
-          DICELOGIN_E2E_FIREFOX: download
+          DICELOGIN_E2E_FIREFOX: stealth
 
       - name: Windows installer
         run: pnpm dist
@@ -367,12 +367,12 @@ jobs:
           sudo apt-get install -y xvfb
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
 
-      # GitHub's Ubuntu image ships Google Chrome; the Firefox tests use the DiceFox build DiceLogin downloads
+      # GitHub's Ubuntu image ships Google Chrome; the Firefox tests use DiceFox's stealth engine DiceLogin downloads
       - name: Launcher E2E (real Chrome and Firefox)
         run: xvfb-run -a pnpm test:e2e
         env:
           DICELOGIN_E2E_DOWNLOAD: "1"
-          DICELOGIN_E2E_FIREFOX: download
+          DICELOGIN_E2E_FIREFOX: stealth
 
       - name: Linux packages (.AppImage and .deb)
         run: pnpm dist

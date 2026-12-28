@@ -126,9 +126,10 @@ export interface ToolWindow {
   take(): Promise<SyncBatch[]>;
   /**
    * follower: do the same (and go to `url` first) in the tab it shows when `front` (the person is working in the
-   * main window's front tab), otherwise in the tab at the same place
+   * main window's front tab), otherwise in the tab at the same place. `href`: the main tab's address, for when
+   * the front tab can't be told (a covered window on macOS) — tabs aren't listed in the same order everywhere
    */
-  replay(tab: number, events: SyncEvent[], url?: string, front?: boolean): Promise<void>;
+  replay(tab: number, events: SyncEvent[], url?: string, front?: boolean | "covered", href?: string): Promise<void>;
 }
 
 // ─── DiceCore ────────────────────────────────────────────────
@@ -251,9 +252,13 @@ export class ChromeWindow implements ToolWindow {
     return index;
   }
 
-  async replay(tab: number, events: SyncEvent[], url?: string, front?: boolean) {
+  async replay(tab: number, events: SyncEvent[], url?: string, front?: boolean | "covered", href?: string) {
     const pages = await pagesOf(this.cdp);
-    const shown = front ? await this.frontIndex(pages) : -1;
+    // the tab at the same address as the main one; else, when the person works in the main window's front tab
+    // (or its window is covered, so that's a guess), the tab the follower shows; else the tab at the same place
+    // (tabs aren't listed in the same order everywhere, and a follower may show another tab than the main one)
+    let shown = href ? pages.findIndex((p) => p.url === href) : -1;
+    if (shown < 0 && front) shown = await this.frontIndex(pages);
     const target = pages[shown >= 0 ? shown : Math.min(tab, pages.length - 1)];
     if (!target) return;
     const a = await this.page(target.targetId);
@@ -314,7 +319,7 @@ export class FirefoxWindow implements ToolWindow {
     return out;
   }
 
-  async replay(tab: number, events: SyncEvent[], url?: string, front?: boolean) {
+  async replay(tab: number, events: SyncEvent[], url?: string, front?: boolean | "covered") {
     // DiceFox scales the places itself, to its own page size
     await this.control.request({ t: "replay", tab, e: events, ...(url ? { url } : {}), ...(front ? { front: true } : {}) });
   }
@@ -374,7 +379,7 @@ export const startSync = (main: ToolWindow, followers: ToolWindow[], onStop: (wh
       const navigated = !!before && b.href !== before && Date.now() - lastInputAt > 1500 && /^https?:/i.test(b.href);
       if (!navigated && !b.events.length) continue;
       await Promise.all(
-        followers.map((f) => (f.closed() ? undefined : f.replay(b.tab, b.events, navigated ? b.href : undefined, b.visible || covered).catch(() => undefined))),
+        followers.map((f) => (f.closed() ? undefined : f.replay(b.tab, b.events, navigated ? b.href : undefined, b.visible || (covered ? "covered" : false), before ?? b.href).catch(() => undefined))),
       );
     }
   };

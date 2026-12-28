@@ -20,6 +20,7 @@
     "test:e2e": "tsup --config tsup.e2e.config.ts && electron dist-e2e/launcher.e2e.js && electron dist-e2e/phone.e2e.js"
   },
   "dependencies": {
+    "camoucore": "0.9.4",
     "electron-updater": "^6.8.11",
     "extract-zip": "^2.0.1",
     "proxy-chain": "^3.0.3",
@@ -74,6 +75,10 @@
     "sharp@0.34.5": true
   },
   "pnpm": {
+    "supportedArchitectures": {
+      "os": ["current"],
+      "cpu": ["current", "x64", "arm64"]
+    },
     "neverBuiltDependencies": [
       "ssh2",
       "cpu-features"

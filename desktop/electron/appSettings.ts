@@ -16,6 +16,8 @@ type Settings = {
   useSystemBrowsers?: boolean;
   /** download new engine versions in the background (on by default) */
   autoUpdateEngines?: boolean;
+  /** DiceFox profiles on Auto open in the stealth engine (stealthFox.ts; on by default) */
+  stealthFox?: boolean;
   /** interface size (zoom factor), see zoom.ts */
   uiZoom?: number;
 };
@@ -60,7 +62,7 @@ export const findFirefox = (): string | null => {
 /** The engine choices shown in Settings → Browser engines */
 export const engineSettings = () => {
   const s = readSettings();
-  return { useSystemBrowsers: s.useSystemBrowsers === true, autoUpdateEngines: s.autoUpdateEngines !== false };
+  return { useSystemBrowsers: s.useSystemBrowsers === true, autoUpdateEngines: s.autoUpdateEngines !== false, stealthFox: s.stealthFox !== false };
 };
 
 const info = () => ({
@@ -120,6 +122,7 @@ export function registerSettingsIpc() {
     const s = readSettings();
     if (typeof n.useSystemBrowsers === "boolean") s.useSystemBrowsers = n.useSystemBrowsers;
     if (typeof n.autoUpdateEngines === "boolean") s.autoUpdateEngines = n.autoUpdateEngines;
+    if (typeof n.stealthFox === "boolean") s.stealthFox = n.stealthFox;
     writeSettings(s);
     return engineSettings();
   });

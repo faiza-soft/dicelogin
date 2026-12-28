@@ -23,12 +23,12 @@ type DiceLoginCookie = {
   expires?: number;
 };
 
-type DiceLoginEngine = { major: number; version: string; exe: string; sizeMb: number };
+type DiceLoginEngine = { major: number; version: string; exe: string; sizeMb: number; stealth?: boolean };
 type DiceLoginEngineOffer = { major: number; version: string; url: string; stable: boolean };
 
 type DiceLoginEngineKind = "chromium" | "firefox";
 type DiceLoginEngineProgress = { engine: DiceLoginEngineKind; major: number; stage: string; percent: number };
-type DiceLoginEngineSettings = { useSystemBrowsers: boolean; autoUpdateEngines: boolean };
+type DiceLoginEngineSettings = { useSystemBrowsers: boolean; autoUpdateEngines: boolean; stealthFox?: boolean };
 
 interface DiceLoginEnginesApi {
   /** DiceCore at the top level; DiceFox under firefox */
@@ -36,10 +36,12 @@ interface DiceLoginEnginesApi {
     IpcResult<{
       installed: DiceLoginEngine[];
       available: DiceLoginEngineOffer[];
-      firefox?: { installed: DiceLoginEngine[]; available: DiceLoginEngineOffer[] };
+      firefox?: { installed: DiceLoginEngine[]; available: DiceLoginEngineOffer[]; stealth?: { major: number; version: string } | null };
     }>
   >;
   install: (major: number, engine?: DiceLoginEngineKind) => Promise<IpcResult<DiceLoginEngine>>;
+  /** the stealth DiceFox engine (older apps don't have it) */
+  installStealth?: () => Promise<IpcResult<DiceLoginEngine>>;
   remove: (version: string, engine?: DiceLoginEngineKind) => Promise<IpcResult<void>>;
   settings?: () => Promise<DiceLoginEngineSettings | null>;
   setSettings?: (next: Partial<DiceLoginEngineSettings>) => Promise<DiceLoginEngineSettings | null>;

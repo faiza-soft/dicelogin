@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { FirefoxWindow, layoutBounds, replayCommand, startSync, type SyncBatch, type ToolWindow } from "./windowSync";
+import { ChromeWindow, FirefoxWindow, layoutBounds, replayCommand, startSync, type SyncBatch, type ToolWindow } from "./windowSync";
 import { FirefoxControl } from "./firefoxControl";
 
 vi.mock("./geo", () => ({ isPhoneFrame: (url?: string) => /^devtools:/i.test(url ?? "") }));
@@ -173,4 +173,43 @@ describe("DiceFox window tools connection", () => {
     server.close();
   });
   const click = { k: "mousedown" as const, x: 1, y: 1, b: 0, c: 1, m: 0, s: [10, 10] as [number, number] };
+});
+
+describe("DiceCore follower: which tab gets the input", () => {
+  /** a DevTools pipe with a start page and a form, listed in the given order; `shown`: the visible one */
+  const fakeCdp = (urls: string[], shown: string | null) => {
+    const sent: { method: string; session?: string }[] = [];
+    const cdp = {
+      isClosed: false,
+      send: async (method: string, params: Record<string, unknown> = {}, _t?: number, session?: string) => {
+        sent.push({ method, session });
+        if (method === "Target.getTargets") return { targetInfos: urls.map((url, i) => ({ targetId: `t${i}`, type: "page", url })) };
+        if (method === "Target.attachToTarget") return { sessionId: `s-${params.targetId}` };
+        if (method === "Runtime.evaluate") return { result: { value: shown !== null && session === `s-t${urls.indexOf(shown)}` ? "visible" : "hidden" } };
+        if (method === "Page.getLayoutMetrics") return { cssLayoutViewport: { clientWidth: 10, clientHeight: 10 } };
+        return {};
+      },
+    };
+    return { cdp, input: () => sent.filter((m) => m.method.startsWith("Input.")).map((m) => m.session) };
+  };
+  const press = { k: "mousedown" as const, x: 1, y: 1, b: 0, c: 1, m: 0, s: [10, 10] as [number, number] };
+
+  it("a covered main window: the tab at the same address, though tabs are listed in another order", async () => {
+    // the follower shows its start page, and lists the form first
+    const f = fakeCdp(["https://site.test/form", "file:///start_page.html"], "file:///start_page.html");
+    await new ChromeWindow("f", f.cdp as never).replay(1, [press], undefined, "covered", "https://site.test/form");
+    expect(f.input()).toEqual(["s-t0"]);
+  });
+
+  it("no tab at that address: the follower's shown tab", async () => {
+    const f = fakeCdp(["https://site.test/a", "https://site.test/b"], "https://site.test/b");
+    await new ChromeWindow("f", f.cdp as never).replay(0, [press], undefined, true, "https://site.test/form");
+    expect(f.input()).toEqual(["s-t1"]);
+  });
+
+  it("the follower shows another tab: the one at the main tab's address still gets the input", async () => {
+    const f = fakeCdp(["file:///start_page.html", "https://site.test/form"], "file:///start_page.html");
+    await new ChromeWindow("f", f.cdp as never).replay(0, [press], undefined, true, "https://site.test/form");
+    expect(f.input()).toEqual(["s-t1"]);
+  });
 });

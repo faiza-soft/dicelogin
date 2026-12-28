@@ -7,7 +7,10 @@ import { btn } from "@/components/common/buttons";
 import EngineIcon from "@/components/brand/EngineIcon";
 
 type Kind = DiceLoginEngineKind;
-type Lists = Record<Kind, { installed: DiceLoginEngine[]; available: DiceLoginEngineOffer[] }>;
+type Lists = Record<Kind, { installed: DiceLoginEngine[]; available: DiceLoginEngineOffer[] }> & {
+  /** DiceFox's stealth engine offered for this computer */
+  stealth: { major: number; version: string } | null;
+};
 const NAME: Record<Kind, string> = { chromium: "DiceCore", firefox: "DiceFox" };
 const SOURCE: Record<Kind, string> = { chromium: "Chrome for Testing builds from Google", firefox: "Firefox builds from Mozilla" };
 
@@ -28,6 +31,7 @@ export default function EnginesSection() {
       setLists({
         chromium: { installed: r.data.installed, available: r.data.available },
         firefox: r.data.firefox ?? { installed: [], available: [] },
+        stealth: r.data.firefox?.stealth ?? null,
       });
     }
     setSettings((await api.settings?.()) ?? null);
@@ -66,6 +70,20 @@ export default function EnginesSection() {
     await load();
   };
 
+  const installStealth = async () => {
+    if (!api.installStealth || !lists.stealth) return;
+    const key = `firefox/${lists.stealth.major}`;
+    setProgress((s) => ({ ...s, [key]: { engine: "firefox", major: lists.stealth!.major, stage: "download", percent: 0 } }));
+    const r = await api.installStealth();
+    setProgress((s) => {
+      const n = { ...s };
+      delete n[key];
+      return n;
+    });
+    if (!r.ok) toast.error(r.error);
+    await load();
+  };
+
   const remove = async (engine: Kind, e: DiceLoginEngine) => {
     const r = await api.remove(e.version, engine);
     if (r.ok) toast.success(`${NAME[engine]} ${e.major} removed — it downloads again when a profile needs it`);
@@ -89,7 +107,10 @@ export default function EnginesSection() {
       </p>
 
       {(["chromium", "firefox"] as const).map((engine) => {
-        const { installed, available } = lists[engine];
+        const { available } = lists[engine];
+        const installed = lists[engine].installed.filter((e) => !e.stealth);
+        const stealthHere = lists.firefox.installed.find((e) => e.stealth);
+        const stealthProgress = lists.stealth ? progress[`firefox/${lists.stealth.major}`] : undefined;
         return (
           <div key={engine} className="space-y-2">
             <h4 className="flex items-center gap-2 text-sm font-medium text-foreground">
@@ -97,6 +118,33 @@ export default function EnginesSection() {
               <span className="text-xs font-normal text-muted-foreground">· {SOURCE[engine]}</span>
             </h4>
             <ul className="divide-y divide-border rounded-md border border-border">
+              {engine === "firefox" && settings?.stealthFox !== false && (lists.stealth || stealthHere) && (
+                <li className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm">
+                  <span className="w-32 font-medium text-foreground">
+                    {NAME.firefox} {(stealthHere ?? lists.stealth)!.major}
+                    <span className="ml-1.5 rounded-sm bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">Stealth</span>
+                  </span>
+                  <span className="flex-1 text-xs text-muted-foreground">
+                    {stealthHere
+                      ? `Ready · ${stealthHere.version} · ${stealthHere.sizeMb} MB${lists.stealth && lists.stealth.version !== stealthHere.version ? ` · update to ${lists.stealth.version}` : ""}`
+                      : `${lists.stealth!.version} · about 1.3 GB · downloads when a profile on Auto needs it`}
+                  </span>
+                  {stealthProgress ? (
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 size={13} className="animate-spin" />
+                      {stealthProgress.stage === "extract" ? "Unpacking…" : `Downloading ${stealthProgress.percent}%`}
+                    </span>
+                  ) : stealthHere && (!lists.stealth || stealthHere.version === lists.stealth.version) ? (
+                    <button type="button" onClick={() => void remove("firefox", stealthHere)} className={`${btn.ghost} h-8 hover:text-destructive`}>
+                      <Trash2 size={14} /> Remove
+                    </button>
+                  ) : api.installStealth ? (
+                    <button type="button" onClick={() => void installStealth()} className={`${btn.secondary} h-8`}>
+                      <Download size={14} /> {stealthHere ? "Update" : "Download"}
+                    </button>
+                  ) : null}
+                </li>
+              )}
               {available.length === 0 && installed.length === 0 && (
                 <li className="px-3 py-2.5 text-sm text-muted-foreground">Couldn’t list the versions. Check the internet connection.</li>
               )}
@@ -156,6 +204,16 @@ export default function EnginesSection() {
             <span>
               <span className="font-medium text-foreground">Update automatically</span>
               <span className="block text-xs text-muted-foreground">New versions and security fixes download in the background; open profiles aren’t affected.</span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2.5 text-sm">
+            <input type="checkbox" className="mt-0.5" checked={settings.stealthFox !== false} onChange={(e) => void change({ stealthFox: e.target.checked })} />
+            <span>
+              <span className="font-medium text-foreground">Stealth DiceFox engine</span>
+              <span className="block text-xs text-muted-foreground">
+                DiceFox profiles on Auto open in a Firefox that sets the time zone, screen, CPU, graphics card, fonts and voices
+                inside the browser itself (Camoucat, about 1.3 GB). Off: the standard DiceFox, which can&apos;t change the time zone.
+              </span>
             </span>
           </label>
           <label className="flex items-start gap-2.5 text-sm">
