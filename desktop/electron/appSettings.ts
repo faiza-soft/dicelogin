@@ -7,6 +7,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { isTrustedSender } from "./origins";
+import { mt, setMainLang } from "./i18n";
 
 type Settings = {
   chromePath?: string;
@@ -89,7 +90,7 @@ const chooseExe = async (event: IpcMainInvokeEvent, key: "chromePath" | "firefox
 const chooseFolder = async (event: IpcMainInvokeEvent, title: unknown) => {
   const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
   const result = await dialog.showOpenDialog(win!, {
-    title: typeof title === "string" ? title.slice(0, 100) : "Choose a folder",
+    title: typeof title === "string" ? title.slice(0, 100) : mt("Choose a folder"),
     properties: ["openDirectory", "createDirectory"],
   });
   return result.canceled ? null : (result.filePaths[0] ?? null);
@@ -125,6 +126,9 @@ export function registerSettingsIpc() {
     if (typeof n.stealthFox === "boolean") s.stealthFox = n.stealthFox;
     writeSettings(s);
     return engineSettings();
+  });
+  ipcMain.handle("app:set-lang", (event, lang: unknown) => {
+    if (isTrustedSender(event)) setMainLang(lang);
   });
   ipcMain.handle("app:choose-folder", (event, title: unknown) => (isTrustedSender(event) ? chooseFolder(event, title) : null));
 

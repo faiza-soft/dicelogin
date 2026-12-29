@@ -15,6 +15,7 @@ import { readFirefoxCookies, replaceFirefoxCookies } from "./firefox";
 import { runningInfo, withProfileBusy } from "./launcher";
 import { isTrustedSender } from "./origins";
 import { readSheetFile } from "./spreadsheet";
+import { mt } from "./i18n";
 
 type Engine = "chromium" | "firefox";
 const ID_RE = /^[a-z0-9]{10,40}$/i;
@@ -126,13 +127,13 @@ export function registerCookieIpc() {
     guarded(async () => {
       const win = BrowserWindow.getFocusedWindow() ?? undefined;
       const result = await dialog.showOpenDialog(win!, {
-        title: "Import profiles",
+        title: mt("Import profiles"),
         properties: ["openFile"],
-        filters: [{ name: "DiceLogin profiles", extensions: ["dicelogin", "json"] }],
+        filters: [{ name: mt("DiceLogin profiles"), extensions: ["dicelogin", "json"] }],
       });
       if (result.canceled || !result.filePaths[0]) return null;
       const file = result.filePaths[0];
-      if (fs.statSync(file).size > 50 * 1024 * 1024) throw new Error("The file is larger than 50 MB.");
+      if (fs.statSync(file).size > 50 * 1024 * 1024) throw new Error(mt("The file is larger than {size} MB.", { size: 50 }));
       return { name: path.basename(file), text: fs.readFileSync(file, "utf8") };
     }),
   );
@@ -142,13 +143,13 @@ export function registerCookieIpc() {
     guarded(async () => {
       const win = BrowserWindow.getFocusedWindow() ?? undefined;
       const result = await dialog.showOpenDialog(win!, {
-        title: "Import profiles from a spreadsheet",
+        title: mt("Import profiles from a spreadsheet"),
         properties: ["openFile"],
-        filters: [{ name: "Spreadsheet", extensions: ["xlsx", "csv", "tsv", "txt"] }],
+        filters: [{ name: mt("Spreadsheet"), extensions: ["xlsx", "csv", "tsv", "txt"] }],
       });
       if (result.canceled || !result.filePaths[0]) return null;
       const file = result.filePaths[0];
-      if (fs.statSync(file).size > 20 * 1024 * 1024) throw new Error("The file is larger than 20 MB.");
+      if (fs.statSync(file).size > 20 * 1024 * 1024) throw new Error(mt("The file is larger than {size} MB.", { size: 20 }));
       return { name: path.basename(file), rows: readSheetFile(file, fs.readFileSync(file)) };
     }),
   );
@@ -160,7 +161,7 @@ export function registerCookieIpc() {
       const name = String(defaultName).replace(/[\\/:*?"<>|]/g, "_").slice(0, 120) || "cookies.json";
       const ext = path.extname(name).slice(1) || "txt";
       const result = await dialog.showSaveDialog(win!, {
-        title: "Save cookies",
+        title: mt("Save cookies"),
         defaultPath: name,
         filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
       });

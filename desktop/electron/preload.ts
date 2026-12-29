@@ -75,6 +75,7 @@ contextBridge.exposeInMainWorld("dicelogin", {
     importBrowserData: (ids: string[]) => ipcRenderer.invoke("app:import-browser-data", ids),
     takeErrors: () => ipcRenderer.invoke("app:take-errors"),
     chooseFolder: (title?: string) => ipcRenderer.invoke("app:choose-folder", title),
+    setLang: (lang: string) => ipcRenderer.invoke("app:set-lang", lang),
   },
   // Automation tasks: flows, scripts, recorder
   tasks: {

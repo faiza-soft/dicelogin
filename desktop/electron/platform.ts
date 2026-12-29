@@ -5,6 +5,7 @@ import { execFile, execFileSync, type ChildProcess } from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { mt } from "./i18n";
 
 export type HostOs = "windows" | "mac" | "linux";
 
@@ -55,7 +56,7 @@ export const browserPicker = (kind: "chrome" | "firefox") => {
   if (os_ === "windows") {
     const exe = kind === "chrome" ? "chrome.exe" : "firefox.exe";
     return {
-      title: `Choose ${exe}`,
+      title: mt("Choose {exe}", { exe }),
       filters: [{ name: kind === "chrome" ? "Chrome" : "Firefox", extensions: ["exe"] }],
       properties: ["openFile"] as ("openFile" | "treatPackageAsDirectory")[],
       resolve: (picked: string) => (path.basename(picked).toLowerCase() === exe ? picked : null),
@@ -64,8 +65,8 @@ export const browserPicker = (kind: "chrome" | "firefox") => {
   if (os_ === "mac") {
     // the person picks the .app; the program is inside it
     return {
-      title: kind === "chrome" ? "Choose Google Chrome (or Chromium)" : "Choose Firefox",
-      filters: [{ name: "Applications", extensions: ["app"] }],
+      title: kind === "chrome" ? mt("Choose Google Chrome (or Chromium)") : mt("Choose Firefox"),
+      filters: [{ name: mt("Applications"), extensions: ["app"] }],
       properties: ["openFile"] as ("openFile" | "treatPackageAsDirectory")[],
       resolve: (picked: string) => {
         if (!picked.endsWith(".app")) return null;
@@ -76,7 +77,7 @@ export const browserPicker = (kind: "chrome" | "firefox") => {
     };
   }
   return {
-    title: kind === "chrome" ? "Choose the Chrome or Chromium program" : "Choose the Firefox program",
+    title: kind === "chrome" ? mt("Choose the Chrome or Chromium program") : mt("Choose the Firefox program"),
     filters: [],
     properties: ["openFile"] as ("openFile" | "treatPackageAsDirectory")[],
     resolve: (picked: string) => (kind === "chrome" ? /chrom/i.test(path.basename(picked)) : /firefox/i.test(path.basename(picked))) ? picked : null,

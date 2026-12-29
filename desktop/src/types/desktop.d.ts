@@ -188,6 +188,8 @@ interface DiceLoginAppApi {
   importBrowserData: (ids: string[]) => Promise<DiceLoginImportResult | null>;
   /** pick a folder on this computer (null if cancelled) */
   chooseFolder?: (title?: string) => Promise<string | null>;
+  /** the main process (file dialogs) follows the app's language */
+  setLang?: (lang: string) => Promise<void>;
   /** app problems saved since last time (the list is cleared) */
   takeErrors?: () => Promise<
     IpcResult<{

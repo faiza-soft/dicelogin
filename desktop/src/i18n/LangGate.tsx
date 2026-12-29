@@ -13,6 +13,7 @@ export default function LangGate({ children }: { children: React.ReactNode }) {
   const ready = useSyncExternalStore(noop, () => true, () => false);
   useEffect(() => {
     document.documentElement.lang = LANG_TAGS[getLang()];
+    void window.dicelogin?.app?.setLang?.(getLang());
   }, []);
   return ready ? <>{children}</> : null;
 }

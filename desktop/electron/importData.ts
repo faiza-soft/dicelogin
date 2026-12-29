@@ -6,6 +6,7 @@ import fs from "fs";
 import path from "path";
 import { isTrustedSender } from "./origins";
 import { profilesRoot } from "./appSettings";
+import { mt } from "./i18n";
 
 // Cache / crash report / lock — copy করার দরকার নেই, Chrome নিজে আবার বানায়
 const SKIP = new Set(
@@ -107,12 +108,12 @@ export function registerImportIpc(isRunning: (id: string) => boolean) {
   ipcMain.handle("app:import-browser-data", async (event: IpcMainInvokeEvent, rawIds: unknown) => {
     if (!isTrustedSender(event)) return null;
     const ids = Array.isArray(rawIds) ? rawIds.filter((x): x is string => typeof x === "string" && ID_RE.test(x)).slice(0, 5000) : [];
-    if (!ids.length) return { error: "You have no profiles to import data for." };
+    if (!ids.length) return { error: mt("You have no profiles to import data for.") };
 
     const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
     const result = await dialog.showOpenDialog(win!, {
-      title: "Choose the folder with the old browser data",
-      buttonLabel: "Import from this folder",
+      title: mt("Choose the folder with the old browser data"),
+      buttonLabel: mt("Import from this folder"),
       properties: ["openDirectory"],
     });
     const folder = result.filePaths[0];
