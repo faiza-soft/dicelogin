@@ -2,6 +2,7 @@
 
 import { useProfileStore } from "@/store/createNewProfileStore";
 import { FormRow, Segmented, Select } from "./fields";
+import { tr } from "@/i18n/t";
 
 // Applied natively by the launcher (DevTools on DiceCore, prefs on DiceFox) — see electron/fingerprint.ts
 
@@ -26,57 +27,55 @@ export default function DeviceSection() {
     <div className="divide-y divide-border">
       {s.os !== "windows" && (
         <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-          This profile says it runs on {s.os === "mac" ? "macOS" : s.os === "linux" ? "Linux" : s.os === "android" ? "Android" : "iOS"}. The user-agent,
-          platform and Client Hints all match that, but fonts and graphics still come from this Windows computer — careful
-          sites can notice. Windows profiles are the most consistent here.
+          {tr("This profile says it runs on")} {s.os === "mac" ? "macOS" : s.os === "linux" ? "Linux" : s.os === "android" ? "Android" : "iOS"}{tr(". The user-agent, platform and Client Hints all match that, but fonts and graphics still come from this Windows computer — careful sites can notice. Windows profiles are the most consistent here.")}
         </p>
       )}
       {phone && (
         <FormRow
-          label="Mobile view"
+          label={tr("Mobile view")}
           hint={
             s.mobileView
-              ? "Opens as a phone in the middle of the window: the sites’ mobile version, and clicks work as taps."
-              : "Opens as an ordinary window. Sites still see an Android / iOS user-agent and touch, but not a phone’s screen — they may show their desktop version."
+              ? tr("Opens as a phone in the middle of the window: the sites’ mobile version, and clicks work as taps.")
+              : tr("Opens as an ordinary window. Sites still see an Android / iOS user-agent and touch, but not a phone’s screen — they may show their desktop version.")
           }
         >
           <Segmented<"on" | "off">
-            ariaLabel="Mobile view"
+            ariaLabel={tr("Mobile view")}
             value={s.mobileView ? "on" : "off"}
             onChange={(v) => set({ mobileView: v === "on" })}
             options={[
-              { value: "on", label: "On" },
-              { value: "off", label: "Off" },
+              { value: "on", label: tr("On") },
+              { value: "off", label: tr("Off") },
             ]}
           />
         </FormRow>
       )}
-      <FormRow label="Screen" hint={
+      <FormRow label={tr("Screen")} hint={
           phone && s.mobileView
-            ? "Sites see a phone’s screen and show their mobile version. “Real” is the usual size for this kind of phone."
-            : "Screen size and pixel ratio sites see. The window itself stays as you size it."
+            ? tr("Sites see a phone’s screen and show their mobile version. “Real” is the usual size for this kind of phone.")
+            : tr("Screen size and pixel ratio sites see. The window itself stays as you size it.")
         }>
         <div className="space-y-2">
           <Segmented<"real" | "custom">
-            ariaLabel="Screen"
+            ariaLabel={tr("Screen")}
             value={s.screenMode}
             onChange={(v) => set({ screenMode: v })}
             options={[
-              { value: "real", label: "Real" },
-              { value: "custom", label: "Choose" },
+              { value: "real", label: tr("Real") },
+              { value: "custom", label: tr("Choose") },
             ]}
           />
           {s.screenMode === "custom" && (
             <div className="flex flex-wrap gap-2">
               <Select
-                aria-label="Screen size"
+                aria-label={tr("Screen size")}
                 value={sizes.includes(s.screenSize) ? s.screenSize : sizes[0]}
                 onChange={(v) => set({ screenSize: v })}
                 className="w-44"
                 options={sizes.map((v) => ({ value: v, label: v.replace("x", " × ") }))}
               />
               <Select
-                aria-label="Pixel ratio"
+                aria-label={tr("Pixel ratio")}
                 value={s.screenDpr}
                 onChange={(v) => set({ screenDpr: v })}
                 className="w-32"
@@ -85,62 +84,62 @@ export default function DeviceSection() {
             </div>
           )}
           {firefox && s.screenMode === "custom" && (
-            <p className="text-xs text-warning">DiceFox (Firefox) can’t report a different screen — it always shows the real one.{phone && s.mobileView ? " Sites still get the phone view and their mobile version." : ""}</p>
+            <p className="text-xs text-warning">{tr("DiceFox (Firefox) can’t report a different screen — it always shows the real one.")}{phone && s.mobileView ? tr(" Sites still get the phone view and their mobile version.") : ""}</p>
           )}
         </div>
       </FormRow>
 
-      <FormRow label="CPU cores" hint="navigator.hardwareConcurrency — how many processor cores sites see.">
+      <FormRow label={tr("CPU cores")} hint={tr("navigator.hardwareConcurrency — how many processor cores sites see.")}>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented<"real" | "custom">
-            ariaLabel="CPU cores"
+            ariaLabel={tr("CPU cores")}
             value={s.cpuMode}
             onChange={(v) => set({ cpuMode: v })}
             options={[
-              { value: "real", label: "Real" },
-              { value: "custom", label: "Choose" },
+              { value: "real", label: tr("Real") },
+              { value: "custom", label: tr("Choose") },
             ]}
           />
           {s.cpuMode === "custom" && (
-            <Select aria-label="Cores" value={s.cpuCores} onChange={(v) => set({ cpuCores: v })} className="w-28" options={CORES.map((v) => ({ value: v, label: v }))} />
+            <Select aria-label={tr("Cores")} value={s.cpuCores} onChange={(v) => set({ cpuCores: v })} className="w-28" options={CORES.map((v) => ({ value: v, label: v }))} />
           )}
         </div>
       </FormRow>
 
-      <FormRow label="Do Not Track" hint="The “please don’t track me” signal. Most people leave it off.">
+      <FormRow label={tr("Do Not Track")} hint={tr("The “please don’t track me” signal. Most people leave it off.")}>
         <Segmented<"default" | "on" | "off">
-          ariaLabel="Do Not Track"
+          ariaLabel={tr("Do Not Track")}
           value={s.dnt}
           onChange={(v) => set({ dnt: v })}
           options={[
-            { value: "default", label: "Browser default" },
-            { value: "on", label: "On" },
-            { value: "off", label: "Off" },
+            { value: "default", label: tr("Browser default") },
+            { value: "on", label: tr("On") },
+            { value: "off", label: tr("Off") },
           ]}
         />
       </FormRow>
 
-      <FormRow label="Camera & microphone" hint="Sites always have to ask first. Block stops them asking at all.">
+      <FormRow label={tr("Camera & microphone")} hint={tr("Sites always have to ask first. Block stops them asking at all.")}>
         <Segmented<"allow" | "block">
-          ariaLabel="Camera and microphone"
+          ariaLabel={tr("Camera and microphone")}
           value={s.mediaAllowed ? "allow" : "block"}
           onChange={(v) => set({ mediaAllowed: v === "allow" })}
           options={[
-            { value: "allow", label: "Sites may ask" },
-            { value: "block", label: "Block" },
+            { value: "allow", label: tr("Sites may ask") },
+            { value: "block", label: tr("Block") },
           ]}
         />
       </FormRow>
 
       {firefox && (
-        <FormRow label="Fonts" hint="Only the fonts that come with the operating system — hides fonts you installed yourself.">
+        <FormRow label={tr("Fonts")} hint={tr("Only the fonts that come with the operating system — hides fonts you installed yourself.")}>
           <Segmented<"real" | "standard">
-            ariaLabel="Fonts"
+            ariaLabel={tr("Fonts")}
             value={s.fonts}
             onChange={(v) => set({ fonts: v })}
             options={[
-              { value: "real", label: "All fonts" },
-              { value: "standard", label: "Standard fonts only" },
+              { value: "real", label: tr("All fonts") },
+              { value: "standard", label: tr("Standard fonts only") },
             ]}
           />
         </FormRow>

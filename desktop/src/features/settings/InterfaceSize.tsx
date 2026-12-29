@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { tr } from "@/i18n/t";
 
 /** Settings → Appearance → Interface size. Ctrl + / Ctrl − / Ctrl 0 change it too. */
 export default function InterfaceSize() {
@@ -19,11 +20,11 @@ export default function InterfaceSize() {
     };
   }, [app]);
 
-  if (!app?.uiZoom) return <p className="text-sm text-muted-foreground">Use your browser&apos;s zoom (Ctrl + / Ctrl −).</p>;
+  if (!app?.uiZoom) return <p className="text-sm text-muted-foreground">{tr("Use your browser's zoom (Ctrl + / Ctrl −).")}</p>;
   if (!state) return null;
 
   return (
-    <div role="radiogroup" aria-label="Interface size" className="inline-flex flex-wrap items-center gap-0.5 rounded-md bg-muted p-0.5">
+    <div role="radiogroup" aria-label={tr("Interface size")} className="inline-flex flex-wrap items-center gap-0.5 rounded-md bg-muted p-0.5">
       {state.steps.map((z) => {
         const active = Math.abs(z - state.zoom) < 0.001;
         return (

@@ -9,6 +9,7 @@ import { btn } from "@/components/common/buttons";
 import { Select } from "@/features/dashboard/components/newProfile/fields";
 import { listProxies, type SavedProxy } from "@/services/proxy.service";
 import { bulkEditProfiles, type BulkEdit } from "@/services/template.service";
+import { tr, trn } from "@/i18n/t";
 
 const KEEP = "__keep";
 
@@ -87,60 +88,60 @@ export default function BulkEditDialog({ ids, onClose, onDone }: { ids: string[]
     }
     if (remarkMode !== KEEP) edit.remark = { mode: remarkMode as "append" | "replace", text: remark };
     if (Object.keys(edit).length === 1) {
-      toast("Nothing to change — every field says “Keep”.");
+      toast(tr("Nothing to change — every field says “Keep”."));
       return;
     }
     setBusy(true);
     try {
       const r = await bulkEditProfiles(edit);
-      toast.success(`Updated ${r.updated} profile${r.updated === 1 ? "" : "s"}`);
+      toast.success(trn(r.updated, "Updated {n} profile", "Updated {n} profiles"));
       onDone();
       onClose();
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not update the profiles.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not update the profiles."));
     } finally {
       setBusy(false);
     }
   };
 
-  const keep = { value: KEEP, label: "Keep as it is" };
+  const keep = { value: KEEP, label: tr("Keep as it is") };
 
   return (
     <Dialog open={!!ids} onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
         <form onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>Edit {ids?.length ?? 0} profiles</DialogTitle>
-            <DialogDescription>Only the settings you change here are applied. Everything set to “Keep as it is” stays.</DialogDescription>
+            <DialogTitle>{trn(ids?.length ?? 0, "Edit {n} profile", "Edit {n} profiles")}</DialogTitle>
+            <DialogDescription>{tr("Only the settings you change here are applied. Everything set to “Keep as it is” stays.")}</DialogDescription>
           </DialogHeader>
           <div className="mt-3 divide-y divide-border">
-            <Row label="Proxy">
+            <Row label={tr("Proxy")}>
               <Select
                 value={proxy}
                 onChange={setProxy}
-                options={[keep, { value: "none", label: "No proxy" }, ...proxies.map((p) => ({ value: p.id, label: `${p.name || p.host} · ${p.type.toUpperCase()} ${p.host}:${p.port}` }))]}
+                options={[keep, { value: "none", label: tr("No proxy") }, ...proxies.map((p) => ({ value: p.id, label: `${p.name || p.host} · ${p.type.toUpperCase()} ${p.host}:${p.port}` }))]}
               />
             </Row>
-            <Row label="Time zone">
+            <Row label={tr("Time zone")}>
               <Select
                 value={timezone}
                 onChange={setTimezone}
-                options={[keep, { value: "proxy", label: "Match the proxy" }, { value: "system", label: "This computer" }, { value: "custom", label: "Choose…" }]}
+                options={[keep, { value: "proxy", label: tr("Match the proxy") }, { value: "system", label: tr("This computer") }, { value: "custom", label: tr("Choose…") }]}
               />
               {timezone === "custom" && <Select value={tzCustom} onChange={setTzCustom} options={TIME_ZONES} />}
             </Row>
-            <Row label="Location">
+            <Row label={tr("Location")}>
               <Select
                 value={location}
                 onChange={setLocation}
-                options={[keep, { value: "proxy", label: "Match the proxy" }, { value: "block", label: "Block" }, { value: "system", label: "This computer" }]}
+                options={[keep, { value: "proxy", label: tr("Match the proxy") }, { value: "block", label: tr("Block") }, { value: "system", label: tr("This computer") }]}
               />
             </Row>
-            <Row label="Language">
+            <Row label={tr("Language")}>
               <Select
                 value={language}
                 onChange={setLanguage}
-                options={[keep, { value: "proxy", label: "Match the proxy" }, { value: "system", label: "This computer" }, { value: "custom", label: "Choose…" }]}
+                options={[keep, { value: "proxy", label: tr("Match the proxy") }, { value: "system", label: tr("This computer") }, { value: "custom", label: tr("Choose…") }]}
               />
               {language === "custom" && <Select value={langCustom} onChange={setLangCustom} options={LANGS.map((l) => ({ value: l, label: l }))} />}
             </Row>
@@ -148,39 +149,39 @@ export default function BulkEditDialog({ ids, onClose, onDone }: { ids: string[]
               <Select
                 value={webrtc}
                 onChange={setWebrtc}
-                options={[keep, { value: "protect", label: "Protect my IP" }, { value: "public_only", label: "Hide local addresses" }, { value: "default", label: "Browser default" }]}
+                options={[keep, { value: "protect", label: tr("Protect my IP") }, { value: "public_only", label: tr("Hide local addresses") }, { value: "default", label: tr("Browser default") }]}
               />
             </Row>
-            <Row label="When closed">
+            <Row label={tr("When closed")}>
               <Select
                 value={clear}
                 onChange={setClear}
                 options={[
                   keep,
-                  { value: "none", label: "Keep everything" },
-                  { value: "cache", label: "Clear the cache" },
-                  { value: "cookies", label: "Clear cookies (sign out)" },
-                  { value: "all", label: "Clear everything" },
+                  { value: "none", label: tr("Keep everything") },
+                  { value: "cache", label: tr("Clear the cache") },
+                  { value: "cookies", label: tr("Clear cookies (sign out)") },
+                  { value: "all", label: tr("Clear everything") },
                 ]}
               />
             </Row>
-            <Row label="Cloud sync">
-              <Select value={cloud} onChange={setCloud} options={[keep, { value: "on", label: "On" }, { value: "off", label: "Only on this computer" }]} />
+            <Row label={tr("Cloud sync")}>
+              <Select value={cloud} onChange={setCloud} options={[keep, { value: "on", label: tr("On") }, { value: "off", label: tr("Only on this computer") }]} />
             </Row>
-            <Row label="Start pages">
-              <Select value={tabsMode} onChange={setTabsMode} options={[keep, { value: "append", label: "Add these pages" }, { value: "replace", label: "Replace with these pages" }]} />
+            <Row label={tr("Start pages")}>
+              <Select value={tabsMode} onChange={setTabsMode} options={[keep, { value: "append", label: tr("Add these pages") }, { value: "replace", label: tr("Replace with these pages") }]} />
               {tabsMode !== KEEP && (
                 <textarea
                   rows={3}
                   value={tabs}
                   onChange={(e) => setTabs(e.target.value)}
-                  placeholder={"One address per line\nexample.com"}
+                  placeholder={tr("One address per line\nexample.com")}
                   className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:border-foreground/40"
                 />
               )}
             </Row>
-            <Row label="Notes">
-              <Select value={remarkMode} onChange={setRemarkMode} options={[keep, { value: "append", label: "Add a line" }, { value: "replace", label: "Replace" }]} />
+            <Row label={tr("Notes")}>
+              <Select value={remarkMode} onChange={setRemarkMode} options={[keep, { value: "append", label: tr("Add a line") }, { value: "replace", label: tr("Replace") }]} />
               {remarkMode !== KEEP && (
                 <input
                   value={remark}
@@ -193,10 +194,10 @@ export default function BulkEditDialog({ ids, onClose, onDone }: { ids: string[]
           </div>
           <DialogFooter className="mt-4">
             <button type="button" onClick={onClose} className={btn.secondary}>
-              Cancel
+              {tr("Cancel")}
             </button>
             <button type="submit" disabled={busy} className={btn.primary}>
-              {busy && <Loader2 size={14} className="animate-spin" />} Apply to {ids?.length ?? 0} profiles
+              {busy && <Loader2 size={14} className="animate-spin" />} {trn(ids?.length ?? 0, "Apply to {n} profile", "Apply to {n} profiles")}
             </button>
           </DialogFooter>
         </form>

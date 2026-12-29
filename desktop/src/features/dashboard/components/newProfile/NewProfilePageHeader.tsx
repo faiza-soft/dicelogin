@@ -2,6 +2,7 @@
 
 import { newProfileMenuItems } from "@/constants/data";
 import { cn } from "@/lib/utils";
+import { tr } from "@/i18n/t";
 
 interface SectionNavProps {
   activeTab: string;
@@ -16,8 +17,8 @@ const NewProfilePageHeader = ({ activeTab, setActiveTab }: SectionNavProps) => {
   };
 
   return (
-    <nav aria-label="Profile sections" className="space-y-0.5">
-      <p className="mb-2 px-3 text-[11px] font-medium uppercase tracking-wider text-subtle-foreground">Sections</p>
+    <nav aria-label={tr("Profile sections")} className="space-y-0.5">
+      <p className="mb-2 px-3 text-[11px] font-medium uppercase tracking-wider text-subtle-foreground">{tr("Sections")}</p>
       {newProfileMenuItems.map((item, i) => {
         const active = activeTab === item.id;
         return (

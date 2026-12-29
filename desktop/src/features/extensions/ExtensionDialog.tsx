@@ -12,6 +12,7 @@ import { Segmented, TextInput } from "@/features/dashboard/components/newProfile
 import { groupDot, type ProfileGroup } from "@/services/group.service";
 import { cn } from "@/lib/utils";
 import { parseStoreInput } from "./storeUrl";
+import { tr } from "@/i18n/t";
 
 export type TeamExtension = {
   id: string;
@@ -78,7 +79,7 @@ export default function ExtensionDialog({
       if (!r.ok) throw new Error(r.error);
       setFound({ storeId: ref.storeId, name: r.data.name, version: r.data.version });
     } catch (err) {
-      setCheckError((err as Error).message || "Couldn't download it from the store.");
+      setCheckError((err as Error).message || tr("Couldn't download it from the store."));
     } finally {
       setChecking(false);
     }
@@ -91,11 +92,11 @@ export default function ExtensionDialog({
       const where = { allGroups, groupIds: allGroups ? [] : groupIds };
       if (extension) await api.patch(`/extensions/${extension.id}`, where);
       else await api.post("/extensions", { engine, storeId: found.storeId, name: found.name, version: found.version, ...where });
-      toast.success(extension ? "Extension updated" : `${found.name} added — it's installed the next time a profile opens`);
+      toast.success(extension ? tr("Extension updated") : tr("{name} added — it's installed the next time a profile opens", { name: found.name }));
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not save.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not save."));
     } finally {
       setSaving(false);
     }
@@ -107,11 +108,11 @@ export default function ExtensionDialog({
     <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{extension ? `Where ${extension.name} is installed` : "Add an extension"}</DialogTitle>
+          <DialogTitle>{extension ? tr("Where {name} is installed", { name: extension.name }) : tr("Add an extension")}</DialogTitle>
           <DialogDescription>
             {extension
-              ? "Profiles in these groups get it the next time they open."
-              : "Paste a link from the Chrome Web Store or Firefox Add-ons. DiceLogin downloads it from the store."}
+              ? tr("Profiles in these groups get it the next time they open.")
+              : tr("Paste a link from the Chrome Web Store or Firefox Add-ons. DiceLogin downloads it from the store.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -119,9 +120,9 @@ export default function ExtensionDialog({
           {!extension && (
             <>
               <div className="space-y-1.5">
-                <p className="text-sm font-medium text-foreground">Browser</p>
+                <p className="text-sm font-medium text-foreground">{tr("Browser")}</p>
                 <Segmented<"chromium" | "firefox">
-                  ariaLabel="Browser"
+                  ariaLabel={tr("Browser")}
                   value={engine}
                   onChange={(v) => {
                     setEngine(v);
@@ -135,7 +136,7 @@ export default function ExtensionDialog({
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="ext-link" className="text-sm font-medium text-foreground">
-                  Store link or id
+                  {tr("Store link or id")}
                 </label>
                 <div className="flex gap-2">
                   <TextInput
@@ -147,20 +148,20 @@ export default function ExtensionDialog({
                       setCheckError(null);
                     }}
                     onKeyDown={(e) => e.key === "Enter" && ref && void check()}
-                    placeholder={engine === "chromium" ? "https://chromewebstore.google.com/detail/…" : "https://addons.mozilla.org/…/addon/…"}
+                    placeholder={engine === "chromium" ? tr("https://chromewebstore.google.com/detail/…") : tr("https://addons.mozilla.org/…/addon/…")}
                     spellCheck={false}
                     autoFocus
                   />
                   <button onClick={check} disabled={!ref || checking || !desktop} className={btn.secondary}>
-                    {checking && <Loader2 size={14} className="animate-spin" />} Check
+                    {checking && <Loader2 size={14} className="animate-spin" />} {tr("Check")}
                   </button>
                 </div>
                 {input.trim() && !ref && (
                   <p className="text-xs text-warning">
-                    {engine === "chromium" ? "Use a Chrome Web Store link or a 32-letter id." : "Use an addons.mozilla.org link or the add-on's name in its link."}
+                    {engine === "chromium" ? tr("Use a Chrome Web Store link or a 32-letter id.") : tr("Use an addons.mozilla.org link or the add-on's name in its link.")}
                   </p>
                 )}
-                {!desktop && <p className="text-xs text-muted-foreground">Adding extensions works in the desktop app.</p>}
+                {!desktop && <p className="text-xs text-muted-foreground">{tr("Adding extensions works in the desktop app.")}</p>}
               </div>
               {checkError && (
                 <p className="flex items-start gap-2 text-sm text-foreground">
@@ -179,19 +180,19 @@ export default function ExtensionDialog({
           )}
 
           <div className="space-y-2">
-            <p className="text-sm font-medium text-foreground">Install in</p>
+            <p className="text-sm font-medium text-foreground">{tr("Install in")}</p>
             <Segmented<"all" | "some">
-              ariaLabel="Install in"
+              ariaLabel={tr("Install in")}
               value={allGroups ? "all" : "some"}
               onChange={(v) => setAllGroups(v === "all")}
               options={[
-                { value: "all", label: "Every profile" },
-                { value: "some", label: "Chosen groups" },
+                { value: "all", label: tr("Every profile") },
+                { value: "some", label: tr("Chosen groups") },
               ]}
             />
             {!allGroups &&
               (groups.length === 0 ? (
-                <p className="text-sm text-muted-foreground">You have no groups yet.</p>
+                <p className="text-sm text-muted-foreground">{tr("You have no groups yet.")}</p>
               ) : (
                 <div className="custom-scrollbar max-h-44 overflow-y-auto rounded-md border border-border">
                   {groups.map((g) => {
@@ -220,7 +221,7 @@ export default function ExtensionDialog({
 
         <DialogFooter>
           <button type="button" className={btn.ghost} onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button
             type="button"
@@ -229,7 +230,7 @@ export default function ExtensionDialog({
             disabled={saving || !found || (!allGroups && groupIds.length === 0)}
           >
             {saving && <Loader2 size={15} className="animate-spin" />}
-            {extension ? "Save" : "Add extension"}
+            {extension ? tr("Save") : tr("Add extension")}
           </button>
         </DialogFooter>
       </DialogContent>

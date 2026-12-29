@@ -2,6 +2,7 @@ import toast from "react-hot-toast";
 import api, { apiBaseUrl, currentAccessToken, readStoredWorkspace } from "@/lib/api";
 import { useRunStore } from "@/store/runStore";
 import { parseSse } from "@/lib/sse";
+import { tr } from "@/i18n/t";
 
 // Remote control — with "Allow remote control" on (Settings, off by default), this app keeps a stream
 // open to DiceLogin and opens / closes profiles when the cloud API asks (POST /api/v1/profiles/:id/launch).
@@ -35,7 +36,7 @@ const runCommand = async (cmd: Command) => {
     return;
   }
   if (store.run[cmd.profileId] === "running" || store.run[cmd.profileId] === "starting") return;
-  toast("Opening a profile — asked through the DiceLogin API.", { icon: "🛰️" });
+  toast(tr("Opening a profile — asked through the DiceLogin API."), { icon: "🛰️" });
   if (cmd.headless) {
     // no window: the same path as the Local API (automation port on this computer)
     await store.openForAutomation(cmd.profileId, false, undefined, { headless: true, source: "remote" }).catch((err) => {

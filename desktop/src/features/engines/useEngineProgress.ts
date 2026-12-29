@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import toast from "react-hot-toast";
+import { tr } from "@/i18n/t";
 
 const NAME = { chromium: "DiceCore", firefox: "DiceFox" } as const;
 
@@ -17,10 +18,10 @@ export function useEngineProgress(enabled: boolean) {
       const id = `engine-${p.engine}-${p.major}`;
       const name = `${NAME[p.engine] ?? "Browser"} ${p.major}`;
       if (p.stage === "extract" && p.percent >= 100) {
-        toast.success(`${name} is ready`, { id, duration: 3000 });
+        toast.success(tr("{name} is ready", { name }), { id, duration: 3000 });
       } else {
         const what = p.stage === "extract" ? "Unpacking" : `Downloading · ${p.percent}%`;
-        toast.loading(`Preparing ${name}… ${what}`, { id });
+        toast.loading(tr("Preparing {name}… {what}", { name, what }), { id });
       }
     });
   }, [enabled]);

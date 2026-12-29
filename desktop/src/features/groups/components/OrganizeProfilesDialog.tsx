@@ -10,6 +10,7 @@ import { Select } from "@/features/dashboard/components/newProfile/fields";
 import { bulkUpdateProfiles, type ProfileGroup } from "@/services/group.service";
 import type { ProfileStatus } from "@/services/status.service";
 import TagInput from "./TagInput";
+import { tr, trn } from "@/i18n/t";
 
 const KEEP = "__keep";
 const NONE = "__none";
@@ -62,11 +63,11 @@ export default function OrganizeProfilesDialog({
         addTags,
         removeTags,
       });
-      toast.success(updated === 1 ? "Profile updated" : `${updated} profiles updated`);
+      toast.success(updated === 1 ? tr("Profile updated") : tr("{updated} profiles updated", { updated }));
       onDone();
       onOpenChange(false);
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not update the profiles.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not update the profiles."));
     } finally {
       setSaving(false);
     }
@@ -77,65 +78,65 @@ export default function OrganizeProfilesDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            Organize {count} profile{count === 1 ? "" : "s"}
+            {trn(count, "Organize {n} profile", "Organize {n} profiles")}
           </DialogTitle>
-          <DialogDescription>Only what you change here is applied. Everything else stays as it is.</DialogDescription>
+          <DialogDescription>{tr("Only what you change here is applied. Everything else stays as it is.")}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="space-y-1.5">
             <label htmlFor="organize-group" className="text-sm font-medium text-foreground">
-              Group
+              {tr("Group")}
             </label>
             <Select
               id="organize-group"
               value={group}
               onChange={setGroup}
               options={[
-                { value: KEEP, label: "Keep current group" },
-                { value: NONE, label: "No group" },
+                { value: KEEP, label: tr("Keep current group") },
+                { value: NONE, label: tr("No group") },
                 ...groups.map((g) => ({ value: g.id, label: g.name })),
               ]}
             />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="organize-status" className="text-sm font-medium text-foreground">
-              Status
+              {tr("Status")}
             </label>
             <Select
               id="organize-status"
               value={status}
               onChange={setStatus}
               options={[
-                { value: KEEP, label: "Keep current status" },
-                { value: NONE, label: "No status" },
+                { value: KEEP, label: tr("Keep current status") },
+                { value: NONE, label: tr("No status") },
                 ...statuses.map((s) => ({ value: s.id, label: s.name })),
               ]}
             />
           </div>
           <div className="space-y-1.5">
-            <p className="text-sm font-medium text-foreground">Add tags</p>
-            <TagInput value={addTags} onChange={setAddTags} suggestions={tagSuggestions} ariaLabel="Tags to add" />
+            <p className="text-sm font-medium text-foreground">{tr("Add tags")}</p>
+            <TagInput value={addTags} onChange={setAddTags} suggestions={tagSuggestions} ariaLabel={tr("Tags to add")} />
           </div>
           <div className="space-y-1.5">
-            <p className="text-sm font-medium text-foreground">Remove tags</p>
+            <p className="text-sm font-medium text-foreground">{tr("Remove tags")}</p>
             <TagInput
               value={removeTags}
               onChange={setRemoveTags}
               suggestions={selectedTags}
-              placeholder={selectedTags.length ? "Tag to remove" : "These profiles have no tags"}
-              ariaLabel="Tags to remove"
+              placeholder={selectedTags.length ? tr("Tag to remove") : tr("These profiles have no tags")}
+              ariaLabel={tr("Tags to remove")}
             />
           </div>
         </div>
 
         <DialogFooter>
           <button type="button" className={btn.ghost} onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button type="button" className={btn.primary} onClick={save} disabled={!changed || saving}>
             {saving && <Loader2 size={15} className="animate-spin" />}
-            Apply
+            {tr("Apply")}
           </button>
         </DialogFooter>
       </DialogContent>

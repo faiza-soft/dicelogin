@@ -16,11 +16,12 @@ import { cn } from "@/lib/utils";
 import GroupFormDialog from "@/features/groups/components/GroupFormDialog";
 import { deleteGroup, groupDot, listGroups, type ProfileGroup } from "@/services/group.service";
 import { useCan } from "@/store/workspaceStore";
+import { tr, trn } from "@/i18n/t";
 
 const errorMessage = (err: unknown, fallback: string) =>
   (err as AxiosError<{ message?: string }>).response?.data?.message || fallback;
 
-const countLabel = (n: number) => `${n} profile${n === 1 ? "" : "s"}`;
+const countLabel = (n: number) => trn(n, "{n} profile", "{n} profiles");
 
 export default function GroupsPage() {
   const [groups, setGroups] = useState<ProfileGroup[]>([]);
@@ -41,7 +42,7 @@ export default function GroupsPage() {
       setGroups(r.groups);
       setUngrouped(r.ungrouped);
     } catch (err) {
-      setLoadError(errorMessage(err, "Could not load your groups."));
+      setLoadError(errorMessage(err, tr("Could not load your groups.")));
     } finally {
       setLoading(false);
     }
@@ -66,12 +67,12 @@ export default function GroupsPage() {
     setDeleting(true);
     try {
       await deleteGroup(pendingDelete.id);
-      toast.success("Group deleted");
+      toast.success(tr("Group deleted"));
       setGroups((list) => list.filter((g) => g.id !== pendingDelete.id));
       setUngrouped((n) => n + pendingDelete.profileCount);
       setPendingDelete(null);
     } catch (err) {
-      toast.error(errorMessage(err, "Could not delete the group."));
+      toast.error(errorMessage(err, tr("Could not delete the group.")));
     } finally {
       setDeleting(false);
     }
@@ -80,16 +81,16 @@ export default function GroupsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Groups"
-        description="Keep related profiles together. Pick a group when you create a profile, or move many at once from Profiles."
+        title={tr("Groups")}
+        description={tr("Keep related profiles together. Pick a group when you create a profile, or move many at once from Profiles.")}
         actions={
           <>
-            <button onClick={load} disabled={loading} className={btn.icon} title="Refresh">
+            <button onClick={load} disabled={loading} className={btn.icon} title={tr("Refresh")}>
               <RefreshCw size={16} className={cn(loading && "animate-spin")} />
             </button>
             {can.manage && (
               <button onClick={() => setForm({ open: true, group: null })} className={btn.primary}>
-                <Plus size={16} /> New group
+                <Plus size={16} /> {tr("New group")}
               </button>
             )}
           </>
@@ -104,11 +105,11 @@ export default function GroupsPage() {
         <div className="rounded-lg border border-border bg-card">
           <EmptyState
             icon={TriangleAlert}
-            title="Groups could not be loaded"
+            title={tr("Groups could not be loaded")}
             description={loadError}
             action={
               <button onClick={load} className={btn.secondary}>
-                <RefreshCw size={16} /> Try again
+                <RefreshCw size={16} /> {tr("Try again")}
               </button>
             }
           />
@@ -117,12 +118,12 @@ export default function GroupsPage() {
         <div className="rounded-lg border border-border bg-card">
           <EmptyState
             icon={Folder}
-            title="No groups yet"
-            description="Create a group for each client, shop or project, then move profiles into it."
+            title={tr("No groups yet")}
+            description={tr("Create a group for each client, shop or project, then move profiles into it.")}
             action={
               can.manage && (
                 <button onClick={() => setForm({ open: true, group: null })} className={btn.primary}>
-                  <Plus size={16} /> Create a group
+                  <Plus size={16} /> {tr("Create a group")}
                 </button>
               )
             }
@@ -144,16 +145,16 @@ export default function GroupsPage() {
                   <button
                     onClick={() => setForm({ open: true, group: g })}
                     className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                    title="Edit"
-                    aria-label={`Edit ${g.name}`}
+                    title={tr("Edit")}
+                    aria-label={tr("Edit {name}", { name: g.name })}
                   >
                     <Pencil size={14} />
                   </button>
                   <button
                     onClick={() => setPendingDelete(g)}
                     className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    title="Delete"
-                    aria-label={`Delete ${g.name}`}
+                    title={tr("Delete")}
+                    aria-label={tr("Delete {name}", { name: g.name })}
                   >
                     <Trash2 size={14} />
                   </button>
@@ -163,7 +164,7 @@ export default function GroupsPage() {
                 href={`/dashboard/profiles?group=${g.id}`}
                 className="mt-4 inline-flex items-center gap-1.5 self-start text-sm font-medium text-primary hover:underline"
               >
-                <FolderOpen size={14} /> View profiles <ArrowRight size={13} />
+                <FolderOpen size={14} /> {tr("View profiles")} <ArrowRight size={13} />
               </Link>
             </div>
           ))}
@@ -172,7 +173,7 @@ export default function GroupsPage() {
             <div className="flex items-start gap-3">
               <span className="mt-1.5 size-2.5 shrink-0 rounded-full border border-subtle-foreground" />
               <div>
-                <p className="font-medium text-foreground">No group</p>
+                <p className="font-medium text-foreground">{tr("No group")}</p>
                 <p className="text-sm text-muted-foreground">{countLabel(ungrouped)}</p>
               </div>
             </div>
@@ -181,7 +182,7 @@ export default function GroupsPage() {
                 href="/dashboard/profiles?group=none"
                 className="mt-4 inline-flex items-center gap-1.5 self-start text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
               >
-                View profiles <ArrowRight size={13} />
+                {tr("View profiles")} <ArrowRight size={13} />
               </Link>
             )}
           </div>
@@ -193,13 +194,13 @@ export default function GroupsPage() {
       <ConfirmDialog
         open={pendingDelete !== null}
         onOpenChange={(o) => !o && setPendingDelete(null)}
-        title={`Delete "${pendingDelete?.name ?? ""}"?`}
+        title={tr("Delete \"{value}\"?", { value: pendingDelete?.name ?? "" })}
         description={
           pendingDelete?.profileCount
-            ? `Its ${countLabel(pendingDelete.profileCount)} won't be deleted — they move to "No group".`
-            : "This group has no profiles."
+            ? trn(pendingDelete.profileCount, "Its profile won't be deleted — it moves to \"No group\".", "Its {n} profiles won't be deleted — they move to \"No group\".")
+            : tr("This group has no profiles.")
         }
-        confirmLabel="Delete group"
+        confirmLabel={tr("Delete group")}
         busy={deleting}
         onConfirm={confirmDelete}
       />

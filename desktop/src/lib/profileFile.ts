@@ -1,3 +1,4 @@
+import { tr } from "@/i18n/t";
 // .dicelogin files — profiles moved between DiceLogin accounts or kept as an offline backup.
 // The content (settings, account and proxy passwords, optional cookies) is encrypted with a password
 // the user chooses: PBKDF2-SHA256 → AES-256-GCM, all with the browser's own WebCrypto.
@@ -35,7 +36,7 @@ const deriveKey = async (password: string, salt: Uint8Array, iterations: number)
 };
 
 export const encryptProfileFile = async (content: ProfileFileContent, password: string): Promise<string> => {
-  if (password.length < 8) throw new Error("Use a password of at least 8 characters.");
+  if (password.length < 8) throw new Error(tr("Use a password of at least 8 characters."));
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveKey(password, salt, ITERATIONS);
@@ -55,18 +56,18 @@ export const decryptProfileFile = async (text: string, password: string): Promis
   try {
     file = JSON.parse(text) as Wrapped;
   } catch {
-    throw new Error("This isn't a DiceLogin profiles file.");
+    throw new Error(tr("This isn't a DiceLogin profiles file."));
   }
-  if (file?.format !== FILE_FORMAT || file.version !== 1) throw new Error("This isn't a DiceLogin profiles file.");
+  if (file?.format !== FILE_FORMAT || file.version !== 1) throw new Error(tr("This isn't a DiceLogin profiles file."));
   const iterations = Math.min(Math.max(file.kdf.iterations, 100_000), 5_000_000);
   const key = await deriveKey(password, unb64(file.kdf.salt), iterations);
   let plain: ArrayBuffer;
   try {
     plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(file.cipher.iv) as BufferSource }, key, unb64(file.data) as BufferSource);
   } catch {
-    throw new Error("Wrong password, or the file is damaged.");
+    throw new Error(tr("Wrong password, or the file is damaged."));
   }
   const content = JSON.parse(new TextDecoder().decode(plain)) as ProfileFileContent;
-  if (!Array.isArray(content.profiles)) throw new Error("The file has no profiles.");
+  if (!Array.isArray(content.profiles)) throw new Error(tr("The file has no profiles."));
   return content;
 };

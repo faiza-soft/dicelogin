@@ -39,6 +39,7 @@ import {
   proxyAddress,
   type SavedProxy,
 } from "@/services/proxy.service";
+import { tr, trn } from "@/i18n/t";
 
 const CHECK_BATCH = 50;
 
@@ -62,7 +63,7 @@ function Status({ p, checking }: { p: SavedProxy; checking: boolean }) {
   if (checking) {
     return (
       <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-        <Loader2 size={14} className="animate-spin" /> Checking…
+        <Loader2 size={14} className="animate-spin" /> {tr("Checking…")}
       </span>
     );
   }
@@ -87,7 +88,7 @@ function Status({ p, checking }: { p: SavedProxy; checking: boolean }) {
           {reputation && (
             <span
               className={cn("block max-w-[260px] truncate text-[11px]", reputation.warn ? "text-warning" : "text-subtle-foreground")}
-              title={reputation.warn ? `${reputation.text} — sites may distrust this IP` : reputation.text}
+              title={reputation.warn ? tr("{text} — sites may distrust this IP", { text: reputation.text }) : reputation.text}
             >
               {reputation.text}
             </span>
@@ -101,13 +102,13 @@ function Status({ p, checking }: { p: SavedProxy; checking: boolean }) {
       <span className="flex items-start gap-1.5" title={p.checkError ?? undefined}>
         <CircleX size={14} className="mt-0.5 shrink-0 text-destructive" />
         <span className="min-w-0">
-          <span className="block text-xs font-medium text-foreground">Not working</span>
+          <span className="block text-xs font-medium text-foreground">{tr("Not working")}</span>
           <span className="block max-w-[220px] truncate text-xs text-muted-foreground">{p.checkError}</span>
         </span>
       </span>
     );
   }
-  return <span className="text-xs text-subtle-foreground">Not checked</span>;
+  return <span className="text-xs text-subtle-foreground">{tr("Not checked")}</span>;
 }
 
 export default function ProxiesPage() {
@@ -133,7 +134,7 @@ export default function ProxiesPage() {
       setItems(await listProxies());
       setSelected(new Set());
     } catch (err) {
-      setLoadError(errorMessage(err, "Could not load your proxies."));
+      setLoadError(errorMessage(err, tr("Could not load your proxies.")));
     } finally {
       setLoading(false);
     }
@@ -176,13 +177,13 @@ export default function ProxiesPage() {
         merge(result);
         failed += result.filter((r) => r.checkStatus === "failed").length;
       } catch (err) {
-        toast.error(errorMessage(err, "Could not check proxies."));
+        toast.error(errorMessage(err, tr("Could not check proxies.")));
       } finally {
         setChecking((s) => new Set([...s].filter((id) => !batch.includes(id))));
       }
     }
     if (ids.length > 1) {
-      toast(failed ? `${ids.length - failed} working · ${failed} not working` : `All ${ids.length} working`, {
+      toast(failed ? tr("{value} working · {failed} not working", { value: ids.length - failed, failed }) : tr("All {count} working", { count: ids.length }), {
         icon: failed ? "⚠️" : "✅",
       });
     }
@@ -196,10 +197,10 @@ export default function ProxiesPage() {
     try {
       const r = await api.changeIp(p.changeIpUrl);
       if (!r.ok) {
-        toast.error(r.error || "The provider didn't change the IP.");
+        toast.error(r.error || tr("The provider didn't change the IP."));
         return;
       }
-      toast.success("IP change requested — checking the new address…");
+      toast.success(tr("IP change requested — checking the new address…"));
       // most providers need a few seconds to switch
       await new Promise((res) => setTimeout(res, 4000));
       await check([p.id]);
@@ -213,12 +214,12 @@ export default function ProxiesPage() {
     setBusy(true);
     try {
       const { deleted } = await deleteProxies(confirm.ids);
-      toast.success(deleted === 1 ? "Proxy deleted" : `${deleted} proxies deleted`);
+      toast.success(deleted === 1 ? tr("Proxy deleted") : tr("{deleted} proxies deleted", { deleted }));
       setItems((list) => list.filter((p) => !confirm.ids.includes(p.id)));
       setSelected((s) => new Set([...s].filter((id) => !confirm.ids.includes(id))));
       setConfirm(null);
     } catch (err) {
-      toast.error(errorMessage(err, "Could not delete."));
+      toast.error(errorMessage(err, tr("Could not delete.")));
     } finally {
       setBusy(false);
     }
@@ -242,18 +243,18 @@ export default function ProxiesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Proxies"
-        description="Save proxies once, check them, and use them in any profile."
+        title={tr("Proxies")}
+        description={tr("Save proxies once, check them, and use them in any profile.")}
         actions={
           <>
-            <button onClick={load} disabled={loading} className={btn.icon} title="Refresh">
+            <button onClick={load} disabled={loading} className={btn.icon} title={tr("Refresh")}>
               <RefreshCw size={16} className={cn(loading && "animate-spin")} />
             </button>
             <button onClick={() => setImportOpen(true)} className={btn.secondary}>
-              <Upload size={15} /> Import
+              <Upload size={15} /> {tr("Import")}
             </button>
             <button onClick={() => setForm({ open: true, editId: null })} className={btn.primary}>
-              <Plus size={16} /> Add proxy
+              <Plus size={16} /> {tr("Add proxy")}
             </button>
           </>
         }
@@ -265,32 +266,32 @@ export default function ProxiesPage() {
             <div className="relative w-full max-w-xs">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle-foreground" />
               <input
-                aria-label="Search proxies"
+                aria-label={tr("Search proxies")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search name, host, IP, country…"
+                placeholder={tr("Search name, host, IP, country…")}
                 className={cn(inputClass, "pl-9")}
               />
             </div>
             <span className="text-xs text-muted-foreground">
-              {filtered.length === items.length ? `${items.length} proxies` : `${filtered.length} of ${items.length}`}
+              {filtered.length === items.length ? tr("{count} proxies", { count: items.length }) : tr("{count} of {count2}", { count: filtered.length, count2: items.length })}
             </span>
             {selected.size > 0 && (
               <div className="ml-auto flex items-center gap-3 text-sm">
-                <span className="font-medium text-foreground">{selected.size} selected</span>
+                <span className="font-medium text-foreground">{tr("{n} selected", { n: selected.size })}</span>
                 <button
                   onClick={() => check([...selected])}
                   disabled={checking.size > 0}
                   className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline disabled:opacity-50"
                 >
-                  <Wifi size={14} /> Check
+                  <Wifi size={14} /> {tr("Check")}
                 </button>
                 <button
                   onClick={() => askDelete([...selected])}
                   disabled={busy}
                   className="inline-flex items-center gap-1.5 font-medium text-destructive hover:underline"
                 >
-                  <Trash2 size={14} /> Delete
+                  <Trash2 size={14} /> {tr("Delete")}
                 </button>
               </div>
             )}
@@ -304,32 +305,32 @@ export default function ProxiesPage() {
         ) : loadError ? (
           <EmptyState
             icon={TriangleAlert}
-            title="Proxies could not be loaded"
+            title={tr("Proxies could not be loaded")}
             description={loadError}
             action={
               <button onClick={load} className={btn.secondary}>
-                <RefreshCw size={16} /> Try again
+                <RefreshCw size={16} /> {tr("Try again")}
               </button>
             }
           />
         ) : items.length === 0 ? (
           <EmptyState
             icon={Globe}
-            title="No proxies yet"
-            description="Add a proxy, or import a list from a TXT or CSV file. Then pick it when you create a profile."
+            title={tr("No proxies yet")}
+            description={tr("Add a proxy, or import a list from a TXT or CSV file. Then pick it when you create a profile.")}
             action={
               <div className="flex gap-2">
                 <button onClick={() => setImportOpen(true)} className={btn.secondary}>
-                  <Upload size={15} /> Import list
+                  <Upload size={15} /> {tr("Import list")}
                 </button>
                 <button onClick={() => setForm({ open: true, editId: null })} className={btn.primary}>
-                  <Plus size={16} /> Add proxy
+                  <Plus size={16} /> {tr("Add proxy")}
                 </button>
               </div>
             }
           />
         ) : filtered.length === 0 ? (
-          <EmptyState icon={Search} title="No matches" description="Try a different search." />
+          <EmptyState icon={Search} title={tr("No matches")} description={tr("Try a different search.")} />
         ) : (
           <div className="custom-scrollbar overflow-x-auto">
             <table className="w-full min-w-[880px] text-sm">
@@ -338,18 +339,18 @@ export default function ProxiesPage() {
                   <th className="w-10 px-4 py-2.5">
                     <input
                       type="checkbox"
-                      aria-label="Select all"
+                      aria-label={tr("Select all")}
                       checked={allSelected}
                       onChange={() => setSelected(allSelected ? new Set() : new Set(filtered.map((p) => p.id)))}
                       className="size-4 rounded-sm accent-primary"
                     />
                   </th>
-                  <th className="py-2.5 pr-3">Proxy</th>
-                  <th className="py-2.5 pr-3">Protocol</th>
-                  <th className="py-2.5 pr-3">Sign-in</th>
-                  <th className="py-2.5 pr-3">Status</th>
-                  <th className="py-2.5 pr-3">Profiles</th>
-                  <th className="w-44 py-2.5 pr-4 text-right">Actions</th>
+                  <th className="py-2.5 pr-3">{tr("Proxy")}</th>
+                  <th className="py-2.5 pr-3">{tr("Protocol")}</th>
+                  <th className="py-2.5 pr-3">{tr("Sign-in")}</th>
+                  <th className="py-2.5 pr-3">{tr("Status")}</th>
+                  <th className="py-2.5 pr-3">{tr("Profiles")}</th>
+                  <th className="w-44 py-2.5 pr-4 text-right">{tr("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -358,7 +359,7 @@ export default function ProxiesPage() {
                     <td className="px-4 py-3">
                       <input
                         type="checkbox"
-                        aria-label={`Select ${p.name || proxyAddress(p)}`}
+                        aria-label={tr("Select {value}", { value: p.name || proxyAddress(p) })}
                         checked={selected.has(p.id)}
                         onChange={() => toggle(p.id)}
                         className="size-4 rounded-sm accent-primary"
@@ -385,10 +386,10 @@ export default function ProxiesPage() {
                       <button
                         onClick={() => setAssignFor(p)}
                         className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
-                        title="Use in profiles"
+                        title={tr("Use in profiles")}
                       >
                         <AppWindow size={13} />
-                        {p.profileCount ? `${p.profileCount} profile${p.profileCount === 1 ? "" : "s"}` : "Use in profiles"}
+                        {p.profileCount ? trn(p.profileCount, "{n} profile", "{n} profiles") : tr("Use in profiles")}
                       </button>
                     </td>
                     <td className="py-3 pr-4">
@@ -398,15 +399,15 @@ export default function ProxiesPage() {
                           disabled={checking.has(p.id)}
                           className={cn(btn.secondary, "h-8 px-3 text-xs")}
                         >
-                          <Wifi size={13} /> Check
+                          <Wifi size={13} /> {tr("Check")}
                         </button>
                         {p.changeIpUrl && (
                           <button
                             onClick={() => changeIp(p)}
                             disabled={changing.has(p.id) || checking.has(p.id)}
                             className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
-                            title="Change IP (calls your provider's rotation link)"
-                            aria-label="Change IP"
+                            title={tr("Change IP (calls your provider's rotation link)")}
+                            aria-label={tr("Change IP")}
                           >
                             <RotateCw size={14} className={changing.has(p.id) ? "animate-spin" : undefined} />
                           </button>
@@ -414,16 +415,16 @@ export default function ProxiesPage() {
                         <button
                           onClick={() => setForm({ open: true, editId: p.id })}
                           className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                          title="Edit"
-                          aria-label="Edit proxy"
+                          title={tr("Edit")}
+                          aria-label={tr("Edit proxy")}
                         >
                           <Pencil size={14} />
                         </button>
                         <button
                           onClick={() => askDelete([p.id])}
                           className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          title="Delete"
-                          aria-label="Delete proxy"
+                          title={tr("Delete")}
+                          aria-label={tr("Delete proxy")}
                         >
                           <Trash2 size={14} />
                         </button>
@@ -455,13 +456,13 @@ export default function ProxiesPage() {
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title={`Delete ${confirm?.label ?? ""}?`}
+        title={tr("Delete {value}?", { value: confirm?.label ?? "" })}
         description={
           confirm?.inUse
-            ? `${confirm.inUse} profile${confirm.inUse === 1 ? " uses" : "s use"} this. They keep a copy of the proxy details, so they still open the same way.`
-            : "This removes the proxy from your list."
+            ? trn(confirm.inUse, "{n} profile uses this. They keep a copy of the proxy details, so they still open the same way.", "{n} profiles use this. They keep a copy of the proxy details, so they still open the same way.")
+            : tr("This removes the proxy from your list.")
         }
-        confirmLabel="Delete"
+        confirmLabel={tr("Delete")}
         busy={busy}
         onConfirm={remove}
       />

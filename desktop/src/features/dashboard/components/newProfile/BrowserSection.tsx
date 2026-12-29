@@ -8,6 +8,7 @@ import { ENGINES, engineVersions, type Engine } from "@/constants/engines";
 import { cn } from "@/lib/utils";
 import { FormRow, Segmented, Select, inputClass } from "./fields";
 import EngineIcon from "@/components/brand/EngineIcon";
+import { tr } from "@/i18n/t";
 
 const OS_OPTIONS: { value: OS; label: string; icon: React.ReactNode }[] = [
   { value: "windows", label: "Windows", icon: <FaWindows size={13} /> },
@@ -52,7 +53,7 @@ export default function BrowserSection() {
 
   return (
     <div className="divide-y divide-border">
-      <FormRow label="Browser" hint="The browser this profile opens in.">
+      <FormRow label={tr("Browser")} hint={tr("The browser this profile opens in.")}>
         <div className="grid gap-2 sm:grid-cols-2">
           {(Object.keys(ENGINES) as Engine[]).map((key) => {
             const e = ENGINES[key];
@@ -76,11 +77,11 @@ export default function BrowserSection() {
                     {e.name}
                     {!e.available && (
                       <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                        Soon
+                        {tr("Soon")}
                       </span>
                     )}
                   </span>
-                  <span className="block text-xs text-muted-foreground">{e.engine} engine</span>
+                  <span className="block text-xs text-muted-foreground">{tr("{engine} engine", { engine: e.engine })}</span>
                 </span>
                 {active && <Check size={16} className="text-primary" />}
               </button>
@@ -90,8 +91,8 @@ export default function BrowserSection() {
       </FormRow>
 
       <FormRow
-        label="Version"
-        hint={`Auto uses the newest ${engine === "chromium" ? "DiceCore" : "DiceFox"} and keeps it up to date. A fixed version always runs exactly that one. DiceLogin downloads it when needed.`}
+        label={tr("Version")}
+        hint={tr("Auto uses the newest {engine} and keeps it up to date. A fixed version always runs exactly that one. DiceLogin downloads it when needed.", { engine: engine === "chromium" ? "DiceCore" : "DiceFox" })}
         htmlFor="engine-version"
       >
         <Select
@@ -99,18 +100,18 @@ export default function BrowserSection() {
           value={engineVersion}
           onChange={(v) => set({ engineVersion: v })}
           options={[
-            { value: "auto", label: "Auto (the newest — kept up to date)" },
+            { value: "auto", label: tr("Auto (the newest — kept up to date)") },
             // every version downloads by itself the first time a profile needs it
             ...versions.map((v) => ({ value: String(v), label: `${ENGINES[engine].name} ${v}` })),
           ]}
         />
       </FormRow>
 
-      <FormRow label="Operating system" hint="Which device the profile reports itself as.">
-        <Segmented ariaLabel="Operating system" value={os} onChange={(v) => set({ os: v })} options={OS_OPTIONS} />
+      <FormRow label={tr("Operating system")} hint={tr("Which device the profile reports itself as.")}>
+        <Segmented ariaLabel={tr("Operating system")} value={os} onChange={(v) => set({ os: v })} options={OS_OPTIONS} />
       </FormRow>
 
-      <FormRow label="User-Agent" hint="Generated from the browser and system above. You can edit it.">
+      <FormRow label={tr("User-Agent")} hint={tr("Generated from the browser and system above. You can edit it.")}>
         <textarea
           value={userAgent}
           onChange={(e) => set({ userAgent: e.target.value })}
@@ -124,7 +125,7 @@ export default function BrowserSection() {
             onClick={regenerateUserAgent}
             className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-accent"
           >
-            <RefreshCw size={13} /> Regenerate
+            <RefreshCw size={13} /> {tr("Regenerate")}
           </button>
           <button
             type="button"
@@ -132,7 +133,7 @@ export default function BrowserSection() {
             className="inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             {copied ? <Check size={13} className="text-success" /> : <Copy size={13} />}
-            {copied ? "Copied" : "Copy"}
+            {copied ? tr("Copied") : tr("Copy")}
           </button>
         </div>
       </FormRow>

@@ -8,6 +8,7 @@ import TagInput from "@/features/groups/components/TagInput";
 import { useWorkspace } from "@/store/workspaceStore";
 import { FormRow, Select, TextInput, inputClass } from "./fields";
 import { cn } from "@/lib/utils";
+import { tr } from "@/i18n/t";
 
 const NOTES_MAX = 500;
 const NONE = "__none";
@@ -42,23 +43,23 @@ export default function IdentitySection() {
 
   return (
     <div className="divide-y divide-border">
-      <FormRow label="Profile name" hint="Shown in your profile list." htmlFor="profile-name">
+      <FormRow label={tr("Profile name")} hint={tr("Shown in your profile list.")} htmlFor="profile-name">
         <TextInput
           id="profile-name"
           value={name}
           maxLength={80}
           onChange={(e) => set({ name: e.target.value })}
-          placeholder="e.g. Shop — EU account"
+          placeholder={tr("e.g. Shop — EU account")}
         />
       </FormRow>
-      <FormRow label="Group" hint="Keep related profiles together." htmlFor="profile-group">
+      <FormRow label={tr("Group")} hint={tr("Keep related profiles together.")} htmlFor="profile-group">
         {groups === null ? (
-          <TextInput id="profile-group" disabled value="Loading groups…" readOnly />
+          <TextInput id="profile-group" disabled value={tr("Loading groups…")} readOnly />
         ) : groups.length === 0 ? (
           <p className="pt-2 text-sm text-muted-foreground">
-            No groups yet.{" "}
+            {tr("No groups yet.")}{" "}
             <Link href="/dashboard/groups" className="font-medium text-primary hover:underline">
-              Create one on the Groups page
+              {tr("Create one on the Groups page")}
             </Link>
             .
           </p>
@@ -67,21 +68,21 @@ export default function IdentitySection() {
             id="profile-group"
             value={groupValue}
             onChange={(v) => set({ groupId: v === NONE ? null : v })}
-            options={[...(limited ? [] : [{ value: NONE, label: "No group" }]), ...groups.map((g) => ({ value: g.id, label: g.name }))]}
+            options={[...(limited ? [] : [{ value: NONE, label: tr("No group") }]), ...groups.map((g) => ({ value: g.id, label: g.name }))]}
           />
         )}
       </FormRow>
-      <FormRow label="Tags" hint="Short labels to filter by, like “ads” or “warm-up”.">
-        <TagInput value={tags} onChange={(t) => set({ tags: t })} suggestions={knownTags} ariaLabel="Profile tags" />
+      <FormRow label={tr("Tags")} hint={tr("Short labels to filter by, like “ads” or “warm-up”.")}>
+        <TagInput value={tags} onChange={(t) => set({ tags: t })} suggestions={knownTags} ariaLabel={tr("Profile tags")} />
       </FormRow>
-      <FormRow label="Notes" hint="Optional. Only visible to you." htmlFor="profile-notes">
+      <FormRow label={tr("Notes")} hint={tr("Optional. Only visible to you.")} htmlFor="profile-notes">
         <textarea
           id="profile-notes"
           value={notes}
           rows={3}
           maxLength={NOTES_MAX}
           onChange={(e) => set({ notes: e.target.value })}
-          placeholder="What is this profile for?"
+          placeholder={tr("What is this profile for?")}
           className={cn(inputClass, "h-auto resize-y py-2")}
         />
         <p className="mt-1 text-right text-xs tabular-nums text-subtle-foreground">

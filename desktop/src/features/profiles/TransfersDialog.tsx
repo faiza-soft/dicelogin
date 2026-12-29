@@ -9,6 +9,7 @@ import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
 import { STATUS_LABEL, answerTransfer, type Transfer } from "@/services/transfer.service";
 import { useTransfers } from "@/store/transferStore";
+import { tr, trn } from "@/i18n/t";
 
 const errorMessage = (err: unknown, fallback: string) => (err as AxiosError<{ message?: string }>).response?.data?.message || fallback;
 
@@ -23,13 +24,13 @@ const statusClass: Record<Transfer["status"], string> = {
 };
 
 const profileLine = (t: Transfer) => {
-  const names = t.profiles.map((p) => `#${p.number} ${p.name || "Untitled profile"}`);
-  return names.length <= 3 ? names.join(", ") : `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+  const names = t.profiles.map((p) => `#${p.number} ${p.name || tr("Untitled profile")}`);
+  return names.length <= 3 ? names.join(", ") : tr("{names} and {n} more", { names: names.slice(0, 3).join(", "), n: names.length - 3 });
 };
 
 const daysLeft = (iso: string) => {
   const d = Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
-  return d <= 1 ? "ends today" : `${d} days left`;
+  return d <= 1 ? tr("ends today") : tr("{n} days left", { n: d });
 };
 
 /** Profiles → Transfers: offers to me (accept / decline) and from this workspace (cancel) */
@@ -58,12 +59,12 @@ export default function TransfersDialog({ open, onClose, onChanged }: { open: bo
     try {
       await answerTransfer(t.id, action);
       toast.success(
-        action === "accept" ? "Accepted — the profiles are moving to your account." : action === "decline" ? "Declined" : "Transfer cancelled",
+        action === "accept" ? tr("Accepted — the profiles are moving to your account.") : action === "decline" ? tr("Declined") : tr("Transfer cancelled"),
       );
       await refresh();
       onChanged();
     } catch (err) {
-      toast.error(errorMessage(err, "Could not do that."));
+      toast.error(errorMessage(err, tr("Could not do that.")));
       void refresh();
     } finally {
       setBusy(null);
@@ -75,11 +76,11 @@ export default function TransfersDialog({ open, onClose, onChanged }: { open: bo
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-medium text-foreground">
-            {side === "in" ? `From ${t.fromEmail}` : `To ${t.toEmail}`}
+            {side === "in" ? tr("From {fromEmail}", { fromEmail: t.fromEmail }) : tr("To {toEmail}", { toEmail: t.toEmail })}
             <span className="font-normal text-muted-foreground">
               {" "}
-              · {t.profiles.length} profile{t.profiles.length === 1 ? "" : "s"}
-              {t.withData ? " with browser data" : ", settings only"}
+              · {trn(t.profiles.length, "{n} profile", "{n} profiles")}
+              {t.withData ? tr(" with browser data") : tr(", settings only")}
             </span>
           </p>
           <p className="mt-0.5 truncate text-xs text-muted-foreground" title={t.profiles.map((p) => p.name).join(", ")}>
@@ -87,7 +88,7 @@ export default function TransfersDialog({ open, onClose, onChanged }: { open: bo
           </p>
           <p className="mt-0.5 text-xs text-subtle-foreground">
             {new Date(t.createdAt).toLocaleString()}
-            {side === "out" && t.createdBy && t.createdBy !== t.fromEmail ? ` · sent by ${t.createdBy}` : ""}
+            {side === "out" && t.createdBy && t.createdBy !== t.fromEmail ? tr(" · sent by {createdBy}", { createdBy: t.createdBy }) : ""}
             {t.status === "pending" ? ` · ${daysLeft(t.expiresAt)}` : ""}
           </p>
           {t.status === "failed" && t.error && <p className="mt-1 text-xs text-destructive">{t.error}</p>}
@@ -102,15 +103,15 @@ export default function TransfersDialog({ open, onClose, onChanged }: { open: bo
           {side === "in" ? (
             <>
               <button onClick={() => act(t, "decline")} disabled={!!busy} className={btn.secondary}>
-                {busy === `${t.id}:decline` && <Loader2 size={14} className="animate-spin" />} Decline
+                {busy === `${t.id}:decline` && <Loader2 size={14} className="animate-spin" />} {tr("Decline")}
               </button>
               <button onClick={() => act(t, "accept")} disabled={!!busy} className={btn.primary}>
-                {busy === `${t.id}:accept` && <Loader2 size={14} className="animate-spin" />} Accept
+                {busy === `${t.id}:accept` && <Loader2 size={14} className="animate-spin" />} {tr("Accept")}
               </button>
             </>
           ) : (
             <button onClick={() => act(t, "cancel")} disabled={!!busy} className={btn.secondary}>
-              {busy === `${t.id}:cancel` && <Loader2 size={14} className="animate-spin" />} Cancel transfer
+              {busy === `${t.id}:cancel` && <Loader2 size={14} className="animate-spin" />} {tr("Cancel transfer")}
             </button>
           )}
         </div>
@@ -122,10 +123,9 @@ export default function TransfersDialog({ open, onClose, onChanged }: { open: bo
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Profile transfers</DialogTitle>
+          <DialogTitle>{tr("Profile transfers")}</DialogTitle>
           <DialogDescription>
-            Profiles moving between DiceLogin accounts. Accepted profiles join your own workspace with the next free numbers; their
-            group and PIN stay behind.
+            {tr("Profiles moving between DiceLogin accounts. Accepted profiles join your own workspace with the next free numbers; their group and PIN stay behind.")}
           </DialogDescription>
         </DialogHeader>
         {!loaded ? (
@@ -136,23 +136,23 @@ export default function TransfersDialog({ open, onClose, onChanged }: { open: bo
           <div className="space-y-5">
             <section className="space-y-2">
               <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                <ArrowDownToLine size={14} /> Sent to you
+                <ArrowDownToLine size={14} /> {tr("Sent to you")}
               </h3>
               {incoming.length ? (
                 <ul className="space-y-2">{incoming.map((t) => row(t, "in"))}</ul>
               ) : (
-                <p className="text-sm text-muted-foreground">Nothing yet. When someone sends you profiles, they show up here.</p>
+                <p className="text-sm text-muted-foreground">{tr("Nothing yet. When someone sends you profiles, they show up here.")}</p>
               )}
             </section>
             <section className="space-y-2">
               <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                <ArrowUpFromLine size={14} /> Sent from this workspace
+                <ArrowUpFromLine size={14} /> {tr("Sent from this workspace")}
               </h3>
               {outgoing.length ? (
                 <ul className="space-y-2">{outgoing.map((t) => row(t, "out"))}</ul>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  None. Select profiles and choose Transfer to move them to another account.
+                  {tr("None. Select profiles and choose Transfer to move them to another account.")}
                 </p>
               )}
             </section>

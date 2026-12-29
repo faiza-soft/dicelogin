@@ -8,9 +8,10 @@ import EmptyState from "@/components/common/EmptyState";
 import { btn } from "@/components/common/buttons";
 import { cancelRun, getRun, listRuns, type RunDetail, type RunPage, type RunSummary, type TaskStatus } from "@/services/automation.service";
 import Pagination, { PER_PAGE_OPTIONS } from "@/components/common/Pagination";
+import { tr, trn } from "@/i18n/t";
 
-const KIND: Record<string, string> = { open: "Open", close: "Close", flow: "Flow", script: "Script", cookies: "Cookie Robot" };
-const SOURCE: Record<string, string> = { app: "", api: "via API", schedule: "scheduled" };
+const KIND: Record<string, string> = { open: tr("Open"), close: tr("Close"), flow: tr("Flow"), script: tr("Script"), cookies: tr("Cookie Robot") };
+const SOURCE: Record<string, string> = { app: "", api: tr("via API"), schedule: tr("scheduled") };
 
 export const StatusIcon = ({ status }: { status: TaskStatus }) =>
   status === "done" ? (
@@ -70,11 +71,11 @@ export default function RunsTab({ workerOn }: { workerOn: boolean }) {
     <div className="space-y-3">
       {!workerOn && (
         <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-foreground">
-          This computer doesn&apos;t run tasks. Turn on <strong>Run tasks on this computer</strong> above, or tasks wait for another computer of the team.
+          {tr("This computer doesn't run tasks. Turn on")} <strong>{tr("Run tasks on this computer")}</strong> {tr("above, or tasks wait for another computer of the team.")}
         </p>
       )}
       {!runs.length ? (
-        <EmptyState icon={Play} title="Nothing has run yet" description="Select profiles on the Profiles page and choose Run, or add a schedule." />
+        <EmptyState icon={Play} title={tr("Nothing has run yet")} description={tr("Select profiles on the Profiles page and choose Run, or add a schedule.")} />
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-card">
           <ul className="divide-y divide-border">
@@ -88,7 +89,7 @@ export default function RunsTab({ workerOn }: { workerOn: boolean }) {
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-foreground">
-                    {r.name || `${KIND[r.kind]} on ${r.total} profile${r.total === 1 ? "" : "s"}`}
+                    {r.name || trn(r.total, "{value} on {n} profile", "{value} on {n} profiles", { value: KIND[r.kind] })}
                     {SOURCE[r.source] && <span className="ml-2 text-xs font-normal text-muted-foreground">{SOURCE[r.source]}</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
@@ -144,8 +145,8 @@ function RunDialog({ id, onClose, onChanged }: { id: string; onClose: () => void
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{run?.name || "Run"}</DialogTitle>
-          <DialogDescription>{run ? `${KIND[run.kind]} · ${progress(run)} · started by ${run.createdBy}` : "Loading…"}</DialogDescription>
+          <DialogTitle>{run?.name || tr("Run")}</DialogTitle>
+          <DialogDescription>{run ? tr("{value} · {progress} · started by {createdBy}", { value: KIND[run.kind], progress: progress(run), createdBy: run.createdBy }) : tr("Loading…")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap gap-2">
           {run && !run.finished && (
@@ -156,7 +157,7 @@ function RunDialog({ id, onClose, onChanged }: { id: string; onClose: () => void
                 setBusy(true);
                 try {
                   const r = await cancelRun(id);
-                  toast.success(r.cancelled ? `${r.cancelled} not started — cancelled; running ones stop soon` : "Running ones stop soon");
+                  toast.success(r.cancelled ? tr("{cancelled} not started — cancelled; running ones stop soon", { cancelled: r.cancelled }) : tr("Running ones stop soon"));
                   await load();
                   onChanged();
                 } finally {
@@ -164,12 +165,12 @@ function RunDialog({ id, onClose, onChanged }: { id: string; onClose: () => void
                 }
               }}
             >
-              <CircleSlash size={14} /> Cancel the rest
+              <CircleSlash size={14} /> {tr("Cancel the rest")}
             </button>
           )}
           {run?.kind === "flow" && (
             <button className={btn.ghost} onClick={() => void window.dicelogin?.tasks?.openScreenshotsFolder()}>
-              <FolderOpen size={14} /> Screenshots on this computer
+              <FolderOpen size={14} /> {tr("Screenshots on this computer")}
             </button>
           )}
         </div>
@@ -185,7 +186,7 @@ function RunDialog({ id, onClose, onChanged }: { id: string; onClose: () => void
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="font-medium text-foreground">{t.profileName || t.profileId}</span>
-                    {t.deviceName && <span className="ml-2 text-xs text-muted-foreground">on {t.deviceName}</span>}
+                    {t.deviceName && <span className="ml-2 text-xs text-muted-foreground">{tr("on {device}", { device: t.deviceName })}</span>}
                     {t.error && <span className="mt-0.5 block break-words text-xs text-destructive">{t.error}</span>}
                     {t.result && Object.keys(t.result).length > 0 && (
                       <span className="mt-0.5 block break-words font-mono text-xs text-muted-foreground">

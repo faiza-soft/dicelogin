@@ -8,15 +8,16 @@ import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
 import { listDevices, signOutDevice, signOutOtherDevices, type SignedInDevice } from "@/services/auth.service";
+import { tr, trn } from "@/i18n/t";
 
 const ago = (iso: string) => {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (min < 2) return "Active now";
-  if (min < 60) return `${min} min ago`;
+  if (min < 2) return tr("Active now");
+  if (min < 60) return tr("{n} min ago", { n: min });
   const h = Math.round(min / 60);
-  if (h < 24) return `${h} h ago`;
+  if (h < 24) return tr("{n} h ago", { n: h });
   const d = Math.round(h / 24);
-  return d < 7 ? `${d} day${d === 1 ? "" : "s"} ago` : new Date(iso).toLocaleDateString();
+  return d < 7 ? trn(d, "{n} day ago", "{n} days ago") : new Date(iso).toLocaleDateString();
 };
 
 const errorMessage = (err: unknown, fallback: string) =>
@@ -47,15 +48,15 @@ export default function DevicesSection() {
     try {
       if (confirm.kind === "one") {
         await signOutDevice(confirm.device.id);
-        toast.success(`Signed out of ${confirm.device.name}`);
+        toast.success(tr("Signed out of {name}", { name: confirm.device.name }));
       } else {
         const { signedOut } = await signOutOtherDevices();
-        toast.success(signedOut ? "Signed out everywhere else" : "No other devices were signed in");
+        toast.success(signedOut ? tr("Signed out everywhere else") : tr("No other devices were signed in"));
       }
       setConfirm(null);
       void load();
     } catch (err) {
-      toast.error(errorMessage(err, "Could not sign out."));
+      toast.error(errorMessage(err, tr("Could not sign out.")));
     } finally {
       setBusy(false);
     }
@@ -67,11 +68,11 @@ export default function DevicesSection() {
     <div className="space-y-3">
       {devices === null ? (
         <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 size={14} className="animate-spin" /> Loading…
+          <Loader2 size={14} className="animate-spin" /> {tr("Loading…")}
         </span>
       ) : devices.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No devices to show yet. Devices appear here after you sign in again.
+          {tr("No devices to show yet. Devices appear here after you sign in again.")}
         </p>
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-md border border-border">
@@ -86,11 +87,11 @@ export default function DevicesSection() {
                   <p className="flex items-center gap-2 text-sm font-medium text-foreground">
                     <span className="truncate">{d.name}</span>
                     {d.current && (
-                      <span className="rounded-sm bg-success/15 px-1.5 py-0.5 text-[11px] font-medium text-success">This device</span>
+                      <span className="rounded-sm bg-success/15 px-1.5 py-0.5 text-[11px] font-medium text-success">{tr("This device")}</span>
                     )}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {d.client === "desktop" ? "Desktop app" : "Web browser"} · {d.current ? "Active now" : ago(d.lastSeenAt)}
+                    {d.client === "desktop" ? tr("Desktop app") : tr("Web browser")} · {d.current ? tr("Active now") : ago(d.lastSeenAt)}
                     {d.lastIp ? ` · ${d.lastIp}` : ""}
                   </p>
                 </div>
@@ -99,7 +100,7 @@ export default function DevicesSection() {
                     onClick={() => setConfirm({ kind: "one", device: d })}
                     className={cn(btn.ghost, "h-8 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive")}
                   >
-                    <LogOut size={13} /> Sign out
+                    <LogOut size={13} /> {tr("Sign out")}
                   </button>
                 )}
               </li>
@@ -109,19 +110,21 @@ export default function DevicesSection() {
       )}
 
       <button onClick={() => setConfirm({ kind: "others" })} className={btn.secondary}>
-        <LogOut size={15} /> Sign out all other devices
+        <LogOut size={15} /> {tr("Sign out all other devices")}
       </button>
 
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title={confirm?.kind === "one" ? `Sign out of ${confirm.device.name}?` : "Sign out all other devices?"}
+        title={confirm?.kind === "one" ? tr("Sign out of {name}?", { name: confirm.device.name }) : tr("Sign out all other devices?")}
         description={
           confirm?.kind === "one"
-            ? "DiceLogin on that device signs out right away. Browsers already open there keep running until closed."
-            : `${others.length ? `${others.length} other device${others.length === 1 ? "" : "s"}` : "Every other device"}, including sign-ins from before this list existed, will be signed out right away. This device stays signed in.`
+            ? tr("DiceLogin on that device signs out right away. Browsers already open there keep running until closed.")
+            : others.length
+              ? trn(others.length, "{n} other device, including sign-ins from before this list existed, will be signed out right away. This device stays signed in.", "{n} other devices, including sign-ins from before this list existed, will be signed out right away. This device stays signed in.")
+              : tr("Every other device, including sign-ins from before this list existed, will be signed out right away. This device stays signed in.")
         }
-        confirmLabel="Sign out"
+        confirmLabel={tr("Sign out")}
         busy={busy}
         onConfirm={run}
       />

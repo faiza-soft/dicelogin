@@ -10,6 +10,7 @@ import { getMe, login, loginTwoFactor } from "@/services/auth.service";
 import { useAuth } from "@/provider/authProvider";
 import { canSavePassword, clearSavedLogin, loadSavedLogin, saveLogin } from "@/lib/savedLogin";
 import AuthField from "./AuthField";
+import { tr } from "@/i18n/t";
 
 type FormData = {
   email: string;
@@ -71,7 +72,7 @@ export default function LoginForm({ onForgot }: { onForgot?: () => void }) {
       await finish(data);
     } catch (err) {
       const error = err as AxiosError<{ message: string }>;
-      toast.error(error.response?.data?.message || "Could not log in. Please try again.");
+      toast.error(error.response?.data?.message || tr("Could not log in. Please try again."));
     }
   };
 
@@ -82,7 +83,7 @@ export default function LoginForm({ onForgot }: { onForgot?: () => void }) {
       setVerifying(true);
       const result = await loginTwoFactor(ticket.value, code.trim());
       if (typeof result.backupCodesLeft === "number") {
-        toast(`Backup code used. ${result.backupCodesLeft} left.`);
+        toast(tr("Backup code used. {backupCodesLeft} left.", { backupCodesLeft: result.backupCodesLeft }));
       }
       await finish(ticket.data);
     } catch (err) {
@@ -91,7 +92,7 @@ export default function LoginForm({ onForgot }: { onForgot?: () => void }) {
         setTicket(null);
         setCode("");
       }
-      toast.error(error.response?.data?.message || "Could not verify the code.");
+      toast.error(error.response?.data?.message || tr("Could not verify the code."));
     } finally {
       setVerifying(false);
     }
@@ -101,10 +102,10 @@ export default function LoginForm({ onForgot }: { onForgot?: () => void }) {
     return (
       <form key="two-factor" onSubmit={submitCode} className="space-y-4" noValidate>
         <p className="text-sm text-muted-foreground">
-          Enter the 6-digit code from your authenticator app, or one of your backup codes.
+          {tr("Enter the 6-digit code from your authenticator app, or one of your backup codes.")}
         </p>
         <AuthField
-          label="Verification code"
+          label={tr("Verification code")}
           icon={KeyRound}
           inputMode="text"
           autoComplete="one-time-code"
@@ -120,7 +121,7 @@ export default function LoginForm({ onForgot }: { onForgot?: () => void }) {
           className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
         >
           {verifying && <Loader2 size={16} className="animate-spin" />}
-          {verifying ? "Checking…" : "Verify and log in"}
+          {verifying ? tr("Checking…") : tr("Verify and log in")}
         </button>
         <button
           type="button"
@@ -130,7 +131,7 @@ export default function LoginForm({ onForgot }: { onForgot?: () => void }) {
           }}
           className="w-full text-center text-sm font-medium text-muted-foreground hover:text-foreground"
         >
-          Back
+          {tr("Back")}
         </button>
       </form>
     );
@@ -139,44 +140,44 @@ export default function LoginForm({ onForgot }: { onForgot?: () => void }) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       <AuthField
-        label="Email"
+        label={tr("Email")}
         icon={Mail}
         type="email"
         autoComplete="email"
-        placeholder="you@company.com"
+        placeholder={tr("you@company.com")}
         autoFocus
         error={errors.email?.message}
         {...register("email", {
-          required: "Email is required",
-          pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: "Enter a valid email" },
+          required: tr("Email is required"),
+          pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: tr("Enter a valid email") },
         })}
       />
 
       <AuthField
-        label="Password"
+        label={tr("Password")}
         labelAction={
           onForgot && (
             <button type="button" onClick={onForgot} className="text-xs font-medium text-primary hover:underline">
-              Forgot password?
+              {tr("Forgot password?")}
             </button>
           )
         }
         icon={Lock}
         type="password"
         autoComplete="current-password"
-        placeholder="Your password"
+        placeholder={tr("Your password")}
         error={errors.password?.message}
-        {...register("password", { required: "Password is required" })}
+        {...register("password", { required: tr("Password is required") })}
       />
 
       <label className="flex items-start gap-2.5 text-sm text-foreground">
         <input type="checkbox" className="mt-0.5 size-4 shrink-0 rounded-sm accent-primary" {...register("remember")} />
         <span>
-          {passwordSavable ? "Remember email and password" : "Remember my email"}
+          {passwordSavable ? tr("Remember email and password") : tr("Remember my email")}
           <span className="block text-xs text-muted-foreground">
             {passwordSavable
-              ? "Saved encrypted on this computer for your Windows account only."
-              : "Your password is never stored in the browser."}
+              ? tr("Saved encrypted on this computer for your Windows account only.")
+              : tr("Your password is never stored in the browser.")}
           </span>
         </span>
       </label>
@@ -187,7 +188,7 @@ export default function LoginForm({ onForgot }: { onForgot?: () => void }) {
         className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
       >
         {isSubmitting && <Loader2 size={16} className="animate-spin" />}
-        {isSubmitting ? "Logging in…" : "Log in"}
+        {isSubmitting ? tr("Logging in…") : tr("Log in")}
       </button>
     </form>
   );

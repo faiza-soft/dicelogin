@@ -16,6 +16,7 @@ import { deleteFlow, listFlows, saveFlow, type Flow, type FlowStep } from "@/ser
 import { useRunStore } from "@/store/runStore";
 import { useCan } from "@/store/workspaceStore";
 import StepsEditor, { newStep } from "./StepsEditor";
+import { tr, trn } from "@/i18n/t";
 
 const message = (err: unknown, fallback: string) => (err as AxiosError<{ message?: string }>).response?.data?.message || (err as Error).message || fallback;
 
@@ -31,7 +32,7 @@ export default function FlowsTab() {
     try {
       setFlows(await listFlows());
     } catch (err) {
-      toast.error(message(err, "Could not load flows."));
+      toast.error(message(err, tr("Could not load flows.")));
       setFlows([]);
     }
   }, []);
@@ -45,15 +46,15 @@ export default function FlowsTab() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Steps the browser does for you on DiceCore profiles: open pages, click, type, read text. Run them from Profiles → Run, or on a schedule.</p>
+        <p className="text-sm text-muted-foreground">{tr("Steps the browser does for you on DiceCore profiles: open pages, click, type, read text. Run them from Profiles → Run, or on a schedule.")}</p>
         {can.edit && (
           <button className={btn.primary} onClick={() => setEditing("new")}>
-            <Plus size={15} /> New flow
+            <Plus size={15} /> {tr("New flow")}
           </button>
         )}
       </div>
       {!flows.length ? (
-        <EmptyState icon={Workflow} title="No flows yet" description="Make one step by step, or record what you do in a profile." />
+        <EmptyState icon={Workflow} title={tr("No flows yet")} description={tr("Make one step by step, or record what you do in a profile.")} />
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-card">
           <ul className="divide-y divide-border">
@@ -63,16 +64,16 @@ export default function FlowsTab() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-foreground">{f.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {f.steps.length} step{f.steps.length === 1 ? "" : "s"}
+                  {trn(f.steps.length, "{n} step", "{n} steps")}
                   {f.description ? ` · ${f.description}` : ""}
                 </p>
               </div>
               {can.edit && (
                 <>
                   <button className={btn.ghost} onClick={() => setEditing(f)}>
-                    <Pencil size={14} /> Edit
+                    <Pencil size={14} /> {tr("Edit")}
                   </button>
-                  <button aria-label="Delete flow" className="rounded-md p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setRemove(f)}>
+                  <button aria-label={tr("Delete flow")} className="rounded-md p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setRemove(f)}>
                     <Trash2 size={14} />
                   </button>
                 </>
@@ -87,9 +88,9 @@ export default function FlowsTab() {
       <ConfirmDialog
         open={!!remove}
         onOpenChange={(o) => !o && setRemove(null)}
-        title={`Delete "${remove?.name}"?`}
-        description="Schedules using this flow will fail until you choose another one."
-        confirmLabel="Delete flow"
+        title={tr("Delete \"{name}\"?", { name: remove?.name })}
+        description={tr("Schedules using this flow will fail until you choose another one.")}
+        confirmLabel={tr("Delete flow")}
         busy={busy}
         onConfirm={async () => {
           if (!remove) return;
@@ -99,7 +100,7 @@ export default function FlowsTab() {
             setRemove(null);
             await load();
           } catch (err) {
-            toast.error(message(err, "Could not delete."));
+            toast.error(message(err, tr("Could not delete.")));
           } finally {
             setBusy(false);
           }
@@ -138,11 +139,11 @@ function FlowEditor({ flow, onClose, onSaved }: { flow: Flow | null; onClose: ()
     setBusy(true);
     try {
       await saveFlow(flow?.id ?? null, { name: name.trim(), description: description.trim(), steps });
-      toast.success("Flow saved");
+      toast.success(tr("Flow saved"));
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(message(err, "Could not save the flow."));
+      toast.error(message(err, tr("Could not save the flow.")));
     } finally {
       setBusy(false);
     }
@@ -154,7 +155,7 @@ function FlowEditor({ flow, onClose, onSaved }: { flow: Flow | null; onClose: ()
     const r = await api.recordStart(recordIn);
     if (!r.ok) return toast.error(r.error);
     setRecording(recordIn);
-    toast("Recording — use the profile's browser, then press Stop.", { icon: "⏺️" });
+    toast(tr("Recording — use the profile's browser, then press Stop."), { icon: "⏺️" });
   };
   const stopRecording = async () => {
     const api = window.dicelogin?.tasks;
@@ -163,41 +164,41 @@ function FlowEditor({ flow, onClose, onSaved }: { flow: Flow | null; onClose: ()
     setRecording(null);
     if (!r.ok) return toast.error(r.error);
     const got = r.data as FlowStep[];
-    if (!got.length) return toast("Nothing was recorded.");
+    if (!got.length) return toast(tr("Nothing was recorded."));
     // a new flow that only has the empty first step: replace it
     setSteps((cur) => (cur.length === 1 && cur[0].type === "goto" && cur[0].url === "https://" ? got : [...cur, ...got]));
-    toast.success(`${got.length} step${got.length === 1 ? "" : "s"} added`);
+    toast.success(trn(got.length, "{n} step added", "{n} steps added"));
   };
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && !recording && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>{flow ? "Edit flow" : "New flow"}</DialogTitle>
+          <DialogTitle>{flow ? tr("Edit flow") : tr("New flow")}</DialogTitle>
           <DialogDescription>
-            Use CSS selectors to point at things on the page. Text can use {"{{profile.name}}"}, values you give the run, and values a “Read text” step saved.
+            {tr("Use CSS selectors to point at things on the page. Text can use {{profile.name}}, values you give the run, and values a “Read text” step saved.")}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-2 sm:grid-cols-2">
-          <input autoFocus className={inputClass} placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
-          <input className={inputClass} placeholder="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
+          <input autoFocus className={inputClass} placeholder={tr("Name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+          <input className={inputClass} placeholder={tr("Description (optional)")} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
         </div>
 
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border p-2.5 text-sm">
           {recording ? (
             <>
               <span className="inline-flex items-center gap-1.5 text-destructive">
-                <Circle size={10} className="animate-pulse fill-current" /> Recording in {names[recording] || "the profile"}…
+                <Circle size={10} className="animate-pulse fill-current" /> {tr("Recording in")} {names[recording] || tr("the profile")}…
               </span>
               <button className={btn.secondary} onClick={stopRecording}>
-                <Square size={13} /> Stop and add steps
+                <Square size={13} /> {tr("Stop and add steps")}
               </button>
             </>
           ) : (
             <>
-              <span className="text-muted-foreground">Record from an open DiceCore profile:</span>
-              <select className={`${inputClass} w-56`} value={recordIn} onChange={(e) => setRecordIn(e.target.value)} aria-label="Profile to record in">
-                <option value="">{openIds.length ? "Choose a profile…" : "Open a profile first"}</option>
+              <span className="text-muted-foreground">{tr("Record from an open DiceCore profile:")}</span>
+              <select className={`${inputClass} w-56`} value={recordIn} onChange={(e) => setRecordIn(e.target.value)} aria-label={tr("Profile to record in")}>
+                <option value="">{openIds.length ? tr("Choose a profile…") : tr("Open a profile first")}</option>
                 {openIds.map((id) => (
                   <option key={id} value={id}>
                     {names[id] || id}
@@ -205,9 +206,9 @@ function FlowEditor({ flow, onClose, onSaved }: { flow: Flow | null; onClose: ()
                 ))}
               </select>
               <button className={btn.secondary} disabled={!recordIn} onClick={startRecording}>
-                <Circle size={12} className="fill-destructive text-destructive" /> Record
+                <Circle size={12} className="fill-destructive text-destructive" /> {tr("Record")}
               </button>
-              <span className="text-xs text-subtle-foreground">Password fields are saved as {"{{password}}"}, never what you type.</span>
+              <span className="text-xs text-subtle-foreground">{tr("Password fields are saved as {{password}}, never what you type.")}</span>
             </>
           )}
         </div>
@@ -216,10 +217,10 @@ function FlowEditor({ flow, onClose, onSaved }: { flow: Flow | null; onClose: ()
 
         <DialogFooter>
           <button className={btn.ghost} onClick={onClose} disabled={busy || !!recording}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button className={btn.primary} onClick={save} disabled={busy || !!recording || !name.trim() || !steps.length}>
-            {busy && <Loader2 size={15} className="animate-spin" />} Save flow
+            {busy && <Loader2 size={15} className="animate-spin" />} {tr("Save flow")}
           </button>
         </DialogFooter>
       </DialogContent>

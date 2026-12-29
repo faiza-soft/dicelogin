@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { btn } from "./buttons";
 import { cn } from "@/lib/utils";
+import { tr } from "@/i18n/t";
 
 /** Destructive action-এর আগে নিশ্চিত করা (DESIGN_SYSTEM: লাল primary নয়, destructive outline) */
 export default function ConfirmDialog({
@@ -39,7 +40,7 @@ export default function ConfirmDialog({
         </DialogHeader>
         <DialogFooter>
           <button type="button" className={btn.ghost} onClick={() => onOpenChange(false)} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button
             type="button"

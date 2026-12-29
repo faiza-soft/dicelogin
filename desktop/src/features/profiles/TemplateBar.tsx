@@ -8,6 +8,7 @@ import { Select } from "@/features/dashboard/components/newProfile/fields";
 import { listTemplates, type ProfileTemplate } from "@/services/template.service";
 import { buildPayload, useProfileStore } from "@/store/createNewProfileStore";
 import SaveTemplateDialog from "./SaveTemplateDialog";
+import { tr } from "@/i18n/t";
 
 const NONE = "__none";
 
@@ -30,21 +31,21 @@ export default function TemplateBar() {
       <LayoutTemplate size={16} className="text-muted-foreground" />
       {!editing && (
         <>
-          <span className="text-sm text-foreground">Start from</span>
+          <span className="text-sm text-foreground">{tr("Start from")}</span>
           <Select
-            aria-label="Template"
+            aria-label={tr("Template")}
             value={chosen}
             onChange={(id) => {
               setChosen(id);
               const t = templates.find((x) => x.id === id);
               if (t) {
                 applyTemplate(t.settings);
-                toast.success(`Settings from “${t.name}”`);
+                toast.success(tr("Settings from “{name}”", { name: t.name }));
               }
             }}
             className="h-8 w-64"
             options={[
-              { value: NONE, label: templates.length ? "Choose a template…" : "No templates yet" },
+              { value: NONE, label: templates.length ? tr("Choose a template…") : tr("No templates yet") },
               ...templates.map((t) => ({ value: t.id, label: t.name })),
             ]}
           />
@@ -58,7 +59,7 @@ export default function TemplateBar() {
         }}
         className={`${btn.ghost} ml-auto h-8`}
       >
-        Save these settings as a template
+        {tr("Save these settings as a template")}
       </button>
       <SaveTemplateDialog source={saving} onClose={() => setSaving(null)} />
     </div>

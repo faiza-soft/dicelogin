@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { btn } from "@/components/common/buttons";
 import { cloneProfile } from "@/services/template.service";
+import { tr } from "@/i18n/t";
 
 const fieldCls = "h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-foreground/40";
 
@@ -30,11 +31,11 @@ export default function DuplicateDialog({
     setBusy(true);
     try {
       const created = await cloneProfile(profile.id, { count, withCookies });
-      toast.success(created.length === 1 ? `Created “${created[0].name}”` : `Created ${created.length} copies`);
+      toast.success(created.length === 1 ? tr("Created “{name}”", { name: created[0].name }) : tr("Created {count} copies", { count: created.length }));
       onDone();
       onClose();
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not duplicate the profile.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not duplicate the profile."));
     } finally {
       setBusy(false);
     }
@@ -45,14 +46,13 @@ export default function DuplicateDialog({
       <DialogContent className="sm:max-w-md">
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Duplicate “{profile?.name || "Untitled profile"}”</DialogTitle>
+            <DialogTitle>{tr("Duplicate “{name}”", { name: profile?.name || tr("Untitled profile") })}</DialogTitle>
             <DialogDescription>
-              Copies the settings: browser, user-agent, proxy, accounts, start pages, time zone and the rest. Browsing data
-              (history, saved sites) is not copied.
+              {tr("Copies the settings: browser, user-agent, proxy, accounts, start pages, time zone and the rest. Browsing data (history, saved sites) is not copied.")}
             </DialogDescription>
           </DialogHeader>
           <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-foreground">How many copies</span>
+            <span className="text-sm font-medium text-foreground">{tr("How many copies")}</span>
             <input
               type="number"
               min={1}
@@ -65,18 +65,18 @@ export default function DuplicateDialog({
           <label className="flex items-start gap-2.5 text-sm text-foreground">
             <input type="checkbox" checked={withCookies} onChange={(e) => setWithCookies(e.target.checked)} className="mt-0.5 accent-primary" />
             <span>
-              Also copy the imported cookies
+              {tr("Also copy the imported cookies")}
               <span className="block text-xs text-muted-foreground">
-                Two profiles signed in to the same account can look linked. Leave this off unless you need it.
+                {tr("Two profiles signed in to the same account can look linked. Leave this off unless you need it.")}
               </span>
             </span>
           </label>
           <DialogFooter>
             <button type="button" onClick={onClose} className={btn.secondary}>
-              Cancel
+              {tr("Cancel")}
             </button>
             <button type="submit" disabled={busy} className={btn.primary}>
-              {busy && <Loader2 size={14} className="animate-spin" />} Duplicate
+              {busy && <Loader2 size={14} className="animate-spin" />} {tr("Duplicate")}
             </button>
           </DialogFooter>
         </form>

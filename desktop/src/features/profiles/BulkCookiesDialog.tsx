@@ -16,6 +16,7 @@ import { askPin } from "@/store/pinStore";
 import { useCan } from "@/store/workspaceStore";
 import { cn } from "@/lib/utils";
 import type { Cookie } from "@/lib/cookieFormats";
+import { tr, trn } from "@/i18n/t";
 
 export type BulkCookieTarget = { id: string; name: string; browserType: string; hasPin?: boolean };
 
@@ -63,16 +64,16 @@ export default function BulkCookiesDialog({
 
   /** a profile with a PIN asks for it first; no PIN: left out */
   const unlocked = async (p: BulkCookieTarget) => (p.hasPin ? askPin(p.id, p.name).then(() => true, () => false) : true);
-  const label = (p: BulkCookieTarget) => p.name || "Untitled profile";
+  const label = (p: BulkCookieTarget) => p.name || tr("Untitled profile");
 
   const exportAll = async () => {
     if (!desktop?.getCookies || !desktop.saveFile) return;
     const out: BulkCookieFile = { dicelogin: "cookies", profiles: [] };
     const failed: string[] = [];
     for (const [i, p] of profiles.entries()) {
-      setBusy(`Reading ${i + 1} of ${profiles.length}…`);
+      setBusy(tr("Reading {value} of {count}…", { value: i + 1, count: profiles.length }));
       if (!(await unlocked(p))) {
-        failed.push(`${label(p)}: the PIN wasn't entered`);
+        failed.push(`${label(p)}: ${tr("the PIN wasn't entered")}`);
         continue;
       }
       const r = await desktop.getCookies(p.id, p.browserType);
@@ -92,7 +93,7 @@ export default function BulkCookiesDialog({
     else if (r.data.saved) {
       for (const p of out.profiles) void logCookiesEvent(p.id, "export", p.cookies.length, "bulk");
       const total = out.profiles.reduce((n, p) => n + p.cookies.length, 0);
-      toast.success(`Exported ${total} cookies from ${out.profiles.length} profiles`);
+      toast.success(tr("Exported {total} cookies from {count} profiles", { total, count: out.profiles.length }));
     }
   };
 
@@ -109,18 +110,18 @@ export default function BulkCookiesDialog({
     const file = readBulkCookieFile(text);
     let forAll: Cookie[] | null = null;
     if (!file) {
-      setBusy("Reading the cookies…");
+      setBusy(tr("Reading the cookies…"));
       try {
         const { data } = await api.post<{ cookies: Cookie[]; errors: string[] }>("/profiles/cookies/preview", { text });
         if (!data.cookies.length) {
           setBusy(null);
-          toast.error(data.errors[0] ?? "No cookies found in it.");
+          toast.error(data.errors[0] ?? tr("No cookies found in it."));
           return;
         }
         forAll = data.cookies;
       } catch (err) {
         setBusy(null);
-        toast.error(errorOf(err, "Could not read the cookies."));
+        toast.error(errorOf(err, tr("Could not read the cookies.")));
         return;
       }
     }
@@ -133,13 +134,13 @@ export default function BulkCookiesDialog({
         skipped++;
         continue;
       }
-      setBusy(`Adding to ${i + 1} of ${profiles.length}…`);
+      setBusy(tr("Adding to {value} of {count}…", { value: i + 1, count: profiles.length }));
       if (p.browserType === "firefox" && running.has(p.id)) {
-        failed.push(`${label(p)}: close it first`);
+        failed.push(`${label(p)}: ${tr("close it first")}`);
         continue;
       }
       if (!(await unlocked(p))) {
-        failed.push(`${label(p)}: the PIN wasn't entered`);
+        failed.push(`${label(p)}: ${tr("the PIN wasn't entered")}`);
         continue;
       }
       const r = await desktop.addCookies(p.id, p.browserType, JSON.stringify(cookies));
@@ -150,9 +151,9 @@ export default function BulkCookiesDialog({
       }
     }
     setBusy(null);
-    if (skipped) failed.push(`${skipped} selected profile${skipped === 1 ? " isn't" : "s aren't"} in the file`);
+    if (skipped) failed.push(trn(skipped, "{n} selected profile isn't in the file", "{n} selected profiles aren't in the file"));
     setProblems(failed);
-    if (done) toast.success(`Cookies added to ${done} profile${done === 1 ? "" : "s"}`);
+    if (done) toast.success(trn(done, "Cookies added to {n} profile", "Cookies added to {n} profiles"));
   };
 
   const fromFile = readBulkCookieFile(text);
@@ -161,8 +162,8 @@ export default function BulkCookiesDialog({
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Cookies of {profiles.length} profiles</DialogTitle>
-          <DialogDescription>Cookies are read from and written to the profiles on this computer.</DialogDescription>
+          <DialogTitle>{tr("Cookies of {count} profiles", { count: profiles.length })}</DialogTitle>
+          <DialogDescription>{tr("Cookies are read from and written to the profiles on this computer.")}</DialogDescription>
         </DialogHeader>
 
         <div className="flex gap-1 rounded-md bg-muted p-1 text-sm" role="tablist">
@@ -178,7 +179,7 @@ export default function BulkCookiesDialog({
               }}
               className={cn("flex-1 rounded px-3 py-1.5 font-medium", tab === t ? "bg-card text-foreground shadow-sm" : "text-muted-foreground")}
             >
-              {t === "export" ? "Export" : "Import"}
+              {t === "export" ? tr("Export") : tr("Import")}
             </button>
           ))}
         </div>
@@ -186,11 +187,11 @@ export default function BulkCookiesDialog({
         {tab === "export" ? (
           <div className="space-y-2">
             <label htmlFor="bulk-cookie-site" className="text-sm font-medium text-foreground">
-              Only one site (optional)
+              {tr("Only one site (optional)")}
             </label>
             <TextInput id="bulk-cookie-site" value={site} onChange={(e) => setSite(e.target.value)} placeholder="facebook.com" />
             <p className="text-xs text-muted-foreground">
-              One JSON file with each profile&apos;s cookies. Import brings them back to the same profiles.
+              {tr("One JSON file with each profile's cookies. Import brings them back to the same profiles.")}
             </p>
           </div>
         ) : (
@@ -200,18 +201,18 @@ export default function BulkCookiesDialog({
               onChange={(e) => setText(e.target.value)}
               rows={7}
               spellCheck={false}
-              aria-label="Cookies"
-              placeholder="Paste cookies (JSON, Netscape, Base64…) or open a file Export made"
+              aria-label={tr("Cookies")}
+              placeholder={tr("Paste cookies (JSON, Netscape, Base64…) or open a file Export made")}
               className="w-full rounded-md border border-border bg-background p-2 font-mono text-xs text-foreground"
             />
             <div className="flex items-center justify-between gap-2">
               <button type="button" onClick={() => void pickFile()} className={btn.secondary} disabled={!!busy}>
-                <FileUp size={14} /> Open file
+                <FileUp size={14} /> {tr("Open file")}
               </button>
               <p className="text-xs text-muted-foreground">
                 {fromFile
-                  ? `A file from Export: ${fromFile.profiles.length} profiles, each gets its own cookies.`
-                  : "Added to every selected profile. Cookies they already have stay."}
+                  ? tr("A file from Export: {count} profiles, each gets its own cookies.", { count: fromFile.profiles.length })
+                  : tr("Added to every selected profile. Cookies they already have stay.")}
               </p>
             </div>
           </div>
@@ -228,15 +229,15 @@ export default function BulkCookiesDialog({
         <DialogFooter className="items-center gap-2">
           {busy && <span className="mr-auto text-xs text-muted-foreground">{busy}</span>}
           <button type="button" onClick={onClose} className={btn.secondary} disabled={!!busy}>
-            Close
+            {tr("Close")}
           </button>
           {tab === "export" ? (
             <button type="button" onClick={() => void exportAll()} className={btn.primary} disabled={!!busy || !desktop?.getCookies}>
-              {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Export
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} {tr("Export")}
             </button>
           ) : (
             <button type="button" onClick={() => void importAll()} className={btn.primary} disabled={!!busy || !text.trim() || !desktop?.addCookies}>
-              {busy ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} Import
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} {tr("Import")}
             </button>
           )}
         </DialogFooter>

@@ -79,6 +79,7 @@ import TransfersDialog from "@/features/profiles/TransfersDialog";
 import { useTransfers } from "@/store/transferStore";
 import Pagination from "@/components/common/Pagination";
 import { useClientPage } from "@/lib/useClientPage";
+import { tr, trn } from "@/i18n/t";
 
 // ─── Types (GET /api/profiles) ───────────────────────────────
 type Profile = {
@@ -123,12 +124,12 @@ const OS_META: Record<string, { label: string; icon: React.ComponentType<{ size?
 const timeAgo = (iso: string) => {
   const diff = Date.now() - new Date(iso).getTime();
   const min = Math.round(diff / 60000);
-  if (min < 1) return "Just now";
-  if (min < 60) return `${min} min ago`;
+  if (min < 1) return tr("Just now");
+  if (min < 60) return tr("{n} min ago", { n: min });
   const h = Math.round(min / 60);
-  if (h < 24) return `${h} h ago`;
+  if (h < 24) return tr("{n} h ago", { n: h });
   const d = Math.round(h / 24);
-  if (d < 7) return `${d} day${d === 1 ? "" : "s"} ago`;
+  if (d < 7) return trn(d, "{n} day ago", "{n} days ago");
   return new Date(iso).toLocaleDateString();
 };
 
@@ -205,7 +206,7 @@ function ProfilesPage() {
       if (g) setGroups(g.groups);
       if (st) setStatuses(st);
     } catch (err) {
-      setLoadError(errorMessage(err, "Could not load profiles."));
+      setLoadError(errorMessage(err, tr("Could not load profiles.")));
     } finally {
       setLoading(false);
     }
@@ -297,17 +298,17 @@ function ProfilesPage() {
   const askDelete = (ids: string[]) => {
     const running = ids.filter((id) => (run[id] ?? "idle") !== "idle");
     if (running.length) {
-      toast.error("Stop the running browser first.");
+      toast.error(tr("Stop the running browser first."));
       return;
     }
     if (ids.some((id) => inTransfer.has(id))) {
-      toast.error("A profile is waiting to move to another account. Cancel the transfer first (Transfers).");
+      toast.error(tr("A profile is waiting to move to another account. Cancel the transfer first (Transfers)."));
       return;
     }
     const one = profiles.find((p) => p.id === ids[0]);
     setPendingDelete({
       ids,
-      label: ids.length === 1 ? `"${one?.name || "Untitled profile"}"` : `${ids.length} profiles`,
+      label: ids.length === 1 ? `"${one?.name || tr("Untitled profile")}"` : trn(ids.length, "{n} profile", "{n} profiles"),
     });
   };
 
@@ -320,10 +321,10 @@ function ProfilesPage() {
       else await api.post("/profiles/bulk-delete", { ids });
       setProfiles((list) => list.filter((p) => !ids.includes(p.id)));
       setSelected((sel) => new Set([...sel].filter((id) => !ids.includes(id))));
-      toast.success(ids.length === 1 ? "Profile deleted" : `${ids.length} profiles deleted`);
+      toast.success(ids.length === 1 ? tr("Profile deleted") : tr("{count} profiles deleted", { count: ids.length }));
       setPendingDelete(null);
     } catch (err) {
-      toast.error(errorMessage(err, "Could not delete."));
+      toast.error(errorMessage(err, tr("Could not delete.")));
     } finally {
       setDeleting(false);
     }
@@ -337,21 +338,21 @@ function ProfilesPage() {
       await save();
     } catch (err) {
       apply({ status: p.status, favorite: p.favorite });
-      toast.error(errorMessage(err, "Could not save."));
+      toast.error(errorMessage(err, tr("Could not save.")));
     }
   };
 
   const askTransfer = (ids: string[]) => {
     if (ids.some((id) => (run[id] ?? "idle") !== "idle")) {
-      toast.error("Stop the running browser first.");
+      toast.error(tr("Stop the running browser first."));
       return;
     }
     if (ids.some((id) => inTransfer.has(id))) {
-      toast.error("A profile is already waiting to move. See Transfers.");
+      toast.error(tr("A profile is already waiting to move. See Transfers."));
       return;
     }
     if (ids.length > 100) {
-      toast.error("Up to 100 profiles at a time.");
+      toast.error(tr("Up to 100 profiles at a time."));
       return;
     }
     setSendOf(ids.map((id) => ({ id, name: profiles.find((p) => p.id === id)?.name ?? "" })));
@@ -367,22 +368,22 @@ function ProfilesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Browser profiles"
+        title={tr("Browser profiles")}
         description={
-          loading ? "Loading…" : `${profiles.length} profile${profiles.length === 1 ? "" : "s"} · ${runningCount} running`
+          loading ? tr("Loading…") : trn(profiles.length, "{n} profile · {runningCount} running", "{n} profiles · {runningCount} running", { runningCount })
         }
         actions={
           <>
             {(runningCount > 0 || windowSync) && (
-              <button onClick={() => setShowWindows(true)} className={cn(btn.secondary, "relative")} title="Arrange the open windows, synchronizer">
-                <LayoutGrid size={16} /> Windows
+              <button onClick={() => setShowWindows(true)} className={cn(btn.secondary, "relative")} title={tr("Arrange the open windows, synchronizer")}>
+                <LayoutGrid size={16} /> {tr("Windows")}
                 {windowSync && (
-                  <span className="absolute -right-1.5 -top-1.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">Sync</span>
+                  <span className="absolute -right-1.5 -top-1.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">{tr("Sync")}</span>
                 )}
               </button>
             )}
-            <button onClick={() => setShowTransfers(true)} className={cn(btn.secondary, "relative")} title="Profiles moving between accounts">
-              <ArrowRightLeft size={16} /> Transfers
+            <button onClick={() => setShowTransfers(true)} className={cn(btn.secondary, "relative")} title={tr("Profiles moving between accounts")}>
+              <ArrowRightLeft size={16} /> {tr("Transfers")}
               {transfersWaiting > 0 && (
                 <span className="absolute -right-1.5 -top-1.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">
                   {transfersWaiting}
@@ -392,14 +393,14 @@ function ProfilesPage() {
             {can.edit && (
               <>
                 <QuickProfileButton />
-                <button onClick={() => setImporting(true)} className={btn.secondary} title="Import a .dicelogin file, or profiles from another tool">
-                  <FileUp size={16} /> Import
+                <button onClick={() => setImporting(true)} className={btn.secondary} title={tr("Import a .dicelogin file, or profiles from another tool")}>
+                  <FileUp size={16} /> {tr("Import")}
                 </button>
                 <button onClick={() => setCreatingMany(true)} className={btn.secondary}>
-                  <Layers3 size={16} /> Create many
+                  <Layers3 size={16} /> {tr("Create many")}
                 </button>
                 <Link href="/dashboard/new-profiles" className={btn.primary}>
-                  <Plus size={16} /> New profile
+                  <Plus size={16} /> {tr("New profile")}
                 </Link>
               </>
             )}
@@ -418,7 +419,7 @@ function ProfilesPage() {
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search name, ID, proxy, platform…"
+              placeholder={tr("Search name, ID, proxy, platform…")}
               className="h-full w-full bg-transparent text-sm outline-none placeholder:text-subtle-foreground"
             />
           </div>
@@ -438,24 +439,24 @@ function ProfilesPage() {
                   statusFilter === s ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {s === "all" ? "All" : s === "starred" ? "Favourites" : `Running${runningCount ? ` · ${runningCount}` : ""}`}
+                {s === "all" ? tr("All") : s === "starred" ? tr("Favourites") : tr("Running{value}", { value: runningCount ? ` · ${runningCount}` : "" })}
               </button>
             ))}
           </div>
 
           <Select
-            aria-label="Filter by operating system"
+            aria-label={tr("Filter by operating system")}
             value={osFilter}
             onChange={(v) => {
               setOsFilter(v);
               setPage(1);
             }}
             className="w-auto min-w-36"
-            options={[{ value: "all", label: "All systems" }, ...Object.entries(OS_META).map(([v, m]) => ({ value: v, label: m.label }))]}
+            options={[{ value: "all", label: tr("All systems") }, ...Object.entries(OS_META).map(([v, m]) => ({ value: v, label: m.label }))]}
           />
 
           <Select
-            aria-label="Filter by group"
+            aria-label={tr("Filter by group")}
             value={groupMissing ? "all" : groupFilter}
             onChange={(v) => {
               setGroupFilter(v);
@@ -463,39 +464,39 @@ function ProfilesPage() {
             }}
             className="w-auto min-w-36 max-w-56"
             options={[
-              { value: "all", label: "All groups" },
-              { value: "none", label: "No group" },
+              { value: "all", label: tr("All groups") },
+              { value: "none", label: tr("No group") },
               ...groups.map((g) => ({ value: g.id, label: g.name })),
             ]}
           />
 
           {statuses.length > 0 && (
             <Select
-              aria-label="Filter by status"
+              aria-label={tr("Filter by status")}
               value={stateFilter === "none" || statuses.some((s) => s.id === stateFilter) ? stateFilter : "all"}
               onChange={(v) => {
                 setStateFilter(v);
                 setPage(1);
               }}
               className="w-auto min-w-32 max-w-52"
-              options={[{ value: "all", label: "All statuses" }, { value: "none", label: "No status" }, ...statuses.map((s) => ({ value: s.id, label: s.name }))]}
+              options={[{ value: "all", label: tr("All statuses") }, { value: "none", label: tr("No status") }, ...statuses.map((s) => ({ value: s.id, label: s.name }))]}
             />
           )}
 
           {allTags.length > 0 && (
             <Select
-              aria-label="Filter by tag"
+              aria-label={tr("Filter by tag")}
               value={tagFilter}
               onChange={(v) => {
                 setTagFilter(v);
                 setPage(1);
               }}
               className="w-auto min-w-32 max-w-52"
-              options={[{ value: "all", label: "All tags" }, ...allTags.map((t) => ({ value: t, label: t }))]}
+              options={[{ value: "all", label: tr("All tags") }, ...allTags.map((t) => ({ value: t, label: t }))]}
             />
           )}
 
-          <button onClick={load} disabled={loading} className={cn(btn.icon, "ml-auto")} title="Refresh">
+          <button onClick={load} disabled={loading} className={cn(btn.icon, "ml-auto")} title={tr("Refresh")}>
             <RefreshCw size={16} className={cn(loading && "animate-spin")} />
           </button>
         </div>
@@ -503,15 +504,15 @@ function ProfilesPage() {
         {/* Selection bar */}
         {selected.size > 0 && (
           <div className="flex items-center gap-3 border-b border-border bg-primary-soft px-4 py-2 text-sm">
-            <span className="font-medium text-foreground">{selected.size} selected</span>
+            <span className="font-medium text-foreground">{tr("{n} selected", { n: selected.size })}</span>
             <button onClick={openSelected} className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">
-              <Play size={14} /> Open selected
+              <Play size={14} /> {tr("Open selected")}
             </button>
             <button onClick={() => setRunIds({ ids: [...selected] })} className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline">
-              <Workflow size={14} /> Run…
+              <Workflow size={14} /> {tr("Run…")}
             </button>
             <button onClick={() => setRunIds({ ids: [...selected], kind: "cookies" })} className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline">
-              <Cookie size={14} /> Cookie Robot
+              <Cookie size={14} /> {tr("Cookie Robot")}
             </button>
             {can.edit && (
               <>
@@ -519,26 +520,26 @@ function ProfilesPage() {
                   onClick={() => setOrganizeIds([...selected])}
                   className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
                 >
-                  <Tags size={14} /> Group, status & tags
+                  <Tags size={14} /> {tr("Group, status & tags")}
                 </button>
                 <button
                   onClick={() => setEditIds([...selected])}
                   className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
                 >
-                  <SlidersHorizontal size={14} /> Edit settings
+                  <SlidersHorizontal size={14} /> {tr("Edit settings")}
                 </button>
                 <button
                   onClick={() => setBulkCookiesIds([...selected])}
                   className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
                 >
-                  <Cookie size={14} /> Cookies
+                  <Cookie size={14} /> {tr("Cookies")}
                 </button>
                 {can.export && (
                   <button
                     onClick={() => setExportIds([...selected])}
                     className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
                   >
-                    <FileDown size={14} /> Export
+                    <FileDown size={14} /> {tr("Export")}
                   </button>
                 )}
                 {can.manage && can.export && (
@@ -546,7 +547,7 @@ function ProfilesPage() {
                     onClick={() => askTransfer([...selected])}
                     className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
                   >
-                    <Send size={14} /> Transfer
+                    <Send size={14} /> {tr("Transfer")}
                   </button>
                 )}
                 {can.delete && (
@@ -554,7 +555,7 @@ function ProfilesPage() {
                     onClick={() => askDelete([...selected])}
                     className="inline-flex items-center gap-1.5 font-medium text-destructive hover:underline"
                   >
-                    <Trash2 size={14} /> Delete selected
+                    <Trash2 size={14} /> {tr("Delete selected")}
                   </button>
                 )}
               </>
@@ -564,11 +565,11 @@ function ProfilesPage() {
                 onClick={() => setSelected(new Set(filtered.map((p) => p.id)))}
                 className="font-medium text-primary hover:underline"
               >
-                Select all {filtered.length}
+                {tr("Select all {count}", { count: filtered.length })}
               </button>
             )}
             <button onClick={() => setSelected(new Set())} className="ml-auto text-muted-foreground hover:text-foreground">
-              Clear
+              {tr("Clear")}
             </button>
           </div>
         )}
@@ -579,29 +580,29 @@ function ProfilesPage() {
         ) : loadError ? (
           <EmptyState
             icon={TriangleAlert}
-            title="Profiles could not be loaded"
+            title={tr("Profiles could not be loaded")}
             description={loadError}
             action={
               <button onClick={load} className={btn.secondary}>
-                <RefreshCw size={16} /> Try again
+                <RefreshCw size={16} /> {tr("Try again")}
               </button>
             }
           />
         ) : profiles.length === 0 ? (
           <EmptyState
             icon={AppWindow}
-            title="No profiles yet"
-            description="Each profile is a separate browser with its own cookies, storage and proxy."
+            title={tr("No profiles yet")}
+            description={tr("Each profile is a separate browser with its own cookies, storage and proxy.")}
             action={
               can.edit && (
                 <Link href="/dashboard/new-profiles" className={btn.primary}>
-                  <Plus size={16} /> Create your first profile
+                  <Plus size={16} /> {tr("Create your first profile")}
                 </Link>
               )
             }
           />
         ) : filtered.length === 0 ? (
-          <EmptyState icon={Search} title="No matching profiles" description="Try a different search or filter." />
+          <EmptyState icon={Search} title={tr("No matching profiles")} description={tr("Try a different search or filter.")} />
         ) : (
           <div className="custom-scrollbar @container overflow-x-auto">
             <table className="w-full min-w-[1140px] @max-6xl:min-w-[980px] @max-5xl:min-w-[860px] @max-4xl:min-w-[760px] text-sm">
@@ -610,22 +611,22 @@ function ProfilesPage() {
                   <th className="w-10 px-4 py-2.5">
                     <input
                       type="checkbox"
-                      aria-label="Select all on this page"
+                      aria-label={tr("Select all on this page")}
                       checked={allOnPageSelected}
                       onChange={togglePage}
                       className="size-4 rounded-sm accent-primary"
                     />
                   </th>
                   <th className="w-12 py-2.5 pr-3 @max-4xl:hidden">#</th>
-                  <th className="py-2.5 pr-3">Profile</th>
-                  <th className="py-2.5 pr-3">Status</th>
-                  <th className="py-2.5 pr-3 @max-4xl:hidden">Group</th>
-                  <th className="py-2.5 pr-3">Environment</th>
-                  <th className="py-2.5 pr-3">Proxy</th>
-                  <th className="py-2.5 pr-3 @max-6xl:hidden">Platforms</th>
-                  <th className="py-2.5 pr-3 @max-6xl:hidden">Remark</th>
-                  <th className="py-2.5 pr-3 @max-5xl:hidden">Last opened</th>
-                  <th className="w-40 py-2.5 pr-4 text-right">Browser</th>
+                  <th className="py-2.5 pr-3">{tr("Profile")}</th>
+                  <th className="py-2.5 pr-3">{tr("Status")}</th>
+                  <th className="py-2.5 pr-3 @max-4xl:hidden">{tr("Group")}</th>
+                  <th className="py-2.5 pr-3">{tr("Environment")}</th>
+                  <th className="py-2.5 pr-3">{tr("Proxy")}</th>
+                  <th className="py-2.5 pr-3 @max-6xl:hidden">{tr("Platforms")}</th>
+                  <th className="py-2.5 pr-3 @max-6xl:hidden">{tr("Remark")}</th>
+                  <th className="py-2.5 pr-3 @max-5xl:hidden">{tr("Last opened")}</th>
+                  <th className="w-40 py-2.5 pr-4 text-right">{tr("Browser")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -644,7 +645,7 @@ function ProfilesPage() {
                       <td className="px-4 py-3">
                         <input
                           type="checkbox"
-                          aria-label={`Select ${p.name || "profile"}`}
+                          aria-label={tr("Select {name}", { name: p.name || tr("profile") })}
                           checked={selected.has(p.id)}
                           onChange={() => toggleRow(p.id)}
                           className="size-4 rounded-sm accent-primary"
@@ -659,27 +660,27 @@ function ProfilesPage() {
                             <button
                               onClick={() => void change(p, { status: p.status, favorite: !p.favorite }, () => setFavorite(p.id, !p.favorite))}
                               aria-pressed={!!p.favorite}
-                              aria-label={`Favourite: ${p.name || "Untitled profile"}`}
-                              title={p.favorite ? "Remove from favourites" : "Add to favourites (shown first)"}
+                              aria-label={tr("Favourite: {name}", { name: p.name || tr("Untitled profile") })}
+                              title={p.favorite ? tr("Remove from favourites") : tr("Add to favourites (shown first)")}
                               className={cn("-ml-0.5 p-0.5", p.favorite ? "text-warning" : "text-subtle-foreground/60 hover:text-warning")}
                             >
                               <Star size={14} fill={p.favorite ? "currentColor" : "none"} />
                             </button>
                           )}
-                          {p.name || "Untitled profile"}
+                          {p.name || tr("Untitled profile")}
                           {p.quick && (
                             <span
                               className="inline-flex items-center gap-1 rounded-sm bg-warning/15 px-1.5 py-0.5 text-[11px] font-medium text-warning"
-                              title="Everything in it is deleted when it closes"
+                              title={tr("Everything in it is deleted when it closes")}
                             >
-                              <Zap size={10} /> Temporary
+                              <Zap size={10} /> {tr("Temporary")}
                             </span>
                           )}
-                          {p.hasPin && <Lock size={12} className="text-muted-foreground" aria-label="Protected with a PIN" />}
+                          {p.hasPin && <Lock size={12} className="text-muted-foreground" aria-label={tr("Protected with a PIN")} />}
                         </p>
                         <button
                           onClick={() => copyId(p.id)}
-                          title="Copy profile ID"
+                          title={tr("Copy profile ID")}
                           className="mt-0.5 inline-flex items-center gap-1 font-mono text-xs text-subtle-foreground hover:text-foreground"
                         >
                           {p.id.slice(0, 10)}
@@ -694,7 +695,7 @@ function ProfilesPage() {
                                   setTagFilter(t);
                                   setPage(1);
                                 }}
-                                title={`Show profiles tagged "${t}"`}
+                                title={tr("Show profiles tagged \"{t}\"", { t })}
                                 className="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                               >
                                 {t}
@@ -713,7 +714,7 @@ function ProfilesPage() {
                           value={p.status ?? null}
                           statuses={statuses}
                           canEdit={can.edit && !p.quick}
-                          profileName={p.name || "Untitled profile"}
+                          profileName={p.name || tr("Untitled profile")}
                           onChange={(status) => void change(p, { status, favorite: p.favorite }, () => bulkUpdateProfiles([p.id], { statusId: status?.id ?? null }))}
                           onManage={can.manage ? () => setEditingStatuses(true) : undefined}
                         />
@@ -748,7 +749,7 @@ function ProfilesPage() {
                             {p.proxy.type.toUpperCase()} {p.proxy.host}:{p.proxy.port}
                           </span>
                         ) : (
-                          <span className="text-xs">Direct</span>
+                          <span className="text-xs">{tr("Direct")}</span>
                         )}
                       </td>
                       <td className="py-3 pr-3 @max-6xl:hidden">
@@ -771,27 +772,27 @@ function ProfilesPage() {
                         {p.remark || <span className="text-subtle-foreground">—</span>}
                       </td>
                       <td className="py-3 pr-3 text-xs text-muted-foreground tabular-nums @max-5xl:hidden">
-                        <span title={`Created ${new Date(p.createdAt).toLocaleString()}`}>
-                          {p.lastOpenedAt ? timeAgo(p.lastOpenedAt) : "Never"}
+                        <span title={tr("Created {value}", { value: new Date(p.createdAt).toLocaleString() })}>
+                          {p.lastOpenedAt ? timeAgo(p.lastOpenedAt) : tr("Never")}
                         </span>
                       </td>
                       <td className="py-3 pr-4">
                         <div className="flex items-center justify-end gap-2">
                           {state === "running" && (
                             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
-                              <span className="size-1.5 rounded-full bg-success" /> Running
-                              {headless[p.id] && <span className="font-normal text-muted-foreground">(headless)</span>}
+                              <span className="size-1.5 rounded-full bg-success" /> {tr("Running")}
+                              {headless[p.id] && <span className="font-normal text-muted-foreground">{tr("(headless)")}</span>}
                               {traffic[p.id] != null && (
-                                <span className="font-normal text-muted-foreground tabular-nums" title="Data used through the proxy since the profile opened">
+                                <span className="font-normal text-muted-foreground tabular-nums" title={tr("Data used through the proxy since the profile opened")}>
                                   · {formatBytes(traffic[p.id])}
                                 </span>
                               )}
                               {resources[p.id] && (
                                 <span
                                   className="font-normal text-muted-foreground tabular-nums"
-                                  title={`CPU and memory of this profile's browser (${resources[p.id].processes} processes)`}
+                                  title={tr("CPU and memory of this profile's browser ({processes} processes)", { processes: resources[p.id].processes })}
                                 >
-                                  · {resources[p.id].cpu != null ? `${resources[p.id].cpu}% CPU · ` : ""}
+                                  · {resources[p.id].cpu != null ? tr("{cpu}% CPU · ", { cpu: resources[p.id].cpu }) : ""}
                                   {formatBytes(resources[p.id].memory)}
                                 </span>
                               )}
@@ -800,19 +801,19 @@ function ProfilesPage() {
                           {state === "idle" && p.lock && p.lock.deviceId !== myDeviceId && (
                             <span
                               className="inline-flex max-w-36 items-center gap-1.5 text-xs font-medium text-warning"
-                              title={`Opened${p.lock.userEmail ? ` by ${p.lock.userEmail}` : ""} on ${p.lock.deviceName} at ${new Date(p.lock.startedAt).toLocaleString()}`}
+                              title={p.lock.userEmail ? tr("Opened by {email} on {deviceName} at {time}", { email: p.lock.userEmail, deviceName: p.lock.deviceName, time: new Date(p.lock.startedAt).toLocaleString() }) : tr("Opened on {deviceName} at {time}", { deviceName: p.lock.deviceName, time: new Date(p.lock.startedAt).toLocaleString() })}
                             >
                               <span className="size-1.5 shrink-0 rounded-full bg-warning" />
-                              <span className="truncate">Open on {p.lock.deviceName}</span>
+                              <span className="truncate">{tr("Open on {deviceName}", { deviceName: p.lock.deviceName })}</span>
                             </span>
                           )}
                           {state === "idle" && inTransfer.has(p.id) && (
                             <button
                               onClick={() => setShowTransfers(true)}
                               className="inline-flex items-center gap-1.5 text-xs font-medium text-warning hover:underline"
-                              title="Waiting to move to another account. It can't be opened until the transfer is cancelled or declined."
+                              title={tr("Waiting to move to another account. It can't be opened until the transfer is cancelled or declined.")}
                             >
-                              <ArrowRightLeft size={12} /> Transferring
+                              <ArrowRightLeft size={12} /> {tr("Transferring")}
                             </button>
                           )}
                           <RunButton
@@ -854,9 +855,9 @@ function ProfilesPage() {
       <ConfirmDialog
         open={pendingDelete !== null}
         onOpenChange={(o) => !o && setPendingDelete(null)}
-        title={`Delete ${pendingDelete?.label ?? ""}?`}
-        description="The profile moves to Trash. You can restore it from there."
-        confirmLabel="Delete"
+        title={tr("Delete {value}?", { value: pendingDelete?.label ?? "" })}
+        description={tr("The profile moves to Trash. You can restore it from there.")}
+        confirmLabel={tr("Delete")}
         busy={deleting}
         onConfirm={confirmDelete}
       />
@@ -963,8 +964,8 @@ function RowMenu({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label="More actions"
-          title="More actions"
+          aria-label={tr("More actions")}
+          title={tr("More actions")}
           className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent"
         >
           <MoreHorizontal size={16} />
@@ -972,44 +973,44 @@ function RowMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem onSelect={onEdit} disabled={disabled}>
-          <Pencil size={14} /> Edit
+          <Pencil size={14} /> {tr("Edit")}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onDuplicate}>
-          <CopyPlus size={14} /> Duplicate
+          <CopyPlus size={14} /> {tr("Duplicate")}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onTemplate}>
-          <LayoutTemplate size={14} /> Save as template
+          <LayoutTemplate size={14} /> {tr("Save as template")}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onCookies}>
-          <Cookie size={14} /> Cookies
+          <Cookie size={14} /> {tr("Cookies")}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onBackups}>
-          <CloudUpload size={14} /> Cloud backups
+          <CloudUpload size={14} /> {tr("Cloud backups")}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onActivity}>
-          <Activity size={14} /> Activity
+          <Activity size={14} /> {tr("Activity")}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onHistory}>
-          <History size={14} /> History
+          <History size={14} /> {tr("History")}
         </DropdownMenuItem>
         {onExport && (
           <DropdownMenuItem onSelect={onExport}>
-            <FileDown size={14} /> Export to file
+            <FileDown size={14} /> {tr("Export to file")}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={onPin}>
-          <KeyRound size={14} /> {hasPin ? "Change PIN" : "Protect with PIN"}
+          <KeyRound size={14} /> {hasPin ? tr("Change PIN") : tr("Protect with PIN")}
         </DropdownMenuItem>
         {onTransfer && (
           <DropdownMenuItem onSelect={onTransfer} disabled={disabled}>
-            <Send size={14} /> Transfer to another account
+            <Send size={14} /> {tr("Transfer to another account")}
           </DropdownMenuItem>
         )}
         {onDelete && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={onDelete} disabled={disabled}>
-              <Trash2 size={14} /> Delete
+              <Trash2 size={14} /> {tr("Delete")}
             </DropdownMenuItem>
           </>
         )}
@@ -1026,7 +1027,7 @@ function RunButton({ state, blocked, onOpen, onStop }: { state: RunState; blocke
     return (
       <button disabled className="inline-flex h-8 w-20 items-center justify-center gap-1.5 rounded-md border border-border text-xs font-medium text-muted-foreground">
         <Loader2 size={13} className="animate-spin" />
-        {state === "starting" ? "Starting" : "Stopping"}
+        {state === "starting" ? tr("Starting") : tr("Stopping")}
       </button>
     );
   }
@@ -1036,7 +1037,7 @@ function RunButton({ state, blocked, onOpen, onStop }: { state: RunState; blocke
         onClick={onStop}
         className="inline-flex h-8 w-20 items-center justify-center gap-1.5 rounded-md border border-border bg-card text-xs font-medium text-foreground transition-colors hover:bg-accent"
       >
-        <Square size={12} /> Stop
+        <Square size={12} /> {tr("Stop")}
       </button>
     );
   }
@@ -1046,7 +1047,7 @@ function RunButton({ state, blocked, onOpen, onStop }: { state: RunState; blocke
       disabled={blocked}
       className="inline-flex h-8 w-20 items-center justify-center gap-1.5 rounded-md bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50"
     >
-      <Play size={12} /> Open
+      <Play size={12} /> {tr("Open")}
     </button>
   );
 }

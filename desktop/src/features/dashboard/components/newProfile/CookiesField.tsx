@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
 import { inputClass } from "./fields";
+import { tr, trn } from "@/i18n/t";
 
 type Preview = {
   count: number;
@@ -50,24 +51,24 @@ export default function CookiesField() {
           <Cookie size={16} className="text-muted-foreground" />
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-medium text-foreground">
-              {summary ? `${summary.count} cookie${summary.count === 1 ? "" : "s"}` : "Cookies saved"}
+              {summary ? trn(summary.count, "{n} cookie", "{n} cookies") : tr("Cookies saved")}
             </p>
             {summary && summary.sites.length > 0 && (
               <p className="truncate text-xs text-muted-foreground" title={summary.sites.join(", ")}>
                 {summary.sites.slice(0, 4).join(", ")}
-                {summary.sites.length > 4 ? ` +${summary.sites.length - 4} more` : ""}
+                {summary.sites.length > 4 ? tr(" +{value} more", { value: summary.sites.length - 4 }) : ""}
               </p>
             )}
           </div>
           <button type="button" onClick={() => setOpen(true)} className={cn(btn.secondary, "h-8 text-xs")}>
-            Replace
+            {tr("Replace")}
           </button>
           <button
             type="button"
             onClick={() => set({ cookie: "" })}
             className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           >
-            <Trash2 size={13} /> Remove
+            <Trash2 size={13} /> {tr("Remove")}
           </button>
         </div>
       ) : (
@@ -76,7 +77,7 @@ export default function CookiesField() {
           onClick={() => setOpen(true)}
           className="inline-flex h-9 items-center gap-1.5 rounded-md border border-dashed border-input px-3.5 text-sm font-medium text-muted-foreground hover:border-foreground/30 hover:text-foreground"
         >
-          <Cookie size={15} /> Import cookies
+          <Cookie size={15} /> {tr("Import cookies")}
         </button>
       )}
       <ImportCookiesDialog open={open} onOpenChange={setOpen} onApply={(json) => set({ cookie: json })} />
@@ -125,7 +126,7 @@ function ImportCookiesDialog({
             count: 0,
             sites: [],
             cookies: [],
-            errors: [(err as AxiosError<{ message?: string }>).response?.data?.message || "Could not read the cookies."],
+            errors: [(err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not read the cookies.")],
           });
         }
       } finally {
@@ -141,7 +142,7 @@ function ImportCookiesDialog({
   const readFile = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_FILE) {
-      toast.error("That file is too large.");
+      toast.error(tr("That file is too large."));
       return;
     }
     setText(await file.text());
@@ -151,7 +152,7 @@ function ImportCookiesDialog({
   const apply = () => {
     if (!preview?.count) return;
     onApply(JSON.stringify(preview.cookies));
-    toast.success(`${preview.count} cookie${preview.count === 1 ? "" : "s"} ready — save the profile to keep them`);
+    toast.success(trn(preview.count, "{n} cookie ready — save the profile to keep them", "{n} cookies ready — save the profile to keep them"));
     onOpenChange(false);
   };
 
@@ -165,16 +166,16 @@ function ImportCookiesDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>Import cookies</DialogTitle>
+          <DialogTitle>{tr("Import cookies")}</DialogTitle>
           <DialogDescription>
-            Paste cookies exported as JSON (for example from a cookie editor extension), base64 JSON or a Netscape cookies.txt file.
+            {tr("Paste cookies exported as JSON (for example from a cookie editor extension), base64 JSON or a Netscape cookies.txt file.")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
           <div className="flex justify-end">
             <button type="button" className={btn.secondary} onClick={() => fileRef.current?.click()}>
-              <FileUp size={15} /> Choose file…
+              <FileUp size={15} /> {tr("Choose file…")}
             </button>
             <input
               ref={fileRef}
@@ -186,10 +187,10 @@ function ImportCookiesDialog({
           </div>
           <textarea
             ref={textRef}
-            aria-label="Cookies"
+            aria-label={tr("Cookies")}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={'[{"domain": ".example.com", "name": "session", "value": "…", "path": "/", …}]'}
+            placeholder={tr("[{\"domain\": \".example.com\", \"name\": \"session\", \"value\": \"…\", \"path\": \"/\", …}]")}
             spellCheck={false}
             rows={9}
             className={cn(inputClass, "custom-scrollbar h-auto resize-y py-2 font-mono text-xs leading-relaxed")}
@@ -199,18 +200,18 @@ function ImportCookiesDialog({
             <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
               {reading && !preview ? (
                 <span className="inline-flex items-center gap-2 text-muted-foreground">
-                  <Loader2 size={14} className="animate-spin" /> Reading…
+                  <Loader2 size={14} className="animate-spin" /> {tr("Reading…")}
                 </span>
               ) : preview ? (
                 <>
                   {preview.count > 0 && (
                     <p className="font-medium text-foreground">
-                      {preview.count} cookie{preview.count === 1 ? "" : "s"} for{" "}
+                      {trn(preview.count, "{n} cookie for", "{n} cookies for")}{" "}
                       {preview.sites
                         .slice(0, 4)
                         .map((s) => s.site)
                         .join(", ")}
-                      {preview.sites.length > 4 ? ` and ${preview.sites.length - 4} more sites` : ""}
+                      {preview.sites.length > 4 ? tr(" and {value} more sites", { value: preview.sites.length - 4 }) : ""}
                     </p>
                   )}
                   {preview.errors.length > 0 && (
@@ -228,16 +229,16 @@ function ImportCookiesDialog({
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            Cookies are added once, the next time this profile opens. Sites you log into later keep their newer cookies.
+            {tr("Cookies are added once, the next time this profile opens. Sites you log into later keep their newer cookies.")}
           </p>
         </div>
 
         <DialogFooter>
           <button type="button" className={btn.ghost} onClick={() => onOpenChange(false)}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button type="button" className={btn.primary} onClick={apply} disabled={reading || !preview?.count}>
-            {preview?.count ? `Use ${preview.count} cookie${preview.count === 1 ? "" : "s"}` : "Use cookies"}
+            {preview?.count ? trn(preview.count, "Use {n} cookie", "Use {n} cookies") : tr("Use cookies")}
           </button>
         </DialogFooter>
       </DialogContent>

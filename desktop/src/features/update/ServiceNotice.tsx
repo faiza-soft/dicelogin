@@ -6,6 +6,7 @@ import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { SITE_URL } from "@/constants/data";
 import { useUpdateStatus } from "./useUpdateStatus";
+import { tr } from "@/i18n/t";
 
 // Notices from DiceLogin (Admin → Announcements / Releases / System):
 //  - maintenance mode
@@ -72,10 +73,9 @@ export default function ServiceNotice() {
           <span className="mx-auto flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <ArrowDownToLine size={22} />
           </span>
-          <h2 className="mt-4 text-lg font-semibold text-foreground">Please update DiceLogin</h2>
+          <h2 className="mt-4 text-lg font-semibold text-foreground">{tr("Please update DiceLogin")}</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            This version ({version}) is no longer supported. Version {status.minimumDesktopVersion} or newer is needed to keep your
-            profiles safe and working.
+            {tr("This version ({version}) is no longer supported. Version {minimumDesktopVersion} or newer is needed to keep your profiles safe and working.", { version, minimumDesktopVersion: status.minimumDesktopVersion })}
           </p>
           <div className="mt-6 flex flex-col gap-2">
             {ready ? (
@@ -83,11 +83,11 @@ export default function ServiceNotice() {
                 onClick={() => void window.dicelogin?.update?.install()}
                 className="h-10 rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary-hover"
               >
-                Restart and update
+                {tr("Restart and update")}
               </button>
             ) : downloading !== null ? (
               <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-                <Loader2 size={14} className="animate-spin" /> Downloading the update… {Math.round(downloading)}%
+                <Loader2 size={14} className="animate-spin" /> {tr("Downloading the update… {round}%", { round: Math.round(downloading) })}
               </p>
             ) : (
               <button
@@ -99,12 +99,12 @@ export default function ServiceNotice() {
                 }}
                 className="flex h-10 items-center justify-center gap-2 rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
               >
-                {checking && <Loader2 size={14} className="animate-spin" />} Get the update
+                {checking && <Loader2 size={14} className="animate-spin" />} {tr("Get the update")}
               </button>
             )}
             {status.latest && (
               <a href={installerLink(status.latest)} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary hover:underline">
-                Or download the installer
+                {tr("Or download the installer")}
               </a>
             )}
           </div>
@@ -131,8 +131,8 @@ export default function ServiceNotice() {
         <div role="status" className="flex items-center gap-3 border-b border-border bg-warning/10 px-6 py-2 text-sm text-foreground">
           <Wrench size={16} className="text-warning" />
           <p className="flex-1">
-            <span className="font-medium">Maintenance in progress.</span>{" "}
-            {status.maintenance.message || "Profiles can't be changed or opened for a short while."}
+            <span className="font-medium">{tr("Maintenance in progress.")}</span>{" "}
+            {status.maintenance.message || tr("Profiles can't be changed or opened for a short while.")}
           </p>
         </div>
       )}
@@ -154,7 +154,7 @@ export default function ServiceNotice() {
             <span className="font-medium">{a.title}</span> <span className="text-foreground/85">{a.body}</span>
           </p>
           {a.level !== "critical" && (
-            <button aria-label="Dismiss" onClick={() => dismiss(a.id)} className="shrink-0 text-muted-foreground hover:text-foreground">
+            <button aria-label={tr("Dismiss")} onClick={() => dismiss(a.id)} className="shrink-0 text-muted-foreground hover:text-foreground">
               <X size={15} />
             </button>
           )}

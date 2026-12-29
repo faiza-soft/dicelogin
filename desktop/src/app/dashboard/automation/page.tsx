@@ -9,12 +9,13 @@ import ScriptsTab from "@/features/automation/ScriptsTab";
 import WorkerToggle from "@/features/automation/WorkerToggle";
 import { readWorkerSettings } from "@/lib/taskWorker";
 import { cn } from "@/lib/utils";
+import { tr } from "@/i18n/t";
 
 const TABS = [
-  { id: "runs", label: "Runs" },
-  { id: "flows", label: "Flows" },
-  { id: "schedules", label: "Schedules" },
-  { id: "scripts", label: "Scripts" },
+  { id: "runs", label: tr("Runs") },
+  { id: "flows", label: tr("Flows") },
+  { id: "schedules", label: tr("Schedules") },
+  { id: "scripts", label: tr("Scripts") },
 ] as const;
 
 type Tab = (typeof TABS)[number]["id"];
@@ -36,7 +37,7 @@ export default function AutomationPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Automation" description="Run flows and scripts on many profiles, and open profiles on a schedule." />
+      <PageHeader title={tr("Automation")} description={tr("Run flows and scripts on many profiles, and open profiles on a schedule.")} />
       <div className="rounded-lg border border-border bg-card px-4 py-3">
         <WorkerToggle onChange={(s) => setWorkerOn(s.enabled)} />
       </div>

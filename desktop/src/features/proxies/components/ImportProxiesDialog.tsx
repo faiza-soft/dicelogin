@@ -9,6 +9,7 @@ import { btn } from "@/components/common/buttons";
 import { inputClass, Segmented } from "@/features/dashboard/components/newProfile/fields";
 import { importProxies, type ImportResult, type ProxyProtocol } from "@/services/proxy.service";
 import { cn } from "@/lib/utils";
+import { tr } from "@/i18n/t";
 
 const MAX_FILE = 800 * 1024;
 
@@ -70,7 +71,7 @@ export default function ImportProxiesDialog({
   const readFile = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_FILE) {
-      toast.error("That file is too large. Split it into smaller files.");
+      toast.error(tr("That file is too large. Split it into smaller files."));
       return;
     }
     setText(await file.text());
@@ -81,12 +82,12 @@ export default function ImportProxiesDialog({
     setSaving(true);
     try {
       const r = await importProxies(text, type);
-      toast.success(r.imported === 1 ? "1 proxy imported" : `${r.imported} proxies imported`);
-      if (r.errors.length) toast(r.errors.length === 1 ? "1 line was skipped" : `${r.errors.length} lines were skipped`, { icon: "⚠️" });
+      toast.success(r.imported === 1 ? tr("1 proxy imported") : tr("{imported} proxies imported", { imported: r.imported }));
+      if (r.errors.length) toast(r.errors.length === 1 ? tr("1 line was skipped") : tr("{count} lines were skipped", { count: r.errors.length }), { icon: "⚠️" });
       onImported();
       onOpenChange(false);
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not import.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not import."));
     } finally {
       setSaving(false);
     }
@@ -102,29 +103,29 @@ export default function ImportProxiesDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>Import proxies</DialogTitle>
-          <DialogDescription>One proxy per line, or a CSV file: type,host,port,username,password,name.</DialogDescription>
+          <DialogTitle>{tr("Import proxies")}</DialogTitle>
+          <DialogDescription>{tr("One proxy per line, or a CSV file: type,host,port,username,password,name.")}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="text-sm font-medium text-foreground">Default protocol</span>
+              <span className="text-sm font-medium text-foreground">{tr("Default protocol")}</span>
               <Segmented<ProxyProtocol>
-                ariaLabel="Default protocol"
+                ariaLabel={tr("Default protocol")}
                 value={type}
                 onChange={setType}
                 options={[
                   { value: "http", label: "HTTP" },
                   { value: "https", label: "HTTPS" },
                   { value: "socks5", label: "SOCKS5" },
-                { value: "socks4", label: "SOCKS4" },
+                { value: "socks4", label: tr("SOCKS4") },
                 { value: "ssh", label: "SSH" },
                 ]}
               />
             </div>
             <button type="button" className={btn.secondary} onClick={() => fileRef.current?.click()}>
-              <FileUp size={15} /> Choose file…
+              <FileUp size={15} /> {tr("Choose file…")}
             </button>
             <input
               ref={fileRef}
@@ -137,7 +138,7 @@ export default function ImportProxiesDialog({
 
           <textarea
             ref={textRef}
-            aria-label="Proxy list"
+            aria-label={tr("Proxy list")}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={EXAMPLE}
@@ -146,22 +147,22 @@ export default function ImportProxiesDialog({
             className={cn(inputClass, "custom-scrollbar h-auto resize-y py-2 font-mono text-xs leading-relaxed")}
           />
           <p className="text-xs text-muted-foreground">
-            Lines that start with <code className="font-mono">socks5://</code> or{" "}
-            <code className="font-mono">http://</code> keep their own protocol.
+            {tr("Lines that start with")} <code className="font-mono">socks5://</code> {tr("or")}{" "}
+            <code className="font-mono">http://</code> {tr("keep their own protocol.")}
           </p>
 
           {(preview || checking) && (
             <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
               {checking && !preview ? (
                 <span className="inline-flex items-center gap-2 text-muted-foreground">
-                  <Loader2 size={14} className="animate-spin" /> Reading…
+                  <Loader2 size={14} className="animate-spin" /> {tr("Reading…")}
                 </span>
               ) : preview ? (
                 <>
                   <p className="font-medium text-foreground">
-                    {preview.valid} ready to import
+                    {tr("{valid} ready to import", { valid: preview.valid })}
                     {preview.errors.length > 0 && (
-                      <span className="font-normal text-muted-foreground"> · {preview.errors.length} skipped</span>
+                      <span className="font-normal text-muted-foreground"> · {tr("{n} skipped", { n: preview.errors.length })}</span>
                     )}
                   </p>
                   {preview.errors.length > 0 && (
@@ -170,7 +171,7 @@ export default function ImportProxiesDialog({
                         <li key={e.line} className="flex gap-2 text-xs">
                           <CircleAlert size={13} className="mt-0.5 shrink-0 text-warning" />
                           <span className="text-muted-foreground">
-                            Line {e.line}: <span className="font-mono text-foreground">{e.text}</span> — {e.reason}
+                            {tr("Line {line}:", { line: e.line })} <span className="font-mono text-foreground">{e.text}</span> — {e.reason}
                           </span>
                         </li>
                       ))}
@@ -184,7 +185,7 @@ export default function ImportProxiesDialog({
 
         <DialogFooter>
           <button type="button" className={btn.ghost} onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button
             type="button"
@@ -193,7 +194,7 @@ export default function ImportProxiesDialog({
             disabled={saving || checking || !preview?.valid}
           >
             {saving && <Loader2 size={15} className="animate-spin" />}
-            {preview?.valid ? `Import ${preview.valid}` : "Import"}
+            {preview?.valid ? tr("Import {valid}", { valid: preview.valid }) : tr("Import")}
           </button>
         </DialogFooter>
       </DialogContent>

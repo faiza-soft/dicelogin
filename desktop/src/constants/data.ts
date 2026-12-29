@@ -12,6 +12,7 @@ import {
   Workflow,
   LucideIcon,
 } from "lucide-react";
+import { tr } from "@/i18n/t";
 
 /** the website (plans, billing, account) */
 export const SITE_URL = (
@@ -43,57 +44,58 @@ export type SidebarSection = {
 export const sidebarSections: SidebarSection[] = [
   {
     id: "browser",
-    label: "Browser",
+    label: tr("Browser"),
     items: [
-      { id: "overview", label: "Overview", icon: LayoutDashboard, path: "/dashboard", exact: true },
-      { id: "profiles", label: "Profiles", icon: AppWindow, path: "/dashboard/profiles" },
-      { id: "groups", label: "Groups", icon: Folder, path: "/dashboard/groups" },
-      { id: "proxies", label: "Proxies", icon: Globe, path: "/dashboard/proxies", need: "edit" },
-      { id: "extensions", label: "Extensions", icon: Puzzle, path: "/dashboard/extensions" },
-      { id: "automation", label: "Automation", icon: Workflow, path: "/dashboard/automation" },
+      { id: "overview", label: tr("Overview"), icon: LayoutDashboard, path: "/dashboard", exact: true },
+      { id: "profiles", label: tr("Profiles"), icon: AppWindow, path: "/dashboard/profiles" },
+      { id: "groups", label: tr("Groups"), icon: Folder, path: "/dashboard/groups" },
+      { id: "proxies", label: tr("Proxies"), icon: Globe, path: "/dashboard/proxies", need: "edit" },
+      { id: "extensions", label: tr("Extensions"), icon: Puzzle, path: "/dashboard/extensions" },
+      { id: "automation", label: tr("Automation"), icon: Workflow, path: "/dashboard/automation" },
     ],
   },
   {
     id: "team",
-    label: "Team",
+    label: tr("Team"),
     items: [
-      { id: "members", label: "Members", icon: Users, path: "/dashboard/team" },
-      { id: "audit", label: "Audit log", icon: ScrollText, path: "/dashboard/audit", need: "manage" },
+      { id: "members", label: tr("Members"), icon: Users, path: "/dashboard/team" },
+      { id: "audit", label: tr("Audit log"), icon: ScrollText, path: "/dashboard/audit", need: "manage" },
     ],
   },
   {
     id: "account",
-    label: "Account",
+    label: tr("Account"),
     items: [
-      { id: "billing", label: "Billing", icon: CreditCard, path: `${SITE_URL}/account/billing`, external: true },
-      { id: "settings", label: "Settings", icon: Settings, path: "/dashboard/settings" },
-      { id: "trash", label: "Trash", icon: Trash2, path: "/dashboard/trash", need: "manage" },
+      { id: "billing", label: tr("Billing"), icon: CreditCard, path: `${SITE_URL}/account/billing`, external: true },
+      { id: "settings", label: tr("Settings"), icon: Settings, path: "/dashboard/settings" },
+      { id: "trash", label: tr("Trash"), icon: Trash2, path: "/dashboard/trash", need: "manage" },
     ],
   },
 ];
 
 /** Header breadcrumb — path → trail */
 export const pageTitles: Record<string, string[]> = {
-  "/dashboard": ["Overview"],
-  "/dashboard/profiles": ["Browser", "Profiles"],
-  "/dashboard/new-profiles": ["Browser", "Profiles", "New profile"],
-  "/dashboard/groups": ["Browser", "Groups"],
-  "/dashboard/proxies": ["Browser", "Proxies"],
-  "/dashboard/extensions": ["Browser", "Extensions"],
-  "/dashboard/trash": ["Account", "Trash"],
-  "/dashboard/settings": ["Account", "Settings"],
-  "/dashboard/team": ["Team", "Members"],
-  "/dashboard/audit": ["Team", "Audit log"],
+  "/dashboard": [tr("Overview")],
+  "/dashboard/profiles": [tr("Browser"), tr("Profiles")],
+  "/dashboard/new-profiles": [tr("Browser"), tr("Profiles"), tr("New profile")],
+  "/dashboard/groups": [tr("Browser"), tr("Groups")],
+  "/dashboard/proxies": [tr("Browser"), tr("Proxies")],
+  "/dashboard/extensions": [tr("Browser"), tr("Extensions")],
+  "/dashboard/automation": [tr("Browser"), tr("Automation")],
+  "/dashboard/trash": [tr("Account"), tr("Trash")],
+  "/dashboard/settings": [tr("Account"), tr("Settings")],
+  "/dashboard/team": [tr("Team"), tr("Members")],
+  "/dashboard/audit": [tr("Team"), tr("Audit log")],
 };
 
 export const newProfileMenuItems = [
-  { id: "identity", label: "Profile", description: "A name, group, tags and notes so you can find this profile later." },
-  { id: "browser", label: "Browser & system", description: "Which browser opens and which device it reports." },
-  { id: "network", label: "Network", description: "Connect directly or through a proxy. If the proxy is down, the profile won't open." },
-  { id: "accounts", label: "Accounts & pages", description: "Sites, pages and cookies for when the profile starts." },
-  { id: "privacy", label: "Privacy", description: "Protect your IP address and choose the browser language." },
-  { id: "device", label: "Device", description: "The screen, processor and other details sites can read. “Real” keeps this computer’s values." },
-  { id: "protection", label: "Protection", description: "Experimental: change canvas, WebGL, audio and other values with page scripts. Off unless you turn it on." },
-  { id: "customize", label: "Customize", description: "Bookmarks, what opens at start, colour, downloads and browser settings." },
+  { id: "identity", label: tr("Profile"), description: tr("A name, group, tags and notes so you can find this profile later.") },
+  { id: "browser", label: tr("Browser & system"), description: tr("Which browser opens and which device it reports.") },
+  { id: "network", label: tr("Network"), description: tr("Connect directly or through a proxy. If the proxy is down, the profile won't open.") },
+  { id: "accounts", label: tr("Accounts & pages"), description: tr("Sites, pages and cookies for when the profile starts.") },
+  { id: "privacy", label: tr("Privacy"), description: tr("Protect your IP address and choose the browser language.") },
+  { id: "device", label: tr("Device"), description: tr("The screen, processor and other details sites can read. “Real” keeps this computer’s values.") },
+  { id: "protection", label: tr("Protection"), description: tr("Experimental: change canvas, WebGL, audio and other values with page scripts. Off unless you turn it on.") },
+  { id: "customize", label: tr("Customize"), description: tr("Bookmarks, what opens at start, colour, downloads and browser settings.") },
 ];
 

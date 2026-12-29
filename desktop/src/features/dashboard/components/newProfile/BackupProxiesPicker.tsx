@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Loader2, Plus, X } from "lucide-react";
 import { useProfileStore } from "@/store/createNewProfileStore";
 import { listProxies, proxyAddress, type SavedProxy } from "@/services/proxy.service";
 import { inputClass } from "./fields";
+import { tr } from "@/i18n/t";
 
 const MAX_BACKUPS = 5;
 
@@ -22,11 +23,11 @@ export default function BackupProxiesPicker() {
       .catch(() => setFailed(true));
   }, []);
 
-  if (failed) return <p className="pt-2 text-sm text-destructive">Could not load your proxies.</p>;
+  if (failed) return <p className="pt-2 text-sm text-destructive">{tr("Could not load your proxies.")}</p>;
   if (!items) {
     return (
       <span className="inline-flex items-center gap-2 pt-2 text-sm text-muted-foreground">
-        <Loader2 size={14} className="animate-spin" /> Loading proxies…
+        <Loader2 size={14} className="animate-spin" /> {tr("Loading proxies…")}
       </span>
     );
   }
@@ -43,7 +44,7 @@ export default function BackupProxiesPicker() {
 
   return (
     <div className="space-y-2">
-      {chosen.length === 0 && <p className="pt-1 text-sm text-muted-foreground">No backups. If the proxy is down, the profile won’t open.</p>}
+      {chosen.length === 0 && <p className="pt-1 text-sm text-muted-foreground">{tr("No backups. If the proxy is down, the profile won’t open.")}</p>}
       {chosen.map((id, i) => {
         const p = byId.get(id)!;
         return (
@@ -53,12 +54,12 @@ export default function BackupProxiesPicker() {
               <span className="font-medium text-foreground">{p.name || proxyAddress(p)}</span>
               {p.name && <span className="ml-2 font-mono text-xs text-muted-foreground">{proxyAddress(p)}</span>}
             </span>
-            <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="rounded p-1 text-muted-foreground hover:bg-accent disabled:opacity-30">
+            <button type="button" aria-label={tr("Move up")} disabled={i === 0} onClick={() => move(i, -1)} className="rounded p-1 text-muted-foreground hover:bg-accent disabled:opacity-30">
               <ArrowUp size={14} />
             </button>
             <button
               type="button"
-              aria-label="Move down"
+              aria-label={tr("Move down")}
               disabled={i === chosen.length - 1}
               onClick={() => move(i, 1)}
               className="rounded p-1 text-muted-foreground hover:bg-accent disabled:opacity-30"
@@ -67,7 +68,7 @@ export default function BackupProxiesPicker() {
             </button>
             <button
               type="button"
-              aria-label="Remove backup"
+              aria-label={tr("Remove backup")}
               onClick={() => set({ backupProxyIds: chosen.filter((x) => x !== id) })}
               className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-destructive"
             >
@@ -80,12 +81,12 @@ export default function BackupProxiesPicker() {
         <div className="flex items-center gap-2">
           <Plus size={14} className="text-subtle-foreground" />
           <select
-            aria-label="Add a backup proxy"
+            aria-label={tr("Add a backup proxy")}
             value=""
             onChange={(e) => e.target.value && set({ backupProxyIds: [...chosen, e.target.value] })}
             className={inputClass}
           >
-            <option value="">Add a backup proxy…</option>
+            <option value="">{tr("Add a backup proxy…")}</option>
             {free.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name ? `${p.name} — ${proxyAddress(p)}` : proxyAddress(p)}
@@ -94,7 +95,7 @@ export default function BackupProxiesPicker() {
           </select>
         </div>
       )}
-      {items.length === 0 && <p className="text-xs text-muted-foreground">Save proxies on the Proxies page to use them as backups.</p>}
+      {items.length === 0 && <p className="text-xs text-muted-foreground">{tr("Save proxies on the Proxies page to use them as backups.")}</p>}
     </div>
   );
 }

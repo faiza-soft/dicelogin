@@ -7,6 +7,7 @@ import { Loader2, Plus, ShieldCheck } from "lucide-react";
 import api from "@/lib/api";
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
+import { tr } from "@/i18n/t";
 
 /** IPv4 / IPv6 address, optionally with a /bits range (the API checks it properly) */
 const looksLikeRule = (s: string) => /^[0-9a-f:.]+(\/\d{1,3})?$/i.test(s) && (s.includes(".") || s.includes(":"));
@@ -50,9 +51,9 @@ export default function AllowedIpsCard({ isOwner }: { isOwner: boolean }) {
       const { data } = await api.put("/team/settings", { allowedIps: lines });
       setSaved(data.allowedIps);
       setText(data.allowedIps.join("\n"));
-      toast.success(data.allowedIps.length ? "Members can now use the team only from these addresses" : "Members can use the team from anywhere");
+      toast.success(data.allowedIps.length ? tr("Members can now use the team only from these addresses") : tr("Members can use the team from anywhere"));
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not save.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not save."));
     } finally {
       setSaving(false);
     }
@@ -63,10 +64,10 @@ export default function AllowedIpsCard({ isOwner }: { isOwner: boolean }) {
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div>
           <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-            <ShieldCheck size={16} className="text-muted-foreground" /> Allowed IP addresses
+            <ShieldCheck size={16} className="text-muted-foreground" /> {tr("Allowed IP addresses")}
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Members can use this team only from these addresses (an office or a VPN). Empty: from anywhere. The owner is never blocked.
+            {tr("Members can use this team only from these addresses (an office or a VPN). Empty: from anywhere. The owner is never blocked.")}
           </p>
         </div>
       </header>
@@ -77,7 +78,7 @@ export default function AllowedIpsCard({ isOwner }: { isOwner: boolean }) {
       ) : (
         <div className="space-y-3 px-5 py-4">
           <textarea
-            aria-label="Allowed IP addresses"
+            aria-label={tr("Allowed IP addresses")}
             value={text}
             onChange={(e) => setText(e.target.value)}
             readOnly={!isOwner}
@@ -88,25 +89,25 @@ export default function AllowedIpsCard({ isOwner }: { isOwner: boolean }) {
               !isOwner && "opacity-70",
             )}
           />
-          {bad.length > 0 && <p className="text-xs text-destructive">Not an address or range: {bad.slice(0, 3).join(", ")}</p>}
+          {bad.length > 0 && <p className="text-xs text-destructive">{tr("Not an address or range: {value}", { value: bad.slice(0, 3).join(", ") })}</p>}
           {yourIp && (
             <p className="text-xs text-muted-foreground">
-              Your address now: <span className="font-mono text-foreground">{yourIp}</span>
+              {tr("Your address now:")} <span className="font-mono text-foreground">{yourIp}</span>
             </p>
           )}
           {isOwner ? (
             <div className="flex flex-wrap gap-2">
               {yourIp && !lines.includes(yourIp) && (
                 <button type="button" className={btn.ghost} onClick={() => setText((t) => (t.trim() ? `${t.trim()}\n${yourIp}` : yourIp))}>
-                  <Plus size={14} /> Add my IP
+                  <Plus size={14} /> {tr("Add my IP")}
                 </button>
               )}
               <button type="button" className={btn.primary} onClick={save} disabled={saving || !changed || bad.length > 0}>
-                {saving && <Loader2 size={15} className="animate-spin" />} Save
+                {saving && <Loader2 size={15} className="animate-spin" />} {tr("Save")}
               </button>
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">Only the team owner can change this list.</p>
+            <p className="text-xs text-muted-foreground">{tr("Only the team owner can change this list.")}</p>
           )}
         </div>
       )}

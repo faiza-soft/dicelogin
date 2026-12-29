@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { errorReportsEnabled, setErrorReportsEnabled } from "@/lib/errorReports";
+import { tr } from "@/i18n/t";
 
 /** Settings → About: allow sending error reports (off by default) */
 export default function ErrorReportsToggle() {
@@ -17,7 +18,7 @@ export default function ErrorReportsToggle() {
           setOn(e.target.checked);
         }}
       />
-      Send error reports to DiceLogin
+      {tr("Send error reports to DiceLogin")}
     </label>
   );
 }

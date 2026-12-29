@@ -8,6 +8,7 @@ import { btn } from "@/components/common/buttons";
 import { inputClass } from "@/features/dashboard/components/newProfile/fields";
 import api from "@/lib/api";
 import { PinCancelled, rememberUnlock, usePinStore } from "@/store/pinStore";
+import { tr } from "@/i18n/t";
 
 /** Asks for a profile's PIN whenever the server says the profile is protected (mounted once, in the dashboard layout) */
 export default function PinPromptDialog() {
@@ -31,7 +32,7 @@ function PinForm() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^\d{4,8}$/.test(pin)) {
-      setError("The PIN is 4 to 8 digits.");
+      setError(tr("The PIN is 4 to 8 digits."));
       return;
     }
     setBusy(true);
@@ -42,7 +43,7 @@ function PinForm() {
       usePinStore.setState({ prompt: null });
       prompt.resolve(data.token ?? "");
     } catch (err) {
-      setError((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not check the PIN.");
+      setError((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not check the PIN."));
       setPin("");
     } finally {
       setBusy(false);
@@ -55,10 +56,16 @@ function PinForm() {
         <form onSubmit={submit}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <KeyRound size={18} /> Enter the profile PIN
+              <KeyRound size={18} /> {tr("Enter the profile PIN")}
             </DialogTitle>
             <DialogDescription>
-              {prompt.name ? <strong className="text-foreground">{prompt.name}</strong> : "This profile"} is protected with a PIN.
+              {prompt.name ? (
+                <>
+                  <strong className="text-foreground">{prompt.name}</strong> {tr("is protected with a PIN.")}
+                </>
+              ) : (
+                tr("This profile is protected with a PIN.")
+              )}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-4">
@@ -77,11 +84,11 @@ function PinForm() {
           </div>
           <DialogFooter>
             <button type="button" className={btn.ghost} onClick={cancel} disabled={busy}>
-              Cancel
+              {tr("Cancel")}
             </button>
             <button type="submit" className={btn.primary} disabled={busy || pin.length < 4}>
               {busy && <Loader2 size={15} className="animate-spin" />}
-              Unlock
+              {tr("Unlock")}
             </button>
           </DialogFooter>
         </form>

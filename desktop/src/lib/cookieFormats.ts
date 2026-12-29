@@ -1,14 +1,16 @@
+import { tr } from "@/i18n/t";
 // Cookie export formats. Input is DiceLogin's normalized cookie (domain without the leading dot,
 // hostOnly flag, expires in Unix seconds or missing for session cookies).
 
 export type Cookie = DiceLoginCookie;
+
 export type CookieFormat = "json" | "base64" | "netscape" | "playwright";
 
 export const FORMAT_LABEL: Record<CookieFormat, string> = {
-  json: "JSON (Cookie-Editor, EditThisCookie)",
-  base64: "Base64 JSON",
-  netscape: "cookies.txt (Netscape)",
-  playwright: "Playwright storage state",
+  json: tr("JSON (Cookie-Editor, EditThisCookie)"),
+  base64: tr("Base64 JSON"),
+  netscape: tr("cookies.txt (Netscape)"),
+  playwright: tr("Playwright storage state"),
 };
 
 export const FORMAT_EXT: Record<CookieFormat, string> = { json: "json", base64: "txt", netscape: "txt", playwright: "json" };

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { AuthProvider } from "@/provider/authProvider";
 import { ThemeProvider } from "@/provider/themeProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import LangGate from "@/i18n/LangGate";
 
 // UI text — পরিষ্কার, ছোট size-এ পড়তে সহজ
 const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
@@ -38,17 +39,19 @@ export default function RootLayout({
     >
       <body className="flex h-full flex-col">
         <ThemeProvider>
-          <AuthProvider>
-            <Toaster
-              position="top-right"
-              toastOptions={{
-                className: "!bg-popover !text-popover-foreground !border !border-border !shadow-lg !text-sm",
-                success: { iconTheme: { primary: "var(--success)", secondary: "var(--popover)" } },
-                error: { iconTheme: { primary: "var(--primary)", secondary: "var(--popover)" } },
-              }}
-            />
-            <TooltipProvider delayDuration={100}>{children}</TooltipProvider>
-          </AuthProvider>
+          <LangGate>
+            <AuthProvider>
+              <Toaster
+                position="top-right"
+                toastOptions={{
+                  className: "!bg-popover !text-popover-foreground !border !border-border !shadow-lg !text-sm",
+                  success: { iconTheme: { primary: "var(--success)", secondary: "var(--popover)" } },
+                  error: { iconTheme: { primary: "var(--primary)", secondary: "var(--popover)" } },
+                }}
+              />
+              <TooltipProvider delayDuration={100}>{children}</TooltipProvider>
+            </AuthProvider>
+          </LangGate>
         </ThemeProvider>
       </body>
     </html>

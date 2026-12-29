@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { tr } from "@/i18n/t";
 
 export const PER_PAGE_OPTIONS = [10, 20, 50, 100] as const;
 
@@ -37,15 +38,15 @@ export default function Pagination({ page, pages, total, perPage, onPage, onPerP
 
   return (
     <nav
-      aria-label="Pages"
+      aria-label={tr("Pages")}
       className={cn("flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-4 py-2.5 text-sm", className)}
     >
       <div className="flex items-center gap-3 text-muted-foreground">
         <span>
-          {from.toLocaleString()}–{to.toLocaleString()} of {total.toLocaleString()}
+          {tr("{from}–{to} of {total}", { from: from.toLocaleString(), to: to.toLocaleString(), total: total.toLocaleString() })}
         </span>
         <label className="flex items-center gap-1.5">
-          <span>Per page</span>
+          <span>{tr("Per page")}</span>
           <select
             value={perPage}
             onChange={(e) => onPerPage(Number(e.target.value))}
@@ -63,7 +64,7 @@ export default function Pagination({ page, pages, total, perPage, onPage, onPerP
 
       {pages > 1 && (
         <div className="flex items-center gap-1">
-          <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)} className={cn(btn, "hover:bg-accent")}>
+          <button type="button" aria-label={tr("Previous page")} disabled={page <= 1} onClick={() => onPage(page - 1)} className={cn(btn, "hover:bg-accent")}>
             <ChevronLeft size={16} />
           </button>
           {pageList(page, pages).map((p, i) =>
@@ -83,7 +84,7 @@ export default function Pagination({ page, pages, total, perPage, onPage, onPerP
               </button>
             ),
           )}
-          <button type="button" aria-label="Next page" disabled={page >= pages} onClick={() => onPage(page + 1)} className={cn(btn, "hover:bg-accent")}>
+          <button type="button" aria-label={tr("Next page")} disabled={page >= pages} onClick={() => onPage(page + 1)} className={cn(btn, "hover:bg-accent")}>
             <ChevronRight size={16} />
           </button>
         </div>

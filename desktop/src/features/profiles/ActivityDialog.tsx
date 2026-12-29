@@ -5,6 +5,7 @@ import { AxiosError } from "axios";
 import { CircleCheck, CircleStop, CircleX, Loader2, Network } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import api from "@/lib/api";
+import { tr } from "@/i18n/t";
 
 type Item = {
   id: string;
@@ -19,11 +20,11 @@ type Item = {
 };
 
 const SOURCE: Record<string, string> = {
-  app: "DiceLogin",
-  "local-api": "Local API",
-  "cloud-api": "Cloud API",
-  remote: "Remote",
-  schedule: "Schedule",
+  app: tr("DiceLogin"),
+  "local-api": tr("Local API"),
+  "cloud-api": tr("Cloud API"),
+  remote: tr("Remote"),
+  schedule: tr("Schedule"),
 };
 
 const duration = (ms: number) => {
@@ -40,15 +41,15 @@ export default function ActivityDialog({ profile, onClose }: { profile: { id: st
     api
       .get(`/profiles/${profile.id}/activity`)
       .then(({ data }) => setItems(data.items))
-      .catch((err: AxiosError<{ message?: string }>) => setError(err.response?.data?.message || "Could not load the activity."));
+      .catch((err: AxiosError<{ message?: string }>) => setError(err.response?.data?.message || tr("Could not load the activity.")));
   }, [profile.id]);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Activity</DialogTitle>
-          <DialogDescription>When {profile.name || "this profile"} was opened and closed, on which computer and by whom.</DialogDescription>
+          <DialogTitle>{tr("Activity")}</DialogTitle>
+          <DialogDescription>{tr("When")} {profile.name || tr("this profile")} {tr("was opened and closed, on which computer and by whom.")}</DialogDescription>
         </DialogHeader>
         <div className="custom-scrollbar max-h-[60vh] overflow-y-auto">
           {error ? (
@@ -56,7 +57,7 @@ export default function ActivityDialog({ profile, onClose }: { profile: { id: st
           ) : !items ? (
             <Loader2 size={18} className="mx-auto my-8 animate-spin text-muted-foreground" />
           ) : !items.length ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">Nothing yet.</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">{tr("Nothing yet.")}</p>
           ) : (
             <ul className="divide-y divide-border">
               {items.map((i) => (
@@ -73,13 +74,13 @@ export default function ActivityDialog({ profile, onClose }: { profile: { id: st
                   <div className="min-w-0 flex-1">
                     <p className="text-foreground">
                       {i.result === "opened"
-                        ? `Opened${i.headless ? " (headless)" : ""}`
+                        ? i.headless ? tr("Opened (headless)") : tr("Opened")
                         : i.result === "closed"
-                          ? `Closed${i.durationMs != null ? ` after ${duration(i.durationMs)}` : ""}`
+                          ? tr("Closed{value}", { value: i.durationMs != null ? ` after ${duration(i.durationMs)}` : "" })
                           : i.result === "ip_changed"
-                            ? "Proxy IP changed"
-                            : "Didn't open"}
-                      <span className="ml-1.5 text-xs text-muted-foreground">via {SOURCE[i.source] ?? i.source}</span>
+                            ? tr("Proxy IP changed")
+                            : tr("Didn't open")}
+                      <span className="ml-1.5 text-xs text-muted-foreground">{tr("via {source}", { source: SOURCE[i.source] ?? i.source })}</span>
                     </p>
                     {i.error && <p className="mt-0.5 break-words text-xs text-muted-foreground">{i.error}</p>}
                     <p className="mt-0.5 text-xs text-subtle-foreground">

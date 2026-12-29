@@ -10,6 +10,7 @@ import api from "@/lib/api";
 import { FIELD_LABEL, SHEET_TEMPLATE, readProfileSheet, sheetProfilePayload, type SheetProfile } from "@/lib/profileSheet";
 import { createGroup, listGroups } from "@/services/group.service";
 import { Select, TextInput } from "@/features/dashboard/components/newProfile/fields";
+import { tr, trn } from "@/i18n/t";
 
 const errMsg = (err: unknown) => (err as AxiosError<{ message?: string }>).response?.data?.message || (err as Error).message || "failed";
 const OS_LABEL: Record<SheetProfile["os"], string> = { windows: "Windows", mac: "macOS", linux: "Linux", android: "Android", ios: "iOS" };
@@ -42,7 +43,7 @@ export function ImportSheetDialog({ open, onClose, onDone }: { open: boolean; on
     const r = await run({ tool, token: token.trim(), cookies: withCookies });
     setLoading(null);
     if (!r.ok) toast.error(r.error);
-    else if (r.data.rows.length < 2) toast.error(`No profiles found in ${tool === "gologin" ? "GoLogin" : "AdsPower"}.`);
+    else if (r.data.rows.length < 2) toast.error(tr("No profiles found in {tool}.", { tool: tool === "gologin" ? "GoLogin" : "AdsPower" }));
     else setFile(r.data);
   };
 
@@ -69,7 +70,7 @@ export function ImportSheetDialog({ open, onClose, onDone }: { open: boolean; on
       try {
         ids.set(name.toLowerCase(), (await createGroup({ name, color: "slate" })).id);
       } catch (err) {
-        toast.error(`Group “${name}” wasn't made — ${errMsg(err)}`);
+        toast.error(tr("Group “{name}” wasn't made — {errMsg}", { name, errMsg: errMsg(err) }));
       }
     }
     return ids;
@@ -92,8 +93,8 @@ export function ImportSheetDialog({ open, onClose, onDone }: { open: boolean; on
       setProgress({ done: ok + failed.length, total: ready.length });
     }
     setProgress(null);
-    if (ok) toast.success(`Imported ${ok} profile${ok === 1 ? "" : "s"}`);
-    if (failed.length) toast.error(`${failed.length} not imported — ${failed[0]}`, { duration: 10000 });
+    if (ok) toast.success(trn(ok, "Imported {n} profile", "Imported {n} profiles"));
+    if (failed.length) toast.error(tr("{count} not imported — {value}", { count: failed.length, value: failed[0] }), { duration: 10000 });
     onDone();
     if (!failed.length) {
       setFile(null);
@@ -105,29 +106,27 @@ export function ImportSheetDialog({ open, onClose, onDone }: { open: boolean; on
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Import from another browser</DialogTitle>
+          <DialogTitle>{tr("Import from another browser")}</DialogTitle>
           <DialogDescription>
-            A profile list exported from AdsPower, Dolphin Anty, GoLogin, Multilogin or any other tool, as Excel (.xlsx), CSV or TXT. The
-            first row names the columns: name, proxy, cookies, user-agent, system, group, tags, notes, the account (site, login,
-            password, 2FA) and start pages are read. Anything else gets DiceLogin’s own fingerprint.
+            {tr("A profile list exported from AdsPower, Dolphin Anty, GoLogin, Multilogin or any other tool, as Excel (.xlsx), CSV or TXT. The first row names the columns: name, proxy, cookies, user-agent, system, group, tags, notes, the account (site, login, password, 2FA) and start pages are read. Anything else gets DiceLogin’s own fingerprint.")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => void pick()} disabled={busy} className={`${btn.secondary} min-w-0 flex-1 justify-start`}>
-            <FileSpreadsheet size={14} /> <span className="truncate">{file ? file.name : "Choose a file…"}</span>
+            <FileSpreadsheet size={14} /> <span className="truncate">{file ? file.name : tr("Choose a file…")}</span>
           </button>
-          <button type="button" onClick={() => void saveTemplate()} className={btn.secondary} title="A CSV with every column, to fill in">
-            <Download size={14} /> Template
+          <button type="button" onClick={() => void saveTemplate()} className={btn.secondary} title={tr("A CSV with every column, to fill in")}>
+            <Download size={14} /> {tr("Template")}
           </button>
         </div>
 
         {window.dicelogin?.browser?.importFromTool && (
           <div className="space-y-2 rounded-md border border-border p-3">
-            <p className="text-sm font-medium text-foreground">Or straight from the app</p>
+            <p className="text-sm font-medium text-foreground">{tr("Or straight from the app")}</p>
             <div className="flex flex-wrap items-center gap-2">
               <Select
-                aria-label="Tool"
+                aria-label={tr("Tool")}
                 value={tool}
                 onChange={(v) => setTool(v as "gologin" | "adspower")}
                 className="w-auto min-w-36"
@@ -140,24 +139,24 @@ export function ImportSheetDialog({ open, onClose, onDone }: { open: boolean; on
                 type="password"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder={tool === "gologin" ? "API token" : "API key (if AdsPower asks for one)"}
-                aria-label={tool === "gologin" ? "GoLogin API token" : "AdsPower API key"}
+                placeholder={tool === "gologin" ? tr("API token") : tr("API key (if AdsPower asks for one)")}
+                aria-label={tool === "gologin" ? tr("GoLogin API token") : tr("AdsPower API key")}
                 className="min-w-0 flex-1"
                 autoComplete="off"
               />
               <button type="button" onClick={() => void loadFromTool()} disabled={busy || (tool === "gologin" && !token.trim())} className={btn.secondary}>
-                {loading ? <Loader2 size={14} className="animate-spin" /> : <CloudDownload size={14} />} Load
+                {loading ? <Loader2 size={14} className="animate-spin" /> : <CloudDownload size={14} />} {tr("Load")}
               </button>
             </div>
             <label className="flex items-center gap-2 text-xs text-foreground">
-              <input type="checkbox" checked={withCookies} onChange={(e) => setWithCookies(e.target.checked)} /> Cookies too
-              {tool === "adspower" && <span className="text-muted-foreground">(AdsPower gives one profile&apos;s cookies a second)</span>}
+              <input type="checkbox" checked={withCookies} onChange={(e) => setWithCookies(e.target.checked)} /> {tr("Cookies too")}
+              {tool === "adspower" && <span className="text-muted-foreground">{tr("(AdsPower gives one profile's cookies a second)")}</span>}
             </label>
             <p className="text-xs text-muted-foreground">
               {tool === "gologin"
-                ? "GoLogin → Settings → API: create a token. Names, notes, tags, folder, system, user-agent, proxy and cookies are read."
-                : "AdsPower must be open on this computer (its Local API). Names, notes, group, proxy, account and cookies are read."}{" "}
-              Nothing is changed in {tool === "gologin" ? "GoLogin" : "AdsPower"}, and the token isn&apos;t kept.
+                ? tr("GoLogin → Settings → API: create a token. Names, notes, tags, folder, system, user-agent, proxy and cookies are read.")
+                : tr("AdsPower must be open on this computer (its Local API). Names, notes, group, proxy, account and cookies are read.")}{" "}
+              {tr("Nothing is changed in")} {tool === "gologin" ? "GoLogin" : "AdsPower"}{tr(", and the token isn't kept.")}
             </p>
             {loading && <p className="text-xs text-muted-foreground">{loading}</p>}
           </div>
@@ -172,21 +171,21 @@ export function ImportSheetDialog({ open, onClose, onDone }: { open: boolean; on
         {sheet && !sheet.error && (
           <div className="space-y-2 text-sm">
             <p className="text-foreground">
-              <span className="font-medium">{ready.length}</span> profile{ready.length === 1 ? "" : "s"} to import
-              {skipped.length > 0 && <span className="text-destructive"> · {skipped.length} with a problem (left out)</span>}
-              {(sheet.more ?? 0) > 0 && <span className="text-muted-foreground"> · only the first 1,000 rows are read</span>}
+              {trn(ready.length, "{n} profile to import", "{n} profiles to import")}
+              {skipped.length > 0 && <span className="text-destructive"> {tr("· {count} with a problem (left out)", { count: skipped.length })}</span>}
+              {(sheet.more ?? 0) > 0 && <span className="text-muted-foreground"> {tr("· only the first 1,000 rows are read")}</span>}
             </p>
-            <p className="text-xs text-muted-foreground">Columns read: {sheet.found.map((f) => FIELD_LABEL[f]).join(", ")}</p>
+            <p className="text-xs text-muted-foreground">{tr("Columns read: {value}", { value: sheet.found.map((f) => FIELD_LABEL[f]).join(", ") })}</p>
             <div className="max-h-64 overflow-auto rounded-md border border-border">
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-muted text-left text-muted-foreground">
                   <tr>
-                    <th className="px-2 py-1.5 font-medium">Row</th>
-                    <th className="px-2 py-1.5 font-medium">Name</th>
-                    <th className="px-2 py-1.5 font-medium">System</th>
-                    <th className="px-2 py-1.5 font-medium">Proxy</th>
-                    <th className="px-2 py-1.5 font-medium">Account</th>
-                    <th className="px-2 py-1.5 font-medium">Cookies</th>
+                    <th className="px-2 py-1.5 font-medium">{tr("Row")}</th>
+                    <th className="px-2 py-1.5 font-medium">{tr("Name")}</th>
+                    <th className="px-2 py-1.5 font-medium">{tr("System")}</th>
+                    <th className="px-2 py-1.5 font-medium">{tr("Proxy")}</th>
+                    <th className="px-2 py-1.5 font-medium">{tr("Account")}</th>
+                    <th className="px-2 py-1.5 font-medium">{tr("Cookies")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -196,30 +195,30 @@ export function ImportSheetDialog({ open, onClose, onDone }: { open: boolean; on
                       <td className="max-w-40 truncate px-2 py-1.5">{p.name}</td>
                       <td className="px-2 py-1.5">
                         {OS_LABEL[p.os]}
-                        {p.engine === "firefox" ? " · DiceFox" : ""}
+                        {p.engine === "firefox" ? tr(" · DiceFox") : ""}
                       </td>
                       <td className="max-w-44 truncate px-2 py-1.5">
                         {p.error ? <span className="text-destructive">{p.error}</span> : p.proxy ? `${p.proxy.type}://${p.proxy.host}:${p.proxy.port}` : "—"}
                       </td>
                       <td className="max-w-32 truncate px-2 py-1.5">{p.account?.site ?? "—"}</td>
-                      <td className="px-2 py-1.5">{p.cookie ? "Yes" : "—"}</td>
+                      <td className="px-2 py-1.5">{p.cookie ? tr("Yes") : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            {sheet.profiles.length > 100 && <p className="text-xs text-muted-foreground">Showing the first 100 rows.</p>}
-            <p className="text-xs text-muted-foreground">Groups that don’t exist yet are made. Cookies are added the first time a profile opens.</p>
+            {sheet.profiles.length > 100 && <p className="text-xs text-muted-foreground">{tr("Showing the first 100 rows.")}</p>}
+            <p className="text-xs text-muted-foreground">{tr("Groups that don’t exist yet are made. Cookies are added the first time a profile opens.")}</p>
           </div>
         )}
 
         <DialogFooter>
           <button type="button" onClick={close} disabled={busy} className={btn.secondary}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button type="button" disabled={!ready.length || busy} onClick={() => void importAll()} className={btn.primary}>
             {busy && <Loader2 size={14} className="animate-spin" />}
-            {progress ? `Importing ${progress.done} / ${progress.total}` : ready.length ? `Import ${ready.length}` : "Import"}
+            {progress ? tr("Importing {done} / {total}", { done: progress.done, total: progress.total }) : ready.length ? tr("Import {count}", { count: ready.length }) : tr("Import")}
           </button>
         </DialogFooter>
       </DialogContent>

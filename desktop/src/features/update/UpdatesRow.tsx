@@ -4,13 +4,14 @@ import { useState } from "react";
 import { CircleCheck, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import { btn } from "@/components/common/buttons";
 import { useUpdateStatus } from "./useUpdateStatus";
+import { tr } from "@/i18n/t";
 
 /** Settings → About: version ও update */
 export default function UpdatesRow() {
   const status = useUpdateStatus();
   const [busy, setBusy] = useState(false);
 
-  if (!status) return <p className="text-sm text-muted-foreground">Updates are available in the desktop app.</p>;
+  if (!status) return <p className="text-sm text-muted-foreground">{tr("Updates are available in the desktop app.")}</p>;
 
   const check = async () => {
     setBusy(true);
@@ -24,26 +25,26 @@ export default function UpdatesRow() {
   let line: React.ReactNode;
   switch (status.state) {
     case "disabled":
-      line = <span className="text-muted-foreground">Automatic updates aren&apos;t set up for this build.</span>;
+      line = <span className="text-muted-foreground">{tr("Automatic updates aren't set up for this build.")}</span>;
       break;
     case "checking":
       line = (
         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <Loader2 size={14} className="animate-spin" /> Checking for updates…
+          <Loader2 size={14} className="animate-spin" /> {tr("Checking for updates…")}
         </span>
       );
       break;
     case "downloading":
       line = (
         <span className="inline-flex items-center gap-1.5 text-foreground">
-          <Loader2 size={14} className="animate-spin text-primary" /> Downloading {status.next}… {status.percent}%
+          <Loader2 size={14} className="animate-spin text-primary" /> {tr("Downloading {next}… {percent}%", { next: status.next, percent: status.percent })}
         </span>
       );
       break;
     case "ready":
       line = (
         <span className="inline-flex items-center gap-1.5 text-foreground">
-          <CircleCheck size={14} className="text-success" /> {status.next} is ready — it installs when you restart.
+          <CircleCheck size={14} className="text-success" /> {tr("{next} is ready — it installs when you restart.", { next: status.next })}
         </span>
       );
       break;
@@ -57,8 +58,8 @@ export default function UpdatesRow() {
     default:
       line = (
         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <CircleCheck size={14} className="text-success" /> You have the latest version
-          {status.checkedAt ? ` · checked ${new Date(status.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}
+          <CircleCheck size={14} className="text-success" /> {tr("You have the latest version")}
+          {status.checkedAt ? ` · ${tr("checked {time}", { time: new Date(status.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}` : ""}
         </span>
       );
   }
@@ -72,7 +73,7 @@ export default function UpdatesRow() {
       <div className="flex flex-wrap gap-2">
         {status.state === "ready" ? (
           <button onClick={() => void window.dicelogin?.update?.install()} className={btn.primary}>
-            Restart to update
+            {tr("Restart to update")}
           </button>
         ) : (
           <button
@@ -80,7 +81,7 @@ export default function UpdatesRow() {
             disabled={busy || status.state === "disabled" || status.state === "checking" || status.state === "downloading"}
             className={btn.secondary}
           >
-            <RefreshCw size={15} className={busy ? "animate-spin" : undefined} /> Check for updates
+            <RefreshCw size={15} className={busy ? "animate-spin" : undefined} /> {tr("Check for updates")}
           </button>
         )}
       </div>

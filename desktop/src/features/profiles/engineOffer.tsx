@@ -2,6 +2,7 @@
 
 import toast from "react-hot-toast";
 import { RotateCcw } from "lucide-react";
+import { tr } from "@/i18n/t";
 
 /**
  * DiceLogin downloads a profile's browser engine by itself when it opens. If that download failed
@@ -20,7 +21,7 @@ export const offerEngine = (error: string, reopen: () => void): boolean => {
             reopen();
           }}
         >
-          <RotateCcw size={13} /> Try again
+          <RotateCcw size={13} /> {tr("Try again")}
         </button>
       </div>
     ),

@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CloudOff, RefreshCw } from "lucide-react";
 import { btn } from "@/components/common/buttons";
+import { tr } from "@/i18n/t";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, unreachable, retry } = useAuth();
@@ -85,12 +86,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <span className="mx-auto flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
             <CloudOff size={22} />
           </span>
-          <h1 className="mt-4 text-base font-semibold text-foreground">Can&apos;t reach DiceLogin</h1>
+          <h1 className="mt-4 text-base font-semibold text-foreground">{tr("Can't reach DiceLogin")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Check your internet connection. If it&apos;s working, the DiceLogin server may be busy — try again in a moment.
+            {tr("Check your internet connection. If it's working, the DiceLogin server may be busy — try again in a moment.")}
           </p>
           <button onClick={retry} className={`${btn.primary} mt-5`}>
-            <RefreshCw size={15} /> Try again
+            <RefreshCw size={15} /> {tr("Try again")}
           </button>
         </div>
       </div>
@@ -128,7 +129,7 @@ function Connecting() {
   return (
     <div className="flex h-screen flex-col items-center justify-center gap-3 bg-background">
       <Logo variant="mark" height={40} className="animate-pulse" priority />
-      <p className={`text-sm text-muted-foreground transition-opacity ${slow ? "opacity-100" : "opacity-0"}`}>Connecting…</p>
+      <p className={`text-sm text-muted-foreground transition-opacity ${slow ? "opacity-100" : "opacity-0"}`}>{tr("Connecting…")}</p>
     </div>
   );
 }

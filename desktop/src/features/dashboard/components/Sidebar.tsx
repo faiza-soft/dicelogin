@@ -10,6 +10,7 @@ import { useCan, useWorkspace } from "@/store/workspaceStore";
 import { useTransfers } from "@/store/transferStore";
 import WorkspaceSwitcher from "./WorkspaceSwitcher";
 import { centerNarrow, hideNarrow, onlyNarrow, setSidebarMode, useSidebarMode } from "./sidebarMode";
+import { tr, trn } from "@/i18n/t";
 
 const itemClass = cn("relative flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors", centerNarrow);
 
@@ -28,7 +29,7 @@ export default function Sidebar() {
     >
       {/* Brand */}
       <div className={cn("flex h-14 items-center px-5", centerNarrow)}>
-        <Link href="/dashboard" aria-label="DiceLogin home">
+        <Link href="/dashboard" aria-label={tr("DiceLogin home")}>
           <span className={hideNarrow}>
             <Logo height={26} priority />
           </span>
@@ -60,7 +61,7 @@ export default function Sidebar() {
                         href={item.path}
                         target="_blank"
                         rel="noreferrer"
-                        title={`${item.label} — opens in your browser`}
+                        title={tr("{label} — opens in your browser", { label: item.label })}
                         className={cn(itemClass, "hover:bg-accent hover:text-foreground")}
                       >
                         <Icon size={18} strokeWidth={1.75} className="shrink-0" />
@@ -74,11 +75,11 @@ export default function Sidebar() {
                 if (item.soon) {
                   return (
                     <li key={item.id}>
-                      <span aria-disabled title={`${item.label} — soon`} className={cn(itemClass, "cursor-not-allowed text-subtle-foreground")}>
+                      <span aria-disabled title={tr("{label} — soon", { label: item.label })} className={cn(itemClass, "cursor-not-allowed text-subtle-foreground")}>
                         <Icon size={18} strokeWidth={1.75} className="shrink-0" />
                         <span className={cn("flex-1", hideNarrow)}>{item.label}</span>
                         <span className={cn("rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground", hideNarrow)}>
-                          Soon
+                          {tr("Soon")}
                         </span>
                       </span>
                     </li>
@@ -101,11 +102,10 @@ export default function Sidebar() {
                       {(() => {
                         const n = item.id === "members" ? invitations : item.id === "profiles" ? transfers : 0;
                         if (n <= 0) return null;
-                        const what = item.id === "members" ? "invitation" : "profile transfer";
                         return (
                           <span
                             className="rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground group-data-[mode=narrow]/side:absolute group-data-[mode=narrow]/side:right-1 group-data-[mode=narrow]/side:top-0.5 max-xl:group-data-[mode=auto]/side:absolute max-xl:group-data-[mode=auto]/side:right-1 max-xl:group-data-[mode=auto]/side:top-0.5"
-                            title={`${n} ${what}${n === 1 ? "" : "s"} waiting`}
+                            title={item.id === "members" ? trn(n, "{n} invitation waiting", "{n} invitations waiting") : trn(n, "{n} profile transfer waiting", "{n} profile transfers waiting")}
                           >
                             {n}
                           </span>
@@ -125,17 +125,17 @@ export default function Sidebar() {
         <button
           type="button"
           onClick={() => setSidebarMode("narrow")}
-          title="Show icons only"
+          title={tr("Show icons only")}
           className={cn(itemClass, "w-full text-muted-foreground hover:bg-accent hover:text-foreground", hideNarrow)}
         >
           <PanelLeftClose size={18} strokeWidth={1.75} className="shrink-0" />
-          <span className="flex-1 text-left">Collapse</span>
+          <span className="flex-1 text-left">{tr("Collapse")}</span>
         </button>
         <button
           type="button"
           onClick={() => setSidebarMode("wide")}
-          title="Show the menu names"
-          aria-label="Expand the menu"
+          title={tr("Show the menu names")}
+          aria-label={tr("Expand the menu")}
           className={cn(itemClass, "w-full text-muted-foreground hover:bg-accent hover:text-foreground", onlyNarrow)}
         >
           <PanelLeftOpen size={18} strokeWidth={1.75} className="shrink-0" />

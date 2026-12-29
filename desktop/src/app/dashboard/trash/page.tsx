@@ -16,6 +16,7 @@ import EmptyState from "@/components/common/EmptyState";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import EngineIcon from "@/components/brand/EngineIcon";
 import { btn } from "@/components/common/buttons";
+import { tr, trn } from "@/i18n/t";
 
 type TrashedProfile = {
   id: string;
@@ -50,7 +51,7 @@ export default function TrashPage() {
       setItems(data.profiles ?? []);
       setSelected(new Set());
     } catch (err) {
-      setLoadError(errorMessage(err, "Could not load the trash."));
+      setLoadError(errorMessage(err, tr("Could not load the trash.")));
     } finally {
       setLoading(false);
     }
@@ -65,11 +66,11 @@ export default function TrashPage() {
     setBusy(true);
     try {
       const { data } = await api.post("/profiles/trash/restore", { ids });
-      toast.success(data.restored === 1 ? "Profile restored" : `${data.restored} profiles restored`);
+      toast.success(data.restored === 1 ? tr("Profile restored") : tr("{restored} profiles restored", { restored: data.restored }));
       setItems((list) => list.filter((p) => !ids.includes(p.id)));
       setSelected((sel) => new Set([...sel].filter((id) => !ids.includes(id))));
     } catch (err) {
-      toast.error(errorMessage(err, "Could not restore."));
+      toast.error(errorMessage(err, tr("Could not restore.")));
     } finally {
       setBusy(false);
     }
@@ -81,13 +82,13 @@ export default function TrashPage() {
     try {
       const body = confirm.ids === "all" ? { all: true } : { ids: confirm.ids };
       const { data } = await api.post("/profiles/trash/purge", body);
-      toast.success(data.purged === 1 ? "Profile deleted forever" : `${data.purged} profiles deleted forever`);
+      toast.success(data.purged === 1 ? tr("Profile deleted forever") : tr("{purged} profiles deleted forever", { purged: data.purged }));
       const gone = confirm.ids === "all" ? items.map((p) => p.id) : confirm.ids;
       setItems((list) => list.filter((p) => !gone.includes(p.id)));
       setSelected(new Set());
       setConfirm(null);
     } catch (err) {
-      toast.error(errorMessage(err, "Could not delete."));
+      toast.error(errorMessage(err, tr("Could not delete.")));
     } finally {
       setBusy(false);
     }
@@ -105,19 +106,19 @@ export default function TrashPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Trash"
-        description="Deleted profiles stay here until you restore them or delete them forever."
+        title={tr("Trash")}
+        description={tr("Deleted profiles stay here until you restore them or delete them forever.")}
         actions={
           <>
-            <button onClick={load} disabled={loading} className={btn.icon} title="Refresh">
+            <button onClick={load} disabled={loading} className={btn.icon} title={tr("Refresh")}>
               <RefreshCw size={16} className={cn(loading && "animate-spin")} />
             </button>
             {items.length > 0 && can.delete && (
               <button
-                onClick={() => setConfirm({ ids: "all", label: `all ${items.length} profiles in the trash` })}
+                onClick={() => setConfirm({ ids: "all", label: tr("all {count} profiles in the trash", { count: items.length }) })}
                 className={cn(btn.secondary, "border-destructive/40 text-destructive hover:bg-destructive/10")}
               >
-                <Trash2 size={15} /> Empty trash
+                <Trash2 size={15} /> {tr("Empty trash")}
               </button>
             )}
           </>
@@ -127,21 +128,21 @@ export default function TrashPage() {
       <div className="overflow-hidden rounded-lg border border-border bg-card">
         {selected.size > 0 && (
           <div className="flex items-center gap-3 border-b border-border bg-primary-soft px-4 py-2 text-sm">
-            <span className="font-medium text-foreground">{selected.size} selected</span>
+            <span className="font-medium text-foreground">{tr("{n} selected", { n: selected.size })}</span>
             <button
               onClick={() => restore([...selected])}
               disabled={busy}
               className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
             >
-              <RotateCcw size={14} /> Restore
+              <RotateCcw size={14} /> {tr("Restore")}
             </button>
             {can.delete && (
               <button
-                onClick={() => setConfirm({ ids: [...selected], label: `${selected.size} profiles` })}
+                onClick={() => setConfirm({ ids: [...selected], label: trn(selected.size, "{n} profile", "{n} profiles") })}
                 disabled={busy}
                 className="inline-flex items-center gap-1.5 font-medium text-destructive hover:underline"
               >
-                <Trash2 size={14} /> Delete forever
+                <Trash2 size={14} /> {tr("Delete forever")}
               </button>
             )}
           </div>
@@ -154,16 +155,16 @@ export default function TrashPage() {
         ) : loadError ? (
           <EmptyState
             icon={TriangleAlert}
-            title="Trash could not be loaded"
+            title={tr("Trash could not be loaded")}
             description={loadError}
             action={
               <button onClick={load} className={btn.secondary}>
-                <RefreshCw size={16} /> Try again
+                <RefreshCw size={16} /> {tr("Try again")}
               </button>
             }
           />
         ) : items.length === 0 ? (
-          <EmptyState icon={Trash2} title="Trash is empty" description="Profiles you delete will appear here." />
+          <EmptyState icon={Trash2} title={tr("Trash is empty")} description={tr("Profiles you delete will appear here.")} />
         ) : (
           <div className="custom-scrollbar overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
@@ -172,16 +173,16 @@ export default function TrashPage() {
                   <th className="w-10 px-4 py-2.5">
                     <input
                       type="checkbox"
-                      aria-label="Select all"
+                      aria-label={tr("Select all")}
                       checked={allSelected}
                       onChange={() => setSelected(allSelected ? new Set() : new Set(items.map((p) => p.id)))}
                       className="size-4 rounded-sm accent-primary"
                     />
                   </th>
-                  <th className="py-2.5 pr-3">Profile</th>
-                  <th className="py-2.5 pr-3">Environment</th>
-                  <th className="py-2.5 pr-3">Deleted</th>
-                  <th className="w-56 py-2.5 pr-4 text-right">Actions</th>
+                  <th className="py-2.5 pr-3">{tr("Profile")}</th>
+                  <th className="py-2.5 pr-3">{tr("Environment")}</th>
+                  <th className="py-2.5 pr-3">{tr("Deleted")}</th>
+                  <th className="w-56 py-2.5 pr-4 text-right">{tr("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -190,14 +191,14 @@ export default function TrashPage() {
                     <td className="px-4 py-3">
                       <input
                         type="checkbox"
-                        aria-label={`Select ${p.name || "profile"}`}
+                        aria-label={tr("Select {name}", { name: p.name || tr("profile") })}
                         checked={selected.has(p.id)}
                         onChange={() => toggle(p.id)}
                         className="size-4 rounded-sm accent-primary"
                       />
                     </td>
                     <td className="py-3 pr-3">
-                      <p className="font-medium text-foreground">{p.name || "Untitled profile"}</p>
+                      <p className="font-medium text-foreground">{p.name || tr("Untitled profile")}</p>
                       <p className="font-mono text-xs text-subtle-foreground">{p.id.slice(0, 10)}</p>
                     </td>
                     <td className="py-3 pr-3">
@@ -213,15 +214,15 @@ export default function TrashPage() {
                     <td className="py-3 pr-4">
                       <div className="flex justify-end gap-2">
                         <button onClick={() => restore([p.id])} disabled={busy} className={cn(btn.secondary, "h-8 px-3 text-xs")}>
-                          <RotateCcw size={13} /> Restore
+                          <RotateCcw size={13} /> {tr("Restore")}
                         </button>
                         {can.delete && (
                           <button
-                            onClick={() => setConfirm({ ids: [p.id], label: `"${p.name || "Untitled profile"}"` })}
+                            onClick={() => setConfirm({ ids: [p.id], label: `"${p.name || tr("Untitled profile")}"` })}
                             disabled={busy}
                             className="inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-destructive hover:bg-destructive/10"
                           >
-                            <Trash2 size={13} /> Delete forever
+                            <Trash2 size={13} /> {tr("Delete forever")}
                           </button>
                         )}
                       </div>
@@ -238,9 +239,9 @@ export default function TrashPage() {
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title={`Delete ${confirm?.label ?? ""} forever?`}
-        description="This removes the profile, its proxy, accounts and settings permanently. It cannot be undone."
-        confirmLabel="Delete forever"
+        title={tr("Delete {value} forever?", { value: confirm?.label ?? "" })}
+        description={tr("This removes the profile, its proxy, accounts and settings permanently. It cannot be undone.")}
+        confirmLabel={tr("Delete forever")}
         busy={busy}
         onConfirm={purge}
       />

@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { KeyRound, Loader2, Lock, Mail } from "lucide-react";
 import { forgotPassword, resetPassword } from "@/services/auth.service";
 import AuthField from "./AuthField";
+import { tr } from "@/i18n/t";
 
 type FormData = { email: string; otp: string; password: string; confirm: string };
 
@@ -36,10 +37,10 @@ export default function ResetPasswordForm({ onDone }: { onDone: (email: string) 
     try {
       setSending(true);
       await forgotPassword(getValues("email").trim());
-      toast.success("If that email has an account, a code is on its way.");
+      toast.success(tr("If that email has an account, a code is on its way."));
       setCooldown(RESEND_SECONDS);
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not send the code");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not send the code"));
     } finally {
       setSending(false);
     }
@@ -48,36 +49,36 @@ export default function ResetPasswordForm({ onDone }: { onDone: (email: string) 
   const onSubmit = async (data: FormData) => {
     try {
       await resetPassword({ email: data.email.trim(), otp: data.otp.trim(), password: data.password });
-      toast.success("Password changed. Log in with your new password.");
+      toast.success(tr("Password changed. Log in with your new password."));
       onDone(data.email.trim());
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not reset the password");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not reset the password"));
     }
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       <AuthField
-        label="Email"
+        label={tr("Email")}
         icon={Mail}
         type="email"
         autoComplete="email"
-        placeholder="you@company.com"
+        placeholder={tr("you@company.com")}
         autoFocus
         error={errors.email?.message}
         {...register("email", {
-          required: "Email is required",
-          pattern: { value: EMAIL_RE, message: "Enter a valid email" },
+          required: tr("Email is required"),
+          pattern: { value: EMAIL_RE, message: tr("Enter a valid email") },
         })}
       />
 
       <AuthField
-        label="Reset code"
+        label={tr("Reset code")}
         icon={KeyRound}
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={6}
-        placeholder="6-digit code"
+        placeholder={tr("6-digit code")}
         error={errors.otp?.message}
         trailing={
           <button
@@ -86,37 +87,37 @@ export default function ResetPasswordForm({ onDone }: { onDone: (email: string) 
             disabled={sending || cooldown > 0}
             className="h-10 shrink-0 rounded-md border border-input bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent disabled:text-subtle-foreground disabled:hover:bg-card"
           >
-            {sending ? "Sending…" : cooldown > 0 ? `Resend in ${cooldown}s` : "Send code"}
+            {sending ? tr("Sending…") : cooldown > 0 ? tr("Resend in {cooldown}s", { cooldown }) : tr("Send code")}
           </button>
         }
         {...register("otp", {
-          required: "Enter the code from your email",
-          pattern: { value: /^\d{6}$/, message: "The code has 6 digits" },
+          required: tr("Enter the code from your email"),
+          pattern: { value: /^\d{6}$/, message: tr("The code has 6 digits") },
         })}
       />
 
       <AuthField
-        label="New password"
+        label={tr("New password")}
         icon={Lock}
         type="password"
         autoComplete="new-password"
-        placeholder="At least 6 characters"
+        placeholder={tr("At least 6 characters")}
         error={errors.password?.message}
         {...register("password", {
-          required: "Choose a new password",
-          minLength: { value: 6, message: "Use at least 6 characters" },
+          required: tr("Choose a new password"),
+          minLength: { value: 6, message: tr("Use at least 6 characters") },
         })}
       />
 
       <AuthField
-        label="Confirm new password"
+        label={tr("Confirm new password")}
         icon={Lock}
         type="password"
         autoComplete="new-password"
-        placeholder="Type it again"
+        placeholder={tr("Type it again")}
         error={errors.confirm?.message}
         {...register("confirm", {
-          validate: (v) => v === getValues("password") || "Passwords don't match",
+          validate: (v) => v === getValues("password") || tr("Passwords don't match"),
         })}
       />
 
@@ -126,7 +127,7 @@ export default function ResetPasswordForm({ onDone }: { onDone: (email: string) 
         className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
       >
         {isSubmitting && <Loader2 size={16} className="animate-spin" />}
-        {isSubmitting ? "Saving…" : "Set new password"}
+        {isSubmitting ? tr("Saving…") : tr("Set new password")}
       </button>
     </form>
   );

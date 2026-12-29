@@ -11,6 +11,7 @@ import { listProxies, type SavedProxy } from "@/services/proxy.service";
 import { bulkCreateProfiles, deleteTemplate, listTemplates, type ProfileTemplate } from "@/services/template.service";
 import { buildPayload, defaultFormState } from "@/store/createNewProfileStore";
 import type { ProfileGroup } from "@/services/group.service";
+import { tr, trn } from "@/i18n/t";
 
 const DEFAULT = "__default";
 const KEEP_GROUP = "__template";
@@ -73,12 +74,12 @@ export default function CreateManyDialog({
               ? { mode: "list", list }
               : { mode: proxyMode },
       });
-      if (r.failed.length) toast.error(`${r.failed.length} not created: ${r.failed[0].reason}`, { duration: 8000 });
-      if (r.created.length) toast.success(`Created ${r.created.length} profiles`);
+      if (r.failed.length) toast.error(tr("{count} not created: {reason}", { count: r.failed.length, reason: r.failed[0].reason }), { duration: 8000 });
+      if (r.created.length) toast.success(tr("Created {count} profiles", { count: r.created.length }));
       onDone();
       if (!r.failed.length) onClose();
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not create the profiles.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not create the profiles."));
     } finally {
       setBusy(false);
     }
@@ -89,9 +90,9 @@ export default function CreateManyDialog({
       await deleteTemplate(t.id);
       setTemplates((l) => l.filter((x) => x.id !== t.id));
       if (templateId === t.id) setTemplateId(DEFAULT);
-      toast.success(`Template “${t.name}” deleted`);
+      toast.success(tr("Template “{name}” deleted", { name: t.name }));
     } catch {
-      toast.error("Could not delete the template.");
+      toast.error(tr("Could not delete the template."));
     }
   };
 
@@ -103,16 +104,16 @@ export default function CreateManyDialog({
       <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-xl">
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Create many profiles</DialogTitle>
-            <DialogDescription>Same settings for all of them, a numbered name each, and a different proxy for each if you like.</DialogDescription>
+            <DialogTitle>{tr("Create many profiles")}</DialogTitle>
+            <DialogDescription>{tr("Same settings for all of them, a numbered name each, and a different proxy for each if you like.")}</DialogDescription>
           </DialogHeader>
 
           <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-foreground">Start from</span>
+            <span className="text-sm font-medium text-foreground">{tr("Start from")}</span>
             <Select
               value={templateId}
               onChange={setTemplateId}
-              options={[{ value: DEFAULT, label: "Default settings (DiceCore, Windows)" }, ...templates.map((t) => ({ value: t.id, label: `Template: ${t.name}` }))]}
+              options={[{ value: DEFAULT, label: tr("Default settings (DiceCore, Windows)") }, ...templates.map((t) => ({ value: t.id, label: tr("Template: {name}", { name: t.name }) }))]}
             />
             {templateId !== DEFAULT && (
               <button
@@ -123,50 +124,50 @@ export default function CreateManyDialog({
                 }}
                 className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive"
               >
-                <Trash2 size={12} /> Delete this template
+                <Trash2 size={12} /> {tr("Delete this template")}
               </button>
             )}
           </label>
 
           <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
             <label className="space-y-1.5">
-              <span className="text-sm font-medium text-foreground">How many</span>
+              <span className="text-sm font-medium text-foreground">{tr("How many")}</span>
               <input type="number" min={1} max={500} value={count} onChange={(e) => setCount(Math.min(500, Math.max(1, Number(e.target.value) || 1)))} className={fieldCls} />
             </label>
             <label className="space-y-1.5">
-              <span className="text-sm font-medium text-foreground">Names</span>
+              <span className="text-sm font-medium text-foreground">{tr("Names")}</span>
               <input value={pattern} onChange={(e) => setPattern(e.target.value)} maxLength={100} className={fieldCls} />
               <span className="block text-xs text-muted-foreground">
-                {"{n}"} is the number: {preview(pattern, 1, width)}, {preview(pattern, 2, width)} … {preview(pattern, count, width)}
+                {tr("{n} is the number: {preview}, {preview2} … {preview3}", { preview: preview(pattern, 1, width), preview2: preview(pattern, 2, width), preview3: preview(pattern, count, width) })}
               </span>
             </label>
           </div>
 
           <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-foreground">Group</span>
+            <span className="text-sm font-medium text-foreground">{tr("Group")}</span>
             <Select
               value={group}
               onChange={setGroup}
-              options={[{ value: KEEP_GROUP, label: "As in the template" }, { value: "none", label: "No group" }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
+              options={[{ value: KEEP_GROUP, label: tr("As in the template") }, { value: "none", label: tr("No group") }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
             />
           </label>
 
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-foreground">Proxies</legend>
+            <legend className="text-sm font-medium text-foreground">{tr("Proxies")}</legend>
             <Select
               value={proxyMode}
               onChange={(v) => setProxyMode(v as typeof proxyMode)}
               options={[
-                { value: "none", label: "No proxy" },
-                { value: "base", label: "As in the template" },
-                { value: "saved", label: "From my proxy list — one each, in turn" },
-                { value: "list", label: "Paste a list — one each, in turn" },
+                { value: "none", label: tr("No proxy") },
+                { value: "base", label: tr("As in the template") },
+                { value: "saved", label: tr("From my proxy list — one each, in turn") },
+                { value: "list", label: tr("Paste a list — one each, in turn") },
               ]}
             />
             {proxyMode === "saved" && (
               <div className="custom-scrollbar max-h-44 space-y-0.5 overflow-y-auto rounded-md border border-border p-2">
                 {proxies.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No saved proxies yet — add them on the Proxies page.</p>
+                  <p className="text-xs text-muted-foreground">{tr("No saved proxies yet — add them on the Proxies page.")}</p>
                 ) : (
                   <>
                     <button
@@ -174,7 +175,7 @@ export default function CreateManyDialog({
                       onClick={() => setPickedProxies(pickedProxies.size === proxies.length ? new Set() : new Set(proxies.map((p) => p.id)))}
                       className="mb-1 text-xs font-medium text-primary hover:underline"
                     >
-                      {pickedProxies.size === proxies.length ? "Clear all" : "Select all"}
+                      {pickedProxies.size === proxies.length ? tr("Clear all") : tr("Select all")}
                     </button>
                     {proxies.map((p) => (
                       <label key={p.id} className="flex items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-accent">
@@ -207,26 +208,26 @@ export default function CreateManyDialog({
                   rows={5}
                   value={list}
                   onChange={(e) => setList(e.target.value)}
-                  placeholder={"host:port:user:pass\nsocks5://user:pass@host:port"}
+                  placeholder={tr("host:port:user:pass\nsocks5://user:pass@host:port")}
                   className="w-full rounded-md border border-input bg-card px-3 py-2 font-mono text-xs outline-none focus:border-foreground/40"
                 />
                 <span className="text-xs text-muted-foreground">
-                  {listCount} prox{listCount === 1 ? "y" : "ies"}
-                  {listCount > 0 && listCount < count && ` — they repeat after ${listCount} profiles`}
+                  {trn(listCount, "{n} proxy", "{n} proxies")}
+                  {listCount > 0 && listCount < count && tr(" — they repeat after {listCount} profiles", { listCount })}
                 </span>
               </>
             )}
-            {proxyMode === "saved" && pickedProxies.size > 0 && pickedProxies.size < count && (
-              <span className="text-xs text-muted-foreground">{pickedProxies.size} proxies — they repeat after {pickedProxies.size} profiles</span>
+            {proxyMode === "saved" && pickedProxies.size > 1 && pickedProxies.size < count && (
+              <span className="text-xs text-muted-foreground">{tr("{n} proxies — they repeat after {n} profiles", { n: pickedProxies.size })}</span>
             )}
           </fieldset>
 
           <DialogFooter>
             <button type="button" onClick={onClose} className={btn.secondary}>
-              Cancel
+              {tr("Cancel")}
             </button>
             <button type="submit" disabled={!canSubmit} className={btn.primary}>
-              {busy && <Loader2 size={14} className="animate-spin" />} Create {count} profiles
+              {busy && <Loader2 size={14} className="animate-spin" />} {tr("Create {count} profiles", { count })}
             </button>
           </DialogFooter>
         </form>

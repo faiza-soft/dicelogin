@@ -8,20 +8,21 @@ import { cn } from "@/lib/utils";
 import LoginForm from "./LoginForm";
 import SignupForm from "./SignupForm";
 import ResetPasswordForm from "./ResetPasswordForm";
+import { tr } from "@/i18n/t";
 
 type Mode = "login" | "signup" | "reset";
 
 const copy: Record<Mode, { title: string; subtitle: string }> = {
-  login: { title: "Welcome back", subtitle: "Log in to manage your browser profiles." },
-  signup: { title: "Create your account", subtitle: "Separate browser profiles, each with its own proxy." },
-  reset: { title: "Reset your password", subtitle: "We'll email you a code to choose a new password." },
+  login: { title: tr("Welcome back"), subtitle: tr("Log in to manage your browser profiles.") },
+  signup: { title: tr("Create your account"), subtitle: tr("Separate browser profiles, each with its own proxy.") },
+  reset: { title: tr("Reset your password"), subtitle: tr("We'll email you a code to choose a new password.") },
 };
 
 // শুধু যা এখন সত্যিই আছে (team / encryption এখনো তৈরি হয়নি — PROJECT_PLAN.md R2)
 const highlights = [
-  { icon: Layers, text: "Isolated profiles" },
-  { icon: Globe, text: "Proxy per profile" },
-  { icon: AppWindow, text: "Accounts & start pages" },
+  { icon: Layers, text: tr("Isolated profiles") },
+  { icon: Globe, text: tr("Proxy per profile") },
+  { icon: AppWindow, text: tr("Accounts & start pages") },
 ];
 
 /**
@@ -66,7 +67,7 @@ export default function AuthLayout() {
                     mode === m ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {m === "login" ? "Log in" : "Sign up"}
+                  {m === "login" ? tr("Log in") : tr("Sign up")}
                 </button>
               ))}
             </div>
@@ -79,20 +80,20 @@ export default function AuthLayout() {
 
             {mode === "reset" ? (
               <p className="mt-6 text-center text-sm text-muted-foreground">
-                Remembered it?{" "}
+                {tr("Remembered it?")}{" "}
                 <button type="button" onClick={() => setMode("login")} className="font-medium text-primary hover:underline">
-                  Back to log in
+                  {tr("Back to log in")}
                 </button>
               </p>
             ) : (
             <p className="mt-6 text-center text-sm text-muted-foreground">
-              {mode === "login" ? "New to DiceLogin? " : "Already have an account? "}
+              {mode === "login" ? tr("New to DiceLogin? ") : tr("Already have an account? ")}
               <button
                 type="button"
                 onClick={() => setMode(mode === "login" ? "signup" : "login")}
                 className="font-medium text-primary hover:underline"
               >
-                {mode === "login" ? "Create an account" : "Log in"}
+                {mode === "login" ? tr("Create an account") : tr("Log in")}
               </button>
             </p>
             )}

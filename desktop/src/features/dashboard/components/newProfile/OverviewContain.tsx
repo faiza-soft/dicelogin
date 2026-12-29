@@ -2,9 +2,10 @@
 
 import { normalizeSite, useProfileStore } from "@/store/createNewProfileStore";
 import { ENGINES } from "@/constants/engines";
+import { tr } from "@/i18n/t";
 
 const OS_LABEL: Record<string, string> = { windows: "Windows", mac: "macOS", linux: "Linux", android: "Android", ios: "iOS" };
-const WEBRTC_LABEL = { protect: "Protect my IP", public_only: "Hide local addresses", default: "Browser default" } as const;
+const WEBRTC_LABEL = { protect: tr("Protect my IP"), public_only: tr("Hide local addresses"), default: tr("Browser default") } as const;
 
 /** New profile — live summary (ডান panel) */
 const OverviewContain = () => {
@@ -13,29 +14,32 @@ const OverviewContain = () => {
   const sites = s.accounts.map((a) => normalizeSite(a.site)).filter(Boolean);
   const startCount = s.startUrls.split("\n").filter((u) => u.trim()).length;
 
+  const proxyMatch = tr("Match the proxy");
+  const here = tr("This computer");
   const rows: [string, React.ReactNode][] = [
-    ["Name", s.name || <span className="text-subtle-foreground">Untitled</span>],
-    ["Tags", s.tags.length ? s.tags.join(", ") : "—"],
-    ["Browser", `${e.name} · ${s.engineVersion === "auto" ? "Auto" : s.engineVersion}`],
-    ["System", OS_LABEL[s.os]],
+    [tr("Name"), s.name || <span className="text-subtle-foreground">{tr("Untitled")}</span>],
+    [tr("Tags"), s.tags.length ? s.tags.join(", ") : "—"],
+    [tr("Browser"), `${e.name} · ${s.engineVersion === "auto" ? tr("Auto") : s.engineVersion}`],
+    [tr("System"), OS_LABEL[s.os]],
     [
-      "Network",
+      tr("Network"),
       s.proxyMode === "saved"
         ? s.savedProxyId
-          ? `Saved · ${s.proxyHost}${s.proxyPort ? `:${s.proxyPort}` : ""}`
-          : "Saved proxy — not chosen"
+          ? tr("Saved · {address}", { address: `${s.proxyHost}${s.proxyPort ? `:${s.proxyPort}` : ""}` })
+          : tr("Saved proxy — not chosen")
         : s.proxyMode === "none" || !s.proxyHost
-        ? "Direct"
+        ? tr("Direct")
         : `${s.proxyType.toUpperCase()} · ${s.proxyHost}${s.proxyPort ? `:${s.proxyPort}` : ""}`,
     ],
-    ["Accounts", sites.length ? sites.join(", ") : "—"],
-    ["Start pages", startCount ? String(startCount) : "—"],
-    ["Cookies", s.cookie ? "Imported" : "—"],
+    [tr("Accounts"), sites.length ? sites.join(", ") : "—"],
+    [tr("Start pages"), startCount ? String(startCount) : "—"],
+    [tr("Cookies"), s.cookie ? tr("Imported") : "—"],
     ["WebRTC", WEBRTC_LABEL[s.webrtc]],
-    ["Time zone", s.timezoneMode === "proxy" ? "Match the proxy" : s.timezoneMode === "system" ? "This computer" : s.timezone],
-    ["Location", s.locationMode === "proxy" ? "Match the proxy" : s.locationMode === "block" ? "Blocked" : "This computer"],
-    ["Language", s.languageMode === "proxy" ? "Match the proxy" : s.languageMode === "system" ? "This computer" : s.language],
+    [tr("Time zone"), s.timezoneMode === "proxy" ? proxyMatch : s.timezoneMode === "system" ? here : s.timezone],
+    [tr("Location"), s.locationMode === "proxy" ? proxyMatch : s.locationMode === "block" ? tr("Blocked") : here],
+    [tr("Language"), s.languageMode === "proxy" ? proxyMatch : s.languageMode === "system" ? here : s.language],
   ];
+
 
   return (
     <div className="space-y-4 text-sm">
@@ -48,7 +52,7 @@ const OverviewContain = () => {
         ))}
       </dl>
       <div>
-        <p className="mb-1 text-muted-foreground">User-Agent</p>
+        <p className="mb-1 text-muted-foreground">{tr("User-Agent")}</p>
         <p className="break-all rounded-md bg-card p-2 font-mono text-xs text-foreground">{s.userAgent || "—"}</p>
       </div>
     </div>

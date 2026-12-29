@@ -24,6 +24,7 @@ import { btn } from "@/components/common/buttons";
 import { Select, inputClass } from "@/features/dashboard/components/newProfile/fields";
 import { cn } from "@/lib/utils";
 import { useCan } from "@/store/workspaceStore";
+import { tr, trn } from "@/i18n/t";
 
 type AuditItem = {
   id: string;
@@ -37,70 +38,70 @@ type AuditItem = {
 };
 
 const CATEGORIES = [
-  { value: "all", label: "All activity" },
-  { value: "profile", label: "Profiles" },
-  { value: "group", label: "Groups" },
-  { value: "proxy", label: "Proxies" },
-  { value: "member", label: "Members" },
-  { value: "team", label: "Joined / left" },
-  { value: "extension", label: "Extensions" },
+  { value: "all", label: tr("All activity") },
+  { value: "profile", label: tr("Profiles") },
+  { value: "group", label: tr("Groups") },
+  { value: "proxy", label: tr("Proxies") },
+  { value: "member", label: tr("Members") },
+  { value: "team", label: tr("Joined / left") },
+  { value: "extension", label: tr("Extensions") },
 ];
 
 const ICON: Record<string, LucideIcon> = { profile: AppWindow, group: Folder, proxy: Globe, member: Users, team: Users, extension: Puzzle };
 
 const VERB: Record<string, string> = {
-  "profile.create": "created profile",
-  "profile.update": "edited profile",
-  "profile.organize": "changed group / tags of",
-  "profile.delete": "moved to trash",
-  "profile.restore": "restored",
-  "profile.purge": "deleted forever",
-  "profile.open": "opened",
-  "profile.takeover": "took over",
-  "status.create": "created status",
-  "status.update": "edited status",
-  "status.delete": "deleted status",
-  "group.create": "created group",
-  "group.update": "edited group",
-  "group.delete": "deleted group",
-  "proxy.create": "added proxy",
-  "proxy.update": "edited proxy",
-  "proxy.import": "imported",
-  "proxy.assign": "used proxy",
-  "proxy.delete": "deleted",
-  "member.invite": "invited",
-  "member.update": "changed access of",
-  "member.remove": "removed",
-  "team.join": "joined the team",
-  "team.leave": "left the team",
-  "team.settings": "changed the allowed IP addresses",
-  "extension.add": "added extension",
-  "extension.update": "changed extension",
-  "extension.remove": "removed extension",
+  "profile.create": tr("created profile"),
+  "profile.update": tr("edited profile"),
+  "profile.organize": tr("changed group / tags of"),
+  "profile.delete": tr("moved to trash"),
+  "profile.restore": tr("restored"),
+  "profile.purge": tr("deleted forever"),
+  "profile.open": tr("opened"),
+  "profile.takeover": tr("took over"),
+  "status.create": tr("created status"),
+  "status.update": tr("edited status"),
+  "status.delete": tr("deleted status"),
+  "group.create": tr("created group"),
+  "group.update": tr("edited group"),
+  "group.delete": tr("deleted group"),
+  "proxy.create": tr("added proxy"),
+  "proxy.update": tr("edited proxy"),
+  "proxy.import": tr("imported"),
+  "proxy.assign": tr("used proxy"),
+  "proxy.delete": tr("deleted"),
+  "member.invite": tr("invited"),
+  "member.update": tr("changed access of"),
+  "member.remove": tr("removed"),
+  "team.join": tr("joined the team"),
+  "team.leave": tr("left the team"),
+  "team.settings": tr("changed the allowed IP addresses"),
+  "extension.add": tr("added extension"),
+  "extension.update": tr("changed extension"),
+  "extension.remove": tr("removed extension"),
 };
 
-const ROLE: Record<string, string> = { ADMIN: "Admin", MANAGER: "Manager", MEMBER: "Member" };
+const ROLE: Record<string, string> = { ADMIN: tr("Admin"), MANAGER: tr("Manager"), MEMBER: tr("Member") };
 
 /** details → ছোট এক লাইন (secret কখনো আসে না) */
 const describe = (it: AuditItem) => {
   const d = it.details ?? {};
   const parts: string[] = [];
-  if (typeof d.device === "string") parts.push(it.action === "profile.takeover" ? `on ${d.device}` : `on ${d.device}`);
-  if (typeof d.from === "string") parts.push(`from ${d.from}${typeof d.fromUser === "string" ? ` (${d.fromUser})` : ""}`);
-  if (typeof d.renamedFrom === "string") parts.push(`was “${d.renamedFrom}”`);
-  if (d.cookies === "imported") parts.push("imported cookies");
-  if (d.cookies === "removed") parts.push("removed cookies");
-  if (Array.isArray(d.addTags) && d.addTags.length) parts.push(`+ tags ${d.addTags.join(", ")}`);
-  if (Array.isArray(d.removeTags) && d.removeTags.length) parts.push(`− tags ${d.removeTags.join(", ")}`);
-  if (d.group === "changed") parts.push("moved to another group");
-  if (d.group === "removed") parts.push("removed from group");
-  if (typeof d.profiles === "number") parts.push(`in ${d.profiles} profile${d.profiles === 1 ? "" : "s"}`);
-  if (typeof d.role === "string" && ROLE[d.role]) parts.push(`as ${ROLE[d.role]}`);
-  if (Array.isArray(d.groups)) parts.push(d.groups.length ? `groups: ${d.groups.join(", ")}` : "no groups");
-  if (typeof d.profileLimit === "number") parts.push(`up to ${d.profileLimit} profile${d.profileLimit === 1 ? "" : "s"}`);
-  if (Array.isArray(d.allowedIps)) parts.push(d.allowedIps.length ? d.allowedIps.join(", ") : "any address");
-  if (typeof d.in === "string") parts.push(`in ${d.in}`);
-  if (d.enabled === false) parts.push("turned off");
+  if (typeof d.device === "string") parts.push(tr("on {device}", { device: d.device }));
+  if (typeof d.from === "string") parts.push(typeof d.fromUser === "string" ? tr("from {from} ({user})", { from: d.from, user: d.fromUser }) : tr("from {from}", { from: d.from }));
+  if (typeof d.renamedFrom === "string") parts.push(tr("was “{name}”", { name: d.renamedFrom }));
+  if (d.cookies === "imported") parts.push(tr("imported cookies"));
+  if (d.cookies === "removed") parts.push(tr("removed cookies"));
+  if (Array.isArray(d.addTags) && d.addTags.length) parts.push(tr("+ tags {tags}", { tags: d.addTags.join(", ") }));
+  if (Array.isArray(d.removeTags) && d.removeTags.length) parts.push(tr("− tags {tags}", { tags: d.removeTags.join(", ") }));
+  if (d.group === "changed") parts.push(tr("moved to another group"));
+  if (d.group === "removed") parts.push(tr("removed from group"));
+  if (typeof d.profiles === "number") parts.push(trn(d.profiles, "in {n} profile", "in {n} profiles"));
+  if (typeof d.role === "string" && ROLE[d.role]) parts.push(tr("as {role}", { role: ROLE[d.role] }));
+  if (Array.isArray(d.groups)) parts.push(d.groups.length ? tr("groups: {groups}", { groups: d.groups.join(", ") }) : tr("no groups"));
+  if (typeof d.profileLimit === "number") parts.push(trn(d.profileLimit, "up to {n} profile", "up to {n} profiles"));
+  if (Array.isArray(d.allowedIps)) parts.push(d.allowedIps.length ? d.allowedIps.join(", ") : tr("any address"));
+  if (typeof d.in === "string") parts.push(tr("in {place}", { place: d.in }));
+  if (d.enabled === false) parts.push(tr("turned off"));
   if (Array.isArray(d.names) && d.names.length) parts.push(d.names.join(", "));
   return parts.join(" · ");
 };
@@ -110,8 +111,8 @@ const dayLabel = (iso: string) => {
   const today = new Date();
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return "Today";
-  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  if (d.toDateString() === today.toDateString()) return tr("Today");
+  if (d.toDateString() === yesterday.toDateString()) return tr("Yesterday");
   return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 };
 
@@ -166,7 +167,7 @@ export default function AuditPage() {
       setItems(page.items);
       setPaging({ total: page.total, pages: page.pages });
     } catch (err) {
-      setError(errorMessage(err, "Could not load the activity."));
+      setError(errorMessage(err, tr("Could not load the activity.")));
     } finally {
       setLoading(false);
     }
@@ -189,7 +190,7 @@ export default function AuditPage() {
   if (!can.manage) {
     return (
       <div className="rounded-lg border border-border bg-card">
-        <EmptyState icon={ScrollText} title="Only the owner and admins can see activity" description="Ask your team owner if you need to know who changed something." />
+        <EmptyState icon={ScrollText} title={tr("Only the owner and admins can see activity")} description={tr("Ask your team owner if you need to know who changed something.")} />
       </div>
     );
   }
@@ -207,10 +208,10 @@ export default function AuditPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Audit log"
-        description="Who opened, changed or removed what in this team."
+        title={tr("Audit log")}
+        description={tr("Who opened, changed or removed what in this team.")}
         actions={
-          <button onClick={load} disabled={loading} className={btn.icon} title="Refresh">
+          <button onClick={load} disabled={loading} className={btn.icon} title={tr("Refresh")}>
             <RefreshCw size={16} className={cn(loading && "animate-spin")} />
           </button>
         }
@@ -221,21 +222,21 @@ export default function AuditPage() {
           <div className="relative w-full max-w-xs">
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle-foreground" />
             <input
-              aria-label="Search by name"
+              aria-label={tr("Search by name")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search profile, group, proxy, person…"
+              placeholder={tr("Search profile, group, proxy, person…")}
               className={cn(inputClass, "pl-9")}
             />
           </div>
-          <Select aria-label="Type of activity" value={category} onChange={setCategory} className="w-auto min-w-36" options={CATEGORIES} />
+          <Select aria-label={tr("Type of activity")} value={category} onChange={setCategory} className="w-auto min-w-36" options={CATEGORIES} />
           {actors.length > 1 && (
             <Select
-              aria-label="Person"
+              aria-label={tr("Person")}
               value={actor}
               onChange={setActor}
               className="w-auto min-w-36 max-w-64"
-              options={[{ value: "all", label: "Everyone" }, ...actors.map((a) => ({ value: a, label: a }))]}
+              options={[{ value: "all", label: tr("Everyone") }, ...actors.map((a) => ({ value: a, label: a }))]}
             />
           )}
         </div>
@@ -247,19 +248,19 @@ export default function AuditPage() {
         ) : error ? (
           <EmptyState
             icon={TriangleAlert}
-            title="Activity could not be loaded"
+            title={tr("Activity could not be loaded")}
             description={error}
             action={
               <button onClick={load} className={btn.secondary}>
-                <RefreshCw size={16} /> Try again
+                <RefreshCw size={16} /> {tr("Try again")}
               </button>
             }
           />
         ) : items.length === 0 ? (
           <EmptyState
             icon={ScrollText}
-            title={filtered ? "Nothing matches" : "No activity yet"}
-            description={filtered ? "Try a different filter." : "When someone opens or changes a profile, group, proxy or member, it shows up here."}
+            title={filtered ? tr("Nothing matches") : tr("No activity yet")}
+            description={filtered ? tr("Try a different filter.") : tr("When someone opens or changes a profile, group, proxy or member, it shows up here.")}
           />
         ) : (
           <div>

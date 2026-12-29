@@ -7,6 +7,7 @@ import { useProfileStore } from "@/store/createNewProfileStore";
 import { listProxies, proxyAddress, type SavedProxy } from "@/services/proxy.service";
 import { cn } from "@/lib/utils";
 import { inputClass } from "./fields";
+import { tr } from "@/i18n/t";
 
 /** New profile → Network: Proxies page-এর saved proxy থেকে একটা বাছা */
 export default function SavedProxyPicker() {
@@ -34,22 +35,22 @@ export default function SavedProxyPicker() {
     // host/port শুধু overview-এ দেখানোর জন্য; backend saved proxy থেকেই আসল মান নেয়
     set({ savedProxyId: p.id, proxyType: p.type, proxyHost: p.host, proxyPort: String(p.port) });
 
-  if (failed) return <p className="pt-2 text-sm text-destructive">Could not load your proxies.</p>;
+  if (failed) return <p className="pt-2 text-sm text-destructive">{tr("Could not load your proxies.")}</p>;
   if (!items) {
     return (
       <span className="inline-flex items-center gap-2 pt-2 text-sm text-muted-foreground">
-        <Loader2 size={14} className="animate-spin" /> Loading proxies…
+        <Loader2 size={14} className="animate-spin" /> {tr("Loading proxies…")}
       </span>
     );
   }
   if (!items.length) {
     return (
       <p className="pt-2 text-sm text-muted-foreground">
-        You have no saved proxies yet.{" "}
+        {tr("You have no saved proxies yet.")}{" "}
         <Link href="/dashboard/proxies" className="font-medium text-primary hover:underline">
-          Add them on the Proxies page
+          {tr("Add them on the Proxies page")}
         </Link>{" "}
-        or choose “New proxy”.
+        {tr("or choose “New proxy”.")}
       </p>
     );
   }
@@ -59,23 +60,23 @@ export default function SavedProxyPicker() {
   return (
     <div className="space-y-2">
       {savedProxyId && !current && (
-        <p className="text-sm text-destructive">The proxy this profile used was deleted. Choose another one.</p>
+        <p className="text-sm text-destructive">{tr("The proxy this profile used was deleted. Choose another one.")}</p>
       )}
       {items.length > 6 && (
         <div className="relative">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle-foreground" />
           <input
-            aria-label="Search saved proxies"
+            aria-label={tr("Search saved proxies")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, host, country…"
+            placeholder={tr("Search name, host, country…")}
             className={cn(inputClass, "pl-9")}
           />
         </div>
       )}
-      <div role="radiogroup" aria-label="Saved proxies" className="custom-scrollbar max-h-64 overflow-y-auto rounded-md border border-border">
+      <div role="radiogroup" aria-label={tr("Saved proxies")} className="custom-scrollbar max-h-64 overflow-y-auto rounded-md border border-border">
         {filtered.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">No proxies match your search.</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{tr("No proxies match your search.")}</p>
         ) : (
           filtered.map((p) => {
             const active = p.id === savedProxyId;
@@ -113,7 +114,7 @@ export default function SavedProxyPicker() {
                   </span>
                 ) : p.checkStatus === "failed" ? (
                   <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                    <CircleX size={13} className="text-destructive" /> Not working
+                    <CircleX size={13} className="text-destructive" /> {tr("Not working")}
                   </span>
                 ) : null}
               </button>

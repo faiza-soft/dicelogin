@@ -11,6 +11,7 @@ import { TextInput } from "@/features/dashboard/components/newProfile/fields";
 import { groupDot, type ProfileGroup } from "@/services/group.service";
 import { cn } from "@/lib/utils";
 import { useCan } from "@/store/workspaceStore";
+import { tr } from "@/i18n/t";
 
 export type TeamRoleValue = "ADMIN" | "MANAGER" | "MEMBER";
 
@@ -32,9 +33,9 @@ export type TeamMemberRow = {
 };
 
 export const ROLE_INFO: Record<TeamRoleValue, { label: string; text: string }> = {
-  ADMIN: { label: "Admin", text: "Everything, including groups, trash and members. Sees all profiles." },
-  MANAGER: { label: "Manager", text: "Creates, edits and opens profiles in their groups. Can use proxies." },
-  MEMBER: { label: "Member", text: "Opens profiles in their groups. Can't change them." },
+  ADMIN: { label: tr("Admin"), text: tr("Everything, including groups, trash and members. Sees all profiles.") },
+  MANAGER: { label: tr("Manager"), text: tr("Creates, edits and opens profiles in their groups. Can use proxies.") },
+  MEMBER: { label: tr("Member"), text: tr("Opens profiles in their groups. Can't change them.") },
 };
 
 /** Invite (member = null) বা role / group বদল */
@@ -96,20 +97,20 @@ export default function MemberDialog({
           ...(canCreate && mayDelete !== (member.canDelete !== false) ? { canDelete: mayDelete } : {}),
           ...(canCreate && mayExport !== (member.canExport !== false) ? { canExport: mayExport } : {}),
         });
-        toast.success("Member updated");
+        toast.success(tr("Member updated"));
       } else {
         const { data } = await api.post("/team/members", { email: email.trim(), ...body });
         toast.success(
           data.emailed
-            ? `Invitation sent to ${email.trim()}`
-            : `Invitation saved. Ask ${email.trim()} to sign in to DiceLogin with this email to accept it.`,
+            ? tr("Invitation sent to {trim}", { trim: email.trim() })
+            : tr("Invitation saved. Ask {trim} to sign in to DiceLogin with this email to accept it.", { trim: email.trim() }),
           { duration: data.emailed ? 4000 : 8000 },
         );
       }
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not save.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not save."));
     } finally {
       setSaving(false);
     }
@@ -119,11 +120,11 @@ export default function MemberDialog({
     <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{member ? "Edit member" : "Invite to your team"}</DialogTitle>
+          <DialogTitle>{member ? tr("Edit member") : tr("Invite to your team")}</DialogTitle>
           <DialogDescription>
             {member
               ? member.email
-              : "They sign in to DiceLogin with this email (or create an account with it) and accept the invitation."}
+              : tr("They sign in to DiceLogin with this email (or create an account with it) and accept the invitation.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -131,22 +132,22 @@ export default function MemberDialog({
           {!member && (
             <div className="space-y-1.5">
               <label htmlFor="invite-email" className="text-sm font-medium text-foreground">
-                Email
+                {tr("Email")}
               </label>
               <TextInput
                 id="invite-email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@company.com"
+                placeholder={tr("name@company.com")}
                 autoFocus
               />
             </div>
           )}
 
           <div className="space-y-1.5">
-            <p className="text-sm font-medium text-foreground">Role</p>
-            <div role="radiogroup" aria-label="Role" className="grid gap-2">
+            <p className="text-sm font-medium text-foreground">{tr("Role")}</p>
+            <div role="radiogroup" aria-label={tr("Role")} className="grid gap-2">
               {roles.map((r) => (
                 <button
                   key={r}
@@ -179,26 +180,26 @@ export default function MemberDialog({
           {member && canCreate && (
             <div className="space-y-1.5">
               <label htmlFor="member-limit" className="text-sm font-medium text-foreground">
-                Profile limit
+                {tr("Profile limit")}
               </label>
               <TextInput
                 id="member-limit"
                 inputMode="numeric"
                 value={limit}
                 onChange={(e) => setLimit(e.target.value.replace(/[^\d]/g, "").slice(0, 6))}
-                placeholder="No limit"
+                placeholder={tr("No limit")}
                 className="w-40"
               />
               <p className="text-xs text-muted-foreground">
-                How many profiles they can make in your team (copies count, the trash doesn&apos;t).
-                {member.profilesMade !== undefined && ` They have ${member.profilesMade} now.`} Leave empty for no limit.
+                {tr("How many profiles they can make in your team (copies count, the trash doesn't).")}
+                {member.profilesMade !== undefined && tr(" They have {profilesMade} now.", { profilesMade: member.profilesMade })} {tr("Leave empty for no limit.")}
               </p>
             </div>
           )}
 
           {member && canCreate && (
             <div className="space-y-1.5">
-              <p className="text-sm font-medium text-foreground">They may</p>
+              <p className="text-sm font-medium text-foreground">{tr("They may")}</p>
               <label className="flex items-center gap-2 text-sm text-foreground">
                 <input
                   type="checkbox"
@@ -207,7 +208,7 @@ export default function MemberDialog({
                   disabled={!mayDelete && !can.delete}
                   onChange={(e) => setMayDelete(e.target.checked)}
                 />
-                Delete profiles
+                {tr("Delete profiles")}
               </label>
               <label className="flex items-center gap-2 text-sm text-foreground">
                 <input
@@ -217,17 +218,17 @@ export default function MemberDialog({
                   disabled={!mayExport && !can.export}
                   onChange={(e) => setMayExport(e.target.checked)}
                 />
-                Export profiles and cookies, and send profiles to another account
+                {tr("Export profiles and cookies, and send profiles to another account")}
               </label>
             </div>
           )}
 
           {needsGroups && (
             <div className="space-y-1.5">
-              <p className="text-sm font-medium text-foreground">Groups</p>
+              <p className="text-sm font-medium text-foreground">{tr("Groups")}</p>
               {groups.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  You have no groups yet. Create groups first — members only see profiles in their groups.
+                  {tr("You have no groups yet. Create groups first — members only see profiles in their groups.")}
                 </p>
               ) : (
                 <>
@@ -259,7 +260,7 @@ export default function MemberDialog({
                     })}
                   </div>
                   {groupIds.length === 0 && (
-                    <p className="text-xs text-warning">Without a group they won&apos;t see any profiles.</p>
+                    <p className="text-xs text-warning">{tr("Without a group they won't see any profiles.")}</p>
                   )}
                 </>
               )}
@@ -269,11 +270,11 @@ export default function MemberDialog({
 
         <DialogFooter>
           <button type="button" className={btn.ghost} onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button type="button" className={btn.primary} onClick={save} disabled={saving || (!member && !validEmail) || !validLimit}>
             {saving && <Loader2 size={15} className="animate-spin" />}
-            {member ? "Save changes" : "Send invitation"}
+            {member ? tr("Save changes") : tr("Send invitation")}
           </button>
         </DialogFooter>
       </DialogContent>

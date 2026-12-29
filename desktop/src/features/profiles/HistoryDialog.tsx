@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { btn } from "@/components/common/buttons";
 import api from "@/lib/api";
 import { useCan } from "@/store/workspaceStore";
+import { tr } from "@/i18n/t";
 
 type Revision = { id: string; changedBy: string; createdAt: string; changed: string[]; name: string };
 
@@ -47,11 +48,11 @@ export default function HistoryDialog({
     setBusy(r.id);
     try {
       await api.post(`/profiles/${profile.id}/revisions/${r.id}/restore`);
-      toast.success("Earlier settings restored");
+      toast.success(tr("Earlier settings restored"));
       onRestored();
       onClose();
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not restore.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not restore."));
     } finally {
       setBusy(null);
     }
@@ -61,19 +62,18 @@ export default function HistoryDialog({
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>History — {profile.name || "Untitled profile"}</DialogTitle>
+          <DialogTitle>{tr("History —")} {profile.name || tr("Untitled profile")}</DialogTitle>
           <DialogDescription>
-            Every saved change to this profile’s settings (last 50). Restoring puts those settings back; cookies and
-            browsing data stay as they are.
+            {tr("Every saved change to this profile’s settings (last 50). Restoring puts those settings back; cookies and browsing data stay as they are.")}
           </DialogDescription>
         </DialogHeader>
         {!list ? (
           <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-            <Loader2 size={16} className="animate-spin" /> Loading…
+            <Loader2 size={16} className="animate-spin" /> {tr("Loading…")}
           </p>
         ) : list.length === 0 ? (
           <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-            <History size={16} /> No changes yet.
+            <History size={16} /> {tr("No changes yet.")}
           </p>
         ) : (
           <ul className="custom-scrollbar max-h-96 divide-y divide-border overflow-y-auto rounded-md border border-border">
@@ -84,18 +84,18 @@ export default function HistoryDialog({
                     {new Date(r.createdAt).toLocaleString()} · <span className="text-muted-foreground">{r.changedBy}</span>
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    Changed after this: {r.changed.length ? r.changed.join(", ") : "nothing visible"}
+                    {tr("Changed after this:")} {r.changed.length ? r.changed.join(", ") : tr("nothing visible")}
                   </p>
                 </div>
                 {can.edit && (
                   <button
                     type="button"
                     disabled={!!busy || running}
-                    title={running ? "Close the profile first" : "Go back to the settings before this change"}
+                    title={running ? tr("Close the profile first") : tr("Go back to the settings before this change")}
                     onClick={() => void restore(r)}
                     className={`${btn.ghost} h-8`}
                   >
-                    {busy === r.id ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Restore
+                    {busy === r.id ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} {tr("Restore")}
                   </button>
                 )}
               </li>
@@ -104,7 +104,7 @@ export default function HistoryDialog({
         )}
         <DialogFooter>
           <button type="button" onClick={onClose} className={btn.secondary}>
-            Close
+            {tr("Close")}
           </button>
         </DialogFooter>
       </DialogContent>

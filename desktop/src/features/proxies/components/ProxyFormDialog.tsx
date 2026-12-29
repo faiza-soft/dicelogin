@@ -15,6 +15,7 @@ import {
   type ProxyProtocol,
   type SavedProxy,
 } from "@/services/proxy.service";
+import { tr } from "@/i18n/t";
 
 type Form = {
   name: string;
@@ -79,7 +80,7 @@ export default function ProxyFormDialog({
         }),
       )
       .catch(() => {
-        toast.error("Could not load this proxy.");
+        toast.error(tr("Could not load this proxy."));
         onOpenChange(false);
       })
       .finally(() => setLoading(false));
@@ -112,11 +113,11 @@ export default function ProxyFormDialog({
     };
     try {
       const saved = editId ? await updateProxy(editId, input) : await createProxy(input);
-      toast.success(editId ? "Proxy updated" : "Proxy added");
+      toast.success(editId ? tr("Proxy updated") : tr("Proxy added"));
       onSaved(saved);
       onOpenChange(false);
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not save the proxy.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not save the proxy."));
     } finally {
       setSaving(false);
     }
@@ -126,11 +127,11 @@ export default function ProxyFormDialog({
     <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{editId ? "Edit proxy" : "Add proxy"}</DialogTitle>
+          <DialogTitle>{editId ? tr("Edit proxy") : tr("Add proxy")}</DialogTitle>
           <DialogDescription>
             {editId
-              ? "Profiles that use this proxy get the new details too."
-              : "Save a proxy once and use it in any profile."}
+              ? tr("Profiles that use this proxy get the new details too.")
+              : tr("Save a proxy once and use it in any profile.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -147,39 +148,39 @@ export default function ProxyFormDialog({
                   className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle-foreground"
                 />
                 <TextInput
-                  aria-label="Paste a proxy line"
+                  aria-label={tr("Paste a proxy line")}
                   value={paste}
                   onChange={(e) => applyPaste(e.target.value)}
-                  placeholder="Paste: socks5://user:pass@host:port  or  host:port:user:pass"
+                  placeholder={tr("Paste: socks5://user:pass@host:port  or  host:port:user:pass")}
                   className="pl-9 font-mono text-xs"
                   spellCheck={false}
                 />
               </div>
             )}
 
-            <Field label="Name" hint="Optional — helps you tell proxies apart.">
-              <TextInput value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. US residential 1" maxLength={100} />
+            <Field label={tr("Name")} hint={tr("Optional — helps you tell proxies apart.")}>
+              <TextInput value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder={tr("e.g. US residential 1")} maxLength={100} />
             </Field>
 
-            <Field label="Protocol">
+            <Field label={tr("Protocol")}>
               <Segmented<ProxyProtocol>
-                ariaLabel="Proxy protocol"
+                ariaLabel={tr("Proxy protocol")}
                 value={form.type}
                 onChange={(v) => set({ type: v })}
                 options={[
                   { value: "http", label: "HTTP" },
                   { value: "https", label: "HTTPS" },
                   { value: "socks5", label: "SOCKS5" },
-                { value: "socks4", label: "SOCKS4" },
+                { value: "socks4", label: tr("SOCKS4") },
                 { value: "ssh", label: "SSH" },
                 ]}
               />
             </Field>
 
-            <Field label="Server">
+            <Field label={tr("Server")}>
               <div className="grid grid-cols-[1fr_110px] gap-2">
                 <TextInput
-                  aria-label="Host"
+                  aria-label={tr("Host")}
                   value={form.host}
                   onChange={(e) => set({ host: e.target.value })}
                   onPaste={(e) => {
@@ -189,42 +190,42 @@ export default function ProxyFormDialog({
                     e.preventDefault();
                     set({ host: line.host, port: line.port, username: line.user, password: line.pass, ...(line.type ? { type: line.type } : {}) });
                   }}
-                  placeholder="Host or IP"
+                  placeholder={tr("Host or IP")}
                   spellCheck={false}
                   required
                 />
                 <TextInput
-                  aria-label="Port"
+                  aria-label={tr("Port")}
                   value={form.port}
                   inputMode="numeric"
                   onChange={(e) => set({ port: e.target.value.replace(/\D/g, "").slice(0, 5) })}
-                  placeholder="Port"
+                  placeholder={tr("Port")}
                   required
                 />
               </div>
             </Field>
 
-            <Field label="Sign-in" hint="Only if the proxy needs a username and password.">
+            <Field label={tr("Sign-in")} hint={tr("Only if the proxy needs a username and password.")}>
               <div className="grid gap-2 sm:grid-cols-2">
                 <TextInput
-                  aria-label="Username"
+                  aria-label={tr("Username")}
                   value={form.username}
                   onChange={(e) => set({ username: e.target.value })}
-                  placeholder="Username"
+                  placeholder={tr("Username")}
                   autoComplete="off"
                 />
                 <TextInput
-                  aria-label="Password"
+                  aria-label={tr("Password")}
                   type="password"
                   value={form.password}
                   onChange={(e) => set({ password: e.target.value })}
-                  placeholder="Password"
+                  placeholder={tr("Password")}
                   autoComplete="new-password"
                 />
               </div>
             </Field>
 
-            <Field label="IP refresh link" hint="Optional — a link from your provider that gives the proxy a new IP.">
+            <Field label={tr("IP refresh link")} hint={tr("Optional — a link from your provider that gives the proxy a new IP.")}>
               <TextInput
                 value={form.changeIpUrl}
                 onChange={(e) => set({ changeIpUrl: e.target.value })}
@@ -237,11 +238,11 @@ export default function ProxyFormDialog({
 
         <DialogFooter>
           <button type="button" className={btn.ghost} onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button type="submit" form="proxy-form" className={btn.primary} disabled={!valid || saving || loading}>
             {saving && <Loader2 size={15} className="animate-spin" />}
-            {editId ? "Save changes" : "Add proxy"}
+            {editId ? tr("Save changes") : tr("Add proxy")}
           </button>
         </DialogFooter>
       </DialogContent>

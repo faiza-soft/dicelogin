@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { listProxies, type SavedProxy } from "@/services/proxy.service";
 import { hostProfileOs } from "@/store/createNewProfileStore";
 import { useRunStore } from "@/store/runStore";
+import { tr } from "@/i18n/t";
 
 const KEY = "dicelogin.quickProfile";
 const NO_PROXY = "none";
@@ -75,14 +76,14 @@ export default function QuickProfileButton() {
         <button
           onClick={() => void start(readSettings())}
           disabled={busy}
-          title="Open a temporary profile. Everything in it is deleted when you close it."
+          title={tr("Open a temporary profile. Everything in it is deleted when you close it.")}
           className={cn(btn.secondary, "rounded-r-none border-r-0")}
         >
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <Zap size={16} />} Quick profile
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <Zap size={16} />} {tr("Quick profile")}
         </button>
         <button
-          aria-label="Quick profile options"
-          title="Browser, proxy and start page"
+          aria-label={tr("Quick profile options")}
+          title={tr("Browser, proxy and start page")}
           disabled={busy}
           onClick={() => {
             setForm(readSettings());
@@ -97,52 +98,52 @@ export default function QuickProfileButton() {
         <DialogContent className="sm:max-w-md">
           <form onSubmit={save} className="space-y-4">
             <DialogHeader>
-              <DialogTitle>Quick profile</DialogTitle>
+              <DialogTitle>{tr("Quick profile")}</DialogTitle>
               <DialogDescription>
-                A temporary browser. When you close it, its cookies, history and saved sites are deleted for good. It counts as one of your plan&apos;s profiles while it&apos;s open.
+                {tr("A temporary browser. When you close it, its cookies, history and saved sites are deleted for good. It counts as one of your plan's profiles while it's open.")}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
               <label htmlFor="quick-browser" className="text-sm font-medium text-foreground">
-                Browser
+                {tr("Browser")}
               </label>
               <Select
                 id="quick-browser"
                 value={form.browserType}
                 onChange={(v) => setForm({ ...form, browserType: v as Settings["browserType"] })}
                 options={[
-                  { value: "chromium", label: "DiceCore (Chromium)" },
-                  { value: "firefox", label: "DiceFox (Firefox)" },
+                  { value: "chromium", label: tr("DiceCore (Chromium)") },
+                  { value: "firefox", label: tr("DiceFox (Firefox)") },
                 ]}
               />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="quick-proxy" className="text-sm font-medium text-foreground">
-                Proxy
+                {tr("Proxy")}
               </label>
               <Select
                 id="quick-proxy"
                 value={proxyId}
                 onChange={(v) => setForm({ ...form, proxyId: v })}
                 options={[
-                  { value: NO_PROXY, label: "No proxy" },
+                  { value: NO_PROXY, label: tr("No proxy") },
                   ...(proxies ?? []).map((p) => ({ value: p.id, label: `${p.name || p.host} · ${p.type.toUpperCase()} ${p.host}:${p.port}` })),
                 ]}
               />
-              {proxies !== null && proxyId === NO_PROXY && <p className="text-xs text-muted-foreground">Sites see your real IP address.</p>}
+              {proxies !== null && proxyId === NO_PROXY && <p className="text-xs text-muted-foreground">{tr("Sites see your real IP address.")}</p>}
             </div>
             <div className="space-y-1.5">
               <label htmlFor="quick-url" className="text-sm font-medium text-foreground">
-                Start page
+                {tr("Start page")}
               </label>
-              <TextInput id="quick-url" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="example.com (optional)" maxLength={500} />
+              <TextInput id="quick-url" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder={tr("example.com (optional)")} maxLength={500} />
             </div>
             <DialogFooter>
               <button type="button" className={btn.ghost} onClick={() => setChoosing(false)}>
-                Cancel
+                {tr("Cancel")}
               </button>
               <button type="submit" className={btn.primary} disabled={proxies === null}>
-                <Zap size={14} /> Save and open
+                <Zap size={14} /> {tr("Save and open")}
               </button>
             </DialogFooter>
           </form>

@@ -17,8 +17,9 @@ import { deleteSchedule, listFlows, listSchedules, saveSchedule, type Flow, type
 import CookieRobotFields from "./CookieRobotFields";
 import { readLastRobot, robotForm, robotParams, robotReady, saveLastRobot } from "./cookieSites";
 import { useCan } from "@/store/workspaceStore";
+import { tr, trn } from "@/i18n/t";
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAYS = [tr("Sun"), tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), tr("Sat")];
 const message = (err: unknown, fallback: string) => (err as AxiosError<{ message?: string }>).response?.data?.message || fallback;
 
 type Pick = { id: string; name: string };
@@ -26,17 +27,19 @@ type Pick = { id: string; name: string };
 const describe = (s: Schedule, flows: Flow[]) => {
   const what =
     s.action === "open"
-      ? `Open${s.params?.closeAfterMin ? ` for ${s.params.closeAfterMin} min` : ""}`
+      ? s.params?.closeAfterMin
+        ? tr("Open for {n} min", { n: s.params.closeAfterMin })
+        : tr("Open")
       : s.action === "flow"
-        ? `Run flow “${flows.find((f) => f.id === s.flowId)?.name ?? "deleted flow"}”`
+        ? tr("Run flow “{name}”", { name: flows.find((f) => f.id === s.flowId)?.name ?? tr("deleted flow") })
         : s.action === "cookies"
-          ? `Cookie Robot on ${s.params?.sites?.length ?? 0} sites`
-          : `Run script ${s.scriptName}`;
+          ? trn(s.params?.sites?.length ?? 0, "Cookie Robot on {n} site", "Cookie Robot on {n} sites")
+          : tr("Run script {name}", { name: s.scriptName });
   const when =
     s.mode === "interval"
-      ? `every ${s.everyHours} h`
-      : `${s.days.length && s.days.length < 7 ? s.days.map((d) => DAYS[d]).join(", ") : "every day"} at ${s.times.join(", ")}`;
-  return `${what} · ${when} (${s.timezone}) · on ${s.deviceName || "a computer"}`;
+      ? tr("every {n} h", { n: s.everyHours })
+      : tr("{days} at {times}", { days: s.days.length && s.days.length < 7 ? s.days.map((d) => DAYS[d]).join(", ") : tr("every day"), times: s.times.join(", ") });
+  return tr("{what} · {when} ({timezone}) · on {device}", { what, when, timezone: s.timezone, device: s.deviceName || tr("a computer") });
 };
 
 export default function SchedulesTab() {
@@ -54,7 +57,7 @@ export default function SchedulesTab() {
       setSchedules(s);
       setFlows(f);
     } catch (err) {
-      toast.error(message(err, "Could not load schedules."));
+      toast.error(message(err, tr("Could not load schedules.")));
       setSchedules([]);
     }
   }, []);
@@ -69,16 +72,16 @@ export default function SchedulesTab() {
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          A schedule runs on the computer you choose, while DiceLogin is open there with tasks on. If it isn&apos;t, the run shows as missed — it doesn&apos;t run late.
+          {tr("A schedule runs on the computer you choose, while DiceLogin is open there with tasks on. If it isn't, the run shows as missed — it doesn't run late.")}
         </p>
         {can.edit && (
           <button className={btn.primary} onClick={() => setEditing("new")}>
-            <Plus size={15} /> New schedule
+            <Plus size={15} /> {tr("New schedule")}
           </button>
         )}
       </div>
       {!schedules.length ? (
-        <EmptyState icon={CalendarClock} title="No schedules" description="Open profiles at set times, or run a flow every few hours." />
+        <EmptyState icon={CalendarClock} title={tr("No schedules")} description={tr("Open profiles at set times, or run a flow every few hours.")} />
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-card">
           <ul className="divide-y divide-border">
@@ -88,17 +91,17 @@ export default function SchedulesTab() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-foreground">
                   {s.name}
-                  {!s.active && <span className="ml-2 text-xs font-normal text-muted-foreground">(off)</span>}
+                  {!s.active && <span className="ml-2 text-xs font-normal text-muted-foreground">{tr("(off)")}</span>}
                 </p>
                 <p className="text-xs text-muted-foreground">{describe(s, flows)}</p>
-                {s.active && s.nextRunAt && <p className="text-xs text-subtle-foreground">Next: {new Date(s.nextRunAt).toLocaleString()}</p>}
+                {s.active && s.nextRunAt && <p className="text-xs text-subtle-foreground">{tr("Next: {value}", { value: new Date(s.nextRunAt).toLocaleString() })}</p>}
               </div>
               {can.edit && (
                 <>
                   <button className={btn.ghost} onClick={() => setEditing(s)}>
-                    <Pencil size={14} /> Edit
+                    <Pencil size={14} /> {tr("Edit")}
                   </button>
-                  <button aria-label="Delete schedule" className="rounded-md p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setRemove(s)}>
+                  <button aria-label={tr("Delete schedule")} className="rounded-md p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setRemove(s)}>
                     <Trash2 size={14} />
                   </button>
                 </>
@@ -113,9 +116,9 @@ export default function SchedulesTab() {
       <ConfirmDialog
         open={!!remove}
         onOpenChange={(o) => !o && setRemove(null)}
-        title={`Delete "${remove?.name}"?`}
-        description="It stops running. Past runs stay in the list."
-        confirmLabel="Delete schedule"
+        title={tr("Delete \"{name}\"?", { name: remove?.name })}
+        description={tr("It stops running. Past runs stay in the list.")}
+        confirmLabel={tr("Delete schedule")}
         busy={busy}
         onConfirm={async () => {
           if (!remove) return;
@@ -125,7 +128,7 @@ export default function SchedulesTab() {
             setRemove(null);
             await load();
           } catch (err) {
-            toast.error(message(err, "Could not delete."));
+            toast.error(message(err, tr("Could not delete.")));
           } finally {
             setBusy(false);
           }
@@ -189,11 +192,11 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
         everyHours: f.mode === "interval" ? f.everyHours : null,
       });
       if (f.action === "cookies") saveLastRobot(robot);
-      toast.success("Schedule saved");
+      toast.success(tr("Schedule saved"));
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(message(err, "Could not save the schedule."));
+      toast.error(message(err, tr("Could not save the schedule.")));
     } finally {
       setBusy(false);
     }
@@ -205,25 +208,25 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{schedule ? "Edit schedule" : "New schedule"}</DialogTitle>
-          <DialogDescription>Runs on the computer you choose, at times in the time zone you choose.</DialogDescription>
+          <DialogTitle>{schedule ? tr("Edit schedule") : tr("New schedule")}</DialogTitle>
+          <DialogDescription>{tr("Runs on the computer you choose, at times in the time zone you choose.")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 text-sm">
-          <input autoFocus className={inputClass} placeholder="Name, e.g. Morning check" value={f.name} onChange={(e) => set({ name: e.target.value })} maxLength={80} />
+          <input autoFocus className={inputClass} placeholder={tr("Name, e.g. Morning check")} value={f.name} onChange={(e) => set({ name: e.target.value })} maxLength={80} />
 
           <fieldset className="space-y-2">
-            <legend className="mb-1 font-medium text-foreground">Profiles</legend>
+            <legend className="mb-1 font-medium text-foreground">{tr("Profiles")}</legend>
             <div className="flex gap-3">
               <label className="flex items-center gap-1.5">
-                <input type="radio" className="accent-primary" checked={target === "profiles"} onChange={() => set({ groupId: null })} /> Chosen profiles
+                <input type="radio" className="accent-primary" checked={target === "profiles"} onChange={() => set({ groupId: null })} /> {tr("Chosen profiles")}
               </label>
               <label className="flex items-center gap-1.5">
                 <input type="radio" className="accent-primary" checked={target === "group"} onChange={() => set({ groupId: groups[0]?.id ?? null, profileIds: [] })} disabled={!groups.length} />
-                Every profile in a group
+                {tr("Every profile in a group")}
               </label>
             </div>
             {target === "group" ? (
-              <select className={inputClass} value={f.groupId ?? ""} onChange={(e) => set({ groupId: e.target.value })} aria-label="Group">
+              <select className={inputClass} value={f.groupId ?? ""} onChange={(e) => set({ groupId: e.target.value })} aria-label={tr("Group")}>
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
@@ -232,7 +235,7 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
               </select>
             ) : (
               <div className="rounded-md border border-border">
-                <input className="h-8 w-full border-b border-border bg-transparent px-2 text-xs outline-none" placeholder="Search profiles" value={q} onChange={(e) => setQ(e.target.value)} />
+                <input className="h-8 w-full border-b border-border bg-transparent px-2 text-xs outline-none" placeholder={tr("Search profiles")} value={q} onChange={(e) => setQ(e.target.value)} />
                 <div className="custom-scrollbar max-h-40 overflow-y-auto p-1">
                   {shown.map((p) => (
                     <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-accent">
@@ -242,26 +245,26 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
                         checked={f.profileIds.includes(p.id)}
                         onChange={(e) => set({ profileIds: e.target.checked ? [...f.profileIds, p.id] : f.profileIds.filter((x) => x !== p.id) })}
                       />
-                      {p.name || "Untitled profile"}
+                      {p.name || tr("Untitled profile")}
                     </label>
                   ))}
                 </div>
-                <p className="border-t border-border px-2 py-1 text-xs text-muted-foreground">{f.profileIds.length} chosen</p>
+                <p className="border-t border-border px-2 py-1 text-xs text-muted-foreground">{tr("{n} chosen", { n: f.profileIds.length })}</p>
               </div>
             )}
           </fieldset>
 
           <fieldset className="space-y-2">
-            <legend className="mb-1 font-medium text-foreground">What to do</legend>
-            <select className={inputClass} value={f.action} onChange={(e) => set({ action: e.target.value as ScheduleInput["action"] })} aria-label="Action">
-              <option value="open">Open the profiles</option>
-              <option value="flow">Run a flow</option>
-              <option value="cookies">Cookie Robot</option>
-              <option value="script">Run a script (from this computer&apos;s scripts folder)</option>
+            <legend className="mb-1 font-medium text-foreground">{tr("What to do")}</legend>
+            <select className={inputClass} value={f.action} onChange={(e) => set({ action: e.target.value as ScheduleInput["action"] })} aria-label={tr("Action")}>
+              <option value="open">{tr("Open the profiles")}</option>
+              <option value="flow">{tr("Run a flow")}</option>
+              <option value="cookies">{tr("Cookie Robot")}</option>
+              <option value="script">{tr("Run a script (from this computer's scripts folder)")}</option>
             </select>
             {f.action === "open" && (
               <label className="flex items-center gap-2">
-                Close after
+                {tr("Close after")}
                 <input
                   type="number"
                   min={1}
@@ -270,12 +273,12 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
                   value={f.params?.closeAfterMin ?? ""}
                   onChange={(e) => set({ params: { ...f.params, closeAfterMin: e.target.value ? Number(e.target.value) : undefined } })}
                 />
-                minutes <span className="text-xs text-muted-foreground">(empty = leave open)</span>
+                {tr("minutes")} <span className="text-xs text-muted-foreground">{tr("(empty = leave open)")}</span>
               </label>
             )}
             {f.action === "flow" && (
-              <select className={inputClass} value={f.flowId ?? ""} onChange={(e) => set({ flowId: e.target.value || null })} aria-label="Flow">
-                <option value="">Choose a flow…</option>
+              <select className={inputClass} value={f.flowId ?? ""} onChange={(e) => set({ flowId: e.target.value || null })} aria-label={tr("Flow")}>
+                <option value="">{tr("Choose a flow…")}</option>
                 {flows.map((fl) => (
                   <option key={fl.id} value={fl.id}>
                     {fl.name}
@@ -284,8 +287,8 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
               </select>
             )}
             {f.action === "script" && (
-              <select className={inputClass} value={f.scriptName ?? ""} onChange={(e) => set({ scriptName: e.target.value || null })} aria-label="Script">
-                <option value="">Choose a script…</option>
+              <select className={inputClass} value={f.scriptName ?? ""} onChange={(e) => set({ scriptName: e.target.value || null })} aria-label={tr("Script")}>
+                <option value="">{tr("Choose a script…")}</option>
                 {scripts.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
@@ -295,19 +298,19 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
             {f.action !== "open" && (
               <label className="flex items-center gap-2">
                 <input type="checkbox" className="accent-primary" checked={f.params?.headless === true} onChange={(e) => set({ params: { ...f.params, headless: e.target.checked } })} />
-                Without a window (headless)
+                {tr("Without a window (headless)")}
               </label>
             )}
           </fieldset>
 
           <fieldset className="space-y-2">
-            <legend className="mb-1 font-medium text-foreground">When</legend>
+            <legend className="mb-1 font-medium text-foreground">{tr("When")}</legend>
             <div className="flex gap-3">
               <label className="flex items-center gap-1.5">
-                <input type="radio" className="accent-primary" checked={f.mode === "times"} onChange={() => set({ mode: "times" })} /> At set times
+                <input type="radio" className="accent-primary" checked={f.mode === "times"} onChange={() => set({ mode: "times" })} /> {tr("At set times")}
               </label>
               <label className="flex items-center gap-1.5">
-                <input type="radio" className="accent-primary" checked={f.mode === "interval"} onChange={() => set({ mode: "interval" })} /> Every few hours
+                <input type="radio" className="accent-primary" checked={f.mode === "interval"} onChange={() => set({ mode: "interval" })} /> {tr("Every few hours")}
               </label>
             </div>
             {f.mode === "times" ? (
@@ -316,14 +319,14 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
                   {f.times.map((t) => (
                     <span key={t} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 font-mono text-xs">
                       {t}
-                      <button aria-label={`Remove ${t}`} onClick={() => set({ times: f.times.filter((x) => x !== t) })} className="text-muted-foreground hover:text-destructive">
+                      <button aria-label={tr("Remove {t}", { t })} onClick={() => set({ times: f.times.filter((x) => x !== t) })} className="text-muted-foreground hover:text-destructive">
                         <X size={12} />
                       </button>
                     </span>
                   ))}
-                  <input type="time" className={`${inputClass} w-28`} value={newTime} onChange={(e) => setNewTime(e.target.value)} aria-label="Add a time" />
+                  <input type="time" className={`${inputClass} w-28`} value={newTime} onChange={(e) => setNewTime(e.target.value)} aria-label={tr("Add a time")} />
                   <button className={btn.secondary} onClick={() => newTime && !f.times.includes(newTime) && set({ times: [...f.times, newTime].sort() })}>
-                    <Plus size={13} /> Add time
+                    <Plus size={13} /> {tr("Add time")}
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -338,45 +341,45 @@ function ScheduleDialog({ schedule, flows, onClose, onSaved }: { schedule: Sched
                       {d}
                     </label>
                   ))}
-                  <span className="self-center text-xs text-muted-foreground">(none = every day)</span>
+                  <span className="self-center text-xs text-muted-foreground">{tr("(none = every day)")}</span>
                 </div>
               </>
             ) : (
               <label className="flex items-center gap-2">
-                Every
+                {tr("Every")}
                 <input type="number" min={1} max={168} className={`${inputClass} w-20`} value={f.everyHours ?? 6} onChange={(e) => set({ everyHours: Number(e.target.value) })} />
-                hours
+                {tr("hours")}
               </label>
             )}
             <label className="flex items-center gap-2">
-              Time zone
+              {tr("Time zone")}
               <input className={`${inputClass} w-56 font-mono text-xs`} value={f.timezone} onChange={(e) => set({ timezone: e.target.value })} />
             </label>
           </fieldset>
 
           <div className="space-y-1">
-            <p className="font-medium text-foreground">Computer</p>
+            <p className="font-medium text-foreground">{tr("Computer")}</p>
             <p className="text-muted-foreground">
               {f.deviceName || "—"}
               {thisPc && f.deviceId !== thisPc.id && (
                 <button className="ml-2 text-primary hover:underline" onClick={() => set({ deviceId: thisPc.id, deviceName: thisPc.name })}>
-                  Use this computer instead
+                  {tr("Use this computer instead")}
                 </button>
               )}
             </p>
-            <p className="text-xs text-subtle-foreground">Turn on “Run tasks on this computer” there (Settings → Automation).</p>
+            <p className="text-xs text-subtle-foreground">{tr("Turn on “Run tasks on this computer” there (Settings → Automation).")}</p>
           </div>
 
           <label className="flex items-center gap-2">
-            <input type="checkbox" className="accent-primary" checked={f.active} onChange={(e) => set({ active: e.target.checked })} /> On
+            <input type="checkbox" className="accent-primary" checked={f.active} onChange={(e) => set({ active: e.target.checked })} /> {tr("On")}
           </label>
         </div>
         <DialogFooter>
           <button className={btn.ghost} onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button className={btn.primary} onClick={save} disabled={busy || !f.name.trim() || !f.deviceId || (f.action === "cookies" && !robotReady(robot))}>
-            {busy && <Loader2 size={15} className="animate-spin" />} Save schedule
+            {busy && <Loader2 size={15} className="animate-spin" />} {tr("Save schedule")}
           </button>
         </DialogFooter>
       </DialogContent>

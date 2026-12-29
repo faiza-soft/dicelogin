@@ -3,6 +3,7 @@
 import { FlaskConical } from "lucide-react";
 import { DEFAULT_PROTECTION, useProfileStore, type ProtectionForm } from "@/store/createNewProfileStore";
 import { FormRow, Segmented } from "./fields";
+import { tr } from "@/i18n/t";
 
 const Check = ({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) => (
   <label className="flex cursor-pointer items-start gap-2.5 text-sm">
@@ -29,57 +30,57 @@ export default function ProtectionSection() {
       <div className="flex gap-3 py-3 text-sm">
         <FlaskConical size={18} className="mt-0.5 shrink-0 text-warning" />
         <div className="space-y-1">
-          <p className="font-medium text-foreground">Experimental</p>
+          <p className="font-medium text-foreground">{tr("Experimental")}</p>
           <p className="text-muted-foreground">
             {firefox
-              ? "DiceFox uses Firefox's own fingerprinting protection (it randomizes canvas and other values). The choices below are for DiceCore."
-              : "These change values with page scripts. Most sites won't notice, but careful sites can. Each profile gets its own values, which stay the same on every visit."}
+              ? tr("DiceFox uses Firefox's own fingerprinting protection (it randomizes canvas and other values). The choices below are for DiceCore.")
+              : tr("These change values with page scripts. Most sites won't notice, but careful sites can. Each profile gets its own values, which stay the same on every visit.")}
           </p>
         </div>
       </div>
 
-      <FormRow label="Extra protection" hint="Off: the browser reports this computer's real values (still with the profile's screen, CPU, time zone and other settings).">
+      <FormRow label={tr("Extra protection")} hint={tr("Off: the browser reports this computer's real values (still with the profile's screen, CPU, time zone and other settings).")}>
         <Segmented
-          ariaLabel="Extra protection"
+          ariaLabel={tr("Extra protection")}
           value={p.enabled ? "on" : "off"}
           onChange={(v) => set({ enabled: v === "on" })}
           options={[
-            { value: "off", label: "Off" },
-            { value: "on", label: "On" },
+            { value: "off", label: tr("Off") },
+            { value: "on", label: tr("On") },
           ]}
         />
       </FormRow>
 
       {p.enabled && !firefox && (
         <>
-          <FormRow label="Drawing and sound" hint="Tiny changes no one sees or hears, so sites can't recognise this computer by them.">
+          <FormRow label={tr("Drawing and sound")} hint={tr("Tiny changes no one sees or hears, so sites can't recognise this computer by them.")}>
             <div className="space-y-2 pt-1">
-              <Check label="Canvas" hint="Pictures pages draw and read back" checked={p.canvas} onChange={(v) => set({ canvas: v })} />
-              <Check label="WebGL pictures" hint="3D drawings read back" checked={p.webglImage} onChange={(v) => set({ webglImage: v })} />
-              <Check label="Audio" hint="Sound processed without playing it" checked={p.audio} onChange={(v) => set({ audio: v })} />
-              <Check label="Element sizes" hint="Measured sizes of text and boxes" checked={p.clientRects} onChange={(v) => set({ clientRects: v })} />
+              <Check label={tr("Canvas")} hint={tr("Pictures pages draw and read back")} checked={p.canvas} onChange={(v) => set({ canvas: v })} />
+              <Check label={tr("WebGL pictures")} hint={tr("3D drawings read back")} checked={p.webglImage} onChange={(v) => set({ webglImage: v })} />
+              <Check label={tr("Audio")} hint={tr("Sound processed without playing it")} checked={p.audio} onChange={(v) => set({ audio: v })} />
+              <Check label={tr("Element sizes")} hint={tr("Measured sizes of text and boxes")} checked={p.clientRects} onChange={(v) => set({ clientRects: v })} />
             </div>
           </FormRow>
 
-          <FormRow label="Graphics card" hint="Masked: a common card for the profile's system instead of this computer's. WebGPU is hidden too, so the two can't disagree.">
+          <FormRow label={tr("Graphics card")} hint={tr("Masked: a common card for the profile's system instead of this computer's. WebGPU is hidden too, so the two can't disagree.")}>
             <Segmented
-              ariaLabel="Graphics card"
+              ariaLabel={tr("Graphics card")}
               value={p.webgl}
               onChange={(v) => set({ webgl: v })}
               options={[
-                { value: "real", label: "Real" },
-                { value: "masked", label: "Masked" },
+                { value: "real", label: tr("Real") },
+                { value: "masked", label: tr("Masked") },
               ]}
             />
           </FormRow>
 
-          <FormRow label="Memory" hint="navigator.deviceMemory (GB).">
+          <FormRow label={tr("Memory")} hint={tr("navigator.deviceMemory (GB).")}>
             <Segmented
-              ariaLabel="Memory"
+              ariaLabel={tr("Memory")}
               value={p.deviceMemory === null ? "real" : String(p.deviceMemory)}
               onChange={(v) => set({ deviceMemory: v === "real" ? null : (Number(v) as ProtectionForm["deviceMemory"]) })}
               options={[
-                { value: "real", label: "Real" },
+                { value: "real", label: tr("Real") },
                 { value: "2", label: "2" },
                 { value: "4", label: "4" },
                 { value: "8", label: "8" },
@@ -87,60 +88,60 @@ export default function ProtectionSection() {
             />
           </FormRow>
 
-          <FormRow label="Battery" hint="A plugged-in computer: full and charging.">
+          <FormRow label={tr("Battery")} hint={tr("A plugged-in computer: full and charging.")}>
             <Segmented
-              ariaLabel="Battery"
+              ariaLabel={tr("Battery")}
               value={p.battery}
               onChange={(v) => set({ battery: v })}
               options={[
-                { value: "real", label: "Real" },
-                { value: "desktop", label: "Plugged in" },
+                { value: "real", label: tr("Real") },
+                { value: "desktop", label: tr("Plugged in") },
               ]}
             />
           </FormRow>
 
-          <FormRow label="Connection" hint="Masked: an ordinary fast connection, instead of this computer's speed and type.">
+          <FormRow label={tr("Connection")} hint={tr("Masked: an ordinary fast connection, instead of this computer's speed and type.")}>
             <Segmented
-              ariaLabel="Connection"
+              ariaLabel={tr("Connection")}
               value={p.network}
               onChange={(v) => set({ network: v })}
               options={[
-                { value: "real", label: "Real" },
-                { value: "masked", label: "Masked" },
+                { value: "real", label: tr("Real") },
+                { value: "masked", label: tr("Masked") },
               ]}
             />
           </FormRow>
 
-          <FormRow label="Speech voices" hint="Hide voices that belong to another system (e.g. Windows voices in a Mac profile).">
+          <FormRow label={tr("Speech voices")} hint={tr("Hide voices that belong to another system (e.g. Windows voices in a Mac profile).")}>
             <Segmented
-              ariaLabel="Speech voices"
+              ariaLabel={tr("Speech voices")}
               value={p.voices}
               onChange={(v) => set({ voices: v })}
               options={[
-                { value: "os", label: "Match the system" },
-                { value: "real", label: "Real" },
+                { value: "os", label: tr("Match the system") },
+                { value: "real", label: tr("Real") },
               ]}
             />
           </FormRow>
 
-          <FormRow label="Cameras and microphones" hint="How many a site sees before it asks for permission.">
+          <FormRow label={tr("Cameras and microphones")} hint={tr("How many a site sees before it asks for permission.")}>
             <div className="space-y-2">
               <Segmented
-                ariaLabel="Cameras and microphones"
+                ariaLabel={tr("Cameras and microphones")}
                 value={p.mediaDevices ? "custom" : "real"}
                 onChange={(v) => set({ mediaDevices: v === "custom" ? { audioinput: 1, audiooutput: 1, videoinput: 1 } : null })}
                 options={[
-                  { value: "real", label: "Real" },
-                  { value: "custom", label: "Custom" },
+                  { value: "real", label: tr("Real") },
+                  { value: "custom", label: tr("Custom") },
                 ]}
               />
               {p.mediaDevices && (
                 <div className="flex flex-wrap gap-3 text-sm">
                   {(
                     [
-                      ["audioinput", "Microphones"],
-                      ["audiooutput", "Speakers"],
-                      ["videoinput", "Cameras"],
+                      ["audioinput", tr("Microphones")],
+                      ["audiooutput", tr("Speakers")],
+                      ["videoinput", tr("Cameras")],
                     ] as const
                   ).map(([k, label]) => (
                     <label key={k} className="flex items-center gap-1.5">
@@ -166,7 +167,7 @@ export default function ProtectionSection() {
               onClick={() => setStore({ protection: { ...DEFAULT_PROTECTION, enabled: true } })}
               className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             >
-              Back to the recommended choices
+              {tr("Back to the recommended choices")}
             </button>
           </div>
         </>

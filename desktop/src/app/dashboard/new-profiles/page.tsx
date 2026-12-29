@@ -23,6 +23,7 @@ import TemplateBar from "@/features/profiles/TemplateBar";
 import DeviceSection from "@/features/dashboard/components/newProfile/DeviceSection";
 import CustomizeSection from "@/features/dashboard/components/newProfile/CustomizeSection";
 import ProtectionSection from "@/features/dashboard/components/newProfile/ProtectionSection";
+import { tr } from "@/i18n/t";
 
 const SECTION_BODY: Record<string, React.ReactNode> = {
   identity: <IdentitySection />,
@@ -68,7 +69,7 @@ function ProfileEditor() {
       })
       .catch((err: AxiosError<{ message?: string }>) => {
         if (!alive) return;
-        setLoadError(err.response?.data?.message || "Could not load this profile.");
+        setLoadError(err.response?.data?.message || tr("Could not load this profile."));
         setLoadState("error");
       });
     return () => {
@@ -106,11 +107,11 @@ function ProfileEditor() {
       <div className="rounded-lg border border-border bg-card">
         <EmptyState
           icon={TriangleAlert}
-          title="Profile could not be opened"
+          title={tr("Profile could not be opened")}
           description={loadError}
           action={
             <Link href="/dashboard/profiles" className={btn.secondary}>
-              Back to profiles
+              {tr("Back to profiles")}
             </Link>
           }
         />

@@ -19,6 +19,7 @@ import { groupDot, listGroups, type ProfileGroup } from "@/services/group.servic
 import { useCan } from "@/store/workspaceStore";
 import ExtensionDialog, { type TeamExtension } from "@/features/extensions/ExtensionDialog";
 import { storePageUrl } from "@/features/extensions/storeUrl";
+import { tr } from "@/i18n/t";
 
 const errorMessage = (err: unknown, fallback: string) =>
   (err as AxiosError<{ message?: string }>).response?.data?.message || fallback;
@@ -42,7 +43,7 @@ export default function ExtensionsPage() {
       setItems(data.extensions ?? []);
       setGroups(g.groups);
     } catch (err) {
-      setError(errorMessage(err, "Could not load extensions."));
+      setError(errorMessage(err, tr("Could not load extensions.")));
     } finally {
       setLoading(false);
     }
@@ -58,7 +59,7 @@ export default function ExtensionsPage() {
     try {
       await api.patch(`/extensions/${e.id}`, { enabled });
     } catch (err) {
-      toast.error(errorMessage(err, "Could not change it."));
+      toast.error(errorMessage(err, tr("Could not change it.")));
       void load();
     }
   };
@@ -68,11 +69,11 @@ export default function ExtensionsPage() {
     setBusy(true);
     try {
       await api.delete(`/extensions/${removing.id}`);
-      toast.success(`${removing.name} removed — profiles drop it the next time they open`);
+      toast.success(tr("{name} removed — profiles drop it the next time they open", { name: removing.name }));
       setItems((list) => list.filter((x) => x.id !== removing.id));
       setRemoving(null);
     } catch (err) {
-      toast.error(errorMessage(err, "Could not remove it."));
+      toast.error(errorMessage(err, tr("Could not remove it.")));
     } finally {
       setBusy(false);
     }
@@ -81,16 +82,16 @@ export default function ExtensionsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Extensions"
-        description="Extensions installed in your team's profiles. They're added each time a profile opens."
+        title={tr("Extensions")}
+        description={tr("Extensions installed in your team's profiles. They're added each time a profile opens.")}
         actions={
           <>
-            <button onClick={load} disabled={loading} className={btn.icon} title="Refresh">
+            <button onClick={load} disabled={loading} className={btn.icon} title={tr("Refresh")}>
               <RefreshCw size={16} className={cn(loading && "animate-spin")} />
             </button>
             {can.manage && (
               <button onClick={() => setDialog({ open: true, extension: null })} className={btn.primary}>
-                <Plus size={16} /> Add extension
+                <Plus size={16} /> {tr("Add extension")}
               </button>
             )}
           </>
@@ -105,23 +106,23 @@ export default function ExtensionsPage() {
         ) : error ? (
           <EmptyState
             icon={TriangleAlert}
-            title="Extensions could not be loaded"
+            title={tr("Extensions could not be loaded")}
             description={error}
             action={
               <button onClick={load} className={btn.secondary}>
-                <RefreshCw size={16} /> Try again
+                <RefreshCw size={16} /> {tr("Try again")}
               </button>
             }
           />
         ) : items.length === 0 ? (
           <EmptyState
             icon={Puzzle}
-            title="No extensions yet"
-            description="Add password managers, ad blockers or your own tools from the Chrome Web Store or Firefox Add-ons — for every profile or only some groups."
+            title={tr("No extensions yet")}
+            description={tr("Add password managers, ad blockers or your own tools from the Chrome Web Store or Firefox Add-ons — for every profile or only some groups.")}
             action={
               can.manage && (
                 <button onClick={() => setDialog({ open: true, extension: null })} className={btn.primary}>
-                  <Plus size={16} /> Add extension
+                  <Plus size={16} /> {tr("Add extension")}
                 </button>
               )
             }
@@ -131,11 +132,11 @@ export default function ExtensionsPage() {
             <table className="w-full min-w-[760px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/60 text-left text-xs font-medium text-muted-foreground">
-                  <th className="px-4 py-2.5">Extension</th>
-                  <th className="py-2.5 pr-3">Browser</th>
-                  <th className="py-2.5 pr-3">Installed in</th>
-                  <th className="py-2.5 pr-3">On</th>
-                  <th className="w-28 py-2.5 pr-4 text-right">Actions</th>
+                  <th className="px-4 py-2.5">{tr("Extension")}</th>
+                  <th className="py-2.5 pr-3">{tr("Browser")}</th>
+                  <th className="py-2.5 pr-3">{tr("Installed in")}</th>
+                  <th className="py-2.5 pr-3">{tr("On")}</th>
+                  <th className="w-28 py-2.5 pr-4 text-right">{tr("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -150,7 +151,7 @@ export default function ExtensionsPage() {
                         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                       >
                         {e.version ? `v${e.version} · ` : ""}
-                        {e.engine === "firefox" ? "Firefox Add-ons" : "Chrome Web Store"} <ExternalLink size={11} />
+                        {e.engine === "firefox" ? tr("Firefox Add-ons") : tr("Chrome Web Store")} <ExternalLink size={11} />
                       </a>
                     </td>
                     <td className="py-3 pr-3">
@@ -160,7 +161,7 @@ export default function ExtensionsPage() {
                     </td>
                     <td className="py-3 pr-3">
                       {e.allGroups ? (
-                        <span className="text-foreground">Every profile</span>
+                        <span className="text-foreground">{tr("Every profile")}</span>
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
                           {e.groups.map((g) => (
@@ -177,7 +178,7 @@ export default function ExtensionsPage() {
                         type="button"
                         role="switch"
                         aria-checked={e.enabled}
-                        aria-label={`${e.name} on`}
+                        aria-label={tr("{name} on", { name: e.name })}
                         disabled={!can.manage}
                         onClick={() => setEnabled(e, !e.enabled)}
                         className={cn(
@@ -194,16 +195,16 @@ export default function ExtensionsPage() {
                           <button
                             onClick={() => setDialog({ open: true, extension: e })}
                             className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                            title="Where it's installed"
-                            aria-label={`Edit ${e.name}`}
+                            title={tr("Where it's installed")}
+                            aria-label={tr("Edit {name}", { name: e.name })}
                           >
                             <Pencil size={14} />
                           </button>
                           <button
                             onClick={() => setRemoving(e)}
                             className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            title="Remove"
-                            aria-label={`Remove ${e.name}`}
+                            title={tr("Remove")}
+                            aria-label={tr("Remove {name}", { name: e.name })}
                           >
                             <Trash2 size={14} />
                           </button>
@@ -229,9 +230,9 @@ export default function ExtensionsPage() {
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(o) => !o && setRemoving(null)}
-        title={`Remove ${removing?.name ?? ""}?`}
-        description="Profiles stop getting it the next time they open. Data it saved inside a profile is removed with it."
-        confirmLabel="Remove"
+        title={tr("Remove {value}?", { value: removing?.name ?? "" })}
+        description={tr("Profiles stop getting it the next time they open. Data it saved inside a profile is removed with it.")}
+        confirmLabel={tr("Remove")}
         busy={busy}
         onConfirm={remove}
       />

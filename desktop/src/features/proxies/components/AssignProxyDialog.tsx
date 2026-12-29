@@ -12,6 +12,7 @@ import { inputClass } from "@/features/dashboard/components/newProfile/fields";
 import { assignProxy, proxyLabel, type SavedProxy } from "@/services/proxy.service";
 import { useRunStore } from "@/store/runStore";
 import { cn } from "@/lib/utils";
+import { tr, trn } from "@/i18n/t";
 
 type ProfileRow = {
   id: string;
@@ -46,7 +47,7 @@ export default function AssignProxyDialog({
     api
       .get("/profiles")
       .then(({ data }) => setProfiles(data.profiles ?? []))
-      .catch(() => toast.error("Could not load profiles."))
+      .catch(() => toast.error(tr("Could not load profiles.")))
       .finally(() => setLoading(false));
   }, [proxy]);
 
@@ -76,11 +77,11 @@ export default function AssignProxyDialog({
     setSaving(true);
     try {
       const { assigned } = await assignProxy(proxy.id, [...selected]);
-      toast.success(assigned === 1 ? "Proxy added to 1 profile" : `Proxy added to ${assigned} profiles`);
+      toast.success(assigned === 1 ? tr("Proxy added to 1 profile") : tr("Proxy added to {assigned} profiles", { assigned }));
       onAssigned();
       onOpenChange(false);
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not assign the proxy.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not assign the proxy."));
     } finally {
       setSaving(false);
     }
@@ -90,9 +91,9 @@ export default function AssignProxyDialog({
     <Dialog open={proxy !== null} onOpenChange={(o) => !saving && onOpenChange(o)}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Use “{proxy ? proxyLabel(proxy) : ""}” in profiles</DialogTitle>
+          <DialogTitle>{tr("Use “")}{proxy ? proxyLabel(proxy) : ""}{tr("” in profiles")}</DialogTitle>
           <DialogDescription>
-            The selected profiles switch to this proxy. Their current proxy is replaced.
+            {tr("The selected profiles switch to this proxy. Their current proxy is replaced.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -100,10 +101,10 @@ export default function AssignProxyDialog({
           <div className="relative">
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle-foreground" />
             <input
-              aria-label="Search profiles"
+              aria-label={tr("Search profiles")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search profiles"
+              placeholder={tr("Search profiles")}
               className={cn(inputClass, "pl-9")}
             />
           </div>
@@ -115,7 +116,7 @@ export default function AssignProxyDialog({
               </div>
             ) : filtered.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
-                {profiles.length ? "No profiles match your search." : "You have no profiles yet."}
+                {profiles.length ? tr("No profiles match your search.") : tr("You have no profiles yet.")}
               </p>
             ) : (
               <>
@@ -128,7 +129,7 @@ export default function AssignProxyDialog({
                     }
                     className="size-4 rounded-sm accent-primary"
                   />
-                  Select all{query ? " shown" : ""}
+                  {tr("Select all")}{query ? tr(" shown") : ""}
                 </label>
                 <ul className="custom-scrollbar max-h-72 overflow-y-auto">
                   {filtered.map((p) => {
@@ -151,16 +152,16 @@ export default function AssignProxyDialog({
                           />
                           <EngineIcon engine={p.browserType} size={16} />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium text-foreground">{p.name || "Untitled profile"}</span>
+                            <span className="block truncate font-medium text-foreground">{p.name || tr("Untitled profile")}</span>
                             <span className="block truncate font-mono text-xs text-subtle-foreground">
                               {current
-                                ? "Uses this proxy"
+                                ? tr("Uses this proxy")
                                 : p.proxy?.host
                                   ? `${p.proxy.host}:${p.proxy.port}`
-                                  : "Direct connection"}
+                                  : tr("Direct connection")}
                             </span>
                           </span>
-                          {running && <span className="text-xs text-muted-foreground">Running — close first</span>}
+                          {running && <span className="text-xs text-muted-foreground">{tr("Running — close first")}</span>}
                         </label>
                       </li>
                     );
@@ -173,11 +174,11 @@ export default function AssignProxyDialog({
 
         <DialogFooter>
           <button type="button" className={btn.ghost} onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button type="button" className={btn.primary} onClick={submit} disabled={saving || !selected.size}>
             {saving && <Loader2 size={15} className="animate-spin" />}
-            {selected.size ? `Use in ${selected.size} profile${selected.size === 1 ? "" : "s"}` : "Use in profiles"}
+            {selected.size ? trn(selected.size, "Use in {n} profile", "Use in {n} profiles") : tr("Use in profiles")}
           </button>
         </DialogFooter>
       </DialogContent>

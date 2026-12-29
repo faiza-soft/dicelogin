@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { AxiosError } from "axios";
 import api from "@/lib/api";
 import { useRunStore } from "@/store/runStore";
+import { tr } from "@/i18n/t";
 
 type ProfileRow = {
   id: string;
@@ -33,7 +34,7 @@ export function useLocalApiBridge(enabled: boolean) {
         return await run(op, args);
       } catch (err) {
         const e = err as { status?: number; code?: string; message?: string };
-        return { __error: { status: e.status ?? 400, code: e.code ?? "FAILED", message: e.message ?? "The request failed." } };
+        return { __error: { status: e.status ?? 400, code: e.code ?? "FAILED", message: e.message ?? tr("The request failed.") } };
       }
     });
 

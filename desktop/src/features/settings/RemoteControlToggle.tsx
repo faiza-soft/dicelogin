@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { remoteControlEnabled, setRemoteControlEnabled } from "@/lib/remoteControl";
+import { tr } from "@/i18n/t";
 
 /** Settings → Automation: let the cloud API open and close profiles on this computer (off by default) */
 export default function RemoteControlToggle() {
@@ -18,10 +19,9 @@ export default function RemoteControlToggle() {
         }}
       />
       <span>
-        Allow remote control
+        {tr("Allow remote control")}
         <span className="mt-0.5 block text-xs text-muted-foreground">
-          The cloud API (an API key with the “launch” permission) can open and close profiles on this computer while DiceLogin is open.
-          Automation ports stay on this computer.
+          {tr("The cloud API (an API key with the “launch” permission) can open and close profiles on this computer while DiceLogin is open. Automation ports stay on this computer.")}
         </span>
       </span>
     </label>

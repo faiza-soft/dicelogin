@@ -9,6 +9,7 @@ import { btn } from "@/components/common/buttons";
 import { checkTransfer, sendTransfer } from "@/services/transfer.service";
 import { useTransfers } from "@/store/transferStore";
 import { noBackupNotice } from "./transferNotice";
+import { tr, trn } from "@/i18n/t";
 
 const fieldCls = "h-9 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-foreground/40";
 
@@ -53,11 +54,11 @@ export default function SendToAccountDialog({
     };
   }, [profiles]);
 
-  const noCopyNames = (noCopy ?? []).map((id) => profiles?.find((p) => p.id === id)?.name || "Untitled profile");
+  const noCopyNames = (noCopy ?? []).map((id) => profiles?.find((p) => p.id === id)?.name || tr("Untitled profile"));
 
   const count = profiles?.length ?? 0;
   const notice = noBackupNotice(count, noCopyNames);
-  const what = count === 1 ? `“${profiles?.[0]?.name || "Untitled profile"}”` : `${count} profiles`;
+  const what = count === 1 ? `“${profiles?.[0]?.name || tr("Untitled profile")}”` : trn(count, "{n} profile", "{n} profiles");
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,7 +72,7 @@ export default function SendToAccountDialog({
         password,
         code: code.trim() || undefined,
       });
-      toast.success(`Sent to ${res.transfer.toEmail}. The profiles move when they accept.`);
+      toast.success(tr("Sent to {toEmail}. The profiles move when they accept.", { toEmail: res.transfer.toEmail }));
       void refresh();
       onSent();
       onClose();
@@ -80,9 +81,9 @@ export default function SendToAccountDialog({
       const codeName = e2.response?.data?.error?.code;
       if (codeName === "TWO_FACTOR_REQUIRED") {
         setNeedsCode(true);
-        toast("Enter the code from your authenticator app.");
+        toast(tr("Enter the code from your authenticator app."));
       } else {
-        toast.error(e2.response?.data?.message || "Could not send the profiles.");
+        toast.error(e2.response?.data?.message || tr("Could not send the profiles."));
       }
     } finally {
       setBusy(false);
@@ -94,31 +95,29 @@ export default function SendToAccountDialog({
       <DialogContent className="sm:max-w-md">
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Transfer {what} to another account</DialogTitle>
+            <DialogTitle>{tr("Transfer {what} to another account", { what })}</DialogTitle>
             <DialogDescription>
-              The other account gets an email and accepts in DiceLogin within 7 days. Then the profiles leave this workspace —
-              with their settings, proxy, accounts and cookies. Until then they can&apos;t be opened, and you can cancel.
+              {tr("The other account gets an email and accepts in DiceLogin within 7 days. Then the profiles leave this workspace — with their settings, proxy, accounts and cookies. Until then they can't be opened, and you can cancel.")}
             </DialogDescription>
           </DialogHeader>
           <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-foreground">Their DiceLogin email</span>
+            <span className="text-sm font-medium text-foreground">{tr("Their DiceLogin email")}</span>
             <input
               type="email"
               required
               autoFocus
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
+              placeholder={tr("name@example.com")}
               className={fieldCls}
             />
           </label>
           <label className="flex items-start gap-2.5 text-sm text-foreground">
             <input type="checkbox" checked={withData} onChange={(e) => setWithData(e.target.checked)} className="mt-0.5 accent-primary" />
             <span>
-              Send the browser data too
+              {tr("Send the browser data too")}
               <span className="block text-xs text-muted-foreground">
-                The newest cloud backup (signed-in sites, history, site storage) moves with each profile. Off: only the settings
-                move, and the backups are deleted.
+                {tr("The newest cloud backup (signed-in sites, history, site storage) moves with each profile. Off: only the settings move, and the backups are deleted.")}
               </span>
             </span>
           </label>
@@ -133,7 +132,7 @@ export default function SendToAccountDialog({
             </div>
           )}
           <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-foreground">Your password</span>
+            <span className="text-sm font-medium text-foreground">{tr("Your password")}</span>
             <input
               type="password"
               required
@@ -145,7 +144,7 @@ export default function SendToAccountDialog({
           </label>
           {needsCode && (
             <label className="block space-y-1.5">
-              <span className="text-sm font-medium text-foreground">Two-step code</span>
+              <span className="text-sm font-medium text-foreground">{tr("Two-step code")}</span>
               <input
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -158,10 +157,10 @@ export default function SendToAccountDialog({
           )}
           <DialogFooter>
             <button type="button" onClick={onClose} className={btn.secondary}>
-              Cancel
+              {tr("Cancel")}
             </button>
             <button type="submit" disabled={busy || !email.trim() || !password} className={btn.primary}>
-              {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Send
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} {tr("Send")}
             </button>
           </DialogFooter>
         </form>

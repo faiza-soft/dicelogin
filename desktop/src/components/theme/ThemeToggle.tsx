@@ -4,11 +4,12 @@ import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { tr } from "@/i18n/t";
 
 const options = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
+  { value: "light", label: tr("Light"), icon: Sun },
+  { value: "dark", label: tr("Dark"), icon: Moon },
+  { value: "system", label: tr("System"), icon: Monitor },
 ] as const;
 
 // server-এ false, client-এ true — theme-এর মান শুধু mount-এর পর জানা যায়
@@ -25,7 +26,7 @@ export default function ThemeToggle({ className, showLabels = true }: { classNam
   return (
     <div
       role="radiogroup"
-      aria-label="Theme"
+      aria-label={tr("Theme")}
       className={cn("inline-flex h-8 items-center gap-0.5 rounded-md bg-muted p-0.5", className)}
     >
       {options.map(({ value, label, icon: Icon }) => {

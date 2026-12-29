@@ -3,6 +3,7 @@
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 import api, { readStoredWorkspace } from "@/lib/api";
+import { tr } from "@/i18n/t";
 
 type Meta = { engine: string; cloudSync: boolean };
 
@@ -100,7 +101,7 @@ export const syncBeforeOpen = async (profile: { id: string; browserType: string;
       if (data.snapshot && data.downloadUrl && data.snapshot.id !== state.snapshotId && data.snapshot.engine === meta.engine) {
         const key = await getKey();
         const r = ok(await s.restore(profile.id, meta.engine, { id: data.snapshot.id, sha256: data.snapshot.sha256, url: data.downloadUrl }, key));
-        if (r.restored) toast.success(`Signed-in sessions synced from ${data.snapshot.deviceName || "the cloud"}`);
+        if (r.restored) toast.success(data.snapshot.deviceName ? tr("Signed-in sessions synced from {device}", { device: data.snapshot.deviceName }) : tr("Signed-in sessions synced from the cloud"));
       }
     }
   } catch (err) {

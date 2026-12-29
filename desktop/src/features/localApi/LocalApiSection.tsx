@@ -6,6 +6,7 @@ import { Check, Copy, Eye, EyeOff, KeyRound, Loader2, TriangleAlert } from "luci
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
 import { TextInput } from "@/features/dashboard/components/newProfile/fields";
+import { tr } from "@/i18n/t";
 
 /** Settings → Local API (desktop app) */
 export default function LocalApiSection() {
@@ -23,7 +24,7 @@ export default function LocalApiSection() {
     });
   }, []);
 
-  if (!bridge) return <p className="text-sm text-muted-foreground">The Local API is available in the desktop app.</p>;
+  if (!bridge) return <p className="text-sm text-muted-foreground">{tr("The Local API is available in the desktop app.")}</p>;
   if (!info) return <Loader2 size={16} className="animate-spin text-muted-foreground" />;
 
   const update = async (patch: { enabled?: boolean; port?: number }) => {
@@ -71,7 +72,7 @@ await fetch(\`\${api}/browser/stop\`, { method: "POST", headers, body: JSON.stri
           type="button"
           role="switch"
           aria-checked={info.enabled}
-          aria-label="Local API"
+          aria-label={tr("Local API")}
           disabled={busy}
           onClick={() => update({ enabled: !info.enabled })}
           className={cn(
@@ -85,13 +86,13 @@ await fetch(\`\${api}/browser/stop\`, { method: "POST", headers, body: JSON.stri
           {info.enabled ? (
             info.running ? (
               <>
-                Running on <span className="font-mono">{base}</span>
+                {tr("Running on")} <span className="font-mono">{base}</span>
               </>
             ) : (
-              "Not running"
+              tr("Not running")
             )
           ) : (
-            "Off"
+            tr("Off")
           )}
         </span>
       </div>
@@ -105,7 +106,7 @@ await fetch(\`\${api}/browser/stop\`, { method: "POST", headers, body: JSON.stri
       <div className="grid gap-4 lg:grid-cols-[160px_1fr]">
         <div className="space-y-1.5">
           <label htmlFor="local-api-port" className="text-sm font-medium text-foreground">
-            Port
+            {tr("Port")}
           </label>
           <div className="flex gap-2">
             <TextInput
@@ -117,21 +118,21 @@ await fetch(\`\${api}/browser/stop\`, { method: "POST", headers, body: JSON.stri
             />
             {String(info.port) !== port && (
               <button disabled={!portValid || busy} onClick={() => update({ port: Number(port) })} className={btn.secondary}>
-                Save
+                {tr("Save")}
               </button>
             )}
           </div>
         </div>
         <div className="min-w-0 space-y-1.5">
-          <p className="text-sm font-medium text-foreground">API key</p>
+          <p className="text-sm font-medium text-foreground">{tr("API key")}</p>
           <div className="flex flex-wrap gap-2">
             <code className="flex h-9 min-w-0 flex-1 items-center truncate rounded-md border border-input bg-muted/40 px-3 font-mono text-xs text-foreground">
               {showKey ? info.key : "•".repeat(24)}
             </code>
-            <button onClick={() => setShowKey((v) => !v)} className={btn.icon} title={showKey ? "Hide" : "Show"} aria-label={showKey ? "Hide key" : "Show key"}>
+            <button onClick={() => setShowKey((v) => !v)} className={btn.icon} title={showKey ? tr("Hide") : tr("Show")} aria-label={showKey ? tr("Hide key") : tr("Show key")}>
               {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
-            <button onClick={() => copy(info.key, "key")} className={btn.icon} title="Copy" aria-label="Copy key">
+            <button onClick={() => copy(info.key, "key")} className={btn.icon} title={tr("Copy")} aria-label={tr("Copy key")}>
               {copied === "key" ? <Check size={15} className="text-success" /> : <Copy size={15} />}
             </button>
             <button
@@ -139,36 +140,36 @@ await fetch(\`\${api}/browser/stop\`, { method: "POST", headers, body: JSON.stri
                 const next = await bridge.regenerateKey();
                 if (next) {
                   setInfo(next);
-                  toast.success("New key created — scripts using the old key stop working");
+                  toast.success(tr("New key created — scripts using the old key stop working"));
                 }
               }}
               className={btn.secondary}
             >
-              <KeyRound size={14} /> New key
+              <KeyRound size={14} /> {tr("New key")}
             </button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Send it as <span className="font-mono">Authorization: Bearer &lt;key&gt;</span>. Only programs on this computer can reach the API.
+            {tr("Send it as")} <span className="font-mono">{tr("Authorization: Bearer <key>")}</span>{tr(". Only programs on this computer can reach the API.")}
           </p>
         </div>
       </div>
 
       <details className="rounded-md border border-border">
-        <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium text-foreground">Endpoints and example</summary>
+        <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium text-foreground">{tr("Endpoints and example")}</summary>
         <div className="space-y-3 border-t border-border p-3 text-sm">
           <ul className="space-y-1 font-mono text-xs text-foreground">
-            <li>GET  /api/v1/status</li>
-            <li>GET  /api/v1/profiles?group=&amp;q=</li>
-            <li>POST /api/v1/browser/start {"{"} &quot;profile_id&quot;, &quot;force&quot;? {"}"} → ws_endpoint</li>
-            <li>POST /api/v1/browser/stop {"{"} &quot;profile_id&quot; {"}"}</li>
-            <li>GET  /api/v1/browser/status?profile_id=</li>
+            <li>{tr("GET  /api/v1/status")}</li>
+            <li>{tr("GET  /api/v1/profiles?group=&q=")}</li>
+            <li>{tr("POST /api/v1/browser/start { \"profile_id\", \"force\"? } → ws_endpoint")}</li>
+            <li>{tr("POST /api/v1/browser/stop { \"profile_id\" }")}</li>
+            <li>{tr("GET  /api/v1/browser/status?profile_id=")}</li>
           </ul>
           <p className="text-xs text-muted-foreground">
-            Works in the team selected in the app, with your permissions. DiceCore (Chrome) profiles only for now.
+            {tr("Works in the team selected in the app, with your permissions. DiceCore (Chrome) profiles only for now.")}
           </p>
           <div className="relative">
             <pre className="custom-scrollbar overflow-x-auto rounded-md bg-muted/60 p-3 font-mono text-xs leading-relaxed text-foreground">{example}</pre>
-            <button onClick={() => copy(example, "example")} className={cn(btn.icon, "absolute right-2 top-2 size-8")} title="Copy" aria-label="Copy example">
+            <button onClick={() => copy(example, "example")} className={cn(btn.icon, "absolute right-2 top-2 size-8")} title={tr("Copy")} aria-label={tr("Copy example")}>
               {copied === "example" ? <Check size={14} className="text-success" /> : <Copy size={14} />}
             </button>
           </div>

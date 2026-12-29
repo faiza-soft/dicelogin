@@ -7,6 +7,7 @@ import { offerEngine } from "@/features/profiles/engineOffer";
 import { showIpChanged } from "@/lib/ipChangedToast";
 import { PinCancelled, rememberUnlock } from "@/store/pinStore";
 import { reportClientError } from "@/lib/errorReports";
+import { tr } from "@/i18n/t";
 
 export type RunState = "idle" | "starting" | "running" | "stopping";
 
@@ -62,7 +63,7 @@ const warnIfLowMemory = async () => {
   const r = await window.dicelogin?.resources?.system().catch(() => null);
   if (!r?.ok || r.data.freeMemory >= LOW_MEMORY) return;
   const free = (r.data.freeMemory / 1024 ** 3).toFixed(1);
-  toast(`This computer has only ${free} GB of memory free. Close some profiles or apps if it gets slow.`, { icon: "⚠️", duration: 8000 });
+  toast(tr("This computer has only {free} GB of memory free. Close some profiles or apps if it gets slow.", { free }), { icon: "⚠️", duration: 8000 });
 };
 const EXIT_IP_MS = 120_000;
 
@@ -182,8 +183,8 @@ export const useRunStore = create<RunStore>((set, get) => {
         if (data.lost?.length) {
           toast(
             data.lost.length === 1
-              ? "A profile open here was opened on another computer."
-              : `${data.lost.length} profiles open here were opened on another computer.`,
+              ? tr("A profile open here was opened on another computer.")
+              : tr("{count} profiles open here were opened on another computer.", { count: data.lost.length }),
             { icon: "⚠️", duration: 8000 },
           );
         }
@@ -333,7 +334,7 @@ export const useRunStore = create<RunStore>((set, get) => {
               if (e.response?.status === 409 && e.response.data?.error?.code === "PROFILE_LOCKED") {
                 const d = e.response.data.error.details ?? {};
                 set({
-                  conflict: { id, deviceName: d.deviceName ?? "another computer", userEmail: d.userEmail, startedAt: d.startedAt ?? "" },
+                  conflict: { id, deviceName: d.deviceName ?? tr("another computer"), userEmail: d.userEmail, startedAt: d.startedAt ?? "" },
                 });
                 setState(id, "idle");
                 return;
@@ -369,7 +370,7 @@ export const useRunStore = create<RunStore>((set, get) => {
         }
         // Browser এখন শুধু desktop app চালায় (এই PC-তে); web থেকে খোলা যায় না
         setState(id, "idle");
-        toast("Open profiles in the DiceLogin desktop app.", { icon: "🖥️" });
+        toast(tr("Open profiles in the DiceLogin desktop app."), { icon: "🖥️" });
         return;
       } catch (err) {
         if (err instanceof PinCancelled) {
@@ -381,7 +382,7 @@ export const useRunStore = create<RunStore>((set, get) => {
           return;
         }
         setState(id, "idle");
-        const text = err instanceof AxiosError ? message(err, "Could not start the browser.") : (err as Error).message;
+        const text = err instanceof AxiosError ? message(err, tr("Could not start the browser.")) : (err as Error).message;
         // no browser for it on this computer: offer to download the DiceCore engine, then open
         if (!offerEngine(text, opts?.retry ?? (() => void get().open(id, opts)))) toast.error(text);
       }
@@ -391,7 +392,7 @@ export const useRunStore = create<RunStore>((set, get) => {
       if (makingQuick) return;
       const device = await getDevice();
       if (!device) {
-        toast("Open profiles in the DiceLogin desktop app.", { icon: "🖥️" });
+        toast(tr("Open profiles in the DiceLogin desktop app."), { icon: "🖥️" });
         return;
       }
       makingQuick = true;
@@ -401,13 +402,13 @@ export const useRunStore = create<RunStore>((set, get) => {
         id = data.profile.id as string;
         quickIds.add(id);
       } catch (err) {
-        toast.error(message(err, "Could not make a quick profile."));
+        toast.error(message(err, tr("Could not make a quick profile.")));
         return;
       } finally {
         makingQuick = false;
       }
       profilesChanged();
-      await get().open(id, { name: "Quick profile", retry: () => void get().openQuick(input) });
+      await get().open(id, { name: tr("Quick profile"), retry: () => void get().openQuick(input) });
       if ((get().run[id] ?? "idle") !== "idle") return;
       // it didn't open, so nothing will close and delete it
       await discardQuick({ ids: [id] }).catch(() => undefined);
@@ -427,7 +428,7 @@ export const useRunStore = create<RunStore>((set, get) => {
         }
       } catch (err) {
         if ((err as AxiosError).response?.status !== 409) {
-          toast.error(err instanceof AxiosError ? message(err, "Could not stop the browser.") : (err as Error).message);
+          toast.error(err instanceof AxiosError ? message(err, tr("Could not stop the browser.")) : (err as Error).message);
         }
       } finally {
         setState(id, "idle");

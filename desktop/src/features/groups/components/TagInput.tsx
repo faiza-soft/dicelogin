@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MAX_TAGS, TAG_MAX_LENGTH } from "@/services/group.service";
+import { tr } from "@/i18n/t";
 
 /**
  * Tag লেখা: Enter / কমা দিলে chip হয়; Backspace শেষটা মোছে।
@@ -13,7 +14,7 @@ export default function TagInput({
   value,
   onChange,
   suggestions = [],
-  placeholder = "Add a tag and press Enter",
+  placeholder = tr("Add a tag and press Enter"),
   ariaLabel = "Tags",
   autoFocus,
 }: {
@@ -56,7 +57,7 @@ export default function TagInput({
           {tag}
           <button
             type="button"
-            aria-label={`Remove tag ${tag}`}
+            aria-label={tr("Remove tag {tag}", { tag })}
             onClick={() => onChange(value.filter((t) => t !== tag))}
             className="inline-flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
           >
@@ -85,7 +86,7 @@ export default function TagInput({
           }
         }}
         onBlur={() => draft.trim() && commit(draft)}
-        placeholder={value.length ? "" : value.length >= MAX_TAGS ? `Up to ${MAX_TAGS} tags` : placeholder}
+        placeholder={value.length ? "" : value.length >= MAX_TAGS ? tr("Up to {MAX_TAGS} tags", { MAX_TAGS }) : placeholder}
         className="h-6 min-w-24 flex-1 bg-transparent px-1 text-sm text-foreground outline-none placeholder:text-subtle-foreground"
       />
       <datalist id={listId}>

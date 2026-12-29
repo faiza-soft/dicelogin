@@ -16,6 +16,7 @@ import {
   type GroupColor,
   type ProfileGroup,
 } from "@/services/group.service";
+import { tr } from "@/i18n/t";
 
 /** Group তৈরি / নাম ও রং বদলানো */
 export default function GroupFormDialog({
@@ -49,11 +50,11 @@ export default function GroupFormDialog({
       const saved = group
         ? { ...group, ...(await updateGroup(group.id, input)) }
         : await createGroup(input);
-      toast.success(group ? "Group updated" : "Group created");
+      toast.success(group ? tr("Group updated") : tr("Group created"));
       onSaved(saved);
       onOpenChange(false);
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not save the group.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not save the group."));
     } finally {
       setSaving(false);
     }
@@ -63,28 +64,28 @@ export default function GroupFormDialog({
     <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{group ? "Edit group" : "New group"}</DialogTitle>
-          <DialogDescription>Groups keep related profiles together, like one per client or shop.</DialogDescription>
+          <DialogTitle>{group ? tr("Edit group") : tr("New group")}</DialogTitle>
+          <DialogDescription>{tr("Groups keep related profiles together, like one per client or shop.")}</DialogDescription>
         </DialogHeader>
 
         <form id="group-form" onSubmit={save} className="space-y-4">
           <div className="space-y-1.5">
             <label htmlFor="group-name" className="text-sm font-medium text-foreground">
-              Name
+              {tr("Name")}
             </label>
             <TextInput
               id="group-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Shop — EU"
+              placeholder={tr("e.g. Shop — EU")}
               maxLength={60}
               autoFocus
               required
             />
           </div>
           <div className="space-y-1.5">
-            <p className="text-sm font-medium text-foreground">Colour</p>
-            <div role="radiogroup" aria-label="Group colour" className="flex flex-wrap gap-2">
+            <p className="text-sm font-medium text-foreground">{tr("Colour")}</p>
+            <div role="radiogroup" aria-label={tr("Group colour")} className="flex flex-wrap gap-2">
               {GROUP_COLORS.map((c) => (
                 <button
                   key={c}
@@ -108,11 +109,11 @@ export default function GroupFormDialog({
 
         <DialogFooter>
           <button type="button" className={btn.ghost} onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button type="submit" form="group-form" className={btn.primary} disabled={!name.trim() || saving}>
             {saving && <Loader2 size={15} className="animate-spin" />}
-            {group ? "Save changes" : "Create group"}
+            {group ? tr("Save changes") : tr("Create group")}
           </button>
         </DialogFooter>
       </DialogContent>

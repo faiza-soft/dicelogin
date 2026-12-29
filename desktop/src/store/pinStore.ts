@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { tr } from "@/i18n/t";
 
 // Profile PIN: the server answers 423 PIN_REQUIRED for a profile with a PIN. The app asks for the PIN
 // (PinPromptDialog), gets an unlock token for that profile and sends it with later requests
@@ -18,7 +19,7 @@ export const usePinStore = create<PinStore>(() => ({ prompt: null, tokens: {} })
 
 export class PinCancelled extends Error {
   constructor() {
-    super("The profile wasn't opened — its PIN wasn't entered.");
+    super(tr("The profile wasn't opened — its PIN wasn't entered."));
   }
 }
 

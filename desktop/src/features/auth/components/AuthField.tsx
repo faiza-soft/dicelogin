@@ -4,6 +4,7 @@ import { forwardRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { tr } from "@/i18n/t";
 
 type AuthFieldProps = React.InputHTMLAttributes<HTMLInputElement> & {
   label: string;
@@ -57,7 +58,7 @@ const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(function AuthFiel
             <button
               type="button"
               onClick={() => setVisible((v) => !v)}
-              aria-label={visible ? "Hide password" : "Show password"}
+              aria-label={visible ? tr("Hide password") : tr("Show password")}
               className="shrink-0 text-subtle-foreground transition-colors hover:text-foreground"
             >
               {visible ? <EyeOff size={16} /> : <Eye size={16} />}

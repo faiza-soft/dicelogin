@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import { Download, Loader2, Trash2 } from "lucide-react";
 import { btn } from "@/components/common/buttons";
 import EngineIcon from "@/components/brand/EngineIcon";
+import { tr } from "@/i18n/t";
 
 type Kind = DiceLoginEngineKind;
 type Lists = Record<Kind, { installed: DiceLoginEngine[]; available: DiceLoginEngineOffer[] }> & {
@@ -12,7 +13,7 @@ type Lists = Record<Kind, { installed: DiceLoginEngine[]; available: DiceLoginEn
   stealth: { major: number; version: string } | null;
 };
 const NAME: Record<Kind, string> = { chromium: "DiceCore", firefox: "DiceFox" };
-const SOURCE: Record<Kind, string> = { chromium: "Chrome for Testing builds from Google", firefox: "Firefox builds from Mozilla" };
+const SOURCE: Record<Kind, string> = { chromium: tr("Chrome for Testing builds from Google"), firefox: tr("Firefox builds from Mozilla") };
 
 /**
  * Settings → Browser engines: DiceLogin downloads DiceCore and DiceFox itself and keeps them up to date.
@@ -55,7 +56,7 @@ export default function EnginesSection() {
     });
   }, [api, load]);
 
-  if (!api) return <p className="text-sm text-muted-foreground">Available in the DiceLogin desktop app.</p>;
+  if (!api) return <p className="text-sm text-muted-foreground">{tr("Available in the DiceLogin desktop app.")}</p>;
   if (!lists) return <Loader2 size={16} className="animate-spin text-muted-foreground" />;
 
   const install = async (engine: Kind, major: number) => {
@@ -86,7 +87,7 @@ export default function EnginesSection() {
 
   const remove = async (engine: Kind, e: DiceLoginEngine) => {
     const r = await api.remove(e.version, engine);
-    if (r.ok) toast.success(`${NAME[engine]} ${e.major} removed — it downloads again when a profile needs it`);
+    if (r.ok) toast.success(tr("{value} {major} removed — it downloads again when a profile needs it", { value: NAME[engine], major: e.major }));
     else toast.error(r.error);
     await load();
   };
@@ -101,9 +102,8 @@ export default function EnginesSection() {
   return (
     <div className="space-y-5">
       <p className="text-sm text-muted-foreground">
-        DiceLogin downloads its browsers itself and keeps them up to date — nothing to install. A profile set to a fixed
-        version runs exactly that version; profiles on Auto use the newest one. Engines not used for 30 days are removed.
-        {total > 0 && <span className="text-foreground"> Using {(total / 1024).toFixed(1)} GB.</span>}
+        {tr("DiceLogin downloads its browsers itself and keeps them up to date — nothing to install. A profile set to a fixed version runs exactly that version; profiles on Auto use the newest one. Engines not used for 30 days are removed.")}
+        {total > 0 && <span className="text-foreground"> {tr("Using {value} GB.", { value: (total / 1024).toFixed(1) })}</span>}
       </p>
 
       {(["chromium", "firefox"] as const).map((engine) => {
@@ -122,31 +122,31 @@ export default function EnginesSection() {
                 <li className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm">
                   <span className="w-32 font-medium text-foreground">
                     {NAME.firefox} {(stealthHere ?? lists.stealth)!.major}
-                    <span className="ml-1.5 rounded-sm bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">Stealth</span>
+                    <span className="ml-1.5 rounded-sm bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">{tr("Stealth")}</span>
                   </span>
                   <span className="flex-1 text-xs text-muted-foreground">
                     {stealthHere
-                      ? `Ready · ${stealthHere.version} · ${stealthHere.sizeMb} MB${lists.stealth && lists.stealth.version !== stealthHere.version ? ` · update to ${lists.stealth.version}` : ""}`
-                      : `${lists.stealth!.version} · about 1.3 GB · downloads when a profile on Auto needs it`}
+                      ? tr("Ready · {version} · {sizeMb} MB{value}", { version: stealthHere.version, sizeMb: stealthHere.sizeMb, value: lists.stealth && lists.stealth.version !== stealthHere.version ? ` · update to ${lists.stealth.version}` : "" })
+                      : tr("{version} · about 1.3 GB · downloads when a profile on Auto needs it", { version: lists.stealth!.version })}
                   </span>
                   {stealthProgress ? (
                     <span className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Loader2 size={13} className="animate-spin" />
-                      {stealthProgress.stage === "extract" ? "Unpacking…" : `Downloading ${stealthProgress.percent}%`}
+                      {stealthProgress.stage === "extract" ? tr("Unpacking…") : tr("Downloading {percent}%", { percent: stealthProgress.percent })}
                     </span>
                   ) : stealthHere && (!lists.stealth || stealthHere.version === lists.stealth.version) ? (
                     <button type="button" onClick={() => void remove("firefox", stealthHere)} className={`${btn.ghost} h-8 hover:text-destructive`}>
-                      <Trash2 size={14} /> Remove
+                      <Trash2 size={14} /> {tr("Remove")}
                     </button>
                   ) : api.installStealth ? (
                     <button type="button" onClick={() => void installStealth()} className={`${btn.secondary} h-8`}>
-                      <Download size={14} /> {stealthHere ? "Update" : "Download"}
+                      <Download size={14} /> {stealthHere ? tr("Update") : tr("Download")}
                     </button>
                   ) : null}
                 </li>
               )}
               {available.length === 0 && installed.length === 0 && (
-                <li className="px-3 py-2.5 text-sm text-muted-foreground">Couldn’t list the versions. Check the internet connection.</li>
+                <li className="px-3 py-2.5 text-sm text-muted-foreground">{tr("Couldn’t list the versions. Check the internet connection.")}</li>
               )}
               {available.map((a) => {
                 const have = installed.find((e) => e.major === a.major);
@@ -155,23 +155,23 @@ export default function EnginesSection() {
                   <li key={a.major} className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm">
                     <span className="w-32 font-medium text-foreground">
                       {NAME[engine]} {a.major}
-                      {a.stable && <span className="ml-1.5 rounded-sm bg-success/10 px-1.5 py-0.5 text-[11px] font-medium text-success">Stable</span>}
+                      {a.stable && <span className="ml-1.5 rounded-sm bg-success/10 px-1.5 py-0.5 text-[11px] font-medium text-success">{tr("Stable")}</span>}
                     </span>
                     <span className="flex-1 text-xs text-muted-foreground">
-                      {have ? `Ready · ${have.version} · ${have.sizeMb} MB${have.version !== a.version ? ` · update to ${a.version}` : ""}` : `${a.version} · downloads when a profile needs it`}
+                      {have ? tr("Ready · {version} · {sizeMb} MB{value}", { version: have.version, sizeMb: have.sizeMb, value: have.version !== a.version ? ` · update to ${a.version}` : "" }) : tr("{version} · downloads when a profile needs it", { version: a.version })}
                     </span>
                     {p ? (
                       <span className="flex items-center gap-2 text-xs text-muted-foreground">
                         <Loader2 size={13} className="animate-spin" />
-                        {p.stage === "extract" ? "Unpacking…" : `Downloading ${p.percent}%`}
+                        {p.stage === "extract" ? tr("Unpacking…") : tr("Downloading {percent}%", { percent: p.percent })}
                       </span>
                     ) : have && have.version === a.version ? (
                       <button type="button" onClick={() => void remove(engine, have)} className={`${btn.ghost} h-8 hover:text-destructive`}>
-                        <Trash2 size={14} /> Remove
+                        <Trash2 size={14} /> {tr("Remove")}
                       </button>
                     ) : (
                       <button type="button" onClick={() => void install(engine, a.major)} className={`${btn.secondary} h-8`}>
-                        <Download size={14} /> {have ? "Update" : "Download"}
+                        <Download size={14} /> {have ? tr("Update") : tr("Download")}
                       </button>
                     )}
                   </li>
@@ -185,10 +185,10 @@ export default function EnginesSection() {
                       {NAME[engine]} {e.major}
                     </span>
                     <span className="flex-1 text-xs text-muted-foreground">
-                      {e.version} · {e.sizeMb} MB · no longer offered
+                      {tr("{version} · {sizeMb} MB · no longer offered", { version: e.version, sizeMb: e.sizeMb })}
                     </span>
                     <button type="button" onClick={() => void remove(engine, e)} className={`${btn.ghost} h-8 hover:text-destructive`}>
-                      <Trash2 size={14} /> Remove
+                      <Trash2 size={14} /> {tr("Remove")}
                     </button>
                   </li>
                 ))}
@@ -202,26 +202,25 @@ export default function EnginesSection() {
           <label className="flex items-start gap-2.5 text-sm">
             <input type="checkbox" className="mt-0.5" checked={settings.autoUpdateEngines} onChange={(e) => void change({ autoUpdateEngines: e.target.checked })} />
             <span>
-              <span className="font-medium text-foreground">Update automatically</span>
-              <span className="block text-xs text-muted-foreground">New versions and security fixes download in the background; open profiles aren’t affected.</span>
+              <span className="font-medium text-foreground">{tr("Update automatically")}</span>
+              <span className="block text-xs text-muted-foreground">{tr("New versions and security fixes download in the background; open profiles aren’t affected.")}</span>
             </span>
           </label>
           <label className="flex items-start gap-2.5 text-sm">
             <input type="checkbox" className="mt-0.5" checked={settings.stealthFox !== false} onChange={(e) => void change({ stealthFox: e.target.checked })} />
             <span>
-              <span className="font-medium text-foreground">Stealth DiceFox engine</span>
+              <span className="font-medium text-foreground">{tr("Stealth DiceFox engine")}</span>
               <span className="block text-xs text-muted-foreground">
-                DiceFox profiles on Auto open in a Firefox that sets the time zone, screen, CPU, graphics card, fonts and voices
-                inside the browser itself (Camoucat, about 1.3 GB). Off: the standard DiceFox, which can&apos;t change the time zone.
+                {tr("DiceFox profiles on Auto open in a Firefox that sets the time zone, screen, CPU, graphics card, fonts and voices inside the browser itself (Camoucat, about 1.3 GB). Off: the standard DiceFox, which can't change the time zone.")}
               </span>
             </span>
           </label>
           <label className="flex items-start gap-2.5 text-sm">
             <input type="checkbox" className="mt-0.5" checked={settings.useSystemBrowsers} onChange={(e) => void change({ useSystemBrowsers: e.target.checked })} />
             <span>
-              <span className="font-medium text-foreground">Use the Chrome and Firefox installed on this computer</span>
+              <span className="font-medium text-foreground">{tr("Use the Chrome and Firefox installed on this computer")}</span>
               <span className="block text-xs text-muted-foreground">
-                Advanced. Profiles on Auto then open with them, and their version follows that browser’s own updates.
+                {tr("Advanced. Profiles on Auto then open with them, and their version follows that browser’s own updates.")}
               </span>
             </span>
           </label>

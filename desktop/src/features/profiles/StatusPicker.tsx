@@ -5,9 +5,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { cn } from "@/lib/utils";
 import { groupDot } from "@/services/group.service";
 import type { ProfileStatus } from "@/services/status.service";
+import { tr } from "@/i18n/t";
 
 function StatusLabel({ status }: { status: ProfileStatus | null }) {
-  if (!status) return <span className="text-subtle-foreground">No status</span>;
+  if (!status) return <span className="text-subtle-foreground">{tr("No status")}</span>;
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <span className={cn("size-2 shrink-0 rounded-full", groupDot(status.color))} />
@@ -39,7 +40,7 @@ export default function StatusPicker({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label={`Status of ${profileName}: ${value?.name ?? "none"}`}
+          aria-label={tr("Status of {profileName}: {status}", { profileName, status: value?.name ?? tr("none") })}
           className="-ml-1.5 inline-flex max-w-36 items-center gap-1 rounded-md px-1.5 py-1 text-foreground transition-colors hover:bg-accent data-[state=open]:bg-accent"
         >
           <StatusLabel status={value} />
@@ -57,7 +58,7 @@ export default function StatusPicker({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onManage}>
-              <Settings2 size={14} /> Edit statuses…
+              <Settings2 size={14} /> {tr("Edit statuses…")}
             </DropdownMenuItem>
           </>
         )}

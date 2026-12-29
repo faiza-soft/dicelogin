@@ -6,6 +6,7 @@ import { Layers, LayoutGrid, Loader2, Play, Square } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
+import { tr, trn } from "@/i18n/t";
 
 type Open = { id: string; name: string; number?: number; browserType: string };
 type SyncState = { mainId: string; followerIds: string[] } | null;
@@ -51,21 +52,21 @@ export default function WindowsDialog({ open, profiles, sync, onClose }: { open:
     const r = await api.arrange(layout);
     setBusy(null);
     if (!r.ok) toast.error(r.error);
-    else toast.success(`Arranged ${r.data.moved} window${r.data.moved === 1 ? "" : "s"}`);
+    else toast.success(trn(r.data.moved, "Arranged {n} window", "Arranged {n} windows"));
   };
 
   const start = async () => {
     if (!api || !mainId) return;
-    setBusy("sync");
+    setBusy(tr("sync"));
     const r = await api.startSync(mainId, [...followers].filter((id) => id !== mainId));
     setBusy(null);
     if (!r.ok) toast.error(r.error);
-    else toast.success("Synchronizer on — what you do in the main window is done in the others");
+    else toast.success(tr("Synchronizer on — what you do in the main window is done in the others"));
   };
 
   const stop = async () => {
     if (!api) return;
-    setBusy("sync");
+    setBusy(tr("sync"));
     await api.stopSync();
     setBusy(null);
   };
@@ -78,30 +79,29 @@ export default function WindowsDialog({ open, profiles, sync, onClose }: { open:
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Windows</DialogTitle>
-          <DialogDescription>Arrange the open profiles’ windows, or work in many at once with the synchronizer.</DialogDescription>
+          <DialogTitle>{tr("Windows")}</DialogTitle>
+          <DialogDescription>{tr("Arrange the open profiles’ windows, or work in many at once with the synchronizer.")}</DialogDescription>
         </DialogHeader>
 
         <section className="space-y-2">
-          <p className="text-sm font-medium text-foreground">Arrange</p>
+          <p className="text-sm font-medium text-foreground">{tr("Arrange")}</p>
           <div className="flex gap-2">
             <button type="button" disabled={!chrome.length || !!busy} onClick={() => void arrange("grid")} className={btn.secondary}>
-              {busy === "grid" ? <Loader2 size={14} className="animate-spin" /> : <LayoutGrid size={14} />} Side by side
+              {busy === "grid" ? <Loader2 size={14} className="animate-spin" /> : <LayoutGrid size={14} />} {tr("Side by side")}
             </button>
             <button type="button" disabled={!chrome.length || !!busy} onClick={() => void arrange("cascade")} className={btn.secondary}>
-              {busy === "cascade" ? <Loader2 size={14} className="animate-spin" /> : <Layers size={14} />} Stacked
+              {busy === "cascade" ? <Loader2 size={14} className="animate-spin" /> : <Layers size={14} />} {tr("Stacked")}
             </button>
           </div>
         </section>
 
         <section className="space-y-2">
-          <p className="text-sm font-medium text-foreground">Synchronizer</p>
+          <p className="text-sm font-medium text-foreground">{tr("Synchronizer")}</p>
           <p className="text-xs text-muted-foreground">
-            Clicks, scrolling, typing, keys and the addresses you go to in the main window are done in the windows that follow it. Arrange them
-            side by side first, so each page has the same layout.
+            {tr("Clicks, scrolling, typing, keys and the addresses you go to in the main window are done in the windows that follow it. Arrange them side by side first, so each page has the same layout.")}
           </p>
           {chrome.length < 2 ? (
-            <p className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">Open at least two profiles.</p>
+            <p className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">{tr("Open at least two profiles.")}</p>
           ) : (
             <div className="max-h-64 overflow-auto rounded-md border border-border">
               {chrome.map((p) => {
@@ -113,7 +113,7 @@ export default function WindowsDialog({ open, profiles, sync, onClose }: { open:
                       {p.browserType === "firefox" && <span className="ml-1.5 text-xs text-muted-foreground">DiceFox</span>}
                     </span>
                     <label className={cn("flex items-center gap-1.5 text-xs", running && "opacity-60")}>
-                      <input type="radio" name="sync-main" disabled={running} checked={isMain} onChange={() => setMainId(p.id)} /> Main
+                      <input type="radio" name="sync-main" disabled={running} checked={isMain} onChange={() => setMainId(p.id)} /> {tr("Main")}
                     </label>
                     <label className={cn("flex items-center gap-1.5 text-xs", (running || isMain) && "opacity-60")}>
                       <input
@@ -127,7 +127,7 @@ export default function WindowsDialog({ open, profiles, sync, onClose }: { open:
                           setFollowers(next);
                         }}
                       />{" "}
-                      Follows
+                      {tr("Follows")}
                     </label>
                   </div>
                 );
@@ -136,18 +136,17 @@ export default function WindowsDialog({ open, profiles, sync, onClose }: { open:
           )}
           {firefox > 0 && (
             <p className="text-xs text-muted-foreground">
-              {firefox} DiceFox profile{firefox === 1 ? " runs" : "s run"} on a Firefox you chose in Settings, which can’t be arranged or synchronized. The
-              DiceFox that DiceLogin downloads can.
+              {trn(firefox, "{n} DiceFox profile runs on a Firefox you chose in Settings, which can’t be arranged or synchronized. The DiceFox that DiceLogin downloads can.", "{n} DiceFox profiles run on a Firefox you chose in Settings, which can’t be arranged or synchronized. The DiceFox that DiceLogin downloads can.")}
             </p>
           )}
           <div className="flex justify-end">
             {running ? (
               <button type="button" disabled={busy === "sync"} onClick={() => void stop()} className={btn.secondary}>
-                <Square size={14} /> Stop synchronizer
+                <Square size={14} /> {tr("Stop synchronizer")}
               </button>
             ) : (
               <button type="button" disabled={chrome.length < 2 || !mainId || !chosen || busy === "sync"} onClick={() => void start()} className={btn.primary}>
-                {busy === "sync" ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />} Start{chosen ? ` (${chosen} following)` : ""}
+                {busy === "sync" ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />} {tr("Start")}{chosen ? tr(" ({chosen} following)", { chosen }) : ""}
               </button>
             )}
           </div>

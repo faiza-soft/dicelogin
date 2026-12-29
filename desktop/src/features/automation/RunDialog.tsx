@@ -12,6 +12,7 @@ import { listFlows, startRun, type Flow, type RunKind, type RunParams } from "@/
 import CookieRobotFields from "./CookieRobotFields";
 import { readLastRobot, robotParams, robotReady, saveLastRobot } from "./cookieSites";
 import { readWorkerSettings } from "@/lib/taskWorker";
+import { tr, trn } from "@/i18n/t";
 
 /** "key=value" lines → { key: value } */
 const parseVars = (text: string) =>
@@ -70,10 +71,10 @@ export default function RunDialog({ profileIds, initialKind = "flow", onClose }:
         deviceId: device?.id ?? null,
         deviceName: device?.name,
       });
-      toast.success(`Started on ${run._count.tasks} profile${run._count.tasks === 1 ? "" : "s"} — see Automation → Runs`);
+      toast.success(trn(run._count.tasks, "Started on {n} profile — see Automation → Runs", "Started on {n} profiles — see Automation → Runs"));
       onClose();
     } catch (err) {
-      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || "Could not start the run.");
+      toast.error((err as AxiosError<{ message?: string }>).response?.data?.message || tr("Could not start the run."));
     } finally {
       setBusy(false);
     }
@@ -86,22 +87,22 @@ export default function RunDialog({ profileIds, initialKind = "flow", onClose }:
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            Run on {profileIds.length} profile{profileIds.length === 1 ? "" : "s"}
+            {trn(profileIds.length, "Run on {n} profile", "Run on {n} profiles")}
           </DialogTitle>
-          <DialogDescription>Profiles open one after another, a few at a time (Settings → Automation), and close when done.</DialogDescription>
+          <DialogDescription>{tr("Profiles open one after another, a few at a time (Settings → Automation), and close when done.")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
-          <select className={inputClass} value={kind} onChange={(e) => setKind(e.target.value as RunKind)} aria-label="What to run">
-            <option value="flow">Run a flow</option>
-            <option value="script">Run a script</option>
-            <option value="cookies">Cookie Robot</option>
-            <option value="open">Open the profiles</option>
-            <option value="close">Close the profiles</option>
+          <select className={inputClass} value={kind} onChange={(e) => setKind(e.target.value as RunKind)} aria-label={tr("What to run")}>
+            <option value="flow">{tr("Run a flow")}</option>
+            <option value="script">{tr("Run a script")}</option>
+            <option value="cookies">{tr("Cookie Robot")}</option>
+            <option value="open">{tr("Open the profiles")}</option>
+            <option value="close">{tr("Close the profiles")}</option>
           </select>
 
           {kind === "flow" &&
             (flows.length ? (
-              <select className={inputClass} value={flowId} onChange={(e) => setFlowId(e.target.value)} aria-label="Flow">
+              <select className={inputClass} value={flowId} onChange={(e) => setFlowId(e.target.value)} aria-label={tr("Flow")}>
                 {flows.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name}
@@ -110,70 +111,70 @@ export default function RunDialog({ profileIds, initialKind = "flow", onClose }:
               </select>
             ) : (
               <p className="text-muted-foreground">
-                No flows yet —{" "}
+                {tr("No flows yet —")}{" "}
                 <Link href="/dashboard/automation" className="text-primary hover:underline">
-                  make one in Automation
+                  {tr("make one in Automation")}
                 </Link>
                 .
               </p>
             ))}
           {kind === "script" &&
             (scripts.length ? (
-              <select className={inputClass} value={scriptName} onChange={(e) => setScriptName(e.target.value)} aria-label="Script">
-                <option value="">Choose a script…</option>
+              <select className={inputClass} value={scriptName} onChange={(e) => setScriptName(e.target.value)} aria-label={tr("Script")}>
+                <option value="">{tr("Choose a script…")}</option>
                 {scripts.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
             ) : (
-              <p className="text-muted-foreground">No scripts in this computer&apos;s scripts folder (Automation → Scripts).</p>
+              <p className="text-muted-foreground">{tr("No scripts in this computer's scripts folder (Automation → Scripts).")}</p>
             ))}
           {kind === "cookies" && <CookieRobotFields value={robot} onChange={setRobot} />}
           {kind === "open" && (
             <label className="flex items-center gap-2">
-              Close after
+              {tr("Close after")}
               <input type="number" min={1} max={1440} className={`${inputClass} w-24`} value={closeAfter} onChange={(e) => setCloseAfter(e.target.value)} />
-              minutes <span className="text-xs text-muted-foreground">(empty = leave open)</span>
+              {tr("minutes")} <span className="text-xs text-muted-foreground">{tr("(empty = leave open)")}</span>
             </label>
           )}
           {(kind === "flow" || kind === "script" || kind === "cookies") && (
             <>
               <label className="flex items-center gap-2">
-                <input type="checkbox" className="accent-primary" checked={closeWhenDone} onChange={(e) => setCloseWhenDone(e.target.checked)} /> Close each profile when it&apos;s done
+                <input type="checkbox" className="accent-primary" checked={closeWhenDone} onChange={(e) => setCloseWhenDone(e.target.checked)} /> {tr("Close each profile when it's done")}
               </label>
               <label className="flex items-center gap-2">
-                <input type="checkbox" className="accent-primary" checked={headless} onChange={(e) => setHeadless(e.target.checked)} /> Without a window (headless)
+                <input type="checkbox" className="accent-primary" checked={headless} onChange={(e) => setHeadless(e.target.checked)} /> {tr("Without a window (headless)")}
               </label>
               {kind !== "cookies" && (
               <label className="block space-y-1">
-                <span className="text-muted-foreground">Values for {"{{variables}}"} — one name=value per line</span>
-                <textarea className={`${inputClass} h-20 py-1.5 font-mono text-xs`} value={vars} onChange={(e) => setVars(e.target.value)} placeholder={"search=winter boots\nmax_price=50"} />
+                <span className="text-muted-foreground">{tr("Values for {{variables}} — one name=value per line")}</span>
+                <textarea className={`${inputClass} h-20 py-1.5 font-mono text-xs`} value={vars} onChange={(e) => setVars(e.target.value)} placeholder={tr("search=winter boots\nmax_price=50")} />
               </label>
               )}
             </>
           )}
 
           <fieldset className="space-y-1">
-            <legend className="mb-1 text-muted-foreground">Where</legend>
+            <legend className="mb-1 text-muted-foreground">{tr("Where")}</legend>
             <label className="flex items-center gap-2">
-              <input type="radio" className="accent-primary" checked={where === "here"} onChange={() => setWhere("here")} /> On this computer
+              <input type="radio" className="accent-primary" checked={where === "here"} onChange={() => setWhere("here")} /> {tr("On this computer")}
             </label>
             <label className="flex items-center gap-2">
-              <input type="radio" className="accent-primary" checked={where === "any"} onChange={() => setWhere("any")} /> On any computer of the team that runs tasks
+              <input type="radio" className="accent-primary" checked={where === "any"} onChange={() => setWhere("any")} /> {tr("On any computer of the team that runs tasks")}
             </label>
           </fieldset>
           {where === "here" && !workerOn && (
             <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs">
-              “Run tasks on this computer” is off — turn it on in Automation or Settings, or the run waits.
+              {tr("“Run tasks on this computer” is off — turn it on in Automation or Settings, or the run waits.")}
             </p>
           )}
         </div>
         <DialogFooter>
           <button className={btn.ghost} onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button className={btn.primary} onClick={start} disabled={busy || !ready}>
-            {busy ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />} Start
+            {busy ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />} {tr("Start")}
           </button>
         </DialogFooter>
       </DialogContent>
