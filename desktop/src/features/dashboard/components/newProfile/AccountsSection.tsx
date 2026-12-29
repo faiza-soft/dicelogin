@@ -5,28 +5,8 @@ import { useProfileStore } from "@/store/createNewProfileStore";
 import { cn } from "@/lib/utils";
 import { FormRow, TextInput, inputClass } from "./fields";
 import CookiesField from "./CookiesField";
+import SiteInput from "./SiteInput";
 import { tr } from "@/i18n/t";
-
-// নিজস্ব, বর্ণানুক্রমিক suggestion — যেকোনো domain লেখা যায়
-const SITE_SUGGESTIONS = [
-  "amazon.com",
-  "discord.com",
-  "ebay.com",
-  "etsy.com",
-  "facebook.com",
-  "github.com",
-  "google.com",
-  "instagram.com",
-  "linkedin.com",
-  "outlook.com",
-  "paypal.com",
-  "pinterest.com",
-  "reddit.com",
-  "shopify.com",
-  "tiktok.com",
-  "x.com",
-  "youtube.com",
-];
 
 export default function AccountsSection() {
   const accounts = useProfileStore((s) => s.accounts);
@@ -42,24 +22,16 @@ export default function AccountsSection() {
         label={tr("Accounts")}
         hint={tr("Each site opens in a tab when the profile starts. Logins are stored with the profile — DiceLogin doesn't sign in for you.")}
       >
-        <datalist id="site-suggestions">
-          {SITE_SUGGESTIONS.map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
-
         {accounts.length > 0 && (
           <div className="mb-2 space-y-2">
             {accounts.map((a) => (
               <div key={a.id} className="rounded-lg border border-border p-3">
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <TextInput
+                  <SiteInput
                     aria-label={tr("Website")}
-                    list="site-suggestions"
                     value={a.site}
-                    onChange={(e) => updateAccount(a.id, { site: e.target.value })}
+                    onChange={(site) => updateAccount(a.id, { site })}
                     placeholder={tr("Website, e.g. example.com")}
-                    spellCheck={false}
                   />
                   <TextInput
                     aria-label={tr("Username or email")}
