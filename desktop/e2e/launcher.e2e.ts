@@ -657,7 +657,26 @@ app.whenReady().then(async () => {
           followed = await read(wb.cdp, sb);
         }
         check("the main window itself got the clicks and typing", (await read(wa.cdp, sa)) === "hi hey", await read(wa.cdp, sa));
-        check("the other window did the same: clicked, typed \"hey\", clicked Go", followed === "hi hey", followed);
+        // when it didn't: what the other window looked like (macOS covers and hides windows on a small screen)
+        const why = async () => {
+          const ev = (cdp: typeof wa.cdp, s: string, expression: string) =>
+            cdp.send<{ result?: { value?: unknown } }>("Runtime.evaluate", { expression, returnByValue: true }, 3000, s).then((r) => r.result?.value, (e) => `error: ${String(e)}`);
+          const bounds = async (w: typeof wa) => {
+            const { targetInfos } = await w.cdp.send<{ targetInfos: { targetId: string; type: string; url: string }[] }>("Target.getTargets");
+            const page = targetInfos.filter((t) => t.type === "page");
+            const { windowId } = await w.cdp.send<{ windowId: number }>("Browser.getWindowForTarget", { targetId: page[0].targetId });
+            const b = await w.cdp.send<{ bounds: unknown }>("Browser.getWindowBounds", { windowId });
+            return { pages: page.map((t) => t.url), bounds: b.bounds };
+          };
+          const probe = await wb.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 }, 3000, sb).then(() => "ok", (e) => `error: ${String(e)}`);
+          return JSON.stringify({
+            screen: await ev(wa.cdp, sa, "[screen.width, screen.height, screen.availWidth, screen.availHeight]"),
+            main: { ...(await bounds(wa)), visibility: await ev(wa.cdp, sa, "document.visibilityState") },
+            follower: { ...(await bounds(wb)), visibility: await ev(wb.cdp, sb, "document.visibilityState"), focus: await ev(wb.cdp, sb, "document.hasFocus()"), q: await ev(wb.cdp, sb, "document.getElementById('q').value") },
+            mouseProbe: probe,
+          });
+        };
+        check("the other window did the same: clicked, typed \"hey\", clicked Go", followed === "hi hey", followed === "hi hey" ? followed : `${followed} ${await why().catch((e) => String(e))}`);
         const seenByPage = await wa.cdp.send<{ result?: { value?: unknown } }>("Runtime.evaluate", { expression: "typeof window.__dlq", returnByValue: true }, 5000, sa);
         check("the page's own scripts can't see the synchronizer", seenByPage.result?.value === "undefined", seenByPage.result?.value);
         await sync.stop();
