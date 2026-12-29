@@ -1075,7 +1075,9 @@ ws.onmessage = (m) => {
           const mainTab = await waitTab(wa, (t) => t.title === "hi hey");
           const followTab = await waitTab(wb, (t) => t.title === "hi hey");
           check("the DiceFox main window got the click and typing", mainTab?.title === "hi hey", mainTab?.title);
-          check("the other DiceFox window did the same: clicked the field and typed \"hey\"", followTab?.title === "hi hey", followTab?.title);
+          // when it didn't: both windows' tabs (address, title, shown, size), to see where the input went
+          const fxWhy = async () => JSON.stringify({ main: await tabsOf(wa).catch((e) => String(e)), follower: await tabsOf(wb).catch((e) => String(e)) });
+          check("the other DiceFox window did the same: clicked the field and typed \"hey\"", followTab?.title === "hi hey", followTab?.title === "hi hey" ? followTab?.title : `${followTab?.title} ${await fxWhy()}`);
           // going to an address in the main window's front tab (no input just before): the other goes there too
           await wait(1800);
           const front = (await tabsOf(wa)).findIndex((t) => t.v);
