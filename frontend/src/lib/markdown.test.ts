@@ -74,6 +74,13 @@ describe("markdown", () => {
 
   it("slugifies", () => {
     expect(slugify("Local API: Getting started!")).toBe("local-api-getting-started");
+    expect(slugify("Быстрый старт")).toBe("быстрый-старт");
+  });
+
+  it("keeps a heading's set id", () => {
+    const { html, headings } = parseMarkdown("## PIN-код профиля {#profile-pin}");
+    expect(html).toContain('<h2 id="profile-pin">PIN-код профиля</h2>');
+    expect(headings).toEqual([{ id: "profile-pin", text: "PIN-код профиля", level: 2 }]);
   });
 
   it("renders pictures from safe addresses only", () => {

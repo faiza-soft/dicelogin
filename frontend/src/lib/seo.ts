@@ -74,13 +74,15 @@ export const blogPostLd = (post: {
   description: string;
   date?: string;
   cover?: string;
+  /** the post's address when it isn't /blog/<slug> (a translation: /ru/blog/<slug>) */
+  path?: string;
 }) => ({
   "@context": "https://schema.org",
   "@type": "BlogPosting",
   headline: post.title,
   description: post.description,
-  url: abs(`/blog/${post.slug}`),
-  mainEntityOfPage: abs(`/blog/${post.slug}`),
+  url: abs(post.path ?? `/blog/${post.slug}`),
+  mainEntityOfPage: abs(post.path ?? `/blog/${post.slug}`),
   ...(post.date ? { datePublished: post.date } : {}),
   ...(post.cover ? { image: abs(post.cover) } : {}),
   author: { "@id": `${SITE_URL}/#organization` },

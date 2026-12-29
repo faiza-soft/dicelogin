@@ -7,6 +7,7 @@ import { SITE_DATA_TAG } from "./siteData";
 import { applyOrder } from "./contentOrder";
 import { highlight } from "./highlight";
 import { parseMarkdown, type Heading } from "./markdown";
+import { LOCALE_TAGS, localHref, type Locale } from "@/i18n/config";
 
 // Website content comes from two places:
 //  - the built-in Markdown files in frontend/content/<kind>/<slug>.md (shipped with the site), and
@@ -45,9 +46,9 @@ const render = (src: SourceEntry): Entry => {
   return { ...meta, html, headings };
 };
 
-/** The built-in Markdown files of one kind */
-export const readFiles = (kind: ContentKind): SourceEntry[] => {
-  const dir = path.join(ROOT, kind);
+/** The built-in Markdown files of one kind (English; a language's translations are in its folder: docs/ru/…) */
+export const readFiles = (kind: ContentKind, lang: Locale = "en"): SourceEntry[] => {
+  const dir = lang === "en" ? path.join(ROOT, kind) : path.join(ROOT, kind, lang);
   if (!fs.existsSync(dir)) return [];
   return fs
     .readdirSync(dir)
@@ -125,5 +126,30 @@ export const listEntries = cache(async (kind: ContentKind): Promise<Entry[]> => 
 export const getEntry = async (kind: ContentKind, slug: string): Promise<Entry | null> =>
   SLUG_RE.test(slug) ? ((await listEntries(kind)).find((e) => e.slug === slug) ?? null) : null;
 
-export const formatDate = (iso?: string) =>
-  iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }) : "";
+/** The kinds translated into the website's other languages */
+export type LocalKind = "docs" | "blog";
+
+/** Links inside an article stay in its language where the page they lead to is translated (/docs/x → /ru/docs/x) */
+const localLinks = (html: string, lang: Locale) => html.replace(/href="(\/[^"]*)"/g, (_, href: string) => `href="${localHref(lang, href)}"`);
+
+/**
+ * The entries in a language: the same pages, in the same order, as in English (Admin → Content included),
+ * each one translated where its file exists (content/<kind>/<lang>/<slug>.md), else in English
+ */
+export const listLocalEntries = cache(async (kind: LocalKind, lang: Locale): Promise<Entry[]> => {
+  const english = await listEntries(kind);
+  if (lang === "en") return english;
+  const translated = new Map(readFiles(kind, lang).map((e) => [e.slug, e]));
+  return english.map((e) => {
+    const t = translated.get(e.slug);
+    if (!t) return e;
+    const r = render({ ...t, date: e.date, cover: e.cover, order: e.order });
+    return { ...r, html: localLinks(r.html, lang) };
+  });
+});
+
+export const getLocalEntry = async (kind: LocalKind, lang: Locale, slug: string): Promise<Entry | null> =>
+  SLUG_RE.test(slug) ? ((await listLocalEntries(kind, lang)).find((e) => e.slug === slug) ?? null) : null;
+
+export const formatDate = (iso?: string, lang: Locale = "en") =>
+  iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString(lang === "en" ? "en-US" : LOCALE_TAGS[lang], { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }) : "";

@@ -21,10 +21,10 @@ export const LOCALE_TAGS: Record<Locale, string> = { en: "en", ru: "ru", zh: "zh
 export const isLocale = (v: unknown): v is Locale => typeof v === "string" && (LOCALES as readonly string[]).includes(v);
 
 /** Pages that exist in every language; links to any other page stay in English */
-export const LOCALIZED_PATHS = ["/", "/pricing", "/download", "/features", "/use-cases", "/about", "/contact", "/antidetect-browser", "/compare"] as const;
+export const LOCALIZED_PATHS = ["/", "/pricing", "/download", "/features", "/use-cases", "/about", "/contact", "/antidetect-browser", "/compare", "/docs", "/blog"] as const;
 
 /** Sections whose every page (/features/proxies …) is translated too */
-const LOCALIZED_SECTIONS = ["/features/", "/use-cases/", "/antidetect-browser/", "/compare/"];
+const LOCALIZED_SECTIONS = ["/features/", "/use-cases/", "/antidetect-browser/", "/compare/", "/docs/", "/blog/"];
 
 const pathOf = (href: string) => href.split(/[?#]/)[0] || "/";
 

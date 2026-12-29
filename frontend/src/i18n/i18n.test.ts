@@ -18,7 +18,8 @@ describe("website languages", () => {
     expect(localHref("ru", "/")).toBe("/ru");
     expect(localHref("ru", "/#pricing")).toBe("/ru#pricing");
     expect(localHref("en", "/")).toBe("/");
-    expect(localHref("zh", "/docs")).toBe("/docs");
+    expect(localHref("zh", "/docs")).toBe("/zh/docs");
+    expect(localHref("zh", "/changelog")).toBe("/changelog");
     expect(localHref("vi", "/features/proxies")).toBe("/vi/features/proxies");
     expect(localHref("vi", "/features/")).toBe("/features/");
     expect(localHref("zh", "https://example.com/")).toBe("https://example.com/");
@@ -31,7 +32,8 @@ describe("website languages", () => {
     // a page whose name only starts like a language stays English
     expect(splitLocale("/es-guide")).toEqual({ lang: "en", path: "/es-guide" });
     expect(switchHref("/", "pt")).toBe("/pt");
-    expect(switchHref("/docs/api", "pt")).toBe("/pt");
+    expect(switchHref("/docs/api", "pt")).toBe("/pt/docs/api");
+    expect(switchHref("/changelog", "pt")).toBe("/pt");
     expect(switchHref("/", "en")).toBe("/");
   });
 

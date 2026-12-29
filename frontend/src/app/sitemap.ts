@@ -23,7 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...pages.map((p) => ({ url: url(p), ...(changed[p] ? { lastModified: changed[p] } : {}) })),
     // the translated pages (/ru, /zh …)
     ...OTHER_LOCALES.flatMap((lang) =>
-      [...LOCALIZED_PATHS, ...FEATURES.map((f) => `/features/${f.slug}`), ...USE_CASES.map((u) => `/use-cases/${u.slug}`), ...SYSTEMS_SEO.map((o) => `/antidetect-browser/${o.slug}`), ...COMPETITORS.map((c) => `/compare/${c.slug}`)].map((p) => ({
+      [...LOCALIZED_PATHS, ...FEATURES.map((f) => `/features/${f.slug}`), ...USE_CASES.map((u) => `/use-cases/${u.slug}`), ...SYSTEMS_SEO.map((o) => `/antidetect-browser/${o.slug}`), ...COMPETITORS.map((c) => `/compare/${c.slug}`), ...docs.map((d) => `/docs/${d.slug}`), ...blog.map((b) => `/blog/${b.slug}`)].map((p) => ({
         url: url(localHref(lang, p)),
       })),
     ),

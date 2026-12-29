@@ -20,7 +20,7 @@ export const slugify = (s: string) =>
     .toLowerCase()
     .replace(/<[^>]+>/g, "")
     .replace(/&[a-z]+;/g, "")
-    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
     .trim()
     .replace(/\s+/g, "-");
 
@@ -186,8 +186,10 @@ export function parseMarkdown(src: string, options: Options = {}): Parsed {
     if (h) {
       flush();
       const level = h[1].length;
-      const text = h[2].trim();
-      const id = uniqueId(text);
+      // "## Heading {#id}" keeps a set id, so a translated page answers the English page's links
+      const set = /^(.*?)\s*\{#([a-z0-9-]+)\}$/.exec(h[2].trim());
+      const text = set ? set[1] : h[2].trim();
+      const id = set ? uniqueId(set[2]) : uniqueId(text);
       if (level === 2 || level === 3) headings.push({ id, text, level });
       html.push(`<h${level} id="${id}">${inline(text)}</h${level}>`);
       continue;
