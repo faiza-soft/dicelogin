@@ -456,7 +456,7 @@ const dict: Dict = {
   "Everything, including groups, trash and members. Sees all profiles.": "所有权限，包括分组、回收站和成员。可看到所有配置文件。",
   "Expand the menu": "展开菜单",
   "Experimental": "实验性",
-  "Experimental: change canvas, WebGL, audio and other values with page scripts. Off unless you turn it on.": "实验性：用页面脚本更改 canvas、WebGL、音频等值。除非你开启，否则关闭。",
+  "Experimental: change canvas, WebGL, audio and other values with page scripts. On for new DiceCore profiles.": "实验性：用页面脚本更改 canvas、WebGL、音频等值。新的 DiceCore 配置文件默认开启。",
   "Expires": "过期时间",
   "Export": "导出",
   "Export format": "导出格式",

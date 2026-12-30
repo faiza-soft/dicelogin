@@ -56,6 +56,8 @@ type FormState = {
   protection: ProtectionForm;
   /** the saved profile already had protection settings (keep sending them, so its seed stays) */
   protectionSaved: boolean;
+  /** a new profile whose protection nobody has chosen yet: on for DiceCore, off for DiceFox */
+  protectionAuto: boolean;
   screenMode: "real" | "custom";
   screenSize: string; // "1920x1080"
   screenDpr: string; // "1", "1.25" …
@@ -283,6 +285,11 @@ export const DEFAULT_PROTECTION: ProtectionForm = {
   voices: "os",
 };
 
+/** New profiles start with it on; saved ones, templates and duplicates stay as they are */
+const NEW_PROFILE_PROTECTION: ProtectionForm = { ...DEFAULT_PROTECTION, enabled: true };
+
+export const protectionOn = (s: Pick<FormState, "protection" | "protectionAuto" | "engine">) => s.protection.enabled && !(s.protectionAuto && s.engine === "firefox");
+
 const withoutSeed = (p: unknown): Partial<ProtectionForm> => {
   if (!p || typeof p !== "object") return {};
   const copy = { ...(p as Record<string, unknown>) };
@@ -381,8 +388,9 @@ const initialState: FormState = {
   cloudSync: true,
   backupProxyIds: [],
   browserPrefs: NEW_PROFILE_BROWSER_PREFS,
-  protection: DEFAULT_PROTECTION,
+  protection: NEW_PROFILE_PROTECTION,
   protectionSaved: false,
+  protectionAuto: true,
   screenMode: "real",
   screenSize: "1920x1080",
   screenDpr: "1",
@@ -447,6 +455,7 @@ export const useProfileStore = create<Store>((set, get) => ({
       browserPrefs: { ...DEFAULT_BROWSER_PREFS, ...(p.browserPrefs ?? {}) },
       protection: { ...DEFAULT_PROTECTION, ...withoutSeed(p.protection) },
       protectionSaved: !!p.protection,
+      protectionAuto: false,
       // old profiles store "Predefined" / "Custom" (never applied) — they mean the real values
       screenMode: fp?.screenResolution === "custom" ? "custom" : "real",
       screenSize: (fp?.customResolutionValue ?? "1920x1080").split("@")[0],
@@ -594,7 +603,7 @@ export const buildPayload = (s: FormState) => {
       // nothing changed from the defaults → nothing to write into the browser
       browserPrefs: JSON.stringify(s.browserPrefs) === JSON.stringify(DEFAULT_BROWSER_PREFS) ? null : s.browserPrefs,
       // never turned on → nothing; otherwise the settings (the server keeps the profile's seed)
-      protection: s.protection.enabled || s.protectionSaved ? s.protection : null,
+      protection: protectionOn(s) || s.protectionSaved ? s.protection : null,
     };
     return payload;
 };

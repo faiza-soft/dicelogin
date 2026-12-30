@@ -456,7 +456,7 @@ const dict: Dict = {
   "Everything, including groups, trash and members. Sees all profiles.": "Todo, incluidos grupos, papelera y miembros. Ve todos los perfiles.",
   "Expand the menu": "Expandir el menú",
   "Experimental": "Experimental",
-  "Experimental: change canvas, WebGL, audio and other values with page scripts. Off unless you turn it on.": "Experimental: cambia canvas, WebGL, audio y otros valores con scripts de página. Apagado salvo que lo actives.",
+  "Experimental: change canvas, WebGL, audio and other values with page scripts. On for new DiceCore profiles.": "Experimental: cambia canvas, WebGL, audio y otros valores con scripts de página. Activado en los perfiles nuevos de DiceCore.",
   "Expires": "Caduca",
   "Export": "Exportar",
   "Export format": "Formato de exportación",

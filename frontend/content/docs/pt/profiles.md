@@ -65,7 +65,7 @@ Confira qualquer perfil com a [verificação de impressão digital](/check) — 
 
 ## Proteção (experimental)
 
-A **Proteção** fica desligada até você ativá-la num perfil. Quando ativada:
+Perfis novos do DiceCore começam com a **Proteção** ligada; você pode desligá-la. Perfis do DiceFox, modelos e perfis que você já tem continuam como estão, e perfis criados pela API só a têm quando você pede. Quando ativada:
 
 - O **DiceCore** muda valores que os sites usam para reconhecer um computador:
   - desenhos (canvas; a mudança nas imagens WebGL começa desativada, porque alguns sites a percebem)
@@ -76,7 +76,7 @@ A **Proteção** fica desligada até você ativá-la num perfil. Quando ativada:
 
 Cada perfil recebe os próprios valores. Eles continuam iguais em cada visita, porque valores que mudam toda vez já são um sinal de alerta. Um perfil duplicado recebe novos valores próprios.
 
-Essas mudanças são feitas com scripts de página, antes de qualquer código do site rodar, em cada aba, frame e worker. A maioria dos sites não vai perceber, mas sites cuidadosos podem. Deixe desligada nos perfis que já funcionam bem.
+Essas mudanças são feitas com scripts de página, antes de qualquer código do site rodar, em cada aba, frame e worker. A maioria dos sites não vai perceber, mas sites cuidadosos podem. Deixe como estão os perfis que já funcionam bem.
 
 ## Personalizar
 

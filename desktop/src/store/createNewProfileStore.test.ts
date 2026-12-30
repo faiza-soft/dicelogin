@@ -82,9 +82,27 @@ describe("a new profile's bookmarks", () => {
 });
 
 describe("extra protection in the payload", () => {
-  it("sends nothing until it's turned on; keeps sending once a profile had it", async () => {
-    const { buildPayload, defaultFormState, DEFAULT_PROTECTION } = await import("./createNewProfileStore");
+  it("new DiceCore profiles start with it on, DiceFox ones don't until someone chooses it", async () => {
+    const { buildPayload, defaultFormState } = await import("./createNewProfileStore");
     const base = { ...defaultFormState(), userAgent: "Mozilla/5.0 Chrome/146.0.0.0" };
+    expect(buildPayload(base).protection).toMatchObject({ enabled: true, canvas: true, audio: true, webglImage: false, webgl: "real" });
+    expect(buildPayload({ ...base, engine: "firefox" }).protection).toBeNull();
+    expect(buildPayload({ ...base, engine: "firefox", protectionAuto: false }).protection).toMatchObject({ enabled: true });
+    expect(buildPayload({ ...base, protection: { ...base.protection, enabled: false }, protectionAuto: false }).protection).toBeNull();
+  });
+
+  it("a saved profile and a template without it stay without it", async () => {
+    const { buildPayload, useProfileStore } = await import("./createNewProfileStore");
+    const s = useProfileStore.getState();
+    s.applyTemplate({ userAgent: "Mozilla/5.0 Chrome/146.0.0.0" } as Parameters<typeof s.applyTemplate>[0]);
+    expect(buildPayload(useProfileStore.getState()).protection).toBeNull();
+    s.loadProfile({ id: "p1", name: "Old", browserType: "chromium", browserVersion: 146, os: "windows", userAgent: "Mozilla/5.0 Chrome/146.0.0.0", platforms: [], tabs: [], protection: null } as unknown as Parameters<typeof s.loadProfile>[0]);
+    expect(buildPayload(useProfileStore.getState()).protection).toBeNull();
+  });
+
+  it("sends nothing while it's off; keeps sending once a profile had it", async () => {
+    const { buildPayload, defaultFormState, DEFAULT_PROTECTION } = await import("./createNewProfileStore");
+    const base = { ...defaultFormState(), userAgent: "Mozilla/5.0 Chrome/146.0.0.0", protection: DEFAULT_PROTECTION, protectionAuto: false };
     expect(buildPayload(base).protection).toBeNull();
     expect(buildPayload({ ...base, protection: { ...DEFAULT_PROTECTION, enabled: true } }).protection).toMatchObject({ enabled: true, canvas: true });
     // turned off later: still sent (enabled false), so the profile keeps its seed if it's turned on again

@@ -1,4 +1,4 @@
-// Extra protection (experimental, per profile, off by default).
+// Extra protection (experimental, per profile; the app's form turns it on for new DiceCore profiles).
 // DiceCore: one script put into every page, frame and worker before any site code runs
 // (Page.addScriptToEvaluateOnNewDocument / Runtime.evaluate on paused workers — see geo.ts).
 // Rules: values come from the profile's seed (the same every visit, different per profile);

@@ -65,7 +65,7 @@ Kiểm tra bất kỳ hồ sơ nào bằng [kiểm tra dấu vân tay](/check) �
 
 ## Bảo vệ (thử nghiệm)
 
-**Bảo vệ** tắt cho đến khi bạn bật nó cho một hồ sơ. Khi bật:
+Hồ sơ DiceCore mới có sẵn **Bảo vệ** được bật; bạn có thể tắt. Hồ sơ DiceFox, mẫu và các hồ sơ bạn đã có giữ nguyên, còn hồ sơ tạo qua API chỉ có khi bạn yêu cầu. Khi bật:
 
 - **DiceCore** thay đổi những giá trị mà trang web dùng để nhận ra máy tính:
   - hình vẽ (canvas; thay đổi trên hình WebGL ban đầu được tắt, vì một số trang nhận ra)
@@ -76,7 +76,7 @@ Kiểm tra bất kỳ hồ sơ nào bằng [kiểm tra dấu vân tay](/check) �
 
 Mỗi hồ sơ có giá trị riêng. Chúng giữ nguyên ở mọi lần truy cập, vì giá trị thay đổi mỗi lần tự nó đã là dấu hiệu đáng ngờ. Hồ sơ nhân bản có giá trị mới của riêng nó.
 
-Những thay đổi này được thực hiện bằng script trang, trước khi bất kỳ mã nào của trang chạy, trong mọi tab, khung và worker. Hầu hết các trang sẽ không nhận ra, nhưng các trang cẩn thận thì có thể. Hãy để tắt với những hồ sơ vốn đã hoạt động tốt.
+Những thay đổi này được thực hiện bằng script trang, trước khi bất kỳ mã nào của trang chạy, trong mọi tab, khung và worker. Hầu hết các trang sẽ không nhận ra, nhưng các trang cẩn thận thì có thể. Hãy giữ nguyên những hồ sơ vốn đã hoạt động tốt.
 
 ## Tùy chỉnh
 

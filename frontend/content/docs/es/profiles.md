@@ -65,7 +65,7 @@ Comprueba cualquier perfil con la [comprobación de huella](/check): ábrela den
 
 ## Protección (experimental)
 
-La **Protección** está desactivada salvo que la actives para un perfil. Cuando está activada:
+Los perfiles nuevos de DiceCore empiezan con la **Protección** activada; puedes desactivarla. Los perfiles de DiceFox, las plantillas y los perfiles que ya tienes quedan como están, y los perfiles creados con la API solo la tienen si la pides. Cuando está activada:
 
 - **DiceCore** cambia valores que los sitios usan para reconocer un ordenador:
   - dibujos (canvas; el cambio en las imágenes WebGL está desactivado al principio, porque algunos sitios lo notan)
@@ -76,7 +76,7 @@ La **Protección** está desactivada salvo que la actives para un perfil. Cuando
 
 Cada perfil recibe sus propios valores. Se mantienen en cada visita, porque unos valores que cambian cada vez ya son una señal de alarma. Un perfil duplicado recibe sus propios valores nuevos.
 
-Estos cambios se hacen con scripts de página, antes de que se ejecute el código de cualquier sitio, en cada pestaña, frame y worker. La mayoría de los sitios no lo notarán, pero los cuidadosos sí pueden. Déjala desactivada en los perfiles que ya funcionan bien.
+Estos cambios se hacen con scripts de página, antes de que se ejecute el código de cualquier sitio, en cada pestaña, frame y worker. La mayoría de los sitios no lo notarán, pero los cuidadosos sí pueden. Deja como están los perfiles que ya funcionan bien.
 
 ## Personalizar
 

@@ -66,7 +66,7 @@ Check any profile with the [fingerprint check](/check) — open it inside the pr
 
 ## Protection (experimental)
 
-**Protection** is off unless you turn it on for a profile. When it is on:
+New DiceCore profiles start with **Protection** on; you can turn it off. DiceFox profiles, templates and profiles you already have stay as they are, and profiles made through the API have it only when you ask for it. When it is on:
 
 - **DiceCore** changes values that sites use to recognise a computer:
   - drawings (canvas)
@@ -77,7 +77,7 @@ Check any profile with the [fingerprint check](/check) — open it inside the pr
 
 Each profile gets its own values. They stay the same on every visit, because values that change every time are a warning sign in themselves. A duplicated profile gets new values of its own.
 
-These changes are made with page scripts, before any site code runs, in every tab, frame and worker. Most sites won't notice, but careful sites can. Keep it off for profiles that already work well.
+These changes are made with page scripts, before any site code runs, in every tab, frame and worker. Most sites won't notice, but careful sites can. Leave profiles that already work well as they are.
 
 ## Customize
 

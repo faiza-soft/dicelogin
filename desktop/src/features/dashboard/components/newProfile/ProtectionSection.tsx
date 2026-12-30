@@ -1,7 +1,7 @@
 "use client";
 
 import { FlaskConical } from "lucide-react";
-import { DEFAULT_PROTECTION, useProfileStore, type ProtectionForm } from "@/store/createNewProfileStore";
+import { DEFAULT_PROTECTION, protectionOn, useProfileStore, type ProtectionForm } from "@/store/createNewProfileStore";
 import { FormRow, Segmented } from "./fields";
 import { tr } from "@/i18n/t";
 
@@ -17,12 +17,13 @@ const Check = ({ label, hint, checked, onChange }: { label: string; hint: string
 
 const count = (v: number) => Math.min(Math.max(Math.round(v) || 0, 0), 4);
 
-/** New profile → Protection (experimental, off by default) */
+/** New profile → Protection (experimental; new DiceCore profiles start with it on) */
 export default function ProtectionSection() {
   const p = useProfileStore((s) => s.protection);
   const engine = useProfileStore((s) => s.engine);
+  const on = useProfileStore(protectionOn);
   const setStore = useProfileStore((s) => s.set);
-  const set = (patch: Partial<ProtectionForm>) => setStore({ protection: { ...p, ...patch } });
+  const set = (patch: Partial<ProtectionForm>) => setStore({ protection: { ...p, ...patch }, protectionAuto: false });
   const firefox = engine === "firefox";
 
   return (
@@ -42,7 +43,7 @@ export default function ProtectionSection() {
       <FormRow label={tr("Extra protection")} hint={tr("Off: the browser reports this computer's real values (still with the profile's screen, CPU, time zone and other settings).")}>
         <Segmented
           ariaLabel={tr("Extra protection")}
-          value={p.enabled ? "on" : "off"}
+          value={on ? "on" : "off"}
           onChange={(v) => set({ enabled: v === "on" })}
           options={[
             { value: "off", label: tr("Off") },
@@ -51,7 +52,7 @@ export default function ProtectionSection() {
         />
       </FormRow>
 
-      {p.enabled && !firefox && (
+      {on && !firefox && (
         <>
           <FormRow label={tr("Drawing and sound")} hint={tr("Tiny changes no one sees or hears, so sites can't recognise this computer by them.")}>
             <div className="space-y-2 pt-1">
@@ -164,7 +165,7 @@ export default function ProtectionSection() {
           <div className="py-3">
             <button
               type="button"
-              onClick={() => setStore({ protection: { ...DEFAULT_PROTECTION, enabled: true } })}
+              onClick={() => setStore({ protection: { ...DEFAULT_PROTECTION, enabled: true }, protectionAuto: false })}
               className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             >
               {tr("Back to the recommended choices")}

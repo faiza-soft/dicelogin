@@ -95,7 +95,7 @@ export const newProfileMenuItems = [
   { id: "accounts", label: tr("Accounts & pages"), description: tr("Sites, pages and cookies for when the profile starts.") },
   { id: "privacy", label: tr("Privacy"), description: tr("Protect your IP address and choose the browser language.") },
   { id: "device", label: tr("Device"), description: tr("The screen, processor and other details sites can read. “Real” keeps this computer’s values.") },
-  { id: "protection", label: tr("Protection"), description: tr("Experimental: change canvas, WebGL, audio and other values with page scripts. Off unless you turn it on.") },
+  { id: "protection", label: tr("Protection"), description: tr("Experimental: change canvas, WebGL, audio and other values with page scripts. On for new DiceCore profiles.") },
   { id: "customize", label: tr("Customize"), description: tr("Bookmarks, what opens at start, colour, downloads and browser settings.") },
 ];
 

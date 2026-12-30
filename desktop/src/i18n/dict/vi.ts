@@ -456,7 +456,7 @@ const dict: Dict = {
   "Everything, including groups, trash and members. Sees all profiles.": "Mọi thứ, kể cả nhóm, thùng rác và thành viên. Thấy tất cả hồ sơ.",
   "Expand the menu": "Mở rộng menu",
   "Experimental": "Thử nghiệm",
-  "Experimental: change canvas, WebGL, audio and other values with page scripts. Off unless you turn it on.": "Thử nghiệm: thay đổi canvas, WebGL, âm thanh và các giá trị khác bằng script trang. Tắt trừ khi bạn bật.",
+  "Experimental: change canvas, WebGL, audio and other values with page scripts. On for new DiceCore profiles.": "Thử nghiệm: thay đổi canvas, WebGL, âm thanh và các giá trị khác bằng script trang. Bật cho hồ sơ DiceCore mới.",
   "Expires": "Hết hạn",
   "Export": "Xuất",
   "Export format": "Định dạng xuất",
