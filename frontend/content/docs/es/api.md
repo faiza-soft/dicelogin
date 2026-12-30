@@ -9,8 +9,6 @@ La API en la nube es para programas que se ejecutan en cualquier parte: tu servi
 
 La [API local](/docs/local-api) solo funciona en el ordenador donde DiceLogin está abierto, y es la que usas para controlar el propio navegador (Puppeteer, Playwright, Selenium).
 
-¿Prefieres un terminal? La [línea de comandos](/docs/cli) (`npm install -g dicelogin`) hace las llamadas habituales en una línea.
-
 La API está en todos los planes, también en el Free. Los planes mayores pueden hacer más solicitudes por minuto.
 
 ## Inicio rápido

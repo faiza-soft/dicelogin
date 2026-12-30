@@ -9,8 +9,6 @@ A API na nuvem é para programas que rodam em qualquer lugar: o seu servidor, um
 
 A [API local](/docs/local-api) roda só no computador em que o DiceLogin está aberto, e é ela que você usa para controlar o próprio navegador (Puppeteer, Playwright, Selenium).
 
-Prefere o terminal? A [linha de comando](/docs/cli) (`npm install -g dicelogin`) faz as chamadas mais comuns numa linha.
-
 A API está em todos os planos, inclusive no Free. Planos maiores podem fazer mais requisições por minuto.
 
 ## Início rápido

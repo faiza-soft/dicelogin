@@ -7,10 +7,11 @@ order: 8.5
 
 `dicelogin` é uma pequena linha de comando para a [API na nuvem](/docs/api) e a [API local](/docs/local-api). Use-a num terminal, num shell script, num cron job ou no CI. Ela precisa do Node.js 18 ou mais novo e de nada mais.
 
-## Instalar e entrar
+> **Ainda não lançada.** A linha de comando ainda não está no npm, então hoje não é possível instalá-la. Esta página mostra como ela vai funcionar. Até lá, use a [API na nuvem](/docs/api) ou a [API local](/docs/local-api).
+
+## Entrar
 
 ```bash
-npm install -g dicelogin
 dicelogin login
 ```
 

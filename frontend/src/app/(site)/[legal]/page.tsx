@@ -4,7 +4,7 @@ import Picture from "@/components/site/Picture";
 import { Prose } from "@/components/site/Prose";
 import { formatDate, getEntry, listEntries } from "@/lib/content";
 
-// /terms, /privacy, /acceptable-use, /refund-policy, /cookies — content/legal/*.md, or Admin → Content
+// /terms, /privacy, /acceptable-use, /refund-policy, /cookies, /open-source — content/legal/*.md, or Admin → Content
 
 type Props = { params: Promise<{ legal: string }> };
 

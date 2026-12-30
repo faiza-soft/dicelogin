@@ -62,6 +62,7 @@ export const en = {
     acceptableUse: "Acceptable Use",
     refunds: "Refund Policy",
     cookies: "Cookie Policy",
+    openSource: "Open-source software",
     rights: "© {year} DiceLogin. All rights reserved.",
   },
   cta: {

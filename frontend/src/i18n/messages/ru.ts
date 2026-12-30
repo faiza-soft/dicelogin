@@ -58,6 +58,7 @@ export const ru: Messages = {
     acceptableUse: "Правила использования",
     refunds: "Политика возврата",
     cookies: "Политика cookie",
+    openSource: "Открытое ПО",
     rights: "© {year} DiceLogin. Все права защищены.",
   },
   cta: {

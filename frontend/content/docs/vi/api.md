@@ -9,8 +9,6 @@ API đám mây dành cho các chương trình chạy ở bất cứ đâu: máy 
 
 [Local API](/docs/local-api) chỉ chạy trên máy đang mở DiceLogin, và là thứ bạn dùng để điều khiển chính trình duyệt (Puppeteer, Playwright, Selenium).
 
-Thích terminal hơn? [Dòng lệnh](/docs/cli) (`npm install -g dicelogin`) thực hiện các lệnh gọi phổ biến chỉ trong một dòng.
-
 API có trong mọi gói, kể cả gói Free. Các gói lớn hơn có thể gửi nhiều yêu cầu hơn mỗi phút.
 
 ## Bắt đầu nhanh

@@ -7,10 +7,11 @@ order: 8.5
 
 `dicelogin` là một công cụ dòng lệnh nhỏ cho [API đám mây](/docs/api) và [Local API](/docs/local-api). Dùng nó trong terminal, shell script, cron job hoặc CI. Nó chỉ cần Node.js 18 trở lên.
 
-## Cài đặt và đăng nhập
+> **Chưa phát hành.** Công cụ dòng lệnh chưa có trên npm nên hiện chưa thể cài đặt. Trang này cho thấy cách nó sẽ hoạt động. Trong lúc chờ, hãy dùng [API đám mây](/docs/api) hoặc [Local API](/docs/local-api).
+
+## Đăng nhập
 
 ```bash
-npm install -g dicelogin
 dicelogin login
 ```
 

@@ -58,6 +58,7 @@ export const pt: Messages = {
     acceptableUse: "Política de Uso Aceitável",
     refunds: "Política de Reembolso",
     cookies: "Política de Cookies",
+    openSource: "Software de código aberto",
     rights: "© {year} DiceLogin. Todos os direitos reservados.",
   },
   cta: {

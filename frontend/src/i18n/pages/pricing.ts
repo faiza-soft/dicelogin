@@ -47,6 +47,11 @@ const en = {
   addonsProfiles: "profiles in packs of {n} for {price} a month",
   addonsMembers: "team members for {price} a month each",
   and: " and ",
+  /** takes the place of the first question once the launch offer has ended */
+  faqFree: {
+    q: "Can I use it for free?",
+    a: "Yes. The Free plan gives you every feature with no payment details and no time limit (profiles: {n}). Need more profiles or a team? Choose Pro or Business.",
+  },
   faq: [
     {
       q: "Is it really free right now?",
@@ -120,6 +125,10 @@ const ru: PricingWords = {
   addonsProfiles: "профили пакетами по {n} за {price} в месяц",
   addonsMembers: "участников за {price} в месяц за каждого",
   and: " и ",
+  faqFree: {
+    q: "Можно ли пользоваться бесплатно?",
+    a: "Да. Тариф Free включает все возможности, без платёжных данных и без ограничения по времени (профилей: {n}). Нужно больше профилей или команда? Выберите Pro или Business.",
+  },
   faq: [
     {
       q: "Сейчас правда бесплатно?",
@@ -190,6 +199,10 @@ const zh: PricingWords = {
   addonsProfiles: "配置文件（每 {n} 个一包，{price}/月）",
   addonsMembers: "团队成员（每人 {price}/月）",
   and: "和",
+  faqFree: {
+    q: "可以免费使用吗？",
+    a: "可以。Free 套餐包含全部功能，无需付款信息，也没有时间限制（配置文件数量：{n}）。需要更多配置文件或团队？请选择 Pro 或 Business。",
+  },
   faq: [
     {
       q: "现在真的免费吗？",
@@ -252,6 +265,10 @@ const vi: PricingWords = {
   addonsProfiles: "hồ sơ theo gói {n} cái với giá {price}/tháng",
   addonsMembers: "thành viên với giá {price}/tháng mỗi người",
   and: " và ",
+  faqFree: {
+    q: "Tôi có thể dùng miễn phí không?",
+    a: "Có. Gói Free có mọi tính năng, không cần thông tin thanh toán và không giới hạn thời gian (số hồ sơ: {n}). Cần thêm hồ sơ hoặc đội nhóm? Hãy chọn Pro hoặc Business.",
+  },
   faq: [
     {
       q: "Hiện tại có thật sự miễn phí không?",
@@ -323,6 +340,10 @@ const pt: PricingWords = {
   addonsProfiles: "perfis em pacotes de {n} por {price} ao mês",
   addonsMembers: "membros por {price} ao mês cada",
   and: " e ",
+  faqFree: {
+    q: "Posso usar de graça?",
+    a: "Sim. O plano Free tem todos os recursos, sem dados de pagamento e sem limite de tempo (perfis: {n}). Precisa de mais perfis ou de uma equipe? Escolha Pro ou Business.",
+  },
   faq: [
     {
       q: "É grátis mesmo agora?",
@@ -394,6 +415,10 @@ const es: PricingWords = {
   addonsProfiles: "perfiles en paquetes de {n} por {price} al mes",
   addonsMembers: "miembros por {price} al mes cada uno",
   and: " y ",
+  faqFree: {
+    q: "¿Puedo usarlo gratis?",
+    a: "Sí. El plan Free incluye todas las funciones, sin datos de pago y sin límite de tiempo (perfiles: {n}). ¿Necesitas más perfiles o un equipo? Elige Pro o Business.",
+  },
   faq: [
     {
       q: "¿De verdad es gratis ahora?",

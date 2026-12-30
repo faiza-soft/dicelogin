@@ -21,6 +21,7 @@ import RemoteControlToggle from "@/features/settings/RemoteControlToggle";
 import WorkerToggle from "@/features/automation/WorkerToggle";
 import { btn } from "@/components/common/buttons";
 import { cn } from "@/lib/utils";
+import { SITE_URL } from "@/constants/data";
 import { tr, trn } from "@/i18n/t";
 
 function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
@@ -265,6 +266,11 @@ export default function SettingsPage() {
           hint={tr("When a profile fails to open or part of the app stops, send the error message and the app and system versions. No profile data, cookies or page addresses.")}
         >
           <ErrorReportsToggle />
+        </Row>
+        <Row label={tr("Open-source software")} hint={tr("DiceFox's stealth engine is Camoucat, under the Mozilla Public License 2.0. DiceLogin uses other open-source software too.")}>
+          <a href={`${SITE_URL}/open-source`} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
+            {tr("Licences and source code")}
+          </a>
         </Row>
       </Section>
     </div>

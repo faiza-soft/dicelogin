@@ -58,6 +58,7 @@ export const zh: Messages = {
     acceptableUse: "可接受使用政策",
     refunds: "退款政策",
     cookies: "Cookie 政策",
+    openSource: "开源软件",
     rights: "© {year} DiceLogin。保留所有权利。",
   },
   cta: {

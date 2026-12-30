@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
 description: What we collect, why, and your choices.
-date: 2026-12-08
+date: 2026-12-30
 order: 2
 ---
 
@@ -16,7 +16,8 @@ This policy explains what personal data DiceLogin collects when you use our app 
 | Cookies, saved site passwords and proxy passwords you add | To open your profiles. Stored encrypted |
 | Device name, IP address and last-used time of each sign-in | So you can see and sign out your devices, and to protect your account |
 | Team activity (audit log) | So team owners and admins can see who did what |
-| Billing details | To charge for paid plans. Card details are handled by our payment provider, not stored by us |
+| Billing details: your invoices, and the payment reference of each payment | To charge for paid plans. You pay in cryptocurrency on our payment provider's page; we never ask for or store card details |
+| If we ask you to pay straight to a wallet: the transaction ID and the payment screenshot you send | To find and confirm your payment |
 | Support messages | To answer you |
 
 We do **not** collect the pages you visit or what you do inside your browser profiles.
@@ -29,7 +30,12 @@ To provide and secure the Service, to bill you, to answer support requests, to s
 
 - **Your team:** owners and admins see members, team profiles and the audit log.
 - **DiceLogin staff:** only what they need to support you and run the Service. Staff cannot see your passwords, cookies or proxy passwords.
-- **Service providers:** hosting, email and payment providers that process data for us under contract.
+- **Service providers** that process data for us:
+  - **Cryptomus** takes payments. It gets the invoice's reference and amount, and what you enter on its page.
+  - **Google (Gmail)** delivers our emails, so it handles your email address and the message.
+  - **Cloudinary** stores images, such as the ones on this website and payment screenshots.
+  - Our **hosting and storage providers** run the servers that hold your account and cloud backups.
+- **IP lookup services:** to show where a proxy is and match its time zone, the app asks services such as ipwho.is and ipapi.co; they see the proxy's address, or yours without a proxy. This website's IP check sends your address to ipwho.is to show its location.
 - **Authorities:** only when the law requires it.
 
 ## How long we keep it

@@ -10,8 +10,6 @@ The cloud API is for programs that run anywhere: your server, a scheduled job, a
 
 The [Local API](/docs/local-api) runs only on the computer where DiceLogin is open, and is what you use to drive the browser itself (Puppeteer, Playwright, Selenium).
 
-Prefer a terminal? The [command line](/docs/cli) (`npm install -g dicelogin`) does the common calls in one line.
-
 The API is in every plan, the Free one too. Bigger plans may make more requests a minute.
 
 ## Quick start

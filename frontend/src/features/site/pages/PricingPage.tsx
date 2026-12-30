@@ -37,6 +37,9 @@ export default async function PricingPage({ lang }: { lang: Locale }) {
   const [{ plans, launchPromoUntil }, [banner]] = await Promise.all([getPricing(), getBanners("pricing")]);
   const t = PRICING_PAGE[lang];
   const table = messages(lang).pricingTable;
+  // "Is it really free right now?" is only true during the launch offer
+  const free = plans.find((p) => p.monthly === 0);
+  const freeFaq = launchPromoUntil ? [t.faq[0]] : free ? [{ q: t.faqFree.q, a: fmt(t.faqFree.a, { n: countIn(free.profiles, lang) }) }] : [];
   // the table's columns: the plans, then Custom (past the biggest plan's maximum)
   const count = (n: number) => countIn(n, lang);
   const top = plans.filter((p) => p.max?.profiles || p.max?.members).at(-1);
@@ -177,7 +180,7 @@ export default async function PricingPage({ lang }: { lang: Locale }) {
             {t.billingQuestions}
           </h2>
           <div className="mt-8">
-            <Faq items={[t.faq[0], ...addonsFaq(plans, t), ...t.faq.slice(1)]} />
+            <Faq items={[...freeFaq, ...addonsFaq(plans, t), ...t.faq.slice(1)]} />
           </div>
         </div>
       </section>

@@ -58,6 +58,7 @@ export const vi: Messages = {
     acceptableUse: "Chính sách sử dụng",
     refunds: "Chính sách hoàn tiền",
     cookies: "Chính sách cookie",
+    openSource: "Phần mềm nguồn mở",
     rights: "© {year} DiceLogin. Bảo lưu mọi quyền.",
   },
   cta: {

@@ -9,8 +9,6 @@ order: 9
 
 [本地 API](/docs/local-api) 只在打开 DiceLogin 的电脑上运行，用于直接控制浏览器本身（Puppeteer、Playwright、Selenium）。
 
-更喜欢终端？[命令行](/docs/cli)（`npm install -g dicelogin`）一行就能完成常用调用。
-
 每个套餐都包含 API，免费版也不例外。更高的套餐每分钟可以发出更多请求。
 
 ## 快速开始

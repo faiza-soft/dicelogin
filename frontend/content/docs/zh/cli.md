@@ -7,10 +7,11 @@ order: 8.5
 
 `dicelogin` 是一个面向[云端 API](/docs/api) 和[本地 API](/docs/local-api) 的小型命令行工具。可在终端、shell 脚本、cron 任务或 CI 中使用。它只需要 Node.js 18 或更新版本。
 
-## 安装并登录
+> **尚未发布。** 命令行工具还没有发布到 npm，因此目前无法安装。本页介绍它将如何使用。在此之前，请使用[云端 API](/docs/api) 或[本地 API](/docs/local-api)。
+
+## 登录
 
 ```bash
-npm install -g dicelogin
 dicelogin login
 ```
 

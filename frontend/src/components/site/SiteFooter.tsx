@@ -49,6 +49,7 @@ const columnsFor = (lang: Locale) => {
         link("/acceptable-use", f.acceptableUse),
         link("/refund-policy", f.refunds),
         link("/cookies", f.cookies),
+        link("/open-source", f.openSource),
       ],
     },
   ];

@@ -1488,6 +1488,9 @@ const dict: Dict = {
   "Security fixes download by themselves; a new version waits until you press Update.": "Исправления безопасности скачиваются сами; новая версия ждёт, пока вы не нажмёте «Обновить».",
   "Don't update in the background": "Не обновлять в фоне",
   "Nothing downloads until you press Update here. Security fixes wait too.": "Ничего не скачивается, пока вы не нажмёте «Обновить» здесь. Исправления безопасности тоже ждут.",
+  "Open-source software": "Открытое ПО",
+  "DiceFox's stealth engine is Camoucat, under the Mozilla Public License 2.0. DiceLogin uses other open-source software too.": "Стелс-движок DiceFox — это Camoucat по лицензии Mozilla Public License 2.0. DiceLogin использует и другое открытое ПО.",
+  "Licences and source code": "Лицензии и исходный код",
 };
 
 export default dict;

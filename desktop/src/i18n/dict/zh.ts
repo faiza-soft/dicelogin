@@ -1488,6 +1488,9 @@ const dict: Dict = {
   "Security fixes download by themselves; a new version waits until you press Update.": "安全修复会自动下载；新版本会等您点击“更新”后再下载。",
   "Don't update in the background": "不在后台更新",
   "Nothing downloads until you press Update here. Security fixes wait too.": "在您点击此处的“更新”之前不会下载任何内容，安全修复也会等待。",
+  "Open-source software": "开源软件",
+  "DiceFox's stealth engine is Camoucat, under the Mozilla Public License 2.0. DiceLogin uses other open-source software too.": "DiceFox 的隐身引擎是 Camoucat，采用 Mozilla Public License 2.0 许可证。DiceLogin 还使用了其他开源软件。",
+  "Licences and source code": "许可证和源代码",
 };
 
 export default dict;

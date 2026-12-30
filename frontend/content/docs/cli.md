@@ -7,10 +7,11 @@ order: 8.5
 
 `dicelogin` is a small command line for the [cloud API](/docs/api) and the [Local API](/docs/local-api). Use it in a terminal, a shell script, a cron job or CI. It needs Node.js 18 or newer and nothing else.
 
-## Install and sign in
+> **Not released yet.** The command line isn't on npm yet, so it can't be installed today. This page shows how it will work. Until then, use the [cloud API](/docs/api) or the [Local API](/docs/local-api).
+
+## Sign in
 
 ```bash
-npm install -g dicelogin
 dicelogin login
 ```
 
