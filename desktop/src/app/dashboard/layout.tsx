@@ -5,6 +5,7 @@ import Sidebar from "@/features/dashboard/components/Sidebar";
 import RunConflictDialog from "@/features/dashboard/components/RunConflictDialog";
 import PinPromptDialog from "@/features/pin/PinPromptDialog";
 import UpdateBanner from "@/features/update/UpdateBanner";
+import EngineUpdateBanner from "@/features/engines/EngineUpdateBanner";
 import ServiceNotice from "@/features/update/ServiceNotice";
 import { useLocalApiBridge } from "@/features/localApi/useLocalApiBridge";
 import { useEngineProgress } from "@/features/engines/useEngineProgress";
@@ -110,6 +111,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Header />
         </Suspense>
         <UpdateBanner />
+        <EngineUpdateBanner />
         <ServiceNotice />
         <main className="custom-scrollbar min-h-0 flex-1 overflow-auto p-4">{children}</main>
       </div>

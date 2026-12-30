@@ -20,7 +20,7 @@ import { STEALTH_REPO, isStealthVersion, pickStealthRelease, stealthExecutable, 
 export type EngineKind = "chromium" | "firefox";
 export type AvailableEngine = { major: number; version: string; url: string; stable: boolean };
 export type InstalledEngine = { major: number; version: string; exe: string; sizeMb: number; stealth?: boolean };
-export type EngineProgress = { engine: EngineKind; major: number; stage: "download" | "extract"; percent: number };
+export type EngineProgress = { engine: EngineKind; major: number; stage: "download" | "extract" | "failed"; percent: number };
 
 const CFT_MILESTONES = "https://googlechromelabs.github.io/chrome-for-testing/latest-versions-per-milestone-with-downloads.json";
 const CFT_CHANNELS = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json";
@@ -206,6 +206,13 @@ export const stealthAvailable = async (): Promise<StealthOffer | null> => {
   const offer = Array.isArray(releases) ? pickStealthRelease(releases) : null;
   stealthCache = { at: Date.now(), offer };
   return offer;
+};
+
+/** Ask the download servers again at the next look, instead of using the last hour's answer */
+export const forgetAvailable = () => {
+  delete availableCache.chromium;
+  delete availableCache.firefox;
+  stealthCache = null;
 };
 
 export const listAvailable = async (engine: EngineKind = "chromium"): Promise<AvailableEngine[]> => {
@@ -455,8 +462,7 @@ export const installEngine = (
       fs.renameSync(staging, target);
       if (engine === "chromium") await grantSandboxAccess(path.join(target, path.dirname(cftExecutable())));
       progress({ stage: "extract", percent: 100 });
-      // older builds of the same major are replaced
-      for (const old of listInstalled(false, engine).filter((e) => e.major === major && e.version !== offer.version)) removeEngine(old.version, engine);
+      removeReplaced(engine);
       return listInstalled(true, engine).find((e) => e.version === offer.version)!;
     } catch (err) {
       fs.rmSync(staging, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 });
@@ -466,7 +472,7 @@ export const installEngine = (
     }
   })();
   installing.set(key, job);
-  void job.finally(() => installing.delete(key)).catch(() => undefined);
+  void job.finally(() => installing.delete(key)).catch(() => report({ engine, major, stage: "failed", percent: 0 }));
   return job;
 };
 
@@ -517,8 +523,7 @@ export const installStealth = (onProgress: (p: EngineProgress) => void = () => {
       fs.rmSync(target, { recursive: true, force: true });
       fs.renameSync(staging, target);
       progress({ stage: "extract", percent: 100 });
-      // one stealth engine is kept: the newest
-      for (const old of listInstalled(false, "firefox").filter((e) => e.stealth && e.version !== offer.version)) removeEngine(old.version, "firefox");
+      removeReplaced("firefox");
       return listInstalled(true, "firefox").find((e) => e.version === offer.version)!;
     } catch (err) {
       fs.rmSync(staging, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 });
@@ -528,7 +533,7 @@ export const installStealth = (onProgress: (p: EngineProgress) => void = () => {
     }
   })();
   installing.set(key, job);
-  void job.finally(() => installing.delete(key)).catch(() => undefined);
+  void job.finally(() => installing.delete(key)).catch(() => stealthCache?.offer && report({ engine: "firefox", major: stealthCache.offer.major, stage: "failed", percent: 0 }));
   return job;
 };
 
@@ -563,14 +568,51 @@ export const grantSandboxAccess = async (dir: string) => {
 
 export const isInstalling = (engine: EngineKind) => [...installing.keys()].some((k) => k.startsWith(`${engine}/`));
 
+let openPrograms: () => string[] = () => [];
+/** Set once from main: the browser programs of the open profiles (their engines must not be removed) */
+export const setOpenPrograms = (fn: () => string[]) => {
+  openPrograms = fn;
+};
+
+const IN_USE = "An open profile is using this version. Close the profile and try again.";
+
 export const removeEngine = (version: string, engine: EngineKind = "chromium") => {
   if (!VERSION_RE[engine].test(version)) throw new Error("Invalid version.");
-  fs.rmSync(path.join(rootOf(engine), version), { recursive: true, force: true, maxRetries: 3, retryDelay: 300 });
+  if (openPrograms().some((exe) => engineVersionOfExe(exe) === version)) throw new Error(IN_USE);
+  const dir = path.join(rootOf(engine), version);
+  if (!fs.existsSync(dir)) return;
+  // moved away first: Windows refuses that while any program runs from the folder, so a browser in use
+  // never loses only some of its files
+  const gone = path.join(rootOf(engine), `.${version}.old`);
+  fs.rmSync(gone, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 });
+  try {
+    fs.renameSync(dir, gone);
+  } catch (err) {
+    throw ["EPERM", "EBUSY", "EACCES"].includes((err as NodeJS.ErrnoException).code ?? "") ? new Error(IN_USE) : err;
+  }
+  fs.rmSync(gone, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 });
+};
+
+/** Builds an update has replaced (a newer one of the same version, or a newer stealth engine); one in use stays until a later check */
+export const removeReplaced = (engine: EngineKind) => {
+  const newest = new Set<string>();
+  for (const e of listInstalled(false, engine)) {
+    const kind = e.stealth ? "stealth" : String(e.major);
+    if (!newest.has(kind)) {
+      newest.add(kind);
+      continue;
+    }
+    try {
+      removeEngine(e.version, engine);
+    } catch {
+      /* an open profile uses it — next time */
+    }
+  }
 };
 
 // ─── IPC ─────────────────────────────────────────────────────
 
-const guarded =
+export const guarded =
   <T>(fn: (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<T> | T) =>
   async (event: IpcMainInvokeEvent, ...args: unknown[]) => {
     if (!isTrustedSender(event)) return { ok: false as const, error: "Not allowed." };

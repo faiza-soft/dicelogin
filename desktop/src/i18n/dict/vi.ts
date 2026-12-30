@@ -1472,6 +1472,22 @@ const dict: Dict = {
   "“Run tasks on this computer” is off — turn it on in Automation or Settings, or the run waits.": "“Chạy tác vụ trên máy này” đang tắt — hãy bật trong Tự động hóa hoặc Cài đặt, nếu không lượt chạy sẽ chờ.",
   "” in profiles": "” trong hồ sơ",
   "− tags {tags}": "− thẻ {tags}",
+  "Updating to DiceLogin {next}… {percent}%": "Đang cập nhật lên DiceLogin {next}… {percent}%",
+  "You can keep working while it downloads.": "Bạn có thể tiếp tục làm việc trong khi tải xuống.",
+  "Your browsers are up to date": "Các trình duyệt đã ở bản mới nhất",
+  "Not checked for updates yet.": "Chưa kiểm tra bản cập nhật.",
+  "Some browser updates couldn't be checked or downloaded. DiceLogin tries again later.": "Không thể kiểm tra hoặc tải một số bản cập nhật trình duyệt. DiceLogin sẽ thử lại sau.",
+  "{n} browser updates are available.": "Có {n} bản cập nhật trình duyệt.",
+  "New browser version: {names}": "Phiên bản trình duyệt mới: {names}",
+  "Profiles with a fixed version stay on it.": "Hồ sơ dùng phiên bản cố định vẫn giữ nguyên.",
+  "Open profiles keep running.": "Các hồ sơ đang mở vẫn chạy bình thường.",
+  "Browsers updated. Profiles on Auto use the new version the next time they open.": "Đã cập nhật trình duyệt. Hồ sơ ở chế độ Tự động sẽ dùng phiên bản mới ở lần mở tiếp theo.",
+  "The browser update couldn't download. Check the internet connection and try again.": "Không thể tải bản cập nhật trình duyệt. Hãy kiểm tra kết nối internet và thử lại.",
+  "Browser updates": "Cập nhật trình duyệt",
+  "Ask me about new versions": "Hỏi tôi khi có phiên bản mới",
+  "Security fixes download by themselves; a new version waits until you press Update.": "Bản vá bảo mật tự tải xuống; phiên bản mới chờ đến khi bạn nhấn Cập nhật.",
+  "Don't update in the background": "Không cập nhật trong nền",
+  "Nothing downloads until you press Update here. Security fixes wait too.": "Không tải gì cho đến khi bạn nhấn Cập nhật tại đây. Bản vá bảo mật cũng phải chờ.",
 };
 
 export default dict;

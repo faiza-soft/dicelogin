@@ -1472,6 +1472,22 @@ const dict: Dict = {
   "“Run tasks on this computer” is off — turn it on in Automation or Settings, or the run waits.": "“在此电脑上运行任务”已关闭——请在自动化或设置中开启，否则运行会一直等待。",
   "” in profiles": "”",
   "− tags {tags}": "− 标签 {tags}",
+  "Updating to DiceLogin {next}… {percent}%": "正在更新到 DiceLogin {next}… {percent}%",
+  "You can keep working while it downloads.": "下载期间您可以继续工作。",
+  "Your browsers are up to date": "浏览器已是最新版本",
+  "Not checked for updates yet.": "尚未检查更新。",
+  "Some browser updates couldn't be checked or downloaded. DiceLogin tries again later.": "部分浏览器更新无法检查或下载。DiceLogin 稍后会重试。",
+  "{n} browser updates are available.": "有 {n} 个浏览器更新可用。",
+  "New browser version: {names}": "新浏览器版本：{names}",
+  "Profiles with a fixed version stay on it.": "使用固定版本的配置文件保持不变。",
+  "Open profiles keep running.": "已打开的配置文件会继续运行。",
+  "Browsers updated. Profiles on Auto use the new version the next time they open.": "浏览器已更新。设为“自动”的配置文件下次打开时将使用新版本。",
+  "The browser update couldn't download. Check the internet connection and try again.": "浏览器更新下载失败。请检查网络连接后重试。",
+  "Browser updates": "浏览器更新",
+  "Ask me about new versions": "有新版本时询问我",
+  "Security fixes download by themselves; a new version waits until you press Update.": "安全修复会自动下载；新版本会等您点击“更新”后再下载。",
+  "Don't update in the background": "不在后台更新",
+  "Nothing downloads until you press Update here. Security fixes wait too.": "在您点击此处的“更新”之前不会下载任何内容，安全修复也会等待。",
 };
 
 export default dict;

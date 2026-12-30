@@ -3,11 +3,11 @@ import path from "path";
 import { registerSavedLoginIpc } from "./savedLogin";
 import { removeQuickLeftovers } from "./profileClean";
 import { profilesRoot } from "./appSettings";
-import { isProfileRunning, registerLauncherIpc } from "./launcher";
+import { isProfileRunning, runningPrograms, registerLauncherIpc } from "./launcher";
 import { registerImportIpc } from "./importData";
 import { registerCookieIpc } from "./profileCookies";
 import { registerSyncIpc } from "./sync";
-import { registerEnginesIpc } from "./engines";
+import { registerEnginesIpc, setOpenPrograms } from "./engines";
 import { startEngineUpkeep } from "./browsers";
 import { registerProxyIpc } from "./proxyIpc";
 import { registerWindowIpc } from "./windowIpc";
@@ -84,6 +84,7 @@ app.whenReady().then(async () => {
   registerSyncIpc();
   registerEnginesIpc(path.join(app.getPath("userData"), "engines"));
   // DiceCore (and DiceFox once used) downloaded and kept up to date in the background
+  setOpenPrograms(runningPrograms);
   startEngineUpkeep();
   registerProxyIpc();
   registerWindowIpc();

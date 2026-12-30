@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Download, Loader2, Trash2 } from "lucide-react";
+import { CircleCheck, Download, Loader2, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { btn } from "@/components/common/buttons";
 import EngineIcon from "@/components/brand/EngineIcon";
-import { tr } from "@/i18n/t";
+import { tr, trn } from "@/i18n/t";
 
 type Kind = DiceLoginEngineKind;
 type Lists = Record<Kind, { installed: DiceLoginEngine[]; available: DiceLoginEngineOffer[] }> & {
@@ -14,6 +14,11 @@ type Lists = Record<Kind, { installed: DiceLoginEngine[]; available: DiceLoginEn
 };
 const NAME: Record<Kind, string> = { chromium: "DiceCore", firefox: "DiceFox" };
 const SOURCE: Record<Kind, string> = { chromium: tr("Chrome for Testing builds from Google"), firefox: tr("Firefox builds from Mozilla") };
+const MODES: { value: DiceLoginEngineSettings["engineUpdates"]; label: string; hint: string }[] = [
+  { value: "ask", label: tr("Ask me about new versions"), hint: tr("Security fixes download by themselves; a new version waits until you press Update.") },
+  { value: "auto", label: tr("Update automatically"), hint: tr("New versions and security fixes download in the background; open profiles aren’t affected.") },
+  { value: "off", label: tr("Don't update in the background"), hint: tr("Nothing downloads until you press Update here. Security fixes wait too.") },
+];
 
 /**
  * Settings → Browser engines: DiceLogin downloads DiceCore and DiceFox itself and keeps them up to date.
@@ -24,6 +29,8 @@ export default function EnginesSection() {
   const [lists, setLists] = useState<Lists | null>(null);
   const [progress, setProgress] = useState<Record<string, DiceLoginEngineProgress>>({});
   const [settings, setSettings] = useState<DiceLoginEngineSettings | null>(null);
+
+  const [check, setCheck] = useState<DiceLoginEngineCheck | null>(null);
 
   const load = useCallback(async () => {
     if (!api) return;
@@ -36,6 +43,14 @@ export default function EnginesSection() {
       });
     }
     setSettings((await api.settings?.()) ?? null);
+    const c = await api.checkStatus?.();
+    if (!c?.ok) return;
+    setCheck(c.data);
+    // one that started before this page opened: wait for its result (it isn't started twice)
+    if (c.data.checking) {
+      const done = await api.check?.();
+      if (done?.ok) setCheck(done.data);
+    }
   }, [api]);
 
   useEffect(() => {
@@ -45,7 +60,7 @@ export default function EnginesSection() {
     return api.onProgress((p) => {
       const key = `${p.engine}/${p.major}`;
       setProgress((s) => ({ ...s, [key]: p }));
-      if (p.stage === "extract" && p.percent >= 100) {
+      if (p.stage === "failed" || (p.stage === "extract" && p.percent >= 100)) {
         setProgress((s) => {
           const n = { ...s };
           delete n[key];
@@ -92,12 +107,42 @@ export default function EnginesSection() {
     await load();
   };
 
+  const checkNow = async () => {
+    if (!api.check) return;
+    setCheck((c) => ({ checkedAt: c?.checkedAt ?? null, failed: false, updates: c?.updates ?? [], checking: true }));
+    const r = await api.check();
+    if (r.ok) setCheck(r.data);
+    else {
+      setCheck((c) => c && { ...c, checking: false });
+      toast.error(r.error);
+    }
+    await load();
+  };
+
   const change = async (next: Partial<DiceLoginEngineSettings>) => {
     const s = await api.setSettings?.(next);
     if (s) setSettings(s);
   };
 
+  const changeMode = async (engineUpdates: DiceLoginEngineSettings["engineUpdates"]) => {
+    await change({ engineUpdates });
+    await checkNow();
+  };
+
   const total = [...lists.chromium.installed, ...lists.firefox.installed].reduce((n, e) => n + e.sizeMb, 0);
+
+  // installed engines with a newer build, and a newer stable version than any here
+  const updates =
+    (["chromium", "firefox"] as const).reduce((n, engine) => {
+      const here = lists[engine].installed.filter((e) => !e.stealth);
+      return (
+        n +
+        lists[engine].available.filter((a) => {
+          const have = here.find((e) => e.major === a.major);
+          return have ? have.version !== a.version : a.stable && here.length > 0 && here.every((e) => e.major < a.major);
+        }).length
+      );
+    }, 0) + (settings?.stealthFox !== false && lists.stealth && lists.firefox.installed.some((e) => e.stealth) && !lists.firefox.installed.some((e) => e.version === lists.stealth!.version) ? 1 : 0);
 
   return (
     <div className="space-y-5">
@@ -105,6 +150,36 @@ export default function EnginesSection() {
         {tr("DiceLogin downloads its browsers itself and keeps them up to date — nothing to install. A profile set to a fixed version runs exactly that version; profiles on Auto use the newest one. Engines not used for 30 days are removed.")}
         {total > 0 && <span className="text-foreground"> {tr("Using {value} GB.", { value: (total / 1024).toFixed(1) })}</span>}
       </p>
+
+      {api.check && (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-border px-3 py-2.5 text-sm">
+          <span role="status" className="flex flex-1 items-center gap-1.5 text-muted-foreground">
+            {check?.checking ? (
+              <>
+                <Loader2 size={14} className="animate-spin" /> {tr("Checking for updates…")}
+              </>
+            ) : check?.failed ? (
+              <>
+                <TriangleAlert size={14} className="text-warning" /> {tr("Some browser updates couldn't be checked or downloaded. DiceLogin tries again later.")}
+              </>
+            ) : updates > 0 ? (
+              <>
+                <Download size={14} className="text-primary" /> {trn(updates, "{n} browser update is available.", "{n} browser updates are available.")}
+              </>
+            ) : check?.checkedAt ? (
+              <>
+                <CircleCheck size={14} className="text-success" /> {tr("Your browsers are up to date")} ·{" "}
+                {tr("checked {time}", { time: new Date(check.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}
+              </>
+            ) : (
+              tr("Not checked for updates yet.")
+            )}
+          </span>
+          <button type="button" onClick={() => void checkNow()} disabled={!!check?.checking} className={`${btn.secondary} h-8`}>
+            <RefreshCw size={14} /> {tr("Check for updates")}
+          </button>
+        </div>
+      )}
 
       {(["chromium", "firefox"] as const).map((engine) => {
         const { available } = lists[engine];
@@ -199,13 +274,18 @@ export default function EnginesSection() {
 
       {settings && (
         <div className="space-y-2.5 rounded-md border border-border p-3">
-          <label className="flex items-start gap-2.5 text-sm">
-            <input type="checkbox" className="mt-0.5" checked={settings.autoUpdateEngines} onChange={(e) => void change({ autoUpdateEngines: e.target.checked })} />
-            <span>
-              <span className="font-medium text-foreground">{tr("Update automatically")}</span>
-              <span className="block text-xs text-muted-foreground">{tr("New versions and security fixes download in the background; open profiles aren’t affected.")}</span>
-            </span>
-          </label>
+          <fieldset className="space-y-2">
+            <legend className="mb-1.5 text-sm font-medium text-foreground">{tr("Browser updates")}</legend>
+            {MODES.map((m) => (
+              <label key={m.value} className="flex items-start gap-2.5 text-sm">
+                <input type="radio" name="engine-updates" className="mt-0.5" checked={settings.engineUpdates === m.value} onChange={() => void changeMode(m.value)} />
+                <span>
+                  <span className="font-medium text-foreground">{m.label}</span>
+                  <span className="block text-xs text-muted-foreground">{m.hint}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
           <label className="flex items-start gap-2.5 text-sm">
             <input type="checkbox" className="mt-0.5" checked={settings.stealthFox !== false} onChange={(e) => void change({ stealthFox: e.target.checked })} />
             <span>

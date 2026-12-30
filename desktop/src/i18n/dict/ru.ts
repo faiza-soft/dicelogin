@@ -1472,6 +1472,22 @@ const dict: Dict = {
   "“Run tasks on this computer” is off — turn it on in Automation or Settings, or the run waits.": "«Выполнять задачи на этом компьютере» выключено — включите в «Автоматизации» или «Настройках», иначе запуск будет ждать.",
   "” in profiles": "» в профилях",
   "− tags {tags}": "− теги {tags}",
+  "Updating to DiceLogin {next}… {percent}%": "Обновление до DiceLogin {next}… {percent}%",
+  "You can keep working while it downloads.": "Можно продолжать работу, пока идёт загрузка.",
+  "Your browsers are up to date": "Браузеры обновлены",
+  "Not checked for updates yet.": "Обновления ещё не проверялись.",
+  "Some browser updates couldn't be checked or downloaded. DiceLogin tries again later.": "Не удалось проверить или загрузить некоторые обновления браузеров. DiceLogin повторит попытку позже.",
+  "{n} browser updates are available.": { one: "Доступно {n} обновление браузера.", few: "Доступно {n} обновления браузеров.", many: "Доступно {n} обновлений браузеров.", other: "Доступно {n} обновления браузеров." },
+  "New browser version: {names}": "Новая версия браузера: {names}",
+  "Profiles with a fixed version stay on it.": "Профили с фиксированной версией останутся на ней.",
+  "Open profiles keep running.": "Открытые профили продолжают работать.",
+  "Browsers updated. Profiles on Auto use the new version the next time they open.": "Браузеры обновлены. Профили на «Авто» откроются в новой версии в следующий раз.",
+  "The browser update couldn't download. Check the internet connection and try again.": "Не удалось скачать обновление браузера. Проверьте подключение к интернету и попробуйте снова.",
+  "Browser updates": "Обновления браузеров",
+  "Ask me about new versions": "Спрашивать о новых версиях",
+  "Security fixes download by themselves; a new version waits until you press Update.": "Исправления безопасности скачиваются сами; новая версия ждёт, пока вы не нажмёте «Обновить».",
+  "Don't update in the background": "Не обновлять в фоне",
+  "Nothing downloads until you press Update here. Security fixes wait too.": "Ничего не скачивается, пока вы не нажмёте «Обновить» здесь. Исправления безопасности тоже ждут.",
 };
 
 export default dict;

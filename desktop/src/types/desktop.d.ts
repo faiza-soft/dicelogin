@@ -28,7 +28,12 @@ type DiceLoginEngineOffer = { major: number; version: string; url: string; stabl
 
 type DiceLoginEngineKind = "chromium" | "firefox";
 type DiceLoginEngineProgress = { engine: DiceLoginEngineKind; major: number; stage: string; percent: number };
-type DiceLoginEngineSettings = { useSystemBrowsers: boolean; autoUpdateEngines: boolean; stealthFox?: boolean };
+type DiceLoginEngineSettings = { useSystemBrowsers: boolean; engineUpdates: "auto" | "ask" | "off"; stealthFox?: boolean };
+
+/** A new browser version that waits for the user */
+type DiceLoginEngineUpdate = { engine: DiceLoginEngineKind; major: number; version: string; stealth: boolean };
+/** The last look for newer engines */
+type DiceLoginEngineCheck = { checking: boolean; checkedAt: number | null; failed: boolean; updates: DiceLoginEngineUpdate[] };
 
 interface DiceLoginEnginesApi {
   /** DiceCore at the top level; DiceFox under firefox */
@@ -40,6 +45,12 @@ interface DiceLoginEnginesApi {
     }>
   >;
   install: (major: number, engine?: DiceLoginEngineKind) => Promise<IpcResult<DiceLoginEngine>>;
+  /** look for newer engines now, and download what the setting allows */
+  check?: () => Promise<IpcResult<DiceLoginEngineCheck>>;
+  checkStatus?: () => Promise<IpcResult<DiceLoginEngineCheck>>;
+  /** download the new versions that wait for the user; false: one of them failed */
+  update?: () => Promise<IpcResult<boolean>>;
+  onCheck?: (cb: (c: DiceLoginEngineCheck) => void) => () => void;
   /** the stealth DiceFox engine (older apps don't have it) */
   installStealth?: () => Promise<IpcResult<DiceLoginEngine>>;
   remove: (version: string, engine?: DiceLoginEngineKind) => Promise<IpcResult<void>>;

@@ -1472,6 +1472,22 @@ const dict: Dict = {
   "“Run tasks on this computer” is off — turn it on in Automation or Settings, or the run waits.": "“Executar tarefas neste computador” está desligado — ative em Automação ou Configurações, senão a execução fica esperando.",
   "” in profiles": "” nos perfis",
   "− tags {tags}": "− tags {tags}",
+  "Updating to DiceLogin {next}… {percent}%": "Atualizando para o DiceLogin {next}… {percent}%",
+  "You can keep working while it downloads.": "Você pode continuar trabalhando durante o download.",
+  "Your browsers are up to date": "Seus navegadores estão atualizados",
+  "Not checked for updates yet.": "Ainda não verificamos atualizações.",
+  "Some browser updates couldn't be checked or downloaded. DiceLogin tries again later.": "Não foi possível verificar ou baixar algumas atualizações dos navegadores. O DiceLogin tentará de novo mais tarde.",
+  "{n} browser updates are available.": { one: "{n} atualização de navegador disponível.", other: "{n} atualizações de navegadores disponíveis." },
+  "New browser version: {names}": "Nova versão do navegador: {names}",
+  "Profiles with a fixed version stay on it.": "Perfis com versão fixa continuam nela.",
+  "Open profiles keep running.": "Os perfis abertos continuam funcionando.",
+  "Browsers updated. Profiles on Auto use the new version the next time they open.": "Navegadores atualizados. Os perfis em Auto usam a nova versão na próxima vez que abrirem.",
+  "The browser update couldn't download. Check the internet connection and try again.": "Não foi possível baixar a atualização do navegador. Verifique a conexão com a internet e tente de novo.",
+  "Browser updates": "Atualizações dos navegadores",
+  "Ask me about new versions": "Perguntar sobre novas versões",
+  "Security fixes download by themselves; a new version waits until you press Update.": "As correções de segurança são baixadas sozinhas; uma nova versão espera você clicar em Atualizar.",
+  "Don't update in the background": "Não atualizar em segundo plano",
+  "Nothing downloads until you press Update here. Security fixes wait too.": "Nada é baixado até você clicar em Atualizar aqui. As correções de segurança também esperam.",
 };
 
 export default dict;

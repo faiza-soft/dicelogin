@@ -9,13 +9,22 @@ import path from "path";
 import { isTrustedSender } from "./origins";
 import { mt, setMainLang } from "./i18n";
 
+/**
+ * auto: new versions and fixes download by themselves; ask: fixes by themselves, a new version once the user
+ * says so; off: only what is chosen in Settings
+ */
+export type EngineUpdates = "auto" | "ask" | "off";
+const ENGINE_UPDATES: unknown[] = ["auto", "ask", "off"];
+
 type Settings = {
   chromePath?: string;
   firefoxPath?: string;
   deviceId?: string;
   /** use the Chrome / Firefox installed on this computer instead of DiceLogin's own engines (off by default) */
   useSystemBrowsers?: boolean;
-  /** download new engine versions in the background (on by default) */
+  /** how engines are updated (see EngineUpdates; "ask" by default) */
+  engineUpdates?: EngineUpdates;
+  /** before engineUpdates: false = nothing in the background */
   autoUpdateEngines?: boolean;
   /** DiceFox profiles on Auto open in the stealth engine (stealthFox.ts; on by default) */
   stealthFox?: boolean;
@@ -63,7 +72,7 @@ export const findFirefox = (): string | null => {
 /** The engine choices shown in Settings → Browser engines */
 export const engineSettings = () => {
   const s = readSettings();
-  return { useSystemBrowsers: s.useSystemBrowsers === true, autoUpdateEngines: s.autoUpdateEngines !== false, stealthFox: s.stealthFox !== false };
+  return { useSystemBrowsers: s.useSystemBrowsers === true, engineUpdates: s.engineUpdates ?? (s.autoUpdateEngines === false ? ("off" as const) : ("ask" as const)), stealthFox: s.stealthFox !== false };
 };
 
 const info = () => ({
@@ -122,7 +131,7 @@ export function registerSettingsIpc() {
     const n = (next ?? {}) as Record<string, unknown>;
     const s = readSettings();
     if (typeof n.useSystemBrowsers === "boolean") s.useSystemBrowsers = n.useSystemBrowsers;
-    if (typeof n.autoUpdateEngines === "boolean") s.autoUpdateEngines = n.autoUpdateEngines;
+    if (ENGINE_UPDATES.includes(n.engineUpdates)) s.engineUpdates = n.engineUpdates as EngineUpdates;
     if (typeof n.stealthFox === "boolean") s.stealthFox = n.stealthFox;
     writeSettings(s);
     return engineSettings();

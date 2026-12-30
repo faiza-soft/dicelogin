@@ -141,6 +141,9 @@ const running = new Map<string, Running>();
 /** অন্য module (যেমন data import) চালু profile জানতে */
 export const isProfileRunning = (id: string) => running.has(id);
 
+/** The browser program of each open profile */
+export const runningPrograms = () => [...running.values()].map((e) => e.proc.spawnfile);
+
 /** Main browser process of each open profile (CPU / memory) */
 export const runningPids = () => [...running.entries()].flatMap(([id, e]) => (e.proc.pid ? [{ id, pid: e.proc.pid }] : []));
 
