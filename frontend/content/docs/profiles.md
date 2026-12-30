@@ -115,7 +115,7 @@ The arrow next to the button sets the browser, a saved proxy and a start page. D
 - **Duplicate** (⋯ → Duplicate) copies a profile's settings into up to 50 new profiles. Imported cookies are copied only if you tick the box.
 - **Templates** — ⋯ → *Save as template*, or *Save these settings as a template* on the profile form. New profiles can *Start from* a template. Templates never keep cookies or passwords.
 - **Create many** (top of the profile list) makes up to 500 profiles from a template, with numbered names like `Shop {n}`, and hands out one proxy to each — from your Proxies list or a pasted list.
-- **Edit settings** (select profiles first) changes proxy, time zone, location, language, WebRTC, start pages, notes or *When closed* for all of them. Everything you leave on *Keep as it is* stays.
+- **Edit settings** (select profiles first) changes proxy, time zone, location, language, WebRTC, extra protection, start pages, notes or *When closed* for all of them. Turning extra protection on or off changes a profile's fingerprint the next time it opens. Everything you leave on *Keep as it is* stays.
 
 ## Windows and the synchronizer
 

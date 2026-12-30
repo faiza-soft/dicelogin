@@ -114,7 +114,7 @@ A seta ao lado do botão define o navegador, um proxy salvo e uma página inicia
 - **Duplicar** (⋯ → Duplicar) copia as configurações de um perfil para até 50 perfis novos. Cookies importados só são copiados se você marcar a caixa.
 - **Modelos** — ⋯ → *Salvar como modelo*, ou *Salvar estas configurações como modelo* no formulário do perfil. Perfis novos podem *Começar de* um modelo. Modelos nunca guardam cookies nem senhas.
 - **Criar vários** (no topo da lista de perfis) cria até 500 perfis a partir de um modelo, com nomes numerados como `Shop {n}`, e distribui um proxy para cada — da sua lista de Proxies ou de uma lista colada.
-- **Editar configurações** (selecione perfis antes) muda proxy, fuso horário, localização, idioma, WebRTC, páginas iniciais, notas ou *Ao fechar* de todos eles. Tudo o que você deixar em *Manter como está* continua igual.
+- **Editar configurações** (selecione perfis antes) muda proxy, fuso horário, localização, idioma, WebRTC, proteção extra, páginas iniciais, notas ou *Ao fechar* de todos eles. Tudo o que você deixar em *Manter como está* continua igual. Ligar ou desligar a proteção extra muda a impressão digital do perfil na próxima vez que ele abrir.
 
 ## Janelas e o sincronizador
 

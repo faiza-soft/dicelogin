@@ -114,7 +114,7 @@ Mũi tên bên cạnh nút đặt trình duyệt, một proxy đã lưu và tran
 - **Nhân bản** (⋯ → Nhân bản) sao chép cài đặt của một hồ sơ sang tối đa 50 hồ sơ mới. Cookie đã nhập chỉ được sao chép nếu bạn đánh dấu ô.
 - **Mẫu** — ⋯ → *Lưu làm mẫu*, hoặc *Lưu các cài đặt này làm mẫu* trong biểu mẫu hồ sơ. Hồ sơ mới có thể *Bắt đầu từ* một mẫu. Mẫu không bao giờ giữ cookie hay mật khẩu.
 - **Tạo nhiều** (trên cùng danh sách hồ sơ) tạo tối đa 500 hồ sơ từ một mẫu, với tên đánh số như `Shop {n}`, và chia cho mỗi hồ sơ một proxy — từ danh sách Proxy của bạn hoặc một danh sách dán vào.
-- **Sửa cài đặt** (chọn hồ sơ trước) đổi proxy, múi giờ, vị trí, ngôn ngữ, WebRTC, trang khởi động, ghi chú hoặc *Khi đóng* cho tất cả. Mọi thứ bạn để ở *Giữ nguyên* sẽ không đổi.
+- **Sửa cài đặt** (chọn hồ sơ trước) đổi proxy, múi giờ, vị trí, ngôn ngữ, WebRTC, bảo vệ thêm, trang khởi động, ghi chú hoặc *Khi đóng* cho tất cả. Mọi thứ bạn để ở *Giữ nguyên* sẽ không đổi. Bật hoặc tắt bảo vệ thêm sẽ đổi dấu vân tay của hồ sơ ở lần mở tới.
 
 ## Cửa sổ và bộ đồng bộ
 

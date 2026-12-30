@@ -114,7 +114,7 @@ La flecha junto al botón define el navegador, un proxy guardado y una página d
 - **Duplicar** (⋯ → Duplicar) copia los ajustes de un perfil en hasta 50 perfiles nuevos. Las cookies importadas solo se copian si marcas la casilla.
 - **Plantillas**: ⋯ → *Guardar como plantilla*, o *Guardar estos ajustes como plantilla* en el formulario del perfil. Los perfiles nuevos pueden *Empezar desde* una plantilla. Las plantillas nunca guardan cookies ni contraseñas.
 - **Crear muchos** (arriba de la lista de perfiles) crea hasta 500 perfiles a partir de una plantilla, con nombres numerados como `Shop {n}`, y reparte un proxy a cada uno, de tu lista de Proxies o de una lista pegada.
-- **Editar ajustes** (selecciona antes los perfiles) cambia el proxy, la zona horaria, la ubicación, el idioma, WebRTC, las páginas de inicio, las notas o *Al cerrar* en todos ellos. Todo lo que dejes en *Dejar como está* se mantiene.
+- **Editar ajustes** (selecciona antes los perfiles) cambia el proxy, la zona horaria, la ubicación, el idioma, WebRTC, la protección extra, las páginas de inicio, las notas o *Al cerrar* en todos ellos. Todo lo que dejes en *Dejar como está* se mantiene. Activar o desactivar la protección extra cambia la huella digital del perfil la próxima vez que se abre.
 
 ## Ventanas y el sincronizador
 

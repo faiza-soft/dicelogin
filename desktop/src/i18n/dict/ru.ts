@@ -1,6 +1,7 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "DiceCore profiles only. Their fingerprint changes the next time they open, which sites you're signed in to may notice. Leave profiles that work well as they are.": "Только профили DiceCore. Их отпечаток изменится при следующем открытии, и сайты, где вы вошли в аккаунт, могут это заметить. Профили, которые хорошо работают, лучше не трогать.",
   "Opened by {email} on {deviceName} at {time}": "Открыл(а) {email} на {deviceName} в {time}",
   "Opened on {deviceName} at {time}": "Открыт на {deviceName} в {time}",
   " ({chosen} following)": " (следуют: {chosen})",
@@ -1128,6 +1129,7 @@ const dict: Dict = {
   "The two PINs don't match.": "PIN-коды не совпадают.",
   "The “please don’t track me” signal. Most people leave it off.": "Сигнал «пожалуйста, не отслеживайте меня». Большинство оставляют его выключенным.",
   "Their DiceLogin email": "Их email в DiceLogin",
+  "Their fingerprint changes back to this computer's real values the next time they open.": "При следующем открытии их отпечаток вернётся к реальным значениям этого компьютера.",
   "Theme": "Тема",
   "Then": "Тогда",
   "These change values with page scripts. Most sites won't notice, but careful sites can. Each profile gets its own values, which stay the same on every visit.": "Они меняют значения скриптами страницы. Большинство сайтов не заметит, но внимательные могут. Каждый профиль получает свои значения, одинаковые при каждом визите.",

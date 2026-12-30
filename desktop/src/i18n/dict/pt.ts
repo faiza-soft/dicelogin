@@ -1,6 +1,7 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "DiceCore profiles only. Their fingerprint changes the next time they open, which sites you're signed in to may notice. Leave profiles that work well as they are.": "Somente perfis do DiceCore. A impressão digital deles muda na próxima vez que abrirem, e os sites em que você está conectado podem perceber. Deixe como estão os perfis que funcionam bem.",
   "Opened by {email} on {deviceName} at {time}": "Aberto por {email} em {deviceName} às {time}",
   "Opened on {deviceName} at {time}": "Aberto em {deviceName} às {time}",
   " ({chosen} following)": " ({chosen} seguindo)",
@@ -1128,6 +1129,7 @@ const dict: Dict = {
   "The two PINs don't match.": "Os dois PINs não coincidem.",
   "The “please don’t track me” signal. Most people leave it off.": "O sinal “por favor, não me rastreie”. A maioria deixa desligado.",
   "Their DiceLogin email": "O e-mail da pessoa no DiceLogin",
+  "Their fingerprint changes back to this computer's real values the next time they open.": "A impressão digital deles volta aos valores reais deste computador na próxima vez que abrirem.",
   "Theme": "Tema",
   "Then": "Então",
   "These change values with page scripts. Most sites won't notice, but careful sites can. Each profile gets its own values, which stay the same on every visit.": "Estas opções mudam valores com scripts na página. A maioria dos sites não percebe, mas os mais atentos podem. Cada perfil recebe seus próprios valores, que se mantêm em todas as visitas.",

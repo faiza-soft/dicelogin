@@ -296,6 +296,7 @@ curl -X PATCH https://api.dicelogin.com/api/v1/profiles/$ID   -H "Authorization:
 | `proxy` | `{ "mode": "none" }` 或 `{ "mode": "saved", "savedProxyId": "…" }` |
 | `fingerprint` | `{ "webrtc": "protect", "timezone": "proxy", "language": "proxy", "location": "proxy" }`——只改发送的字段 |
 | `tabs` | `{ "mode": "append", "urls": ["https://example.com"] }` 或 `"mode": "replace"` |
+| `protection` | `true` 或 `false`：开启额外防护（仅限 DiceCore 配置文件）或关闭；其他防护选项保持不变 |
 
 **多个配置文件的分组、状态和标签：**`POST /profiles/bulk-update`，带上 `ids` 以及 `groupId`（`null` 将它们移出分组）、`statusId`（来自 `GET /statuses`；`null` 清除）、`addTags`、`removeTags` 中的任意项。
 

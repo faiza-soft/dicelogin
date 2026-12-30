@@ -68,6 +68,16 @@ export const protectionData = (raw: unknown, previous?: unknown) => {
   return { protection: { ...r.data, seed, noise } as Prisma.InputJsonObject };
 };
 
+/**
+ * Bulk edit: turn it on or off and keep the profile's own choices and seed, so on → off → on brings the same values
+ * back. Never set before: the recommended choices. null = nothing to change.
+ */
+export const protectionSwitched = (current: unknown, on: boolean) => {
+  const had = current && typeof current === "object" ? (current as Record<string, unknown>) : null;
+  if ((had?.enabled === true) === on) return null;
+  return protectionData({ ...(protectionForCopy(had) ?? {}), enabled: on }, had);
+};
+
 /** For duplicates, templates and files: the same settings, but never the same seed */
 export const protectionForCopy = (p: unknown) => {
   if (!p || typeof p !== "object") return undefined;

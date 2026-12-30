@@ -44,6 +44,7 @@ export default function BulkEditDialog({ ids, onClose, onDone }: { ids: string[]
   const [webrtc, setWebrtc] = useState(KEEP);
   const [clear, setClear] = useState(KEEP);
   const [cloud, setCloud] = useState(KEEP);
+  const [protection, setProtection] = useState(KEEP);
   const [tabsMode, setTabsMode] = useState(KEEP);
   const [tabs, setTabs] = useState("");
   const [remarkMode, setRemarkMode] = useState(KEEP);
@@ -76,6 +77,7 @@ export default function BulkEditDialog({ ids, onClose, onDone }: { ids: string[]
     if (Object.keys(fp).length) edit.fingerprint = fp;
     if (clear !== KEEP) edit.clearOnClose = clear as BulkEdit["clearOnClose"];
     if (cloud !== KEEP) edit.cloudSync = cloud === "on";
+    if (protection !== KEEP) edit.protection = protection === "on";
     if (tabsMode !== KEEP) {
       edit.tabs = {
         mode: tabsMode as "append" | "replace",
@@ -151,6 +153,19 @@ export default function BulkEditDialog({ ids, onClose, onDone }: { ids: string[]
                 onChange={setWebrtc}
                 options={[keep, { value: "protect", label: tr("Protect my IP") }, { value: "public_only", label: tr("Hide local addresses") }, { value: "default", label: tr("Browser default") }]}
               />
+            </Row>
+            <Row label={tr("Extra protection")}>
+              <Select value={protection} onChange={setProtection} options={[keep, { value: "on", label: tr("On") }, { value: "off", label: tr("Off") }]} />
+              {protection === "on" && (
+                <p role="note" className="text-xs text-warning">
+                  {tr("DiceCore profiles only. Their fingerprint changes the next time they open, which sites you're signed in to may notice. Leave profiles that work well as they are.")}
+                </p>
+              )}
+              {protection === "off" && (
+                <p role="note" className="text-xs text-warning">
+                  {tr("Their fingerprint changes back to this computer's real values the next time they open.")}
+                </p>
+              )}
             </Row>
             <Row label={tr("When closed")}>
               <Select

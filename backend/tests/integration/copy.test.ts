@@ -118,6 +118,30 @@ describe.skipIf(!hasTestDb)("duplicate, templates, create many, edit many", () =
     expect(bad.status).toBe(400);
   });
 
+  it("turns extra protection on and off for many: own seed each, choices kept, DiceFox left alone", async () => {
+    const make = async (name: string, more: object = {}) => (await as(owner).post("/api/profiles", { ...baseProfile, name, ...more })).body.profile.id as string;
+    const never = await make("Prot never");
+    const chosen = await make("Prot chosen", { protection: { enabled: false, webgl: "masked" } });
+    const fox = await make("Prot fox", { browser: { type: "firefox", version: 160 } });
+    const ids = [never, chosen, fox];
+    const read = async (id: string) => (await as(owner).get(`/api/profiles/${id}`)).body.profile.protection;
+
+    expect((await as(owner).post("/api/profiles/bulk-edit", { ids, protection: true })).status).toBe(200);
+    const [a, b] = [await read(never), await read(chosen)];
+    expect(a).toMatchObject({ enabled: true, canvas: true, webglImage: false, webgl: "real", noise: 2 });
+    expect(b).toMatchObject({ enabled: true, webgl: "masked" });
+    expect(a.seed).not.toBe(b.seed);
+    expect(await read(fox)).toBeNull();
+
+    await as(owner).post("/api/profiles/bulk-edit", { ids, protection: false });
+    expect(await read(never)).toEqual({ ...a, enabled: false });
+    expect(await read(fox)).toBeNull();
+    await as(owner).post("/api/profiles/bulk-edit", { ids, protection: true });
+    expect(await read(never)).toEqual(a);
+
+    expect((await as(owner).post("/api/profiles/bulk-edit", { ids, protection: "yes" })).status).toBe(400);
+  });
+
   it("records cookie exports in the audit log", async () => {
     await as(owner).post(`/api/profiles/${sourceId}/cookies-event`, { action: "export", count: 12, format: "json" });
     // audit writes are fire-and-forget

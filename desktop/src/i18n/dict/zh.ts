@@ -1,6 +1,7 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "DiceCore profiles only. Their fingerprint changes the next time they open, which sites you're signed in to may notice. Leave profiles that work well as they are.": "仅适用于 DiceCore 配置文件。它们的指纹会在下次打开时改变，你已登录的网站可能会注意到。运行良好的配置文件请保持不变。",
   "Opened by {email} on {deviceName} at {time}": "{email} 于 {time} 在 {deviceName} 上打开",
   "Opened on {deviceName} at {time}": "于 {time} 在 {deviceName} 上打开",
   " ({chosen} following)": "（{chosen} 个跟随）",
@@ -1128,6 +1129,7 @@ const dict: Dict = {
   "The two PINs don't match.": "两次输入的 PIN 码不一致。",
   "The “please don’t track me” signal. Most people leave it off.": "“请不要跟踪我”信号。大多数人保持关闭。",
   "Their DiceLogin email": "对方的 DiceLogin 邮箱",
+  "Their fingerprint changes back to this computer's real values the next time they open.": "它们的指纹会在下次打开时恢复为这台电脑的真实值。",
   "Theme": "主题",
   "Then": "然后",
   "These change values with page scripts. Most sites won't notice, but careful sites can. Each profile gets its own values, which stay the same on every visit.": "这些选项会用页面脚本修改值。大多数网站不会察觉，但细心的网站可能会。每个配置文件都有自己的值，每次访问都保持不变。",

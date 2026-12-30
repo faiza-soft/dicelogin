@@ -1,6 +1,7 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "DiceCore profiles only. Their fingerprint changes the next time they open, which sites you're signed in to may notice. Leave profiles that work well as they are.": "Chỉ áp dụng cho hồ sơ DiceCore. Dấu vân tay của chúng thay đổi ở lần mở tới, và các trang bạn đang đăng nhập có thể nhận ra. Hãy giữ nguyên những hồ sơ đang hoạt động tốt.",
   "Opened by {email} on {deviceName} at {time}": "Do {email} mở trên {deviceName} lúc {time}",
   "Opened on {deviceName} at {time}": "Đã mở trên {deviceName} lúc {time}",
   " ({chosen} following)": " ({chosen} đang theo)",
@@ -1128,6 +1129,7 @@ const dict: Dict = {
   "The two PINs don't match.": "Hai mã PIN không khớp.",
   "The “please don’t track me” signal. Most people leave it off.": "Tín hiệu “xin đừng theo dõi tôi”. Đa số mọi người để tắt.",
   "Their DiceLogin email": "Email DiceLogin của họ",
+  "Their fingerprint changes back to this computer's real values the next time they open.": "Dấu vân tay của chúng trở lại giá trị thật của máy tính này ở lần mở tới.",
   "Theme": "Chủ đề",
   "Then": "Thì",
   "These change values with page scripts. Most sites won't notice, but careful sites can. Each profile gets its own values, which stay the same on every visit.": "Các mục này đổi giá trị bằng script trang. Đa số trang web không nhận ra, nhưng trang kỹ tính thì có thể. Mỗi hồ sơ có giá trị riêng, giữ nguyên ở mọi lần truy cập.",

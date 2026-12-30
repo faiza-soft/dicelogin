@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../database/prisma.js";
-import { protectionData } from "./protection.js";
+import { protectionData, protectionSwitched } from "./protection.js";
 import { browserPrefsData } from "./browserPrefs.js";
 import { withProfileRoom } from "../billing/billing.service.js";
 import { deleteProfileSnapshots } from "../sync/sync.service.js";
@@ -548,6 +548,8 @@ export type BulkEdit = {
   tabs?: { mode: "append" | "replace"; urls: string[] };
   clearOnClose?: "none" | "cookies" | "cache" | "all";
   cloudSync?: boolean;
+  /** extra protection on (DiceCore profiles only) or off; each profile keeps its own choices */
+  protection?: boolean;
 };
 
 export const bulkEditProfiles = async (userId: string, ids: string[], edit: BulkEdit) => {
@@ -557,7 +559,7 @@ export const bulkEditProfiles = async (userId: string, ids: string[], edit: Bulk
   }
   const profiles = await prisma.profile.findMany({
     where: { id: { in: unique }, userId, deletedAt: null },
-    select: { id: true, remark: true, tabs: { select: { url: true, order: true } } },
+    select: { id: true, remark: true, browserType: true, protection: true, tabs: { select: { url: true, order: true } } },
   });
 
   // validate once
@@ -584,6 +586,10 @@ export const bulkEditProfiles = async (userId: string, ids: string[], edit: Bulk
   const ops: Prisma.PrismaPromise<unknown>[] = [];
   for (const p of profiles) {
     if (edit.cloudSync !== undefined) ops.push(prisma.profile.update({ where: { id: p.id }, data: { cloudSync: edit.cloudSync } }));
+    if (edit.protection !== undefined && (p.browserType === "chromium" || !edit.protection)) {
+      const data = protectionSwitched(p.protection, edit.protection);
+      if (data) ops.push(prisma.profile.update({ where: { id: p.id }, data }));
+    }
     if (edit.clearOnClose) ops.push(prisma.profile.update({ where: { id: p.id }, data: { clearOnClose: edit.clearOnClose } }));
     if (edit.remark) {
       const text = edit.remark.mode === "append" && p.remark ? `${p.remark}\n${edit.remark.text}` : edit.remark.text;

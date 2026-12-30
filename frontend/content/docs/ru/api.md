@@ -296,6 +296,7 @@ curl -X PATCH https://api.dicelogin.com/api/v1/profiles/$ID   -H "Authorization:
 | `proxy` | `{ "mode": "none" }` или `{ "mode": "saved", "savedProxyId": "…" }` |
 | `fingerprint` | `{ "webrtc": "protect", "timezone": "proxy", "language": "proxy", "location": "proxy" }` — только отправленные поля |
 | `tabs` | `{ "mode": "append", "urls": ["https://example.com"] }` или `"mode": "replace"` |
+| `protection` | `true` или `false` — включить дополнительную защиту (только профили DiceCore) или выключить; остальные настройки защиты сохраняются |
 
 **Группа, статус и теги многих профилей:** `POST /profiles/bulk-update` с `ids` и любым из `groupId` (`null` убирает их из группы), `statusId` (из `GET /statuses`; `null` очищает), `addTags`, `removeTags`.
 

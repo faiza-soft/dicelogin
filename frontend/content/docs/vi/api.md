@@ -296,6 +296,7 @@ curl -X PATCH https://api.dicelogin.com/api/v1/profiles/$ID   -H "Authorization:
 | `proxy` | `{ "mode": "none" }` hoặc `{ "mode": "saved", "savedProxyId": "…" }` |
 | `fingerprint` | `{ "webrtc": "protect", "timezone": "proxy", "language": "proxy", "location": "proxy" }` — chỉ các trường đã gửi |
 | `tabs` | `{ "mode": "append", "urls": ["https://example.com"] }` hoặc `"mode": "replace"` |
+| `protection` | `true` hoặc `false` — bật bảo vệ thêm (chỉ hồ sơ DiceCore) hoặc tắt; các lựa chọn bảo vệ khác giữ nguyên |
 
 **Nhóm, trạng thái và thẻ của nhiều hồ sơ:** `POST /profiles/bulk-update` với `ids` và bất kỳ trường nào trong `groupId` (`null` đưa chúng ra khỏi nhóm), `statusId` (từ `GET /statuses`; `null` xóa nó), `addTags`, `removeTags`.
 
