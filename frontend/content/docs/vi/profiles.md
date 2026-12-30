@@ -68,7 +68,7 @@ Kiểm tra bất kỳ hồ sơ nào bằng [kiểm tra dấu vân tay](/check) �
 **Bảo vệ** tắt cho đến khi bạn bật nó cho một hồ sơ. Khi bật:
 
 - **DiceCore** thay đổi những giá trị mà trang web dùng để nhận ra máy tính:
-  - hình vẽ (ảnh canvas và WebGL)
+  - hình vẽ (canvas; thay đổi trên hình WebGL ban đầu được tắt, vì một số trang nhận ra)
   - âm thanh đã xử lý (audio)
   - kích thước phần tử đo được
   - tùy chọn: tên card đồ họa (loại phổ biến cho hệ thống của hồ sơ, đồng thời ẩn WebGPU để hai thứ không mâu thuẫn), dung lượng bộ nhớ, pin, loại kết nối, giọng đọc, và số camera và micro mà trang thấy trước khi hỏi.

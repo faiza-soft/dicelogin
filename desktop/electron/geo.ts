@@ -310,6 +310,14 @@ const PROTECTION_WAIT_MS = 30_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** the functions the protection script may have replaced (protection.ts), for checking that it ran */
+const WRAPPED = `(() => {
+  const m = (c, k) => { try { const d = Object.getOwnPropertyDescriptor(globalThis[c].prototype, k); return d.value || d.get; } catch { return null; } };
+  return [Function.prototype.toString, m("CanvasRenderingContext2D", "getImageData"), m("HTMLCanvasElement", "toDataURL"), m("AudioBuffer", "getChannelData"),
+    m("Element", "getBoundingClientRect"), m("WebGLRenderingContext", "readPixels"), m("WebGLRenderingContext", "getParameter"), m("Navigator", "gpu"),
+    m("Navigator", "deviceMemory"), m("BatteryManager", "level"), m("NetworkInformation", "rtt"), m("SpeechSynthesis", "getVoices"), m("MediaDevices", "enumerateDevices")];
+})()`;
+
 /** pages the protection script runs on (Chrome's own and extension pages don't get it) */
 const SITE_URL = /^(https?|file):/i;
 
@@ -347,9 +355,15 @@ export const applyEnvironmentToChrome = async (cdp: CdpPipe, env: Environment, i
     );
     return r.result?.value ?? "";
   };
+  // A page may put its own Function.prototype.toString over ours (Angular's zone.js does), so that one alone can't
+  // tell: any function that is still ours shows the script ran.
   const protectionRan = async (sessionId: string) => {
-    const r = await cdp.send<{ result?: { subtype?: string } }>("Runtime.evaluate", { expression: "Function.prototype.toString" }, 5000, sessionId);
-    return r.result?.subtype === "proxy";
+    const r = await cdp.send<{ result?: { objectId?: string } }>("Runtime.evaluate", { expression: WRAPPED }, 5000, sessionId);
+    const objectId = r.result?.objectId;
+    if (!objectId) return true; // couldn't look (the page is changing) — the same as an error
+    const got = await cdp.send<{ result?: { name: string; value?: { subtype?: string } }[] }>("Runtime.getProperties", { objectId, ownProperties: true }, 5000, sessionId);
+    void cdp.send("Runtime.releaseObject", { objectId }, 5000, sessionId).catch(() => undefined);
+    return !!got.result?.some((x) => /^\d+$/.test(x.name) && x.value?.subtype === "proxy");
   };
   const reloadAndWait = async (sessionId: string) => {
     await cdp.send("Page.enable", {}, 5000, sessionId).catch(() => undefined);

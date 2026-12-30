@@ -32,4 +32,12 @@ describe("extra protection", () => {
     expect(js).toContain('"hideWebgpu":true');
     expect(() => new Function(js)).not.toThrow();
   });
+
+  it("a profile from before keeps its way of changing values; nothing chosen means no script", () => {
+    expect(readProtection({ enabled: true, seed: SEED })!.noise).toBe(1);
+    expect(readProtection({ enabled: true, seed: SEED, noise: 2 })!.noise).toBe(2);
+    const none = { enabled: true, seed: SEED, canvas: false, webglImage: false, audio: false, clientRects: false, voices: "real" };
+    expect(protectionScript(readProtection(none), "windows")).toBeNull();
+    expect(protectionScript(readProtection({ ...none, battery: "desktop" }), "windows")).not.toBeNull();
+  });
 });

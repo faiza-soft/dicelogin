@@ -56,7 +56,7 @@ export default function ProtectionSection() {
           <FormRow label={tr("Drawing and sound")} hint={tr("Tiny changes no one sees or hears, so sites can't recognise this computer by them.")}>
             <div className="space-y-2 pt-1">
               <Check label={tr("Canvas")} hint={tr("Pictures pages draw and read back")} checked={p.canvas} onChange={(v) => set({ canvas: v })} />
-              <Check label={tr("WebGL pictures")} hint={tr("3D drawings read back")} checked={p.webglImage} onChange={(v) => set({ webglImage: v })} />
+              <Check label={tr("WebGL pictures")} hint={tr("3D drawings read back. Some sites notice this change.")} checked={p.webglImage} onChange={(v) => set({ webglImage: v })} />
               <Check label={tr("Audio")} hint={tr("Sound processed without playing it")} checked={p.audio} onChange={(v) => set({ audio: v })} />
               <Check label={tr("Element sizes")} hint={tr("Measured sizes of text and boxes")} checked={p.clientRects} onChange={(v) => set({ clientRects: v })} />
             </div>

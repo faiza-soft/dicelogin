@@ -68,7 +68,7 @@ Confira qualquer perfil com a [verificação de impressão digital](/check) — 
 A **Proteção** fica desligada até você ativá-la num perfil. Quando ativada:
 
 - O **DiceCore** muda valores que os sites usam para reconhecer um computador:
-  - desenhos (imagens de canvas e WebGL)
+  - desenhos (canvas; a mudança nas imagens WebGL começa desativada, porque alguns sites a percebem)
   - som processado (áudio)
   - tamanhos medidos de elementos
   - opcionalmente: o nome da placa de vídeo (uma comum para o sistema do perfil, com o WebGPU escondido para que os dois não discordem), a quantidade de memória, a bateria, o tipo de conexão, as vozes de fala e quantas câmeras e microfones um site vê antes de pedir.

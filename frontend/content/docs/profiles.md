@@ -69,10 +69,10 @@ Check any profile with the [fingerprint check](/check) — open it inside the pr
 **Protection** is off unless you turn it on for a profile. When it is on:
 
 - **DiceCore** changes values that sites use to recognise a computer:
-  - drawings (canvas and WebGL pictures)
+  - drawings (canvas)
   - processed sound (audio)
   - measured element sizes
-  - optionally: the graphics card name (a common one for the profile's system, with WebGPU hidden so the two can't disagree), memory size, battery, connection type, speech voices, and how many cameras and microphones a site sees before asking.
+  - optionally: WebGL pictures read back by the site (off at first, because some sites notice this change), the graphics card name (a common one for the profile's system, with WebGPU hidden so the two can't disagree), memory size, battery, connection type, speech voices, and how many cameras and microphones a site sees before asking.
 - **DiceFox** turns on Firefox's own fingerprinting protection instead.
 
 Each profile gets its own values. They stay the same on every visit, because values that change every time are a warning sign in themselves. A duplicated profile gets new values of its own.

@@ -270,7 +270,8 @@ export type ProtectionForm = {
 export const DEFAULT_PROTECTION: ProtectionForm = {
   enabled: false,
   canvas: true,
-  webglImage: true,
+  // sites that check for changed values notice this one first
+  webglImage: false,
   audio: true,
   clientRects: true,
   webgl: "real",
@@ -286,6 +287,7 @@ const withoutSeed = (p: unknown): Partial<ProtectionForm> => {
   if (!p || typeof p !== "object") return {};
   const copy = { ...(p as Record<string, unknown>) };
   delete copy.seed;
+  delete copy.noise; // the server keeps it with the seed
   return copy as Partial<ProtectionForm>;
 };
 

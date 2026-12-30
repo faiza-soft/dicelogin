@@ -8,6 +8,9 @@
 export type ProtectionSettings = {
   enabled: boolean;
   seed: string;
+  /** how pixels and sound are changed. 1: anywhere · 2: never where a site knows the right value (flat colour,
+   * silence). A profile keeps the one it started with, so its values don't change after an update */
+  noise: 1 | 2;
   canvas: boolean;
   webglImage: boolean;
   audio: boolean;
@@ -34,6 +37,7 @@ export const readProtection = (raw: unknown): ProtectionSettings | null => {
   return {
     enabled: true,
     seed: r.seed,
+    noise: r.noise === 2 ? 2 : 1,
     canvas: bool(r.canvas, true),
     webglImage: bool(r.webglImage, true),
     audio: bool(r.audio, true),
@@ -104,6 +108,7 @@ export const protectionScript = (p: ProtectionSettings | null, os: string, cores
   const voicesForeign = p.voices === "os" ? Object.entries(VOICE_OS).filter(([k]) => k !== os).map(([, re]) => re.source) : [];
   const cfg = {
     seed: seedNumber(p.seed),
+    noise: p.noise,
     canvas: p.canvas,
     webglImage: p.webglImage,
     audio: p.audio,
@@ -117,6 +122,9 @@ export const protectionScript = (p: ProtectionSettings | null, os: string, cores
     voicesForeign,
     cores: cores ?? null,
   };
+  // nothing chosen: no script at all (its wrapped toString alone would only give the profile away)
+  const changes = [cfg.canvas, cfg.webglImage, cfg.audio, cfg.rects, cfg.gpu, cfg.hideWebgpu, cfg.deviceMemory, cfg.battery, cfg.media, cfg.network, cfg.voicesForeign.length, cfg.cores];
+  if (!changes.some(Boolean)) return null;
   return SCRIPT.replace("__CFG__", JSON.stringify(cfg));
 };
 
@@ -173,6 +181,31 @@ const SCRIPT = String.raw`(() => {
     }
   };
 
+  // noise 2: only pixels unlike all four neighbours (the soft edges of text and curves), about 1 of 8. A flat fill
+  // or a straight edge keeps its exact colour: a site knows what it painted there. "wide" is the same area with one
+  // more pixel on each side, so reading a part gives the same pixels as reading the whole; at the canvas's own
+  // border there is nothing to compare with, so those stay as they are.
+  const noiseEdges = (data, w, hgt, x0, y0, wide, cw, ch) => {
+    const W = w + 2;
+    const same = (a, b) => wide[a] === wide[b] && wide[a + 1] === wide[b + 1] && wide[a + 2] === wide[b + 2] && wide[a + 3] === wide[b + 3];
+    const whole = data instanceof Uint8ClampedArray;
+    for (let j = 0; j < hgt; j++) {
+      const y = y0 + j;
+      if (y < 1 || y >= ch - 1) continue;
+      for (let i = 0; i < w; i++) {
+        const x = x0 + i;
+        if (x < 1 || x >= cw - 1) continue;
+        const r = h(y * 65537 + x);
+        if ((r & 7) !== 0) continue;
+        const o = ((j + 1) * W + i + 1) * 4;
+        if (wide[o + 3] === 0 || same(o, o - 4) || same(o, o + 4) || same(o, o - W * 4) || same(o, o + W * 4)) continue;
+        const k = (j * w + i) * 4 + ((r >>> 6) % 3);
+        if (whole) data[k] ^= 1;
+        else data[k] += 1 / 1024;
+      }
+    }
+  };
+
   if (C.canvas) {
     const CRC2D = G.CanvasRenderingContext2D && G.CanvasRenderingContext2D.prototype;
     const OCRC2D = G.OffscreenCanvasRenderingContext2D && G.OffscreenCanvasRenderingContext2D.prototype;
@@ -180,7 +213,12 @@ const SCRIPT = String.raw`(() => {
       method(proto, "getImageData", (orig) => (t, self, args) => {
         const img = Reflect.apply(t, self, args);
         try {
-          noisePixels(img.data, img.width, Math.floor(args[0]) || 0, Math.floor(args[1]) || 0);
+          if (C.noise === 2) {
+            const x = Math.min(args[0] | 0, (args[0] | 0) + (args[2] | 0));
+            const y = Math.min(args[1] | 0, (args[1] | 0) + (args[3] | 0));
+            const wide = Reflect.apply(t, self, [x - 1, y - 1, img.width + 2, img.height + 2, ...args.slice(4)]);
+            noiseEdges(img.data, img.width, img.height, x, y, wide.data, self.canvas.width, self.canvas.height);
+          } else noisePixels(img.data, img.width, Math.floor(args[0]) || 0, Math.floor(args[1]) || 0);
         } catch (e) {}
         return img;
       });
@@ -279,7 +317,8 @@ const SCRIPT = String.raw`(() => {
       if (!set) done.set(buf, (set = new Set()));
       if (!set.has(ch)) {
         set.add(ch);
-        for (let i = 0; i < data.length; i += 97) data[i] += ((h(i + ch * 7919) % 1000) - 500) * 1e-10;
+        // noise 2: silence and level parts stay exact (also a buffer the page is about to fill itself)
+        for (let i = 0; i < data.length; i += 97) if (C.noise !== 2 || (data[i] !== 0 && data[i] !== data[i - 1])) data[i] += ((h(i + ch * 7919) % 1000) - 500) * 1e-10;
       }
       return data;
     };

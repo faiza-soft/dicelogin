@@ -34,7 +34,7 @@ const dict: Dict = {
   "1 proxy imported": "已导入 1 个代理",
   "2FA secret": "2FA 密钥",
   "2FA secret (optional)": "2FA 密钥（可选）",
-  "3D drawings read back": "读取的 3D 图形",
+  "3D drawings read back. Some sites notice this change.": "读回的 3D 图形。部分网站会发现此更改。",
   "6-digit code": "6 位验证码",
   ": the proxy’s IP changed from": "：代理 IP 已从",
   "A .dicelogin file exported from DiceLogin, and the password it was locked with.": "从 DiceLogin 导出的 .dicelogin 文件，以及给它加锁的密码。",

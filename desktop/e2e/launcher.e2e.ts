@@ -96,6 +96,9 @@ const SITE = "dicelogin.test";
 /** long enough to scroll, with one link worth following and two that aren't */
 const ROBOT_PAGE = `<!doctype html><title>robot</title><a href="/robot/more">More</a><a href="/logout">Sign out</a><a href="/robot/setup.exe">Get it</a><div style="height:4000px"></div>`;
 
+// a page that puts its own Function.prototype.toString in place at once, like Angular's zone.js
+const PATCHED_PAGE = `<!doctype html><script>(() => { const t = Function.prototype.toString; Function.prototype.toString = function toString() { return t.apply(this, arguments); }; })()</script><title>patched</title><p>ok</p>`;
+
 // a page for the automation flow checks
 const FORM_PAGE =
   "<!doctype html><title>form</title><input id=\"q\" name=\"q\"><button id=\"go\" onclick=\"document.getElementById('out').textContent='hi '+document.getElementById('q').value\">Go</button><p id=\"out\"></p><div class=\"total\">42.00</div>";
@@ -126,7 +129,7 @@ const startProxy = async () => {
         customResponseFunction: () => ({
           statusCode: hostname === SITE ? 200 : 403,
           headers: { "content-type": "text/html", ...(request.url?.includes("/robot") ? { "set-cookie": "robot=1; Max-Age=86400; Path=/" } : {}) },
-          body: request.url?.includes("/fxform") ? FX_FORM_PAGE : request.url?.includes("/form") ? FORM_PAGE : request.url?.includes("/robot") ? ROBOT_PAGE : "<!doctype html><title>e2e</title><p>ok</p>",
+          body: request.url?.includes("/patched") ? PATCHED_PAGE : request.url?.includes("/fxform") ? FX_FORM_PAGE : request.url?.includes("/form") ? FORM_PAGE : request.url?.includes("/robot") ? ROBOT_PAGE : "<!doctype html><title>e2e</title><p>ok</p>",
         }),
       };
     },
@@ -848,6 +851,38 @@ ws.onmessage = (m) => {
         [p1.renderer, plain.renderer],
       );
       check("no globals left behind", p1.globals.length === 0, p1.globals);
+      // noise 2: what a site painted itself stays exact, a part reads like the whole, and drawings still differ
+      {
+        const EXACT = `(async () => {
+          const make = () => { const c = document.createElement("canvas"); c.width = 300; c.height = 80; return [c, c.getContext("2d")]; };
+          const [, f] = make(); f.fillStyle = "rgb(100,150,200)"; f.fillRect(0, 0, 300, 80); f.fillStyle = "rgb(9,8,7)"; f.fillRect(20, 20, 50, 30);
+          let flat = 0; const d = f.getImageData(0, 0, 300, 80).data;
+          for (let i = 0; i < d.length; i += 4) { const x = (i / 4) % 300, y = (i / 1200) | 0; if (d[i] !== (x >= 20 && x < 70 && y >= 20 && y < 50 ? 9 : 100)) flat++; }
+          const [, t] = make(); t.font = "20px Arial"; t.fillText("DiceLogin 123 abcdefgh", 4, 40);
+          const all = t.getImageData(0, 0, 300, 80).data; let parts = 0;
+          for (let y = 20; y < 50; y++) for (let x = 0; x < 120; x++) { const p = t.getImageData(x, y, 1, 1).data; for (let k = 0; k < 4; k++) if (p[k] !== all[(y * 300 + x) * 4 + k]) parts++; }
+          const b = new AudioBuffer({ length: 1000, sampleRate: 44100 }); b.getChannelData(0).fill(0.5); const level = b.getChannelData(0).filter((v) => v !== 0.5).length;
+          return JSON.stringify({ flat, parts, level, text: Array.from(all).join().length ? all.reduce((s, v) => (s * 31 + v) >>> 0, 0) : 0 });
+        })()`;
+        const exact = async (id: string, protection: unknown) => {
+          const pp = { ...profile(id, "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort), protection };
+          const r = await launcher.launchProfile(pp, { automation: true, headless: true });
+          const out = JSON.parse((await cdpEval(r.automation!.wsEndpoint, EXACT, { openUrl: `http://${SITE}/patched` })) as string);
+          await wait(3000); // long enough for the check that the protection ran
+          const open = await cdpEval(r.automation!.wsEndpoint, "document.title", { urlPart: "/patched" }).catch(() => "closed");
+          await launcher.stopProfile(id);
+          await until(() => !launcher.isProfileRunning(id), 15000);
+          return { ...out, open };
+        };
+        const two = { enabled: true, noise: 2, webglImage: false };
+        const e0 = await exact("e2eprotectexact0", null);
+        const e1 = await exact("e2eprotectexact1", { ...two, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" });
+        const e2 = await exact("e2eprotectexact2", { ...two, seed: "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2" });
+        check("flat colours and level sound stay exact", e1.flat === 0 && e1.level === 0 && e2.flat === 0, [e1, e2]);
+        check("a part of a drawing reads like the whole", e1.parts === 0 && e2.parts === 0, [e1.parts, e2.parts]);
+        check("text still differs per profile", new Set([e0.text, e1.text, e2.text]).size === 3, [e0.text, e1.text, e2.text]);
+        check("a page with its own Function.prototype.toString stays open", e1.open === "patched" && e2.open === "patched", [e1.open, e2.open]);
+      }
       // Chrome rarely starts a new tab without the script it accepted: DiceLogin sees it and reloads the page
       process.env.DICELOGIN_TEST_DROP_PROTECTION = "e2eprotectdrop01"; // the probe tab's address has the profile id
       const dropped = await probe("e2eprotectdrop01", { ...shield, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" });

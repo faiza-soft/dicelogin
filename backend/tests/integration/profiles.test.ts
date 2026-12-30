@@ -132,17 +132,28 @@ describe.skipIf(!hasTestDb)("profiles: secrets, locks, saved proxies, audit", ()
     const p1 = (await as(s).get(`/api/profiles/${id}`)).body.profile.protection;
     expect(p1).toMatchObject({ enabled: true, canvas: true, webgl: "masked", deviceMemory: 8, battery: "real" });
     expect(p1.seed).toMatch(/^[0-9a-f]{32}$/);
+    expect(p1).toMatchObject({ noise: 2, webglImage: false });
 
     // the form sends the settings back without the seed — it stays
     await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "Guarded", protection: { enabled: true, webgl: "real" } });
     const p2 = (await as(s).get(`/api/profiles/${id}`)).body.profile.protection;
     expect(p2.seed).toBe(p1.seed);
     expect(p2.webgl).toBe("real");
+    expect(p2.noise).toBe(2);
+
+    // a profile from before the second way of changing values stays with the first, whatever the form sends
+    const { noise: _noise, ...before } = p2;
+    void _noise;
+    await prisma.profile.update({ where: { id }, data: { protection: before } });
+    await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "Guarded", protection: { enabled: true, noise: 2 } });
+    const old = (await as(s).get(`/api/profiles/${id}`)).body.profile.protection;
+    expect(old).toMatchObject({ seed: p1.seed, noise: 1 });
 
     const copy = (await as(s).post(`/api/profiles/${id}/clone`, {})).body.created[0];
     const p3 = (await as(s).get(`/api/profiles/${copy.id}`)).body.profile.protection;
     expect(p3.enabled).toBe(true);
     expect(p3.seed).not.toBe(p1.seed);
+    expect(p3.noise).toBe(2);
 
     expect((await as(s).patch(`/api/profiles/${id}`, { ...baseProfile, name: "Guarded", protection: { deviceMemory: 3 } })).body.error.code).toBe("INVALID_PROTECTION");
   });

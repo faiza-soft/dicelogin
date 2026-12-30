@@ -43,7 +43,7 @@ Una versión antigua del navegador es de lo más fácil de notar para un sitio, 
 - Los perfiles en **Automático** se abren con el motor más nuevo la próxima vez que se inician. Los perfiles con una versión fija se quedan en ella.
 - Los motores que no se han usado en 30 días se eliminan, salvo el más nuevo.
 
-Para detener las actualizaciones automáticas, desactiva *Actualizar automáticamente* en **Ajustes → Motores del navegador**.
+DiceLogin pregunta antes de descargar una nueva versión principal; las correcciones de la versión que ya tienes se descargan solas. En **Ajustes → Motores del navegador** puedes elegir actualizaciones totalmente automáticas o ninguna en segundo plano.
 
 ## Resultados de las pruebas
 

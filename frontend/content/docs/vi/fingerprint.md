@@ -43,7 +43,7 @@ Phiên bản trình duyệt cũ là một trong những điều dễ bị trang 
 - Hồ sơ ở chế độ **Tự động** mở bằng engine mới nhất ở lần khởi động tới. Hồ sơ có phiên bản cố định thì giữ nguyên.
 - Engine không được dùng trong 30 ngày sẽ bị gỡ, trừ bản mới nhất.
 
-Để dừng cập nhật tự động, tắt *Tự động cập nhật* trong **Cài đặt → Engine trình duyệt**.
+DiceLogin hỏi trước khi tải một phiên bản chính mới; các bản sửa lỗi cho phiên bản bạn đang có được tải tự động. Trong **Cài đặt → Engine trình duyệt**, bạn có thể chọn cập nhật hoàn toàn tự động hoặc không cập nhật trong nền.
 
 ## Kết quả kiểm thử
 

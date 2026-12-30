@@ -43,7 +43,7 @@ An old browser version is one of the easiest things for a site to notice, so Dic
 - Profiles on **Auto** open in the newest engine the next time they start. Profiles with a fixed version stay on it.
 - Engines that haven't been used for 30 days are removed, except the newest one.
 
-To stop automatic updates, turn off *Update automatically* in **Settings → Browser engines**.
+DiceLogin asks before it downloads a new main version; fixes to the version you have download by themselves. In **Settings → Browser engines** you can choose fully automatic updates or none in the background.
 
 ## Test results
 

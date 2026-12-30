@@ -15,8 +15,11 @@ export const protectionSchema = z
       .string()
       .regex(/^[0-9a-f]{16,64}$/)
       .optional(),
+    /** how values are changed (desktop: electron/protection.ts); set by the server together with the seed */
+    noise: z.union([z.literal(1), z.literal(2)]).optional(),
     canvas: z.boolean().default(true),
-    webglImage: z.boolean().default(true),
+    /** off by default: the change that sites notice first */
+    webglImage: z.boolean().default(false),
     audio: z.boolean().default(true),
     clientRects: z.boolean().default(true),
     /** real: this computer's graphics card · masked: a common one for the profile's OS */
@@ -57,15 +60,19 @@ export const protectionData = (raw: unknown, previous?: unknown) => {
     const issue = r.error.issues[0];
     throw new AppError(`Extra protection: ${issue.path.join(".") || "value"} — ${issue.message}`, 400, "INVALID_PROTECTION");
   }
-  const oldSeed = (previous as { seed?: unknown } | null | undefined)?.seed;
-  const seed = r.data.seed ?? (typeof oldSeed === "string" && /^[0-9a-f]{16,64}$/.test(oldSeed) ? oldSeed : newSeed());
-  return { protection: { ...r.data, seed } as Prisma.InputJsonObject };
+  const old = previous as { seed?: unknown; noise?: unknown } | null | undefined;
+  const kept = typeof old?.seed === "string" && /^[0-9a-f]{16,64}$/.test(old.seed) ? old.seed : undefined;
+  const seed = r.data.seed ?? kept ?? newSeed();
+  // a seed from before stays with its way of changing values, or the profile would look different to its sites
+  const noise = r.data.seed && r.data.seed !== kept ? (r.data.noise ?? 1) : kept ? (old?.noise === 2 ? 2 : 1) : 2;
+  return { protection: { ...r.data, seed, noise } as Prisma.InputJsonObject };
 };
 
 /** For duplicates, templates and files: the same settings, but never the same seed */
 export const protectionForCopy = (p: unknown) => {
   if (!p || typeof p !== "object") return undefined;
-  const { seed: _seed, ...rest } = p as Record<string, unknown>;
+  const { seed: _seed, noise: _noise, ...rest } = p as Record<string, unknown>;
   void _seed;
+  void _noise;
   return rest;
 };

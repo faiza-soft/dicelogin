@@ -34,7 +34,7 @@ const dict: Dict = {
   "1 proxy imported": "Đã nhập 1 proxy",
   "2FA secret": "Mã bí mật 2FA",
   "2FA secret (optional)": "Mã bí mật 2FA (không bắt buộc)",
-  "3D drawings read back": "Hình 3D được đọc lại",
+  "3D drawings read back. Some sites notice this change.": "Hình vẽ 3D được đọc lại. Một số trang nhận ra thay đổi này.",
   "6-digit code": "Mã 6 chữ số",
   ": the proxy’s IP changed from": ": IP của proxy đã đổi từ",
   "A .dicelogin file exported from DiceLogin, and the password it was locked with.": "Tệp .dicelogin xuất từ DiceLogin, và mật khẩu đã dùng để khóa nó.",

@@ -34,7 +34,7 @@ const dict: Dict = {
   "1 proxy imported": "1 proxy importado",
   "2FA secret": "Segredo 2FA",
   "2FA secret (optional)": "Segredo 2FA (opcional)",
-  "3D drawings read back": "Desenhos 3D lidos de volta",
+  "3D drawings read back. Some sites notice this change.": "Desenhos 3D lidos de volta. Alguns sites percebem esta mudança.",
   "6-digit code": "Código de 6 dígitos",
   ": the proxy’s IP changed from": ": o IP do proxy mudou de",
   "A .dicelogin file exported from DiceLogin, and the password it was locked with.": "Um arquivo .dicelogin exportado do DiceLogin e a senha com que foi protegido.",

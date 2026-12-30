@@ -68,7 +68,7 @@ Comprueba cualquier perfil con la [comprobación de huella](/check): ábrela den
 La **Protección** está desactivada salvo que la actives para un perfil. Cuando está activada:
 
 - **DiceCore** cambia valores que los sitios usan para reconocer un ordenador:
-  - dibujos (imágenes de canvas y WebGL)
+  - dibujos (canvas; el cambio en las imágenes WebGL está desactivado al principio, porque algunos sitios lo notan)
   - sonido procesado (audio)
   - tamaños medidos de elementos
   - opcionalmente: el nombre de la tarjeta gráfica (una habitual para el sistema del perfil, con WebGPU oculto para que ambos no discrepen), la cantidad de memoria, la batería, el tipo de conexión, las voces de síntesis y cuántas cámaras y micrófonos ve un sitio antes de preguntar.
