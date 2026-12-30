@@ -32,7 +32,7 @@ const en = {
   ctaText: "Import your cookies and proxies, create profiles from a template, and invite your team.",
   faqGoodQ: "Is DiceLogin a good {name} alternative?",
   faqGoodA:
-    "For most people who run many accounts — on their own or as a team — yes: it costs less, includes team members and automation in its plans, and offers both a Chromium and a Firefox engine. {name} is the better fit if you need {fitIf}.",
+    "For most people who run many accounts — on their own or as a team — yes: it costs less, has automation in every plan, and offers both a Chromium and a Firefox engine. {name} is the better fit if you need {fitIf}.",
   faqMoveQ: "Can I move my profiles from {name} to DiceLogin?",
   faqMoveA:
     "Yes. Profiles come straight from GoLogin (with an API token) or AdsPower (through its Local API), cookies too. From anywhere else, export cookies from your current profiles and import them into DiceLogin profiles (JSON or Netscape format), add your proxies in bulk, and create many profiles at once from a template. The docs show each step.",
@@ -93,7 +93,7 @@ const ru: CompareWords = {
   ctaText: "Импортируйте cookie и прокси, создайте профили по шаблону и пригласите команду.",
   faqGoodQ: "DiceLogin — хорошая альтернатива {name}?",
   faqGoodA:
-    "Для большинства тех, кто ведёт много аккаунтов — в одиночку или командой, — да: он дешевле, участники команды и автоматизация входят в тарифы, и есть движки на Chromium и на Firefox. {name} подойдёт лучше, если для вас главное — {fitIf}.",
+    "Для большинства тех, кто ведёт много аккаунтов — в одиночку или командой, — да: он дешевле, автоматизация входит во все тарифы, и есть движки на Chromium и на Firefox. {name} подойдёт лучше, если для вас главное — {fitIf}.",
   faqMoveQ: "Можно ли перенести профили из {name} в DiceLogin?",
   faqMoveA:
     "Да. Профили переносятся напрямую из GoLogin (по API-токену) или AdsPower (через его Local API), вместе с cookie. Из других программ экспортируйте cookie из текущих профилей и импортируйте их в профили DiceLogin (JSON или формат Netscape), добавьте прокси списком и создайте сразу много профилей по шаблону. В документации описан каждый шаг.",
@@ -240,7 +240,7 @@ const zh: CompareWords = {
   ctaText: "导入你的 Cookie 和代理，用模板创建配置文件，再邀请你的团队。",
   faqGoodQ: "DiceLogin 是 {name} 的好替代吗？",
   faqGoodA:
-    "对于大多数管理多个账号的人——无论是个人还是团队——是的：它更便宜，套餐中包含团队成员和自动化，并同时提供 Chromium 和 Firefox 内核。如果你需要{fitIf}，{name} 更合适。",
+    "对于大多数管理多个账号的人——无论是个人还是团队——是的：它更便宜，所有套餐都包含自动化，并同时提供 Chromium 和 Firefox 内核。如果你需要{fitIf}，{name} 更合适。",
   faqMoveQ: "我能把配置文件从 {name} 迁移到 DiceLogin 吗？",
   faqMoveA: "可以。配置文件可直接从 GoLogin（使用 API 令牌）或 AdsPower（通过其本地 API）导入，Cookie 也一起导入。其他工具则从现有配置文件导出 Cookie，再导入到 DiceLogin 配置文件中（JSON 或 Netscape 格式），批量添加代理，并用模板一次创建多个配置文件。文档会展示每一步。",
   faqTrialQ: "有免费试用吗？",
@@ -369,7 +369,7 @@ const vi: CompareWords = {
   ctaText: "Nhập cookie và proxy, tạo hồ sơ từ mẫu và mời nhóm của bạn.",
   faqGoodQ: "DiceLogin có phải lựa chọn tốt thay cho {name}?",
   faqGoodA:
-    "Với hầu hết những ai chạy nhiều tài khoản — một mình hay theo nhóm — là có: rẻ hơn, gói đã gồm thành viên nhóm và tự động hóa, và có cả lõi Chromium lẫn Firefox. {name} phù hợp hơn nếu bạn cần {fitIf}.",
+    "Với hầu hết những ai chạy nhiều tài khoản — một mình hay theo nhóm — là có: rẻ hơn, gói nào cũng có tự động hóa, và có cả lõi Chromium lẫn Firefox. {name} phù hợp hơn nếu bạn cần {fitIf}.",
   faqMoveQ: "Tôi có chuyển hồ sơ từ {name} sang DiceLogin được không?",
   faqMoveA:
     "Được. Hồ sơ được chuyển thẳng từ GoLogin (bằng API token) hoặc AdsPower (qua Local API của nó), kèm cả cookie. Từ nơi khác, hãy xuất cookie từ hồ sơ hiện tại và nhập vào hồ sơ DiceLogin (JSON hoặc định dạng Netscape), thêm proxy hàng loạt và tạo nhiều hồ sơ cùng lúc từ mẫu. Tài liệu hướng dẫn từng bước.",
@@ -512,7 +512,7 @@ const pt: CompareWords = {
   ctaText: "Importe seus cookies e proxies, crie perfis a partir de um modelo e convide sua equipe.",
   faqGoodQ: "O DiceLogin é uma boa alternativa ao {name}?",
   faqGoodA:
-    "Para a maioria de quem gerencia muitas contas — sozinho ou em equipe — sim: custa menos, inclui membros da equipe e automação nos planos e oferece um motor Chromium e um Firefox. O {name} é a melhor escolha se você precisa de {fitIf}.",
+    "Para a maioria de quem gerencia muitas contas — sozinho ou em equipe — sim: custa menos, inclui automação em todos os planos e oferece um motor Chromium e um Firefox. O {name} é a melhor escolha se você precisa de {fitIf}.",
   faqMoveQ: "Posso levar meus perfis do {name} para o DiceLogin?",
   faqMoveA:
     "Sim. Os perfis vêm direto do GoLogin (com um token de API) ou do AdsPower (pela Local API dele), com os cookies. De qualquer outro lugar, exporte os cookies dos seus perfis atuais e importe-os em perfis do DiceLogin (JSON ou formato Netscape), adicione seus proxies em massa e crie muitos perfis de uma vez a partir de um modelo. A documentação mostra cada passo.",
@@ -655,7 +655,7 @@ const es: CompareWords = {
   ctaText: "Importa tus cookies y proxies, crea perfiles desde una plantilla e invita a tu equipo.",
   faqGoodQ: "¿Es DiceLogin una buena alternativa a {name}?",
   faqGoodA:
-    "Para la mayoría de quienes gestionan muchas cuentas, solos o en equipo, sí: cuesta menos, incluye miembros del equipo y automatización en sus planes y ofrece un motor Chromium y otro Firefox. {name} encaja mejor si necesitas {fitIf}.",
+    "Para la mayoría de quienes gestionan muchas cuentas, solos o en equipo, sí: cuesta menos, incluye automatización en todos los planes y ofrece un motor Chromium y otro Firefox. {name} encaja mejor si necesitas {fitIf}.",
   faqMoveQ: "¿Puedo pasar mis perfiles de {name} a DiceLogin?",
   faqMoveA:
     "Sí. Los perfiles se traen directamente de GoLogin (con un token de API) o de AdsPower (con su Local API), cookies incluidas. Desde cualquier otro sitio, exporta las cookies de tus perfiles actuales e impórtalas en perfiles de DiceLogin (JSON o formato Netscape), añade tus proxies en lote y crea muchos perfiles a la vez desde una plantilla. La documentación muestra cada paso.",

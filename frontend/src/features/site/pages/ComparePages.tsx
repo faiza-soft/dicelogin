@@ -64,8 +64,8 @@ export async function ComparePage({ lang, slug }: { lang: Locale; slug: string }
   const pricing = await getPricing();
   const dice = diceFacts(pricing, lang);
   const others = COMPETITORS.filter((x) => x.slug !== slug);
-  /** "300 profiles … for {price}" follows the live price; the line is left out when no plan reaches 300 */
-  const price300 = priceFor(pricing, 300);
+  /** "300 profiles and 3 members for {price}" follows the live price; the line is left out when no plan reaches 300 */
+  const price300 = priceFor(pricing, 300, 3);
   const better = c.weDoBetter.flatMap((line) => (!line.includes("{price}") ? [line] : price300 ? [fmt(line, { price: price300 })] : []));
   const at = (href: string) => localHref(lang, href);
 

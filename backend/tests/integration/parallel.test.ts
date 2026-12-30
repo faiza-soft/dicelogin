@@ -66,7 +66,9 @@ describe.skipIf(!hasTestDb)("many requests at once", () => {
 
   it("inviting stops at the plan's limit; the same person twice is refused politely", async () => {
     await givePlan("ann@test.dev", "business");
-    const { memberLimit } = await prisma.plan.findUniqueOrThrow({ where: { id: "business" } });
+    // Business includes no members: these are add-ons
+    const memberLimit = 3;
+    await prisma.subscription.update({ where: { userId: annId }, data: { extraMembers: memberLimit } });
     const invite = (email: string) => as(ann).post("/api/team/members", { email, role: "MEMBER", groupIds: [] });
     const same = await times(3, () => invite("same@test.dev"));
     expect(same.map((r) => r.status).sort()).toEqual([201, 409, 409]);

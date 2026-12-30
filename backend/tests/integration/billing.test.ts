@@ -39,7 +39,7 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     expect(res.status).toBe(200);
     expect(res.body.plans.map((p: { id: string }) => p.id)).toEqual(["free", "pro", "business"]);
     expect(res.body.plans[1]).toMatchObject({ priceMonthly: 300, priceYearly: 2520, profileLimit: 10, addonProfileStep: 10, maxProfiles: 100, maxMembers: 30 });
-    expect(res.body.plans[2]).toMatchObject({ priceMonthly: 1800, priceYearly: 15120, profileLimit: 150, memberLimit: 3, addonProfileStep: 50, maxProfiles: 3000, maxMembers: 30 });
+    expect(res.body.plans[2]).toMatchObject({ priceMonthly: 1800, priceYearly: 15120, profileLimit: 150, memberLimit: 0, addonProfileStep: 50, maxProfiles: 3000, maxMembers: 30 });
     expect(res.body.launchPromoUntil).toBe("2099-01-01T00:00:00.000Z");
   });
 
@@ -98,11 +98,11 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     // Business is sized up to its maximum; past it, it's a Custom plan
     const tooBig = await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraProfiles: 2950 });
     expect(tooBig.body.error.message).toMatch(/up to 3,000 profiles.*Custom/);
-    expect((await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraMembers: 28 })).body.error.message).toMatch(/up to 30 team members/);
+    expect((await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraMembers: 31 })).body.error.message).toMatch(/up to 30 team members/);
 
     const first = await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month" });
     expect(first.status).toBe(201);
-    // 150 + 900 profiles (18 packs) and 3 + 7 members: $18 + $18 + $14, less 20%
+    // 150 + 900 profiles (18 packs) and 7 members: $18 + $18 + $14, less 20%
     const second = await as(buyer).post("/api/billing/checkout", { planId: "business", interval: "month", extraProfiles: 900, extraMembers: 7, coupon: "LAUNCH20" });
     expect(second.body.invoice.total).toBe(4000);
     // the earlier open invoice was voided
@@ -124,7 +124,7 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     expect((await as(buyer).post(`/api/profiles/${firstProfile}/lock`, pc)).status).toBe(200);
     expect((await as(buyer).post("/api/team/members", { email: "friend@test.dev", role: "MEMBER", groupIds: [] })).status).toBe(201);
     const overview = await as(buyer).get("/api/account/overview");
-    expect(overview.body.workspace.plan).toMatchObject({ id: "business", profileLimit: 1050, memberLimit: 10 });
+    expect(overview.body.workspace.plan).toMatchObject({ id: "business", profileLimit: 1050, memberLimit: 7 });
 
     // the coupon is used up
     const used = await as(buyer).post("/api/billing/coupon", { planId: "business", interval: "month", coupon: "LAUNCH20" });
@@ -162,7 +162,7 @@ describe.skipIf(!hasTestDb)("billing and plan limits", () => {
     expect(after).toMatchObject({ extraProfiles: 1000, extraMembers: 9, planId: "business" });
     expect(after.currentPeriodEnd.getTime()).toBe(before.currentPeriodEnd.getTime());
     const overview = await as(buyer).get("/api/account/overview");
-    expect(overview.body.workspace.plan).toMatchObject({ profileLimit: 1150, memberLimit: 12 });
+    expect(overview.body.workspace.plan).toMatchObject({ profileLimit: 1150, memberLimit: 9 });
 
     // fewer add-ons wait for the renewal
     expect((await as(buyer).post("/api/billing/addons", { extraProfiles: 950, extraMembers: 9 })).body.error.code).toBe("ADDONS_DECREASE");

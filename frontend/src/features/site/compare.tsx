@@ -17,11 +17,16 @@ const sizedPrice = (p: Plan, profiles: number) => {
   return p.monthly + Math.ceil((profiles - p.profiles) / p.addons.profileStep) * p.addons.profilePack;
 };
 
-/** The lowest monthly price for this many profiles on the live plans ("$21"), or null when no plan grows that far */
-export function priceFor({ plans }: Pricing, profiles: number): string | null {
+/** The lowest monthly price for this many profiles and team members on the live plans ("$27"), or null when no plan grows that far */
+export function priceFor({ plans }: Pricing, profiles: number, members: number): string | null {
   const prices = plans
     .filter((p) => p.monthly > 0)
-    .map((p) => sizedPrice(p, profiles))
+    .map((p) => {
+      const price = sizedPrice(p, profiles);
+      const extra = Math.max(0, members - p.members);
+      if (price === null || (extra > 0 && (p.addons.member <= 0 || (p.max?.members && members > p.max.members)))) return null;
+      return price + extra * p.addons.member;
+    })
     .filter((x): x is number => x !== null);
   return prices.length ? money(Math.min(...prices)) : null;
 }
