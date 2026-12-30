@@ -30,7 +30,7 @@ Một trang web nhận ra trình duyệt qua nhiều giá trị nhỏ cùng lúc
 | Bắt tay TLS / HTTP2 | Của Chrome thật | Của Firefox thật | Của Firefox thật |
 | `navigator.webdriver` | `false` | `false` | `false` |
 
-Trang, khung và worker đều thấy cùng giá trị. Các giá trị tạo riêng cho hồ sơ giữ nguyên ở mọi lần truy cập; hồ sơ nhân bản sẽ có giá trị mới.
+Trang, khung và worker đều thấy cùng giá trị. Các giá trị tạo riêng cho hồ sơ giữ nguyên ở mọi lần truy cập; hồ sơ nhân bản sẽ có giá trị mới. Một ngoại lệ: giá trị canvas của engine ẩn danh DiceFox thay đổi mỗi lần mở hồ sơ.
 
 Bắt tay TLS không bao giờ bị giả mạo: DiceCore *chính là* Chrome và DiceFox *chính là* Firefox, nên dấu vân tay mạng của chúng là thật với phiên bản trong user-agent.
 

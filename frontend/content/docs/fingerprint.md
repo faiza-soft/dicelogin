@@ -30,7 +30,7 @@ A site recognises a browser by many small values together: the user-agent, the s
 | TLS / HTTP2 handshake | Real Chrome's | Real Firefox's | Real Firefox's |
 | `navigator.webdriver` | `false` | `false` | `false` |
 
-Pages, frames and workers see the same values. Values that are made per profile stay the same on every visit; a duplicated profile gets new ones.
+Pages, frames and workers see the same values. Values that are made per profile stay the same on every visit; a duplicated profile gets new ones. One exception: the canvas value of DiceFox's stealth engine changes each time the profile is opened.
 
 The TLS handshake is never faked: DiceCore *is* Chrome and DiceFox *is* Firefox, so their network fingerprint is the real one for the version in the user-agent.
 

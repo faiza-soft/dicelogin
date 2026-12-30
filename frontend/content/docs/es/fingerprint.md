@@ -30,7 +30,7 @@ Un sitio reconoce un navegador por muchos valores pequeños a la vez: el user-ag
 | Handshake TLS / HTTP2 | El de Chrome real | El de Firefox real | El de Firefox real |
 | `navigator.webdriver` | `false` | `false` | `false` |
 
-Las páginas, los frames y los workers ven los mismos valores. Los valores creados para cada perfil se mantienen en cada visita; un perfil duplicado recibe otros nuevos.
+Las páginas, los frames y los workers ven los mismos valores. Los valores creados para cada perfil se mantienen en cada visita; un perfil duplicado recibe otros nuevos. Una excepción: el valor de canvas del motor sigiloso de DiceFox cambia cada vez que se abre el perfil.
 
 El handshake TLS nunca se falsifica: DiceCore *es* Chrome y DiceFox *es* Firefox, así que su huella de red es la real para la versión del user-agent.
 

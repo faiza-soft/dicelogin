@@ -30,7 +30,7 @@ order: 2.5
 | TLS / HTTP2 握手 | 真实 Chrome 的 | 真实 Firefox 的 | 真实 Firefox 的 |
 | `navigator.webdriver` | `false` | `false` | `false` |
 
-页面、框架和 Worker 看到的值都相同。为配置文件生成的值在每次访问时保持不变；复制出的配置文件会得到新的值。
+页面、框架和 Worker 看到的值都相同。为配置文件生成的值在每次访问时保持不变；复制出的配置文件会得到新的值。有一个例外：DiceFox 隐身引擎的 canvas 值会在每次打开配置文件时改变。
 
 TLS 握手从不伪造：DiceCore *就是* Chrome，DiceFox *就是* Firefox，所以它们的网络指纹对 user-agent 中的版本来说是真实的。
 

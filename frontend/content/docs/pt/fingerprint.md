@@ -30,7 +30,7 @@ O **DiceCore** é Chromium. O **DiceFox** é Firefox; no Windows, macOS e Linux,
 | Handshake TLS / HTTP2 | O do Chrome real | O do Firefox real | O do Firefox real |
 | `navigator.webdriver` | `false` | `false` | `false` |
 
-Páginas, frames e workers veem os mesmos valores. Os valores criados por perfil continuam iguais em cada visita; um perfil duplicado recebe novos.
+Páginas, frames e workers veem os mesmos valores. Os valores criados por perfil continuam iguais em cada visita; um perfil duplicado recebe novos. Uma exceção: o valor de canvas do motor stealth do DiceFox muda a cada vez que o perfil é aberto.
 
 O handshake TLS nunca é falsificado: o DiceCore *é* o Chrome e o DiceFox *é* o Firefox, então a impressão digital de rede deles é a real para a versão do user-agent.
 
