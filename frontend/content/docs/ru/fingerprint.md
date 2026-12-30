@@ -47,7 +47,7 @@ order: 2.5
 
 ## Результаты тестов
 
-При каждом изменении DiceLogin, а также каждый понедельник с новейшими Chrome и Firefox, настоящие браузеры DiceCore и DiceFox запускаются в Windows, macOS и Linux и проверяется, что сообщают страница, Worker и новый iframe: user-agent и Client Hints, платформа, языки, экран, процессор и память, часовой пояс за прокси, а также что `navigator.webdriver` выключен. Результаты каждого запуска, с датой и каждой проверкой, публично доступны в сводках заданий [CI DiceLogin](https://github.com/faiza-soft/dicelogin/actions/workflows/ci.yml), а сам тест — в [`desktop/e2e/launcher.e2e.ts`](https://github.com/faiza-soft/dicelogin/blob/main/desktop/e2e/launcher.e2e.ts).
+При каждом изменении DiceLogin, а также каждый понедельник с новейшими Chrome и Firefox, настоящие браузеры DiceCore и DiceFox запускаются в Windows, macOS и Linux и проверяется, что сообщают страница, Worker и новый iframe: user-agent и Client Hints, платформа, языки, экран, процессор и память, часовой пояс за прокси, а также что `navigator.webdriver` выключен. Результаты каждого запуска, с датой и каждой проверкой, публично доступны в сводках заданий [CI DiceLogin](https://github.com/faiza-soft/dicelogin/actions/workflows/ci.yml), а сам тест — в [`desktop/e2e/launcher.e2e.ts`](https://github.com/faiza-soft/dicelogin/blob/main/desktop/e2e/launcher.e2e.ts). [Ежемесячный отчёт об отпечатках](/fingerprint-report) (на английском) подводит им итог и добавляет публичные тестовые сайты.
 
 ## Проверьте сами
 

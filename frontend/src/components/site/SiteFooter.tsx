@@ -36,6 +36,7 @@ const columnsFor = (lang: Locale) => {
         link("/compare", f.compare),
         link("/antidetect-browser/mac", f.forMac),
         link("/antidetect-browser/linux", f.forLinux),
+        link("/fingerprint-report", f.fingerprintReport),
         link("/blog", f.blog),
         link("/contact", f.contact),
       ],

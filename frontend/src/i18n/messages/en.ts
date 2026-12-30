@@ -63,6 +63,7 @@ export const en = {
     refunds: "Refund Policy",
     cookies: "Cookie Policy",
     openSource: "Open-source software",
+    fingerprintReport: "Fingerprint report",
     rights: "© {year} DiceLogin. All rights reserved.",
   },
   cta: {

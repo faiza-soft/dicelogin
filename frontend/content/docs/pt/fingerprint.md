@@ -47,7 +47,7 @@ O DiceLogin pergunta antes de baixar uma nova versão principal; as correções 
 
 ## Resultados dos testes
 
-A cada mudança no DiceLogin, e toda segunda-feira com os Chrome e Firefox mais novos, navegadores DiceCore e DiceFox reais rodam no Windows, macOS e Linux e verificam o que uma página, um Worker e um novo iframe informam: o user-agent e os Client Hints, a plataforma, os idiomas, a tela, a CPU e a memória, o fuso horário atrás de um proxy, e que `navigator.webdriver` está desligado. Os resultados de cada execução, com a data e cada verificação, são públicos nos resumos dos jobs do [CI do DiceLogin](https://github.com/faiza-soft/dicelogin/actions/workflows/ci.yml), e o próprio teste está em [`desktop/e2e/launcher.e2e.ts`](https://github.com/faiza-soft/dicelogin/blob/main/desktop/e2e/launcher.e2e.ts).
+A cada mudança no DiceLogin, e toda segunda-feira com os Chrome e Firefox mais novos, navegadores DiceCore e DiceFox reais rodam no Windows, macOS e Linux e verificam o que uma página, um Worker e um novo iframe informam: o user-agent e os Client Hints, a plataforma, os idiomas, a tela, a CPU e a memória, o fuso horário atrás de um proxy, e que `navigator.webdriver` está desligado. Os resultados de cada execução, com a data e cada verificação, são públicos nos resumos dos jobs do [CI do DiceLogin](https://github.com/faiza-soft/dicelogin/actions/workflows/ci.yml), e o próprio teste está em [`desktop/e2e/launcher.e2e.ts`](https://github.com/faiza-soft/dicelogin/blob/main/desktop/e2e/launcher.e2e.ts). O [relatório mensal de impressão digital](/fingerprint-report) (em inglês) os resume e inclui sites de teste públicos.
 
 ## Confira você mesmo
 

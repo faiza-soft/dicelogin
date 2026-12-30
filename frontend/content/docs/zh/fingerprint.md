@@ -47,7 +47,7 @@ TLS 握手从不伪造：DiceCore *就是* Chrome，DiceFox *就是* Firefox，�
 
 ## 测试结果
 
-DiceLogin 的每次改动，以及每周一针对最新的 Chrome 和 Firefox，都会在 Windows、macOS 和 Linux 上运行真实的 DiceCore 和 DiceFox 浏览器，检查页面、Worker 和新 iframe 报告的内容：user-agent 和 Client Hints、平台、语言、屏幕、CPU 和内存、代理后的时区，以及 `navigator.webdriver` 已关闭。每次运行的结果连同日期和每项检查，都公开在 [DiceLogin 的 CI](https://github.com/faiza-soft/dicelogin/actions/workflows/ci.yml) 任务摘要中，测试本身位于 [`desktop/e2e/launcher.e2e.ts`](https://github.com/faiza-soft/dicelogin/blob/main/desktop/e2e/launcher.e2e.ts)。
+DiceLogin 的每次改动，以及每周一针对最新的 Chrome 和 Firefox，都会在 Windows、macOS 和 Linux 上运行真实的 DiceCore 和 DiceFox 浏览器，检查页面、Worker 和新 iframe 报告的内容：user-agent 和 Client Hints、平台、语言、屏幕、CPU 和内存、代理后的时区，以及 `navigator.webdriver` 已关闭。每次运行的结果连同日期和每项检查，都公开在 [DiceLogin 的 CI](https://github.com/faiza-soft/dicelogin/actions/workflows/ci.yml) 任务摘要中，测试本身位于 [`desktop/e2e/launcher.e2e.ts`](https://github.com/faiza-soft/dicelogin/blob/main/desktop/e2e/launcher.e2e.ts)。[每月指纹报告](/fingerprint-report)（英文）会汇总这些结果，并加入公开测试网站。
 
 ## 自己检查
 

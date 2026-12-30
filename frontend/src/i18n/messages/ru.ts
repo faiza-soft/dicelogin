@@ -59,6 +59,7 @@ export const ru: Messages = {
     refunds: "Политика возврата",
     cookies: "Политика cookie",
     openSource: "Открытое ПО",
+    fingerprintReport: "Отчёт об отпечатках",
     rights: "© {year} DiceLogin. Все права защищены.",
   },
   cta: {

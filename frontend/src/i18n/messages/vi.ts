@@ -59,6 +59,7 @@ export const vi: Messages = {
     refunds: "Chính sách hoàn tiền",
     cookies: "Chính sách cookie",
     openSource: "Phần mềm nguồn mở",
+    fingerprintReport: "Báo cáo dấu vân tay",
     rights: "© {year} DiceLogin. Bảo lưu mọi quyền.",
   },
   cta: {

@@ -47,7 +47,7 @@ const render = (src: SourceEntry): Entry => {
 };
 
 /** The built-in Markdown files of one kind (English; a language's translations are in its folder: docs/ru/…) */
-export const readFiles = (kind: ContentKind, lang: Locale = "en"): SourceEntry[] => {
+export const readFiles = (kind: ContentKind | "reports", lang: Locale = "en"): SourceEntry[] => {
   const dir = lang === "en" ? path.join(ROOT, kind) : path.join(ROOT, kind, lang);
   if (!fs.existsSync(dir)) return [];
   return fs
@@ -70,6 +70,12 @@ export const readFiles = (kind: ContentKind, lang: Locale = "en"): SourceEntry[]
       };
     });
 };
+
+/** The monthly fingerprint reports, newest first. Files only: test results aren't edited in the admin area */
+export const listReports = (): Entry[] =>
+  readFiles("reports")
+    .sort((a, b) => b.slug.localeCompare(a.slug))
+    .map(render);
 
 type ApiPage = {
   slug: string;

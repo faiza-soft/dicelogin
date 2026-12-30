@@ -47,7 +47,7 @@ DiceLogin asks before it downloads a new main version; fixes to the version you 
 
 ## Test results
 
-Every change to DiceLogin, and every Monday against the newest Chrome and Firefox, runs real DiceCore and DiceFox browsers on Windows, macOS and Linux and checks what a page, a Worker and a new iframe report: the user-agent and Client Hints, the platform, languages, screen, CPU and memory, the time zone behind a proxy, and that `navigator.webdriver` is off. The results of each run, with the date and every check, are public in the job summaries of [DiceLogin's CI](https://github.com/faiza-soft/dicelogin/actions/workflows/ci.yml), and the test itself is in [`desktop/e2e/launcher.e2e.ts`](https://github.com/faiza-soft/dicelogin/blob/main/desktop/e2e/launcher.e2e.ts).
+Every change to DiceLogin, and every Monday against the newest Chrome and Firefox, runs real DiceCore and DiceFox browsers on Windows, macOS and Linux and checks what a page, a Worker and a new iframe report: the user-agent and Client Hints, the platform, languages, screen, CPU and memory, the time zone behind a proxy, and that `navigator.webdriver` is off. The results of each run, with the date and every check, are public in the job summaries of [DiceLogin's CI](https://github.com/faiza-soft/dicelogin/actions/workflows/ci.yml), and the test itself is in [`desktop/e2e/launcher.e2e.ts`](https://github.com/faiza-soft/dicelogin/blob/main/desktop/e2e/launcher.e2e.ts). The [monthly fingerprint report](/fingerprint-report) sums them up and adds public test sites.
 
 ## Check it yourself
 

@@ -47,7 +47,7 @@ DiceLogin hỏi trước khi tải một phiên bản chính mới; các bản s
 
 ## Kết quả kiểm thử
 
-Mỗi thay đổi của DiceLogin, và mỗi thứ Hai với Chrome và Firefox mới nhất, đều chạy trình duyệt DiceCore và DiceFox thật trên Windows, macOS và Linux và kiểm tra những gì một trang, một Worker và một iframe mới báo về: user-agent và Client Hints, nền tảng, ngôn ngữ, màn hình, CPU và bộ nhớ, múi giờ sau proxy, và `navigator.webdriver` đã tắt. Kết quả mỗi lần chạy, kèm ngày và từng mục kiểm tra, được công khai trong phần tóm tắt job của [CI của DiceLogin](https://github.com/faiza-soft/dicelogin/actions/workflows/ci.yml), còn bản thân bài kiểm thử nằm trong [`desktop/e2e/launcher.e2e.ts`](https://github.com/faiza-soft/dicelogin/blob/main/desktop/e2e/launcher.e2e.ts).
+Mỗi thay đổi của DiceLogin, và mỗi thứ Hai với Chrome và Firefox mới nhất, đều chạy trình duyệt DiceCore và DiceFox thật trên Windows, macOS và Linux và kiểm tra những gì một trang, một Worker và một iframe mới báo về: user-agent và Client Hints, nền tảng, ngôn ngữ, màn hình, CPU và bộ nhớ, múi giờ sau proxy, và `navigator.webdriver` đã tắt. Kết quả mỗi lần chạy, kèm ngày và từng mục kiểm tra, được công khai trong phần tóm tắt job của [CI của DiceLogin](https://github.com/faiza-soft/dicelogin/actions/workflows/ci.yml), còn bản thân bài kiểm thử nằm trong [`desktop/e2e/launcher.e2e.ts`](https://github.com/faiza-soft/dicelogin/blob/main/desktop/e2e/launcher.e2e.ts). [Báo cáo dấu vân tay hằng tháng](/fingerprint-report) (tiếng Anh) tóm tắt các kết quả này và thêm các trang kiểm tra công khai.
 
 ## Tự kiểm tra
 

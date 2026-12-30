@@ -59,6 +59,7 @@ export const es: Messages = {
     refunds: "Política de reembolsos",
     cookies: "Política de cookies",
     openSource: "Software de código abierto",
+    fingerprintReport: "Informe de huella digital",
     rights: "© {year} DiceLogin. Todos los derechos reservados.",
   },
   cta: {

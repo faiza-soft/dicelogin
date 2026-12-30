@@ -59,6 +59,7 @@ export const pt: Messages = {
     refunds: "Política de Reembolso",
     cookies: "Política de Cookies",
     openSource: "Software de código aberto",
+    fingerprintReport: "Relatório de impressão digital",
     rights: "© {year} DiceLogin. Todos os direitos reservados.",
   },
   cta: {

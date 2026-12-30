@@ -59,6 +59,7 @@ export const zh: Messages = {
     refunds: "退款政策",
     cookies: "Cookie 政策",
     openSource: "开源软件",
+    fingerprintReport: "指纹报告",
     rights: "© {year} DiceLogin。保留所有权利。",
   },
   cta: {
