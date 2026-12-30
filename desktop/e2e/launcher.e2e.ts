@@ -629,7 +629,7 @@ app.whenReady().then(async () => {
         check("the two windows are arranged side by side", moved === 2, moved);
         await wait(1000);
         const sync = startSync(wa, [wb], () => undefined);
-        await wait(1500); // the main window's pages are listened to from the first round
+        await sync.ready; // the main window's pages listen before the first click
         const centre = async (sel: string) => {
           const r = await wa.cdp.send<{ result?: { value?: string } }>(
             "Runtime.evaluate",
@@ -1060,7 +1060,7 @@ ws.onmessage = (m) => {
           check("the two DiceFox windows are arranged side by side", moved === 2, moved);
           await wait(1000);
           const sync = startSync(wa, [wb], () => undefined);
-          await wait(1000);
+          await sync.ready;
           // a person in the main window: click the field, type "hey" (real input in the main window, which it notes)
           const size = (await formTab(wa))?.s ?? [800, 600];
           const keys = [..."hey"].flatMap((ch) => [

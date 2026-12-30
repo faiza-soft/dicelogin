@@ -213,3 +213,52 @@ describe("DiceCore follower: which tab gets the input", () => {
     expect(f.input()).toEqual(["s-t1"]);
   });
 });
+
+describe("synchronizer: the main DiceCore window's tabs", () => {
+  // tab 1 is a page that never answers (an error page); tab 2 is the one the person works in
+  const mainCdp = () => {
+    const listening = new Set<string>();
+    let readsOfStuck = 0;
+    const cdp = {
+      isClosed: false,
+      send: (method: string, params: Record<string, unknown> = {}, timeout = 5000, session?: string) => {
+        if (method === "Target.getTargets")
+          return Promise.resolve({ targetInfos: ["file:///start_page.html", "https://facebook/", "https://site.test/form"].map((url, i) => ({ targetId: `t${i}`, type: "page", url })) });
+        if (method === "Target.attachToTarget") return Promise.resolve({ sessionId: `s-${params.targetId}` });
+        if (session === "s-t1") {
+          readsOfStuck++;
+          return new Promise((_, no) => setTimeout(() => no(new Error("timeout")), timeout));
+        }
+        if (method === "Page.createIsolatedWorld") return Promise.resolve({ executionContextId: 1 });
+        if (method === "Runtime.evaluate" && !String(params.expression).includes("JSON.stringify({ e:")) {
+          listening.add(session!);
+          return Promise.resolve({});
+        }
+        if (method === "Runtime.evaluate") {
+          const e = session === "s-t2" ? [{ k: "mousedown", x: 1, y: 1, b: 0, c: 1, m: 0, s: [10, 10] }] : [];
+          return Promise.resolve({ result: { value: JSON.stringify({ e, href: session === "s-t2" ? "https://site.test/form" : "file:///start_page.html", v: "hidden" }) } });
+        }
+        return Promise.resolve({});
+      },
+    };
+    return { cdp, listening, stuckReads: () => readsOfStuck };
+  };
+
+  it("every page listens before the synchronizer counts as started", async () => {
+    const m = mainCdp();
+    await new ChromeWindow("m", m.cdp as never).listen(true);
+    expect([...m.listening].sort()).toEqual(["s-t0", "s-t2"]);
+  });
+
+  it("a page that doesn't answer doesn't hold up the others, and isn't asked again every round", async () => {
+    const m = mainCdp();
+    const w = new ChromeWindow("m", m.cdp as never);
+    const t0 = Date.now();
+    const first = await w.take();
+    expect(Date.now() - t0).toBeLessThan(2500); // one wait for the stuck page, not one per step
+    expect(first.map((b) => [b.tab, b.events.length])).toEqual([[0, 0], [2, 1]]);
+    const asked = m.stuckReads();
+    await w.take();
+    expect(m.stuckReads()).toBe(asked);
+  });
+});

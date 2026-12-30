@@ -134,7 +134,10 @@ export interface ToolWindow {
 
 // ─── DiceCore ────────────────────────────────────────────────
 
-type Attached = { targetId: string; sessionId: string; contextId?: number; size?: [number, number]; sizeAt?: number };
+type Attached = { targetId: string; sessionId: string; contextId?: number; size?: [number, number]; sizeAt?: number; failedAt?: number };
+
+/** A page that couldn't be read (an error page, one still loading) is tried again after this long, not every round */
+const RETRY_MS = 3000;
 
 /** A flattened session to a page, kept per target */
 const attach = async (cdp: CdpPipe, targetId: string): Promise<Attached> => {
@@ -178,16 +181,26 @@ export class ChromeWindow implements ToolWindow {
     const { executionContextId } = await this.cdp.send<{ executionContextId: number }>(
       "Page.createIsolatedWorld",
       { frameId: a.targetId, worldName: WORLD, grantUniveralAccess: false },
-      3000,
+      1500,
       a.sessionId,
     );
-    await this.cdp.send("Runtime.evaluate", { expression: LISTENER, contextId: executionContextId }, 3000, a.sessionId);
+    await this.cdp.send("Runtime.evaluate", { expression: LISTENER, contextId: executionContextId }, 1500, a.sessionId);
     a.contextId = executionContextId;
     return executionContextId;
   }
 
   async listen(on: boolean) {
-    if (on) return; // each page is listened to from the first read
+    if (on) {
+      // every page listens before the synchronizer counts as started, so the first clicks aren't missed;
+      // all at once, so a page that doesn't answer (an error page) doesn't hold up the others
+      await Promise.all(
+        (await pagesOf(this.cdp)).map(async (p) => {
+          const a = await this.page(p.targetId).catch(() => undefined);
+          if (a) await this.ensureListener(a).catch(() => void (a.failedAt = Date.now()));
+        }),
+      );
+      return;
+    }
     // stop: the pages stop noting, and the sessions are let go
     await Promise.all(
       [...this.pages.values()].map(async (a) => {
@@ -203,25 +216,30 @@ export class ChromeWindow implements ToolWindow {
   }
 
   async take() {
-    const out: SyncBatch[] = [];
-    for (const [tab, p] of (await pagesOf(this.cdp)).entries()) {
-      const a = await this.page(p.targetId);
+    // every tab at once: one that doesn't answer mustn't hold up the tab the person works in
+    const read = async (p: PageTarget, tab: number): Promise<SyncBatch | null> => {
+      const a = await this.page(p.targetId).catch(() => undefined);
+      if (!a || (a.contextId === undefined && a.failedAt && Date.now() - a.failedAt < RETRY_MS)) return null;
       try {
         const contextId = await this.ensureListener(a);
         const r = await this.cdp.send<{ result?: { value?: string }; exceptionDetails?: unknown }>(
           "Runtime.evaluate",
           { expression: READ, contextId, returnByValue: true },
-          3000,
+          1500,
           a.sessionId,
         );
         if (r.exceptionDetails || !r.result?.value) throw new Error("gone");
         const { e, href, v } = JSON.parse(r.result.value) as { e: SyncEvent[]; href: string; v: string };
-        out.push({ tab, events: e, href, visible: v === "visible" });
+        a.failedAt = undefined;
+        return { tab, events: e, href, visible: v === "visible" };
       } catch {
-        a.contextId = undefined; // a new document: listen again next time
+        a.contextId = undefined; // a new document: listen again
+        a.failedAt = Date.now();
+        return null;
       }
-    }
-    return out;
+    };
+    const pages = await pagesOf(this.cdp);
+    return (await Promise.all(pages.map(read))).filter((b): b is SyncBatch => !!b);
   }
 
   private async viewport(a: Attached): Promise<[number, number]> {
@@ -346,7 +364,12 @@ export const arrangeWindows = async (windows: ToolWindow[], area: Area, layout: 
 
 // ─── synchronizer ────────────────────────────────────────────
 
-export type Synchronizer = { stop: () => Promise<void>; readonly running: boolean };
+export type Synchronizer = {
+  stop: () => Promise<void>;
+  readonly running: boolean;
+  /** settles once the main window's pages are listened to: input from then on is repeated */
+  readonly ready: Promise<void>;
+};
 
 /**
  * Start repeating the main window's input in the followers. Returns a handle to stop it; it also stops by
@@ -406,6 +429,7 @@ export const startSync = (main: ToolWindow, followers: ToolWindow[], onStop: (wh
     get running() {
       return alive;
     },
+    ready: started,
     stop: async () => {
       alive = false;
       // (followers too: lets go of the DiceCore pages they were driven through)
