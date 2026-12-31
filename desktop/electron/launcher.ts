@@ -2,6 +2,7 @@
 // Renderer profile-এর তথ্য (GET /api/profiles/:id) পাঠায়; এখানে সব মান যাচাই করে spawn করা হয়।
 import net from "net";
 import { hostOs, killTree } from "./platform";
+import { engineSwitches, planEngine } from "./ownEngine";
 import { firefoxProtectionPrefs, protectionScript, readProtection } from "./protection";
 import { applyChromePrefs, applyFirefoxPrefs, readPrefs } from "./browserPrefs";
 import { app, ipcMain, BrowserWindow, screen, type IpcMainInvokeEvent } from "electron";
@@ -617,6 +618,9 @@ const openProfile = async (profile: LaunchProfile, rawOpts?: unknown): Promise<L
     // tests only: Chrome's own log, to see why it stopped answering (chrome-stderr.log in the profile folder)
     ...(process.env.DICELOGIN_CHROME_LOG ? ["--enable-logging=stderr"] : []),
   ];
+  // what DiceLogin's own engine does itself; the page script does the rest
+  const plan = planEngine(engineSwitches(chrome), readProtection(profile.protection), hw, profile.os, hostOs());
+  args.push(...plan.args);
   // Extension center — store থেকে (cache) তৈরি; বসানো হয় pipe দিয়ে (Chrome 137+ --load-extension মানে না)
   const ext = await prepareExtensions("chromium", profile.extensions ?? []);
   if (ext.ready.length) args.push("--enable-unsafe-extension-debugging");
@@ -720,8 +724,8 @@ const openProfile = async (profile: LaunchProfile, rawOpts?: unknown): Promise<L
   const warnings = [...(picked.warning ? [picked.warning] : []), ...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings, ...[osMismatchWarning(profile.os)].filter((w): w is string => !!w)];
 
   // Time zone / location / language in every tab — before any site opens
-  const shield = protectionScript(readProtection(profile.protection), profile.os);
-  const workerShield = protectionScript(readProtection(profile.protection), profile.os, hw.cores);
+  const shield = protectionScript(plan.protection, profile.os);
+  const workerShield = protectionScript(plan.protection, profile.os, plan.workerCores);
   try {
     if (!cdp) throw new Error("DevTools pipe unavailable.");
     if (hw.blockMedia) {
