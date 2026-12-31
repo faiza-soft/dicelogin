@@ -1,7 +1,7 @@
 ---
 title: Privacy Policy
 description: What we collect, why, and your choices.
-date: 2026-12-30
+date: 2026-12-31
 order: 2
 ---
 
@@ -18,6 +18,7 @@ This policy explains what personal data DiceLogin collects when you use our app 
 | Team activity (audit log) | So team owners and admins can see who did what |
 | Billing details: your invoices, and the payment reference of each payment | To charge for paid plans. You pay in cryptocurrency on our payment provider's page; we never ask for or store card details |
 | If we ask you to pay straight to a wallet: the transaction ID and the payment screenshot you send | To find and confirm your payment |
+| If you get a refund: the wallet address and network you give us | To send you the money |
 | Support messages | To answer you |
 
 We do **not** collect the pages you visit or what you do inside your browser profiles.

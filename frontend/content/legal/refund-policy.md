@@ -1,7 +1,7 @@
 ---
 title: Refund Policy
 description: When you can get your money back.
-date: 2026-11-30
+date: 2026-12-31
 order: 4
 ---
 
@@ -11,7 +11,7 @@ The Free plan lets you try DiceLogin with no time limit. We recommend testing it
 
 ## New subscriptions
 
-If DiceLogin doesn't work for you, ask for a refund within **7 days** of your first payment for a plan and we'll refund it in full.
+If DiceLogin doesn't work for you, ask for a refund within **7 days** of your first payment for a plan and we'll refund what you paid for it, less the network fee of sending it back (see below).
 
 ## Renewals
 
@@ -23,4 +23,15 @@ We don't refund accounts closed for breaking our [Terms of Service](/terms) or [
 
 ## How to ask
 
-Email support@dicelogin.com from your account's email address with your invoice number. Refunds go back to the original payment method, usually within 5–10 business days.
+Email support@dicelogin.com from your account's email address with your invoice number.
+
+## How refunds are paid
+
+You pay in cryptocurrency, and a crypto payment can't be reversed. We send a refund as a new payment:
+
+- **Currency and amount:** USDT, for the US dollar amount you paid on the invoice. Changes in a coin's price since then don't count.
+- **Where to:** a wallet address you give us, with its network (for example TRC-20). We confirm both with you by email before sending. Use a wallet of your own that accepts USDT on that network: a payment sent to a wrong address or network can't be brought back.
+- **Network fee:** taken from the amount we send. We don't charge anything else.
+- **When:** usually within 5–10 business days after you confirm the address. We email you the transaction ID.
+
+We never ask for your wallet's password, private key or recovery phrase.
