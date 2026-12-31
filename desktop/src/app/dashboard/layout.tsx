@@ -6,11 +6,13 @@ import RunConflictDialog from "@/features/dashboard/components/RunConflictDialog
 import PinPromptDialog from "@/features/pin/PinPromptDialog";
 import UpdateBanner from "@/features/update/UpdateBanner";
 import EngineUpdateBanner from "@/features/engines/EngineUpdateBanner";
+import LowDiskBanner from "@/features/settings/LowDiskBanner";
 import ServiceNotice from "@/features/update/ServiceNotice";
 import { useLocalApiBridge } from "@/features/localApi/useLocalApiBridge";
 import { useEngineProgress } from "@/features/engines/useEngineProgress";
 import { useWorkspace } from "@/store/workspaceStore";
 import { startTransferPolling } from "@/store/transferStore";
+import { forgetDeleted } from "@/lib/deletedProfiles";
 import { flushAppErrors } from "@/lib/errorReports";
 import { remoteControlEnabled, startRemoteControl } from "@/lib/remoteControl";
 import { readWorkerSettings, startTaskWorker } from "@/lib/taskWorker";
@@ -72,6 +74,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       stop?.();
     };
   }, [user]);
+  // browser data of profiles deleted forever that was still in use then
+  useEffect(() => {
+    if (user) void forgetDeleted();
+  }, [user]);
   // app crashes saved by the desktop app — sent only if error reports are on
   useEffect(() => {
     if (!user) return;
@@ -112,6 +118,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </Suspense>
         <UpdateBanner />
         <EngineUpdateBanner />
+        <LowDiskBanner />
         <ServiceNotice />
         <main className="custom-scrollbar min-h-0 flex-1 overflow-auto p-4">{children}</main>
       </div>

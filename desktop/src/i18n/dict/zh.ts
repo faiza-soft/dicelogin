@@ -1,6 +1,8 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "Only {size} free on the drive your profiles are on.": "配置文件所在的磁盘只剩 {size} 可用空间。",
+  "When it's full, browsers and other programs can stop working. Clearing the cache keeps cookies and sign-ins.": "磁盘满了之后，浏览器和其他程序可能无法运行。清除缓存会保留 Cookie 和登录状态。",
   "{n} GB": "{n} GB",
   "{n} MB": "{n} MB",
   "Could not clear the cache.": "无法清除缓存。",
@@ -1165,7 +1167,7 @@ const dict: Dict = {
   "This profile is protected with a PIN.": "此配置文件受 PIN 码保护。",
   "This profile says it runs on": "此配置文件声称运行在",
   "This profile was opened": "此配置文件已被打开",
-  "This removes the profile, its proxy, accounts and settings permanently. It cannot be undone.": "这会永久删除配置文件及其代理、账号和设置。此操作无法撤销。",
+  "This removes the profile, its proxy, accounts, settings and its browser data on this computer permanently. It cannot be undone.": "这会永久删除配置文件及其代理、账号、设置和这台电脑上的浏览器数据。此操作无法撤销。",
   "This removes the proxy from your list.": "这会把代理从你的列表中移除。",
   "This version ({version}) is no longer supported. Version {minimumDesktopVersion} or newer is needed to keep your profiles safe and working.": "此版本（{version}）已不再受支持。需要 {minimumDesktopVersion} 或更新版本，才能保证配置文件安全并正常工作。",
   "Thu": "周四",

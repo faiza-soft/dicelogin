@@ -214,6 +214,8 @@ interface DiceLoginAppApi {
 interface DiceLoginStorageApi {
   /** bytes of every profile folder here, and how much of it is cache */
   usage: () => Promise<IpcResult<{ total: number; cache: number }>>;
+  /** the drive the profiles are kept on, in bytes */
+  disk?: () => Promise<IpcResult<{ free: number; total: number }>>;
   /** these profiles, or null for all on this computer; open ones are skipped */
   clearCache: (ids: string[] | null) => Promise<IpcResult<{ freed: number; skipped: number }>>;
 }

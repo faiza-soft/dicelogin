@@ -1,6 +1,8 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "Only {size} free on the drive your profiles are on.": "Ổ đĩa chứa hồ sơ của bạn chỉ còn trống {size}.",
+  "When it's full, browsers and other programs can stop working. Clearing the cache keeps cookies and sign-ins.": "Khi ổ đầy, trình duyệt và các chương trình khác có thể ngừng hoạt động. Xóa bộ nhớ đệm vẫn giữ cookie và đăng nhập.",
   "{n} GB": "{n} GB",
   "{n} MB": "{n} MB",
   "Could not clear the cache.": "Không thể xóa bộ nhớ đệm.",
@@ -1165,7 +1167,7 @@ const dict: Dict = {
   "This profile is protected with a PIN.": "Hồ sơ này được bảo vệ bằng PIN.",
   "This profile says it runs on": "Hồ sơ này báo rằng nó chạy trên",
   "This profile was opened": "Hồ sơ này đã được mở",
-  "This removes the profile, its proxy, accounts and settings permanently. It cannot be undone.": "Thao tác này xóa vĩnh viễn hồ sơ, proxy, tài khoản và cài đặt của nó. Không thể hoàn tác.",
+  "This removes the profile, its proxy, accounts, settings and its browser data on this computer permanently. It cannot be undone.": "Thao tác này xóa vĩnh viễn hồ sơ, proxy, tài khoản, cài đặt và dữ liệu trình duyệt của nó trên máy này. Không thể hoàn tác.",
   "This removes the proxy from your list.": "Thao tác này xóa proxy khỏi danh sách của bạn.",
   "This version ({version}) is no longer supported. Version {minimumDesktopVersion} or newer is needed to keep your profiles safe and working.": "Phiên bản này ({version}) không còn được hỗ trợ. Cần phiên bản {minimumDesktopVersion} trở lên để hồ sơ của bạn an toàn và hoạt động.",
   "Thu": "T5",

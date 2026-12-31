@@ -8,6 +8,7 @@ import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 import { Loader2, RefreshCw, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
 import api from "@/lib/api";
+import { forgetDeleted } from "@/lib/deletedProfiles";
 import { cn } from "@/lib/utils";
 import { useCan } from "@/store/workspaceStore";
 import { engineName } from "@/constants/engines";
@@ -83,6 +84,8 @@ export default function TrashPage() {
       const body = confirm.ids === "all" ? { all: true } : { ids: confirm.ids };
       const { data } = await api.post("/profiles/trash/purge", body);
       toast.success(data.purged === 1 ? tr("Profile deleted forever") : tr("{purged} profiles deleted forever", { purged: data.purged }));
+      // only what the server names as deleted (an older server names none)
+      void forgetDeleted(data.ids ?? []);
       const gone = confirm.ids === "all" ? items.map((p) => p.id) : confirm.ids;
       setItems((list) => list.filter((p) => !gone.includes(p.id)));
       setSelected(new Set());
@@ -240,7 +243,7 @@ export default function TrashPage() {
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}
         title={tr("Delete {value} forever?", { value: confirm?.label ?? "" })}
-        description={tr("This removes the profile, its proxy, accounts and settings permanently. It cannot be undone.")}
+        description={tr("This removes the profile, its proxy, accounts, settings and its browser data on this computer permanently. It cannot be undone.")}
         confirmLabel={tr("Delete forever")}
         busy={busy}
         onConfirm={purge}

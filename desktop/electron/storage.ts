@@ -27,6 +27,13 @@ export const storageUsage = async () => {
   return { total, cache };
 };
 
+/** Free space on the drive the profiles are kept on */
+export const diskSpace = async () => {
+  const root = profilesRoot();
+  const s = await fs.promises.statfs(fs.existsSync(root) ? root : path.dirname(root));
+  return { free: s.bavail * s.bsize, total: s.blocks * s.bsize };
+};
+
 /** ids: these profiles; null: every profile on this computer. skipped: profiles that are open or in use */
 export const clearCaches = async (ids: string[] | null) => {
   const wanted = ids && new Set(ids);
@@ -53,6 +60,7 @@ let clearing: Promise<unknown> | null = null;
 
 export function registerStorageIpc() {
   ipcMain.handle("storage:usage", guarded(() => storageUsage()));
+  ipcMain.handle("storage:disk", guarded(() => diskSpace()));
   ipcMain.handle(
     "storage:clear-cache",
     guarded(async (_e, ids) => {

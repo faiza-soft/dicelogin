@@ -139,7 +139,7 @@ Base URL: `https://api.dicelogin.com/api/v1`. The full description, for Postman,
 | POST | `/profiles/bulk-delete` | move many to the trash (`{ "ids": [...] }`) |
 | GET | `/profiles/trash` | profiles in the trash |
 | POST | `/profiles/trash/restore` | bring profiles back from the trash (`{ "ids": [...] }`) — they count towards the plan's limit again |
-| POST | `/profiles/trash/purge` | delete for good: `{ "ids": [...] }`, or `{ "all": true }` to empty the trash. This can't be undone |
+| POST | `/profiles/trash/purge` | delete for good: `{ "ids": [...] }`, or `{ "all": true }` to empty the trash. The answer lists the deleted `ids`. This can't be undone |
 | GET | `/profiles/{id}/revisions` | earlier versions of a profile's settings: who changed what, and when |
 | POST | `/profiles/{id}/revisions/{revisionId}/restore` | go back to an earlier version (cookies stay as they are now) |
 | GET | `/profiles/tags` | every tag in use |

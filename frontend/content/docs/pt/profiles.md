@@ -131,8 +131,8 @@ Os sites não conseguem ver o sincronizador: o que as janelas seguidoras recebem
 
 ## Espaço em disco
 
-Cada perfil guarda no máximo cerca de 100 MB de arquivos de páginas (imagens, scripts); o navegador descarta sozinho os mais antigos. Para liberar mais, use **Configurações → Cache → Limpar o cache de todos os perfis**, ou selecione perfis na página Perfis e escolha **Limpar cache**. Só o cache é apagado: cookies, logins, histórico e os dados dos próprios sites permanecem. Perfis abertos não são alterados. Na próxima vez os sites carregam um pouco mais devagar, porque baixam seus arquivos de novo.
+Cada perfil guarda no máximo cerca de 100 MB de arquivos de páginas (imagens, scripts); o navegador descarta sozinho os mais antigos. Para liberar mais, use **Configurações → Cache → Limpar o cache de todos os perfis**, ou selecione perfis na página Perfis e escolha **Limpar cache**. Só o cache é apagado: cookies, logins, histórico e os dados dos próprios sites permanecem. Perfis abertos não são alterados. Na próxima vez os sites carregam um pouco mais devagar, porque baixam seus arquivos de novo. O DiceLogin avisa quando a unidade tem menos de 5 GB livres.
 
 ## Excluir
 
-Perfis excluídos vão para a **Lixeira**, onde você pode restaurá-los. Excluir da Lixeira remove o perfil de vez.
+Perfis excluídos vão para a **Lixeira**, onde você pode restaurá-los. Excluir da Lixeira remove o perfil de vez. Os dados do navegador dele no computador em que você o exclui também são apagados; um perfil que está só na Lixeira os mantém.

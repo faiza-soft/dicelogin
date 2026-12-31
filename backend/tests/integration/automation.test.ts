@@ -253,7 +253,8 @@ describe.skipIf(!hasTestDb)("automation platform (P5)", () => {
     expect(await inTrash()).toBe(true);
     expect((await v1(fullKey).post("/profiles/trash/restore", { ids: [id] })).body.restored).toBe(1);
     await v1(fullKey).delete(`/profiles/${id}`);
-    expect((await v1(fullKey).post("/profiles/trash/purge", { ids: [id] })).body.purged).toBe(1);
+    // names only what really went: not an id that isn't in this account's trash
+    expect((await v1(fullKey).post("/profiles/trash/purge", { ids: [id, "someone-elses-id"] })).body).toMatchObject({ purged: 1, ids: [id] });
     expect(await inTrash()).toBe(false);
   });
 

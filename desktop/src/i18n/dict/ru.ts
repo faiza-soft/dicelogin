@@ -1,6 +1,8 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "Only {size} free on the drive your profiles are on.": "На диске с вашими профилями свободно только {size}.",
+  "When it's full, browsers and other programs can stop working. Clearing the cache keeps cookies and sign-ins.": "Когда он заполнится, браузеры и другие программы могут перестать работать. При очистке кэша cookie и входы сохраняются.",
   "{n} GB": "{n} ГБ",
   "{n} MB": "{n} МБ",
   "Could not clear the cache.": "Не удалось очистить кэш.",
@@ -1165,7 +1167,7 @@ const dict: Dict = {
   "This profile is protected with a PIN.": "Этот профиль защищён PIN-кодом.",
   "This profile says it runs on": "Этот профиль сообщает, что работает на",
   "This profile was opened": "Этот профиль был открыт",
-  "This removes the profile, its proxy, accounts and settings permanently. It cannot be undone.": "Профиль, его прокси, аккаунты и настройки будут удалены навсегда. Это нельзя отменить.",
+  "This removes the profile, its proxy, accounts, settings and its browser data on this computer permanently. It cannot be undone.": "Профиль, его прокси, аккаунты, настройки и данные браузера на этом компьютере будут удалены навсегда. Это нельзя отменить.",
   "This removes the proxy from your list.": "Прокси будет удалён из вашего списка.",
   "This version ({version}) is no longer supported. Version {minimumDesktopVersion} or newer is needed to keep your profiles safe and working.": "Эта версия ({version}) больше не поддерживается. Нужна версия {minimumDesktopVersion} или новее, чтобы ваши профили оставались в безопасности и работали.",
   "Thu": "Чт",

@@ -144,6 +144,7 @@ contextBridge.exposeInMainWorld("dicelogin", {
   // The space profiles take on this computer, and emptying their cache
   storage: {
     usage: () => ipcRenderer.invoke("storage:usage"),
+    disk: () => ipcRenderer.invoke("storage:disk"),
     clearCache: (ids: string[] | null) => ipcRenderer.invoke("storage:clear-cache", ids),
   },
   // Browser engines DiceLogin downloads itself: DiceCore (Chrome for Testing) and DiceFox (Firefox)

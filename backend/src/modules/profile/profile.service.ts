@@ -520,7 +520,8 @@ export const purgeProfiles = async (userId: string, ids?: string[]) => {
   const { count } = await prisma.profile.deleteMany({ where: { id: { in: doomed.map((p) => p.id) } } });
   // their cloud backups go too
   await deleteProfileSnapshots(doomed.map((p) => p.id));
-  return { purged: count };
+  // (ids: the desktop app deletes their browser data from its computer)
+  return { purged: count, ids: doomed.map((p) => p.id) };
 };
 
 // ─── Browser ─────────────────────────────────────────────────
