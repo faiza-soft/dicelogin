@@ -36,6 +36,8 @@ describe("profile system vs this computer", () => {
     expect(osMismatchWarning("windows", "mac")).toMatch(/set up as Windows but runs on macOS/);
     expect(osMismatchWarning("mac", "linux")).toMatch(/macOS but runs on Linux/);
     expect(osMismatchWarning("android", "windows")).toBeNull();
+    expect(osMismatchWarning("mac", "windows", true)).toMatch(/DiceFox profile hides it better/);
+    expect(osMismatchWarning("mac", "windows")).not.toMatch(/DiceFox/);
   });
 });
 

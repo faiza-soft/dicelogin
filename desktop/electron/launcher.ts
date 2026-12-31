@@ -356,9 +356,14 @@ const writeStartPage = (file: string, profile: LaunchProfile, ctx: StartPageCont
 const OS_NAME: Record<string, string> = { windows: "Windows", mac: "macOS", linux: "Linux" };
 
 /** A desktop profile set up as another system than this computer's — sites can notice (fonts, graphics, keyboard) */
-export const osMismatchWarning = (profileOs: string, host = hostOs()) =>
+/** Port-scan protection: a website asking for localhost or the local network is refused at once, with no prompt */
+const LOCAL_NETWORK = ["local-network-access", "local-network", "loopback-network"];
+
+/** chrome: DiceCore, which can't give another system's fonts and graphics; DiceFox's stealth engine can */
+export const osMismatchWarning = (profileOs: string, host = hostOs(), chrome = false) =>
   OS_NAME[profileOs] && profileOs !== host
-    ? `This profile is set up as ${OS_NAME[profileOs]} but runs on ${OS_NAME[host]}. Careful sites can notice the difference (fonts, graphics).`
+    ? `This profile is set up as ${OS_NAME[profileOs]} but runs on ${OS_NAME[host]}. Careful sites can notice the difference (fonts, graphics).` +
+      (chrome ? ` A DiceFox profile hides it better.` : "")
     : null;
 
 /** The profile's local proxy (with failover to backup proxies); fail-closed — no proxy, no browser */
@@ -721,17 +726,16 @@ const openProfile = async (profile: LaunchProfile, rawOpts?: unknown): Promise<L
     cdp = undefined; // pipe না পেলে cookie ছাড়া সাধারণভাবে চলবে
   }
 
-  const warnings = [...(picked.warning ? [picked.warning] : []), ...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings, ...[osMismatchWarning(profile.os)].filter((w): w is string => !!w)];
+  const warnings = [...(picked.warning ? [picked.warning] : []), ...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings, ...[osMismatchWarning(profile.os, undefined, true)].filter((w): w is string => !!w)];
 
   // Time zone / location / language in every tab — before any site opens
   const shield = protectionScript(plan.protection, profile.os);
   const workerShield = protectionScript(plan.protection, profile.os, plan.workerCores);
   try {
     if (!cdp) throw new Error("DevTools pipe unavailable.");
-    if (hw.blockMedia) {
-      for (const name of ["videoCapture", "audioCapture"]) {
-        await cdp.send("Browser.setPermission", { permission: { name }, setting: "denied" }).catch(() => undefined);
-      }
+    const denied = [...(hw.blockMedia ? ["videoCapture", "audioCapture"] : []), ...(hw.blockLocalNetwork ? LOCAL_NETWORK : [])];
+    for (const name of denied) {
+      await cdp.send("Browser.setPermission", { permission: { name }, setting: "denied" }).catch(() => undefined);
     }
     const fullVersion = engineVersion ?? (await chromeFullVersion(cdp));
     await applyEnvironmentToChrome(cdp, env, {

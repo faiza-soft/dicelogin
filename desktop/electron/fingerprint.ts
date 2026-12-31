@@ -25,6 +25,8 @@ export type HardwareSettings = {
   fonts?: string;
   /** Android / iOS: false = an ordinary window (sites still see the phone's user-agent and touch) */
   mobileView?: boolean;
+  /** "Enable" (default) | "Disable": websites may not reach this computer or its local network */
+  portScanProtection?: string;
 };
 
 export type Hardware = {
@@ -36,6 +38,8 @@ export type Hardware = {
   dnt: boolean | null;
   blockMedia: boolean;
   standardFonts: boolean;
+  /** a website may not reach localhost or the local network (port scans) — denied without asking */
+  blockLocalNetwork: boolean;
 };
 
 const RES_RE = /^(\d{3,5})x(\d{3,5})(?:@(\d(?:\.\d{1,2})?))?$/;
@@ -62,6 +66,7 @@ export const resolveHardware = (fp: HardwareSettings | null | undefined, os: str
     dnt: fp?.doNotTrack === "on" ? true : fp?.doNotTrack === "off" ? false : null,
     blockMedia: fp?.mediaDeviceEnabled === false,
     standardFonts: fp?.fonts === "standard",
+    blockLocalNetwork: fp?.portScanProtection !== "Disable",
   };
   if (fp?.screenResolution === "custom") {
     const r = parseResolution(fp.customResolutionValue);
@@ -190,6 +195,7 @@ export const firefoxIdentityPrefs = (os: string, osVersion: string, hw: Hardware
   if (hw.cores) prefs.push(["dom.maxHardwareConcurrency", hw.cores]);
   if (hw.dnt !== null) prefs.push(["privacy.donottrackheader.enabled", hw.dnt]);
   if (hw.blockMedia) prefs.push(["permissions.default.camera", 2], ["permissions.default.microphone", 2]);
+  if (hw.blockLocalNetwork) prefs.push(["permissions.default.loopback-network", 2], ["permissions.default.local-network", 2]);
   if (hw.standardFonts) {
     // 1 = only the fonts that ship with the operating system
     for (const k of ["standard", "trackingprotection", "private"]) prefs.push([`layout.css.font-visibility.${k}`, 1]);

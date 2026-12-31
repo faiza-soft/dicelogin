@@ -25,6 +25,7 @@ describe("fingerprint", () => {
       dnt: null,
       blockMedia: false,
       standardFonts: false,
+      blockLocalNetwork: true,
     });
     expect(resolveHardware({ cpuMode: "custom", cpuCore: "8", screenResolution: "custom", customResolutionValue: "1366x768" }, "windows")).toMatchObject({
       cores: 8,
@@ -70,13 +71,21 @@ describe("fingerprint", () => {
   });
 
   it("DiceFox prefs", () => {
-    const prefs = Object.fromEntries(firefoxIdentityPrefs("mac", "15", { cores: 4, touch: false, dnt: true, blockMedia: true, standardFonts: true }));
+    const prefs = Object.fromEntries(firefoxIdentityPrefs("mac", "15", { cores: 4, touch: false, dnt: true, blockMedia: true, standardFonts: true, blockLocalNetwork: true }));
     expect(prefs).toMatchObject({
       "general.platform.override": "MacIntel",
       "dom.maxHardwareConcurrency": 4,
       "privacy.donottrackheader.enabled": true,
       "permissions.default.camera": 2,
       "layout.css.font-visibility.standard": 1,
+      "permissions.default.loopback-network": 2,
+      "permissions.default.local-network": 2,
     });
+  });
+
+  it("port-scan protection is on unless the profile turns it off", () => {
+    expect(resolveHardware(null, "windows").blockLocalNetwork).toBe(true);
+    expect(resolveHardware({ portScanProtection: "Enable" }, "windows").blockLocalNetwork).toBe(true);
+    expect(resolveHardware({ portScanProtection: "Disable" }, "windows").blockLocalNetwork).toBe(false);
   });
 });
