@@ -132,7 +132,7 @@ Sites can't see the synchronizer: what the followers get is ordinary input, and 
 
 ## Disk space
 
-Each profile keeps about 100 MB of page files (pictures, scripts) at most; the browser drops the oldest by itself. To free more, use **Settings → Cache → Clear cache of all profiles**, or select profiles on the Profiles page and choose **Clear cache**. Only the cache goes: cookies, sign-ins, history and sites' own data stay. Open profiles are left alone. Sites load a little slower the next time, because they download their files again. DiceLogin warns you when the drive has less than 5 GB free.
+Each profile keeps about 100 MB of page files (pictures, scripts) at most; the browser drops the oldest by itself. To free more, click **Clear cache** at the top of the app (it shows how much there is, on every page), or select profiles on the Profiles page and choose **Clear cache**. Only the cache goes: cookies, sign-ins, history and sites' own data stay. Open profiles are left alone. Sites load a little slower the next time, because they download their files again. DiceLogin warns you when the drive has less than 5 GB free.
 
 ## Deleting
 

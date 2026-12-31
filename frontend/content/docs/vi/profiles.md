@@ -131,7 +131,7 @@ Trang web không thấy được bộ đồng bộ: các cửa sổ theo nhận 
 
 ## Dung lượng ổ đĩa
 
-Mỗi hồ sơ giữ tối đa khoảng 100 MB tệp của trang (hình ảnh, script); trình duyệt tự bỏ những tệp cũ nhất. Để giải phóng thêm, dùng **Cài đặt → Bộ nhớ đệm → Xóa bộ nhớ đệm của mọi hồ sơ**, hoặc chọn hồ sơ ở trang Hồ sơ rồi chọn **Xóa bộ nhớ đệm**. Chỉ bộ nhớ đệm bị xóa: cookie, đăng nhập, lịch sử và dữ liệu riêng của các trang vẫn còn. Hồ sơ đang mở được giữ nguyên. Lần sau các trang tải chậm hơn một chút vì phải tải lại tệp. DiceLogin cảnh báo khi ổ đĩa còn trống dưới 5 GB.
+Mỗi hồ sơ giữ tối đa khoảng 100 MB tệp của trang (hình ảnh, script); trình duyệt tự bỏ những tệp cũ nhất. Để giải phóng thêm, bấm **Xóa bộ nhớ đệm** ở đầu ứng dụng (hiện dung lượng, có ở mọi trang), hoặc chọn hồ sơ ở trang Hồ sơ rồi chọn **Xóa bộ nhớ đệm**. Chỉ bộ nhớ đệm bị xóa: cookie, đăng nhập, lịch sử và dữ liệu riêng của các trang vẫn còn. Hồ sơ đang mở được giữ nguyên. Lần sau các trang tải chậm hơn một chút vì phải tải lại tệp. DiceLogin cảnh báo khi ổ đĩa còn trống dưới 5 GB.
 
 ## Xóa
 

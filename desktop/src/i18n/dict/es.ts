@@ -1,6 +1,7 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "Clears the cache of all profiles to free space on this computer. Cookies, sign-ins and history stay.": "Borra la caché de todos los perfiles para liberar espacio en este ordenador. Las cookies, las sesiones iniciadas y el historial se conservan.",
   "Only {size} free on the drive your profiles are on.": "Solo quedan {size} libres en la unidad donde están tus perfiles.",
   "When it's full, browsers and other programs can stop working. Clearing the cache keeps cookies and sign-ins.": "Si se llena, los navegadores y otros programas pueden dejar de funcionar. Al borrar la caché se conservan las cookies y las sesiones iniciadas.",
   "{n} GB": "{n} GB",

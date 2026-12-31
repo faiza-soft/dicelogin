@@ -131,7 +131,7 @@ Los sitios no pueden ver el sincronizador: lo que reciben las ventanas seguidora
 
 ## Espacio en disco
 
-Cada perfil guarda como máximo unos 100 MB de archivos de páginas (imágenes, scripts); el navegador descarta por sí solo los más antiguos. Para liberar más, usa **Ajustes → Caché → Borrar la caché de todos los perfiles**, o selecciona perfiles en la página Perfiles y elige **Borrar caché**. Solo se borra la caché: las cookies, las sesiones iniciadas, el historial y los datos propios de los sitios se conservan. Los perfiles abiertos no se tocan. La próxima vez los sitios cargan un poco más despacio, porque vuelven a descargar sus archivos. DiceLogin te avisa cuando quedan menos de 5 GB libres en la unidad.
+Cada perfil guarda como máximo unos 100 MB de archivos de páginas (imágenes, scripts); el navegador descarta por sí solo los más antiguos. Para liberar más, haz clic en **Borrar caché** en la parte superior de la aplicación (muestra cuánta hay, en todas las páginas), o selecciona perfiles en la página Perfiles y elige **Borrar caché**. Solo se borra la caché: las cookies, las sesiones iniciadas, el historial y los datos propios de los sitios se conservan. Los perfiles abiertos no se tocan. La próxima vez los sitios cargan un poco más despacio, porque vuelven a descargar sus archivos. DiceLogin te avisa cuando quedan menos de 5 GB libres en la unidad.
 
 ## Eliminar
 

@@ -6,6 +6,7 @@ import { logout } from "@/services/auth.service";
 import { useAuth } from "@/provider/authProvider";
 import { pageTitles } from "@/constants/data";
 import ThemeToggle from "@/components/theme/ThemeToggle";
+import ClearCacheButton from "@/features/settings/ClearCacheButton";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
@@ -58,38 +59,41 @@ export default function Header() {
         ))}
       </nav>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="group flex h-9 items-center gap-2.5 rounded-md px-2 transition-colors hover:bg-accent data-[state=open]:bg-accent"
-          >
-            <span className="flex size-7 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
-              {initial}
-            </span>
-            <span className="hidden max-w-40 truncate text-sm font-medium sm:block">{user?.email || tr("User")}</span>
-            <ChevronDown size={16} className="text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64 p-1.5">
-          <div className="px-2.5 py-2">
-            <p className="truncate text-sm font-medium">{user?.email}</p>
-            <p className="text-xs capitalize text-muted-foreground">{user?.role?.toLowerCase() || tr("member")}</p>
-          </div>
-          <DropdownMenuSeparator />
-          <div className="px-2.5 py-2">
-            <p className="mb-2 text-xs font-medium text-muted-foreground">{tr("Theme")}</p>
-            <ThemeToggle className="w-full justify-between" />
-          </div>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => router.push("/dashboard/settings")}>
-            <Settings size={16} /> {tr("Settings")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={handleLogout}>
-            <LogOut size={16} /> {tr("Log out")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <div className="flex shrink-0 items-center gap-3">
+        <ClearCacheButton />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="group flex h-9 items-center gap-2.5 rounded-md px-2 transition-colors hover:bg-accent data-[state=open]:bg-accent"
+            >
+              <span className="flex size-7 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
+                {initial}
+              </span>
+              <span className="hidden max-w-40 truncate text-sm font-medium sm:block">{user?.email || tr("User")}</span>
+              <ChevronDown size={16} className="text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64 p-1.5">
+            <div className="px-2.5 py-2">
+              <p className="truncate text-sm font-medium">{user?.email}</p>
+              <p className="text-xs capitalize text-muted-foreground">{user?.role?.toLowerCase() || tr("member")}</p>
+            </div>
+            <DropdownMenuSeparator />
+            <div className="px-2.5 py-2">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">{tr("Theme")}</p>
+              <ThemeToggle className="w-full justify-between" />
+            </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => router.push("/dashboard/settings")}>
+              <Settings size={16} /> {tr("Settings")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={handleLogout}>
+              <LogOut size={16} /> {tr("Log out")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </header>
   );
 }

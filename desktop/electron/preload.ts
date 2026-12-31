@@ -144,6 +144,7 @@ contextBridge.exposeInMainWorld("dicelogin", {
   // The space profiles take on this computer, and emptying their cache
   storage: {
     usage: () => ipcRenderer.invoke("storage:usage"),
+    cache: () => ipcRenderer.invoke("storage:cache"),
     disk: () => ipcRenderer.invoke("storage:disk"),
     clearCache: (ids: string[] | null) => ipcRenderer.invoke("storage:clear-cache", ids),
   },

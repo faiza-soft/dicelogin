@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Eraser, Loader2 } from "lucide-react";
 import { btn } from "@/components/common/buttons";
-import { clearCacheOf, sizeText } from "@/features/profiles/clearCache";
+import { CACHE_CLEARED, clearCacheOf, sizeText } from "@/features/profiles/clearCache";
 import { tr } from "@/i18n/t";
 
 /** Settings → Browser → Cache: how much space profiles take here, and a button that empties their cache */
@@ -22,6 +22,9 @@ export default function CacheSection() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- first load
     void load();
+    const again = () => void load();
+    window.addEventListener(CACHE_CLEARED, again);
+    return () => window.removeEventListener(CACHE_CLEARED, again);
   }, [load]);
 
   if (!api) return <p className="text-sm text-muted-foreground">{tr("Available in the DiceLogin desktop app.")}</p>;
@@ -30,7 +33,6 @@ export default function CacheSection() {
     setClearing(true);
     try {
       await clearCacheOf(null);
-      await load();
     } finally {
       setClearing(false);
     }

@@ -27,6 +27,13 @@ export const storageUsage = async () => {
   return { total, cache };
 };
 
+/** Cache alone: far fewer files to look at than storageUsage (the top bar asks for it again and again) */
+export const cacheTotal = async () => {
+  let cache = 0;
+  for (const f of profileFolders(profilesRoot())) cache += await cacheSize(f.dir, f.engine);
+  return cache;
+};
+
 /** Free space on the drive the profiles are kept on */
 export const diskSpace = async () => {
   const root = profilesRoot();
@@ -60,6 +67,7 @@ let clearing: Promise<unknown> | null = null;
 
 export function registerStorageIpc() {
   ipcMain.handle("storage:usage", guarded(() => storageUsage()));
+  ipcMain.handle("storage:cache", guarded(() => cacheTotal()));
   ipcMain.handle("storage:disk", guarded(() => diskSpace()));
   ipcMain.handle(
     "storage:clear-cache",

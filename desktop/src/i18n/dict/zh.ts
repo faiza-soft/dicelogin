@@ -1,6 +1,7 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "Clears the cache of all profiles to free space on this computer. Cookies, sign-ins and history stay.": "清除所有配置文件的缓存，释放这台电脑上的空间。Cookie、登录状态和历史记录都会保留。",
   "Only {size} free on the drive your profiles are on.": "配置文件所在的磁盘只剩 {size} 可用空间。",
   "When it's full, browsers and other programs can stop working. Clearing the cache keeps cookies and sign-ins.": "磁盘满了之后，浏览器和其他程序可能无法运行。清除缓存会保留 Cookie 和登录状态。",
   "{n} GB": "{n} GB",
