@@ -1,6 +1,21 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "{n} GB": "{n} ГБ",
+  "{n} MB": "{n} МБ",
+  "Could not clear the cache.": "Не удалось очистить кэш.",
+  "Cache cleared: {size} freed.": "Кэш очищен: освобождено {size}.",
+  "There was no cache to clear.": "Кэш и так пуст.",
+  "Profiles use {total} on this computer; {cache} of it is cache.": "Профили занимают {total} на этом компьютере, из них {cache} — кэш.",
+  "The size couldn't be read.": "Не удалось определить размер.",
+  "Measuring…": "Подсчёт…",
+  "Clearing…": "Очистка…",
+  "Clear cache of all profiles": "Очистить кэш всех профилей",
+  "Clear cache": "Очистить кэш",
+  "Cache": "Кэш",
+  "Copies of pages and pictures that sites download again when needed. Cookies, sign-ins and history stay. Each profile keeps about 100 MB of them at most.": "Копии страниц и картинок, которые сайты при необходимости загружают снова. Cookie, входы и история остаются. Каждый профиль хранит не более примерно 100 МБ.",
+  "Frees space on this computer. Cookies, sign-ins and history stay.": "Освобождает место на этом компьютере. Cookie, входы и история остаются.",
+  "{n} open profiles were left alone.": { one: "{n} открытый профиль не тронут.", few: "{n} открытых профиля не тронуты.", many: "{n} открытых профилей не тронуто.", other: "{n} открытого профиля не тронуто." },
   "DiceCore profiles only. Their fingerprint changes the next time they open, which sites you're signed in to may notice. Leave profiles that work well as they are.": "Только профили DiceCore. Их отпечаток изменится при следующем открытии, и сайты, где вы вошли в аккаунт, могут это заметить. Профили, которые хорошо работают, лучше не трогать.",
   "Opened by {email} on {deviceName} at {time}": "Открыл(а) {email} на {deviceName} в {time}",
   "Opened on {deviceName} at {time}": "Открыт на {deviceName} в {time}",

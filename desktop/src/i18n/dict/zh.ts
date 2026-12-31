@@ -1,6 +1,21 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "{n} GB": "{n} GB",
+  "{n} MB": "{n} MB",
+  "Could not clear the cache.": "无法清除缓存。",
+  "Cache cleared: {size} freed.": "缓存已清除：释放了 {size}。",
+  "There was no cache to clear.": "没有可清除的缓存。",
+  "Profiles use {total} on this computer; {cache} of it is cache.": "配置文件在这台电脑上占用 {total}，其中 {cache} 是缓存。",
+  "The size couldn't be read.": "无法读取大小。",
+  "Measuring…": "正在计算…",
+  "Clearing…": "正在清除…",
+  "Clear cache of all profiles": "清除所有配置文件的缓存",
+  "Clear cache": "清除缓存",
+  "Cache": "缓存",
+  "Copies of pages and pictures that sites download again when needed. Cookies, sign-ins and history stay. Each profile keeps about 100 MB of them at most.": "网页和图片的副本，网站需要时会重新下载。Cookie、登录状态和历史记录都会保留。每个配置文件最多保留约 100 MB。",
+  "Frees space on this computer. Cookies, sign-ins and history stay.": "释放这台电脑上的空间。Cookie、登录状态和历史记录都会保留。",
+  "{n} open profiles were left alone.": "{n} 个已打开的配置文件未作改动。",
   "DiceCore profiles only. Their fingerprint changes the next time they open, which sites you're signed in to may notice. Leave profiles that work well as they are.": "仅适用于 DiceCore 配置文件。它们的指纹会在下次打开时改变，你已登录的网站可能会注意到。运行良好的配置文件请保持不变。",
   "Opened by {email} on {deviceName} at {time}": "{email} 于 {time} 在 {deviceName} 上打开",
   "Opened on {deviceName} at {time}": "于 {time} 在 {deviceName} 上打开",

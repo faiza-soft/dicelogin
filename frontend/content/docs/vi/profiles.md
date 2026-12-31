@@ -129,6 +129,10 @@ Trang web không thấy được bộ đồng bộ: các cửa sổ theo nhận 
 
 *Quyền riêng tư → Khi đóng* có thể xóa bộ nhớ đệm, cookie (đăng xuất bạn khỏi các trang), hoặc mọi thứ mỗi lần hồ sơ đóng. Cookie đã nhập sẽ được thêm lại ở lần mở tiếp theo.
 
+## Dung lượng ổ đĩa
+
+Mỗi hồ sơ giữ tối đa khoảng 100 MB tệp của trang (hình ảnh, script); trình duyệt tự bỏ những tệp cũ nhất. Để giải phóng thêm, dùng **Cài đặt → Bộ nhớ đệm → Xóa bộ nhớ đệm của mọi hồ sơ**, hoặc chọn hồ sơ ở trang Hồ sơ rồi chọn **Xóa bộ nhớ đệm**. Chỉ bộ nhớ đệm bị xóa: cookie, đăng nhập, lịch sử và dữ liệu riêng của các trang vẫn còn. Hồ sơ đang mở được giữ nguyên. Lần sau các trang tải chậm hơn một chút vì phải tải lại tệp.
+
 ## Xóa
 
 Hồ sơ đã xóa vào **Thùng rác**, nơi bạn có thể khôi phục. Xóa khỏi Thùng rác sẽ gỡ hồ sơ vĩnh viễn.

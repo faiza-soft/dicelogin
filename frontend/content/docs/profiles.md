@@ -130,6 +130,10 @@ Sites can't see the synchronizer: what the followers get is ordinary input, and 
 
 *Privacy → When closed* can clear the cache, the cookies (signs you out of sites), or everything each time the profile closes. Imported cookies are added again the next time it opens.
 
+## Disk space
+
+Each profile keeps about 100 MB of page files (pictures, scripts) at most; the browser drops the oldest by itself. To free more, use **Settings → Cache → Clear cache of all profiles**, or select profiles on the Profiles page and choose **Clear cache**. Only the cache goes: cookies, sign-ins, history and sites' own data stay. Open profiles are left alone. Sites load a little slower the next time, because they download their files again.
+
 ## Deleting
 
 Deleted profiles go to the **Trash**, where you can restore them. Deleting from the Trash removes the profile for good.

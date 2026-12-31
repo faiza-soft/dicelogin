@@ -475,9 +475,15 @@ app.whenReady().then(async () => {
     // CI machines are slower (and Windows CI has no interactive desktop for Firefox's close message)
     check(`closes cleanly (${secs.toFixed(1)}s)`, closed && secs < (process.env.CI ? 20 : 7), secs);
 
-    // Cookie export / editor on the closed profile
+    // Clear cache on the closed profile (its cookies are read right after)
     const { getProfileCookies, setProfileCookies } = await import("../electron/profileCookies");
     await wait(1500);
+    const { clearCaches } = await import("../electron/storage");
+    const { cacheSize } = await import("../electron/profileClean");
+    const folder = path.join((await import("../electron/appSettings")).profilesRoot(), engine === "firefox" ? `${id}-firefox` : id);
+    const hadCache = await cacheSize(folder, engine);
+    const cleared = await clearCaches([id]);
+    check("clearing the cache empties it", hadCache > 0 && cleared.freed === hadCache && cleared.skipped === 0 && (await cacheSize(folder, engine)) === 0, { hadCache, cleared });
     const stored = await getProfileCookies(id, engine);
     check("reads the closed profile's cookies (name, value and site)", stored.some((c) => c.name === "imported" && c.value === "from-dicelogin" && c.domain === SITE), stored.map((c) => `${c.name}@${c.domain}`));
     if (engine === "chromium") {

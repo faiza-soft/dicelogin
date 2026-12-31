@@ -24,7 +24,7 @@ import { ChromeWindow, FirefoxWindow, type ToolWindow } from "./windowSync";
 import { dockTileImage, dockTileResults, FIREFOX_BADGE_PREF, hideProfileIcon, iconArgs, planProfileIcon, showProfileIcon } from "./profileIcon";
 import { inspectExtension, prepareExtensions, syncFirefoxExtensions, type ExtEngine } from "./extensions";
 import { acceptLanguages, applyEnvironmentToChrome, firefoxEnvironmentPrefs, isPhoneFrame, openTab, resolveEnvironment } from "./geo";
-import { clearProfileData, isClearMode, markQuick } from "./profileClean";
+import { clearProfileData, isClearMode, markQuick, PAGE_CACHE_LIMIT_MB, trimProfile } from "./profileClean";
 import { pickBrowser } from "./browsers";
 import { chooseUpstream, startProfileProxy, type ProfileProxy } from "./profileProxy";
 import {
@@ -141,6 +141,10 @@ const running = new Map<string, Running>();
 /** অন্য module (যেমন data import) চালু profile জানতে */
 export const isProfileRunning = (id: string) => running.has(id);
 
+/** Being opened (its engine may still be downloading): not in `running` yet */
+const opening = new Set<string>();
+export const isProfileOpening = (id: string) => opening.has(id);
+
 /** The browser program of each open profile */
 export const runningPrograms = () => [...running.values()].map((e) => e.proc.spawnfile);
 
@@ -174,10 +178,13 @@ export const runningInfo = (id: string) => {
 
 /** Profiles DiceLogin is reading or writing while they are closed — can't be opened meanwhile */
 const busy = new Set<string>();
+/** Leftovers of a closed profile being deleted: opening it waits these moments */
+const trimming = new Map<string, Promise<void>>();
 export const withProfileBusy = async <T>(id: string, fn: () => Promise<T>): Promise<T> => {
   if (busy.has(id) || running.has(id)) throw new Error("This profile is busy. Try again in a moment.");
   busy.add(id);
   try {
+    await trimming.get(id);
     return await fn();
   } finally {
     busy.delete(id);
@@ -249,8 +256,18 @@ const deleteQuickFolder = async (dir: string) => {
 };
 
 /** "When closed, clear …" (profile setting) — after the browser has exited */
-const afterClose = (dir: string, engine: "chromium" | "firefox", mode: unknown, quick = false) => {
+const afterClose = (id: string, dir: string, engine: "chromium" | "firefox", mode: unknown, quick = false) => {
   if (quick) return void deleteQuickFolder(dir);
+  if (mode !== "all") {
+    setTimeout(() => {
+      // opened again already, or being backed up: after the next close
+      if (opening.has(id) || running.has(id) || busy.has(id) || trimming.has(id)) return;
+      const job = trimProfile(dir, engine)
+        .catch((err: Error) => console.error("Deleting a profile's leftovers failed:", err.message))
+        .finally(() => trimming.delete(id));
+      trimming.set(id, job);
+    }, 10_000).unref();
+  }
   if (!isClearMode(mode) || mode === "none") return;
   // give the browser a moment to release its files
   setTimeout(() => {
@@ -510,7 +527,7 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
       running.delete(profile.id);
       entry.control?.close();
       void closeProxy(entry.proxy);
-      afterClose(dir, "firefox", profile.clearOnClose, profile.quick === true);
+      afterClose(profile.id, dir, "firefox", profile.clearOnClose, profile.quick === true);
       broadcast(profile.id, "stopped");
     }
   });
@@ -537,12 +554,23 @@ const launchDiceFox = async (profile: LaunchProfile, opts: LaunchOptions) => {
 
 const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> => {
   const profile = validate(raw);
+  if (opening.has(profile.id)) throw new Error("This profile is already opening.");
+  opening.add(profile.id);
+  try {
+    return await openProfile(profile, rawOpts);
+  } finally {
+    opening.delete(profile.id);
+  }
+};
+
+const openProfile = async (profile: LaunchProfile, rawOpts?: unknown): Promise<LaunchResult> => {
   const opts = readOptions(rawOpts);
   const automate = !!opts.automation;
   // a browser without a window is only useful to scripts
   if (opts.headless && !automate) throw new Error("Headless profiles are for automation (Local API or cloud API).");
   if (running.has(profile.id)) throw new Error("This profile is already open.");
   if (busy.has(profile.id)) throw new Error("DiceLogin is working on this profile's cookies. Try again in a moment.");
+  await trimming.get(profile.id);
   if (profile.browserType === "firefox") {
     return launchDiceFox(profile, opts);
   }
@@ -569,6 +597,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
     `--user-data-dir=${profileDir}`,
     "--no-first-run",
     "--no-default-browser-check",
+    `--disk-cache-size=${PAGE_CACHE_LIMIT_MB * 1024 * 1024}`,
     // DevTools pipe — cookie বসানো ও ঠিকমতো বন্ধ করার জন্য; network port খোলে না
     "--remote-debugging-pipe",
     // DevTools control makes Chrome report navigator.webdriver = true, which sites read as "automated
@@ -662,7 +691,7 @@ const launch = async (raw: unknown, rawOpts?: unknown): Promise<LaunchResult> =>
       if (entry?.proc === proc) {
         running.delete(profile.id);
         void closeProxy(entry.proxy);
-        afterClose(profileDir, "chromium", profile.clearOnClose, profile.quick === true);
+        afterClose(profile.id, profileDir, "chromium", profile.clearOnClose, profile.quick === true);
         broadcast(profile.id, "stopped");
       }
     });

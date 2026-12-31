@@ -37,6 +37,7 @@ import {
   Star,
   Zap,
   LayoutGrid,
+  Eraser,
 } from "lucide-react";
 import PinSettingsDialog from "@/features/pin/PinSettingsDialog";
 import ActivityDialog from "@/features/profiles/ActivityDialog";
@@ -66,6 +67,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import DuplicateDialog from "@/features/profiles/DuplicateDialog";
 import SaveTemplateDialog from "@/features/profiles/SaveTemplateDialog";
 import CookiesDialog from "@/features/profiles/CookiesDialog";
+import { clearCacheOf } from "@/features/profiles/clearCache";
 import BulkEditDialog from "@/features/profiles/BulkEditDialog";
 import CreateManyDialog from "@/features/profiles/CreateManyDialog";
 import BackupsDialog from "@/features/profiles/BackupsDialog";
@@ -274,6 +276,16 @@ function ProfilesPage() {
     const ids = [...selected].filter((id) => (run[id] ?? "idle") === "idle");
     for (const id of ids) await openProfile(id);
     setSelected(new Set());
+  };
+
+  const [clearingCache, setClearingCache] = useState(false);
+  const clearSelectedCache = async () => {
+    setClearingCache(true);
+    try {
+      await clearCacheOf([...selected]);
+    } finally {
+      setClearingCache(false);
+    }
   };
 
   const toggleRow = (id: string) =>
@@ -514,6 +526,16 @@ function ProfilesPage() {
             <button onClick={() => setRunIds({ ids: [...selected], kind: "cookies" })} className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline">
               <Cookie size={14} /> {tr("Cookie Robot")}
             </button>
+            {window.dicelogin?.storage && (
+              <button
+                onClick={() => void clearSelectedCache()}
+                disabled={clearingCache}
+                title={tr("Frees space on this computer. Cookies, sign-ins and history stay.")}
+                className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline disabled:opacity-60"
+              >
+                <Eraser size={14} /> {clearingCache ? tr("Clearing…") : tr("Clear cache")}
+              </button>
+            )}
             {can.edit && (
               <>
                 <button

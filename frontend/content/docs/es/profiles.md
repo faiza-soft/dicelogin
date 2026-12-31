@@ -129,6 +129,10 @@ Los sitios no pueden ver el sincronizador: lo que reciben las ventanas seguidora
 
 *Privacidad → Al cerrar* puede borrar la caché, las cookies (cierra tus sesiones en los sitios) o todo cada vez que se cierra el perfil. Las cookies importadas se vuelven a añadir la próxima vez que se abre.
 
+## Espacio en disco
+
+Cada perfil guarda como máximo unos 100 MB de archivos de páginas (imágenes, scripts); el navegador descarta por sí solo los más antiguos. Para liberar más, usa **Ajustes → Caché → Borrar la caché de todos los perfiles**, o selecciona perfiles en la página Perfiles y elige **Borrar caché**. Solo se borra la caché: las cookies, las sesiones iniciadas, el historial y los datos propios de los sitios se conservan. Los perfiles abiertos no se tocan. La próxima vez los sitios cargan un poco más despacio, porque vuelven a descargar sus archivos.
+
 ## Eliminar
 
 Los perfiles eliminados van a la **Papelera**, donde puedes restaurarlos. Eliminar desde la Papelera borra el perfil para siempre.

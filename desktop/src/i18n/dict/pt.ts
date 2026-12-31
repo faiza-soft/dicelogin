@@ -1,6 +1,21 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "{n} GB": "{n} GB",
+  "{n} MB": "{n} MB",
+  "Could not clear the cache.": "Não foi possível limpar o cache.",
+  "Cache cleared: {size} freed.": "Cache limpo: {size} liberados.",
+  "There was no cache to clear.": "Não havia cache para limpar.",
+  "Profiles use {total} on this computer; {cache} of it is cache.": "Os perfis usam {total} neste computador; {cache} são cache.",
+  "The size couldn't be read.": "Não foi possível ler o tamanho.",
+  "Measuring…": "Medindo…",
+  "Clearing…": "Limpando…",
+  "Clear cache of all profiles": "Limpar o cache de todos os perfis",
+  "Clear cache": "Limpar cache",
+  "Cache": "Cache",
+  "Copies of pages and pictures that sites download again when needed. Cookies, sign-ins and history stay. Each profile keeps about 100 MB of them at most.": "Cópias de páginas e imagens que os sites baixam de novo quando preciso. Cookies, logins e histórico permanecem. Cada perfil guarda no máximo cerca de 100 MB.",
+  "Frees space on this computer. Cookies, sign-ins and history stay.": "Libera espaço neste computador. Cookies, logins e histórico permanecem.",
+  "{n} open profiles were left alone.": { one: "{n} perfil aberto não foi alterado.", other: "{n} perfis abertos não foram alterados." },
   "DiceCore profiles only. Their fingerprint changes the next time they open, which sites you're signed in to may notice. Leave profiles that work well as they are.": "Somente perfis do DiceCore. A impressão digital deles muda na próxima vez que abrirem, e os sites em que você está conectado podem perceber. Deixe como estão os perfis que funcionam bem.",
   "Opened by {email} on {deviceName} at {time}": "Aberto por {email} em {deviceName} às {time}",
   "Opened on {deviceName} at {time}": "Aberto em {deviceName} às {time}",

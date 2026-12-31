@@ -1,6 +1,21 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "{n} GB": "{n} GB",
+  "{n} MB": "{n} MB",
+  "Could not clear the cache.": "No se pudo borrar la caché.",
+  "Cache cleared: {size} freed.": "Caché borrada: {size} liberados.",
+  "There was no cache to clear.": "No había caché que borrar.",
+  "Profiles use {total} on this computer; {cache} of it is cache.": "Los perfiles ocupan {total} en este ordenador; {cache} son caché.",
+  "The size couldn't be read.": "No se pudo leer el tamaño.",
+  "Measuring…": "Midiendo…",
+  "Clearing…": "Borrando…",
+  "Clear cache of all profiles": "Borrar la caché de todos los perfiles",
+  "Clear cache": "Borrar caché",
+  "Cache": "Caché",
+  "Copies of pages and pictures that sites download again when needed. Cookies, sign-ins and history stay. Each profile keeps about 100 MB of them at most.": "Copias de páginas e imágenes que los sitios vuelven a descargar cuando hacen falta. Las cookies, las sesiones iniciadas y el historial se conservan. Cada perfil guarda unos 100 MB como máximo.",
+  "Frees space on this computer. Cookies, sign-ins and history stay.": "Libera espacio en este ordenador. Las cookies, las sesiones iniciadas y el historial se conservan.",
+  "{n} open profiles were left alone.": { one: "Se dejó sin tocar {n} perfil abierto.", other: "Se dejaron sin tocar {n} perfiles abiertos." },
   "DiceCore profiles only. Their fingerprint changes the next time they open, which sites you're signed in to may notice. Leave profiles that work well as they are.": "Solo perfiles de DiceCore. Su huella digital cambia la próxima vez que se abren, y los sitios donde tienes la sesión iniciada pueden notarlo. Deja como están los perfiles que funcionan bien.",
   "Opened by {email} on {deviceName} at {time}": "Abierto por {email} en {deviceName} a las {time}",
   "Opened on {deviceName} at {time}": "Abierto en {deviceName} a las {time}",

@@ -211,6 +211,13 @@ interface DiceLoginAppApi {
   >;
 }
 
+interface DiceLoginStorageApi {
+  /** bytes of every profile folder here, and how much of it is cache */
+  usage: () => Promise<IpcResult<{ total: number; cache: number }>>;
+  /** these profiles, or null for all on this computer; open ones are skipped */
+  clearCache: (ids: string[] | null) => Promise<IpcResult<{ freed: number; skipped: number }>>;
+}
+
 interface DiceLoginSessionApi {
   get: () => Promise<string | null>;
   set: (token: string) => Promise<boolean>;
@@ -226,6 +233,7 @@ interface Window {
     proxy?: DiceLoginProxyApi;
     windows?: DiceLoginWindowsApi;
     resources?: DiceLoginResourcesApi;
+    storage?: DiceLoginStorageApi;
     tasks?: DiceLoginTasksApi;
     app?: DiceLoginAppApi;
     session?: DiceLoginSessionApi;

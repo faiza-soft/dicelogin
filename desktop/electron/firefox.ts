@@ -8,6 +8,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { readCookies } from "./cookies";
+import { PAGE_CACHE_LIMIT_MB } from "./profileClean";
 
 type FxProfile = {
   userAgent: string;
@@ -44,6 +45,9 @@ export const buildUserJs = (profile: FxProfile, proxy: FxProxy) => {
     // Extension center: profile-এর extensions/ folder-এ রাখা signed add-on চালু অবস্থায়
     pref("extensions.autoDisableScopes", 0),
     pref("extensions.enabledScopes", 15),
+    // a fixed size for the pages' files (in KB); Firefox would choose up to 1 GB by the free disk space
+    pref("browser.cache.disk.smart_size.enabled", false),
+    pref("browser.cache.disk.capacity", PAGE_CACHE_LIMIT_MB * 1024),
   ];
 
   if (profile.userAgent) lines.push(pref("general.useragent.override", profile.userAgent));

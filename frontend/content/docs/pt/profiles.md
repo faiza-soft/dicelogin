@@ -129,6 +129,10 @@ Os sites não conseguem ver o sincronizador: o que as janelas seguidoras recebem
 
 *Privacidade → Ao fechar* pode limpar o cache, os cookies (sai dos sites) ou tudo sempre que o perfil fecha. Cookies importados são adicionados de novo na próxima vez que ele abrir.
 
+## Espaço em disco
+
+Cada perfil guarda no máximo cerca de 100 MB de arquivos de páginas (imagens, scripts); o navegador descarta sozinho os mais antigos. Para liberar mais, use **Configurações → Cache → Limpar o cache de todos os perfis**, ou selecione perfis na página Perfis e escolha **Limpar cache**. Só o cache é apagado: cookies, logins, histórico e os dados dos próprios sites permanecem. Perfis abertos não são alterados. Na próxima vez os sites carregam um pouco mais devagar, porque baixam seus arquivos de novo.
+
 ## Excluir
 
 Perfis excluídos vão para a **Lixeira**, onde você pode restaurá-los. Excluir da Lixeira remove o perfil de vez.

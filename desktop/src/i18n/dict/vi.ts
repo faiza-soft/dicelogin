@@ -1,6 +1,21 @@
 import type { Dict } from "../types";
 
 const dict: Dict = {
+  "{n} GB": "{n} GB",
+  "{n} MB": "{n} MB",
+  "Could not clear the cache.": "Không thể xóa bộ nhớ đệm.",
+  "Cache cleared: {size} freed.": "Đã xóa bộ nhớ đệm: giải phóng {size}.",
+  "There was no cache to clear.": "Không có bộ nhớ đệm nào để xóa.",
+  "Profiles use {total} on this computer; {cache} of it is cache.": "Các hồ sơ dùng {total} trên máy này; trong đó {cache} là bộ nhớ đệm.",
+  "The size couldn't be read.": "Không đọc được dung lượng.",
+  "Measuring…": "Đang đo…",
+  "Clearing…": "Đang xóa…",
+  "Clear cache of all profiles": "Xóa bộ nhớ đệm của mọi hồ sơ",
+  "Clear cache": "Xóa bộ nhớ đệm",
+  "Cache": "Bộ nhớ đệm",
+  "Copies of pages and pictures that sites download again when needed. Cookies, sign-ins and history stay. Each profile keeps about 100 MB of them at most.": "Bản sao của trang và hình ảnh mà các trang web tải lại khi cần. Cookie, đăng nhập và lịch sử vẫn còn. Mỗi hồ sơ giữ tối đa khoảng 100 MB.",
+  "Frees space on this computer. Cookies, sign-ins and history stay.": "Giải phóng dung lượng trên máy này. Cookie, đăng nhập và lịch sử vẫn còn.",
+  "{n} open profiles were left alone.": "{n} hồ sơ đang mở được giữ nguyên.",
   "DiceCore profiles only. Their fingerprint changes the next time they open, which sites you're signed in to may notice. Leave profiles that work well as they are.": "Chỉ áp dụng cho hồ sơ DiceCore. Dấu vân tay của chúng thay đổi ở lần mở tới, và các trang bạn đang đăng nhập có thể nhận ra. Hãy giữ nguyên những hồ sơ đang hoạt động tốt.",
   "Opened by {email} on {deviceName} at {time}": "Do {email} mở trên {deviceName} lúc {time}",
   "Opened on {deviceName} at {time}": "Đã mở trên {deviceName} lúc {time}",

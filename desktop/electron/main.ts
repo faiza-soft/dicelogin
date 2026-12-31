@@ -13,6 +13,7 @@ import { registerProxyIpc } from "./proxyIpc";
 import { registerWindowIpc } from "./windowIpc";
 import { registerToolImport } from "./toolImport";
 import { registerResourcesIpc } from "./resources";
+import { registerStorageIpc } from "./storage";
 import { registerTasksIpc } from "./tasksIpc";
 import { registerErrorLog } from "./errorLog";
 import { registerUpdater } from "./updater";
@@ -90,6 +91,7 @@ app.whenReady().then(async () => {
   registerWindowIpc();
   registerToolImport();
   registerResourcesIpc();
+  registerStorageIpc();
   registerTasksIpc();
   registerUpdater();
   registerLocalApi();

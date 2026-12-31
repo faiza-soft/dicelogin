@@ -13,6 +13,7 @@ import EngineIcon from "@/components/brand/EngineIcon";
 import DevicesSection from "@/features/settings/DevicesSection";
 import UpdatesRow from "@/features/update/UpdatesRow";
 import LocalApiSection from "@/features/localApi/LocalApiSection";
+import CacheSection from "@/features/settings/CacheSection";
 import EnginesSection from "@/features/settings/EnginesSection";
 import InterfaceSize from "@/features/settings/InterfaceSize";
 import LanguagePicker from "@/features/settings/LanguagePicker";
@@ -181,6 +182,9 @@ export default function SettingsPage() {
               <button onClick={() => desktop.openProfilesFolder()} className={btn.secondary}>
                 <FolderOpen size={15} /> {tr("Open folder")}
               </button>
+            </Row>
+            <Row label={tr("Cache")} hint={tr("Copies of pages and pictures that sites download again when needed. Cookies, sign-ins and history stay. Each profile keeps about 100 MB of them at most.")}>
+              <CacheSection />
             </Row>
             <Row
               label={tr("Import browser data")}
