@@ -481,6 +481,11 @@ app.whenReady().then(async () => {
     const { clearCaches } = await import("../electron/storage");
     const { cacheSize } = await import("../electron/profileClean");
     const folder = path.join((await import("../electron/appSettings")).profilesRoot(), engine === "firefox" ? `${id}-firefox` : id);
+    if (engine === "firefox") {
+      // Firefox closed this soon may not have written any cache yet
+      fs.mkdirSync(path.join(folder, "cache2", "entries"), { recursive: true });
+      fs.writeFileSync(path.join(folder, "cache2", "entries", "E2E"), "cached page");
+    }
     const hadCache = await cacheSize(folder, engine);
     const cleared = await clearCaches([id]);
     check("clearing the cache empties it", hadCache > 0 && cleared.freed === hadCache && cleared.skipped === 0 && (await cacheSize(folder, engine)) === 0, { hadCache, cleared });
