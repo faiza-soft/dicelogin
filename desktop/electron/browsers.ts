@@ -28,6 +28,7 @@ import {
   type InstalledEngine,
 } from "./engines";
 import { chromeVersion, firefoxVersion } from "./platform";
+import { browserVersionOf } from "./ownEngine";
 import { firefoxScriptDir, installFirefoxScript } from "./firefoxDock";
 
 export type Picked = { exe: string; version: string | null; warning?: string };
@@ -50,35 +51,52 @@ const fromEngine = async (engine: EngineKind, e: { exe: string; version: string 
   if (engine === "chromium") await grantSandboxAccess(path.dirname(e.exe));
   // DiceFox engines downloaded before the script was added (or changed) get it now
   if (engine === "firefox") installFirefoxScript(firefoxScriptDir(e.exe));
-  return { exe: e.exe, version: e.version };
+  return { exe: e.exe, version: browserVersionOf(e.version) };
 };
 
 const failed = (engine: EngineKind, what: string, err: unknown) =>
   new Error(`Couldn’t download ${what}: ${(err as Error).message}. Check the internet connection and open the profile again.`);
 
-/** DiceFox on Auto in the stealth engine: downloaded the first time (about 1.3 GB); meanwhile stock Firefox opens */
-const pickStealth = async (): Promise<Picked | null> => {
-  const have = stealthInstalled();
-  if (have) return fromEngine("firefox", have);
-  const stock = listInstalled(false, "firefox").find((e) => !e.stealth);
-  if (stock) {
-    void installStealth().catch((err: Error) => console.warn(`[engines] stealth DiceFox: ${err.message}`));
-    const picked = await fromEngine("firefox", stock);
-    return { ...picked, warning: "DiceFox's stealth engine is downloading (about 1.3 GB). This time the profile opened in the standard DiceFox." };
+/** The stealth engine is turned on (DiceFox: unless turned off; DiceCore: only when chosen) */
+const stealthOn = (engine: EngineKind) => (engine === "firefox" ? engineSettings().stealthFox : engineSettings().stealthCore);
+
+/**
+ * Chrome doesn't promise to read the data of a newer Chrome. One version back is fine (160 → 159 tested: cookies,
+ * localStorage and IndexedDB stay); further back the sites could be signed out
+ */
+const tooOldFor = (engineMajor: number, usedMajor: number) => usedMajor > engineMajor + 1;
+
+/** A profile on Auto in the stealth engine: downloaded the first time; meanwhile the standard engine opens */
+const pickStealth = async (engine: EngineKind, usedMajor: number | null): Promise<Picked | null> => {
+  const have = stealthInstalled(engine);
+  const offer = have ?? (engine === "chromium" ? await stealthAvailable(engine).catch(() => null) : null);
+  // no build for this computer: the standard engine, without a word
+  if (engine === "chromium" && !offer) return null;
+  if (engine === "chromium" && offer && usedMajor && tooOldFor(offer.major, usedMajor)) {
+    const picked = await pickStandard(engine);
+    return { ...picked, warning: picked.warning ?? `This profile was last used in version ${usedMajor}, and the stealth engine is version ${offer.major}. It opened in the standard ${NAME[engine]}, so its data stays safe.` };
+  }
+  if (have) return fromEngine(engine, have);
+  const stock = listInstalled(false, engine).find((e) => !e.stealth);
+  // opened once in a much newer standard engine, the profile couldn't go to the stealth one: wait for the download
+  if (stock && !(engine === "chromium" && offer && tooOldFor(offer.major, stock.major))) {
+    void installStealth(() => {}, engine).catch((err: Error) => console.warn(`[engines] stealth ${NAME[engine]}: ${err.message}`));
+    const picked = await fromEngine(engine, stock);
+    return { ...picked, warning: `${NAME[engine]}'s stealth engine is downloading (about ${engine === "firefox" ? "1.3 GB" : "200 MB"}). This time the profile opened in the standard ${NAME[engine]}.` };
   }
   try {
-    return await fromEngine("firefox", await installStealth());
+    return await fromEngine(engine, await installStealth(() => {}, engine));
   } catch (err) {
-    console.warn(`[engines] stealth DiceFox couldn't be downloaded: ${(err as Error).message}`);
-    return null; // stock Firefox below
+    console.warn(`[engines] stealth ${NAME[engine]} couldn't be downloaded: ${(err as Error).message}`);
+    return null; // the standard engine below
   }
 };
 
 /**
- * The program for a profile — downloads its engine first when it isn't here yet. `stealth`: a DiceFox profile on
- * Auto may open in the stealth engine (computers only; and it can be turned off in Settings)
+ * The program for a profile — downloads its engine first when it isn't here yet. `stealth`: a profile on Auto
+ * may open in the stealth engine (computers only; chosen in Settings). `usedMajor`: the version that last used it
  */
-export const pickBrowser = async (engine: EngineKind, mode: "auto" | "manual", major: number | null, stealth = false): Promise<Picked> => {
+export const pickBrowser = async (engine: EngineKind, mode: "auto" | "manual", major: number | null, stealth = false, usedMajor: number | null = null): Promise<Picked> => {
   const system = systemBrowser(engine);
   if (mode === "manual" && major) {
     const have = engineFor(major, engine);
@@ -92,10 +110,15 @@ export const pickBrowser = async (engine: EngineKind, mode: "auto" | "manual", m
     }
   }
   if (system) return system;
-  if (engine === "firefox" && stealth && engineSettings().stealthFox) {
-    const picked = await pickStealth();
+  if (stealth && stealthOn(engine)) {
+    const picked = await pickStealth(engine, usedMajor);
     if (picked) return picked;
   }
+  return pickStandard(engine);
+};
+
+/** The newest standard engine; the stable one is downloaded if there is none */
+const pickStandard = async (engine: EngineKind): Promise<Picked> => {
   const newest = listInstalled(false, engine).find((e) => !e.stealth);
   if (newest) return fromEngine(engine, newest);
   try {
@@ -171,12 +194,12 @@ const refresh = async (engine: EngineKind, ensureStable: boolean) => {
     await installEngine(major, () => {}, engine).catch(missed(`${engine} ${major}`));
   }
   removeReplaced(engine);
-  const stealth = engine === "firefox" ? stealthInstalled() : null;
+  const stealth = stealthInstalled(engine);
   const stale = staleEngines(listInstalled(false, engine).filter((e) => !e.stealth), (v) => lastUsed(engine, v));
   // the stealth engine is kept up to date while it's on; turned off, it goes after 30 days unused
-  if (stealth && engineSettings().stealthFox) {
-    const offer = await stealthAvailable();
-    if (offer && (!ask || offer.major === stealth.major)) await installStealth().catch(missed("stealth DiceFox"));
+  if (stealth && stealthOn(engine)) {
+    const offer = await stealthAvailable(engine);
+    if (offer && (!ask || offer.major === stealth.major)) await installStealth(() => {}, engine).catch(missed(`stealth ${NAME[engine]}`));
   }
   else if (stealth && Date.now() - lastUsed(engine, stealth.version) > UNUSED_DAYS * DAY) stale.push(stealth);
   for (const old of stale) {
@@ -194,7 +217,8 @@ let lastCheck: Omit<EngineCheck, "updates"> = { checking: false, checkedAt: null
 let checkRunning: Promise<EngineCheck> | null = null;
 
 /** what the download servers offered at the last check */
-const offered: { chromium: AvailableEngine[]; firefox: AvailableEngine[]; stealth: { major: number; version: string } | null } = { chromium: [], firefox: [], stealth: null };
+type StealthVersion = { major: number; version: string } | null;
+const offered: { chromium: AvailableEngine[]; firefox: AvailableEngine[]; stealth: Record<EngineKind, StealthVersion> } = { chromium: [], firefox: [], stealth: { chromium: null, firefox: null } };
 
 /** The last check, and the new versions still waiting for the user (compared with what is installed now) */
 export const engineCheck = (): EngineCheck => ({
@@ -202,7 +226,7 @@ export const engineCheck = (): EngineCheck => ({
   updates: (["chromium", "firefox"] as const).flatMap((engine) =>
     replacedBySystem(engine)
       ? []
-      : newVersions(engine, listInstalled(false, engine), offered[engine], engine === "firefox" && engineSettings().stealthFox ? offered.stealth : null),
+      : newVersions(engine, listInstalled(false, engine), offered[engine], stealthOn(engine) ? offered.stealth[engine] : null),
   ),
 });
 const publish = () => {
@@ -219,7 +243,7 @@ export const checkEngines = (): Promise<EngineCheck> => {
     for (const engine of ["chromium", "firefox"] as const) {
       try {
         offered[engine] = await listAvailable(engine);
-        if (engine === "firefox" && stealthInstalled()) offered.stealth = await stealthAvailable();
+        if (stealthInstalled(engine)) offered.stealth[engine] = await stealthAvailable(engine);
         if (engineSettings().engineUpdates === "off" || isInstalling(engine) || replacedBySystem(engine)) continue;
         failures += await refresh(engine, engine === "chromium");
       } catch (err) {
@@ -241,7 +265,7 @@ export const updateEngines = async () => {
   let ok = true;
   for (const u of engineCheck().updates) {
     try {
-      await (u.stealth ? installStealth() : installEngine(u.major, () => {}, u.engine));
+      await (u.stealth ? installStealth(() => {}, u.engine) : installEngine(u.major, () => {}, u.engine));
     } catch (err) {
       ok = false;
       console.warn(`[engines] ${u.engine} ${u.version}: ${(err as Error).message}`);

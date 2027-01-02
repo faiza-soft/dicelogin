@@ -27,8 +27,8 @@ type DiceLoginEngine = { major: number; version: string; exe: string; sizeMb: nu
 type DiceLoginEngineOffer = { major: number; version: string; url: string; stable: boolean };
 
 type DiceLoginEngineKind = "chromium" | "firefox";
-type DiceLoginEngineProgress = { engine: DiceLoginEngineKind; major: number; stage: string; percent: number };
-type DiceLoginEngineSettings = { useSystemBrowsers: boolean; engineUpdates: "auto" | "ask" | "off"; stealthFox?: boolean };
+type DiceLoginEngineProgress = { engine: DiceLoginEngineKind; major: number; stage: string; percent: number; stealth?: boolean };
+type DiceLoginEngineSettings = { useSystemBrowsers: boolean; engineUpdates: "auto" | "ask" | "off"; stealthFox?: boolean; stealthCore?: boolean };
 
 /** A new browser version that waits for the user */
 type DiceLoginEngineUpdate = { engine: DiceLoginEngineKind; major: number; version: string; stealth: boolean };
@@ -41,6 +41,8 @@ interface DiceLoginEnginesApi {
     IpcResult<{
       installed: DiceLoginEngine[];
       available: DiceLoginEngineOffer[];
+      /** DiceCore's stealth engine offered for this computer */
+      stealth?: { major: number; version: string } | null;
       firefox?: { installed: DiceLoginEngine[]; available: DiceLoginEngineOffer[]; stealth?: { major: number; version: string } | null };
     }>
   >;
@@ -51,8 +53,8 @@ interface DiceLoginEnginesApi {
   /** download the new versions that wait for the user; false: one of them failed */
   update?: () => Promise<IpcResult<boolean>>;
   onCheck?: (cb: (c: DiceLoginEngineCheck) => void) => () => void;
-  /** the stealth DiceFox engine (older apps don't have it) */
-  installStealth?: () => Promise<IpcResult<DiceLoginEngine>>;
+  /** a stealth engine; DiceFox's when not named (older apps don't have it) */
+  installStealth?: (engine?: DiceLoginEngineKind) => Promise<IpcResult<DiceLoginEngine>>;
   remove: (version: string, engine?: DiceLoginEngineKind) => Promise<IpcResult<void>>;
   settings?: () => Promise<DiceLoginEngineSettings | null>;
   setSettings?: (next: Partial<DiceLoginEngineSettings>) => Promise<DiceLoginEngineSettings | null>;

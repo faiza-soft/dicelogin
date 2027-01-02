@@ -457,6 +457,13 @@ app.whenReady().then(async () => {
         check("page user-agent matches the header", id.ua === expectedUa, id.ua);
         // sites look for this to spot automated browsers — a profile opened from DiceLogin must not show it
         check("navigator.webdriver is false", id.webdriver === false, id.webdriver);
+        // "protect": WebRTC finds no address at all. With the setting ignored (Chrome renamed its switch once) it finds some
+        const rtc = await cdpEval(
+          a.wsEndpoint,
+          "(async () => { const c = new RTCPeerConnection(); c.createDataChannel('x'); let n = 0; c.onicecandidate = (e) => { if (e.candidate && e.candidate.candidate) n++; }; await c.setLocalDescription(await c.createOffer()); await new Promise((r) => { const t = setTimeout(r, 8000); c.onicegatheringstatechange = () => { if (c.iceGatheringState === 'complete') { clearTimeout(t); r(); } }; }); c.close(); return n; })()",
+          { urlPart: SITE },
+        );
+        check("WebRTC shows no address around the proxy", rtc === 0, rtc);
         // data for the cloud-sync check below
         await cdpEval(a.wsEndpoint, "localStorage.setItem('dl', 'sync-ok'); document.cookie = 'synced=yes; max-age=86400; path=/'; 'ok'", {
           urlPart: SITE,
@@ -812,7 +819,7 @@ ws.onmessage = (m) => {
           ts: Function.prototype.toString.call(HTMLCanvasElement.prototype.toDataURL),
           tsts: Function.prototype.toString.toString(),
           name: HTMLCanvasElement.prototype.toDataURL.name, len: CanvasRenderingContext2D.prototype.getImageData.length,
-          mem: navigator.deviceMemory, worker, gpu: typeof navigator.gpu,
+          mem: navigator.deviceMemory, worker, gpu: navigator.gpu ? ((await navigator.gpu.requestAdapter()) ? "a graphics card" : "none") : "none",
           renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
           globals: Object.keys(window).filter((k) => /dice|__/i.test(k)),
         });
@@ -855,7 +862,7 @@ ws.onmessage = (m) => {
       check("without protection nothing changes", plain.a === plain.b && typeof plain.mem === "number" && plain.globals.length === 0, plain.mem);
       check("wrapped functions still look native", p1.ts === "function toDataURL() { [native code] }" && p1.tsts === "function toString() { [native code] }" && p1.name === "toDataURL" && p1.len === plain.len, [p1.ts, p1.tsts]);
       check("device memory, in pages and workers", p1.mem === 2 && p1.worker === 2, [p1.mem, p1.worker]);
-      check("WebGPU hidden when the graphics card is masked", p1.gpu === "undefined", p1.gpu);
+      check("WebGPU hidden when the graphics card is masked", p1.gpu === "none", p1.gpu);
       check(
         "masked graphics card (or no WebGL in headless)",
         p1.renderer === null || /^ANGLE \(/.test(p1.renderer) && p1.renderer !== plain.renderer,
@@ -896,19 +903,20 @@ ws.onmessage = (m) => {
       }
       // Chrome rarely starts a new tab without the script it accepted: DiceLogin sees it and reloads the page
       process.env.DICELOGIN_TEST_DROP_PROTECTION = "e2eprotectdrop01"; // the probe tab's address has the profile id
-      const dropped = await probe("e2eprotectdrop01", { ...shield, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" });
+      // 1 GB: the value DiceLogin's own engine leaves to the script, so there is one to lose there too
+      const dropped = await probe("e2eprotectdrop01", { ...shield, deviceMemory: 1, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" });
       delete process.env.DICELOGIN_TEST_DROP_PROTECTION;
       const tabLog = dropped.tabLog as string[];
       check(
         "a tab that started without protection is reloaded with it",
-        // memory 2 comes only from the script; the drawing isn't compared with p1's: on Linux a reloaded tab draws
+        // memory 1 comes only from the script; the drawing isn't compared with p1's: on Linux a reloaded tab draws
         // text a little differently from a new one (that would test Chrome, not DiceLogin)
-        tabLog.some((l) => l.includes("protection script left out")) && tabLog.some((l) => l.includes("ran without protection: reloaded")) && dropped.mem === 2 && dropped.worker === 2 && dropped.a === dropped.b,
+        tabLog.some((l) => l.includes("protection script left out")) && tabLog.some((l) => l.includes("ran without protection: reloaded")) && dropped.mem === 1 && dropped.worker === 1 && dropped.a === dropped.b,
         { memory: dropped.mem, worker: dropped.worker, sameDrawingTwice: dropped.a === dropped.b, log: tabLog.filter((l) => /protection/.test(l)) },
       );
       // …and if it's still missing after the reload, the tab is closed (never left running without it)
       {
-        const gp = { ...profile("e2eprotectgone01", "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort), protection: { ...shield, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" } };
+        const gp = { ...profile("e2eprotectgone01", "chromium", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 DiceLoginE2E", proxyPort), protection: { ...shield, deviceMemory: 1, seed: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" } };
         const r = await launcher.launchProfile(gp, { automation: true, headless: true });
         const { profilesRoot } = await import("../electron/appSettings");
         const startFile = `file:///${path.join(profilesRoot(), gp.id, "start_page.html").replace(/\\/g, "/")}`;

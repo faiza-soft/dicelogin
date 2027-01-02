@@ -9,11 +9,17 @@ import { tr, trn } from "@/i18n/t";
 
 type Kind = DiceLoginEngineKind;
 type Lists = Record<Kind, { installed: DiceLoginEngine[]; available: DiceLoginEngineOffer[] }> & {
-  /** DiceFox's stealth engine offered for this computer */
-  stealth: { major: number; version: string } | null;
+  /** the stealth engines offered for this computer */
+  stealth: Record<Kind, { major: number; version: string } | null>;
 };
 const NAME: Record<Kind, string> = { chromium: "DiceCore", firefox: "DiceFox" };
 const SOURCE: Record<Kind, string> = { chromium: tr("Chrome for Testing builds from Google"), firefox: tr("Firefox builds from Mozilla") };
+const STEALTH_NEEDED: Record<Kind, (version: string) => string> = {
+  chromium: (version) => tr("{version} · about 200 MB · downloads when a profile on Auto needs it", { version }),
+  firefox: (version) => tr("{version} · about 1.3 GB · downloads when a profile on Auto needs it", { version }),
+};
+/** a standard and a stealth engine can have the same version number */
+const keyOf = (p: { engine: Kind; major: number; stealth?: boolean }) => `${p.engine}/${p.major}${p.stealth ? "/stealth" : ""}`;
 const MODES: { value: DiceLoginEngineSettings["engineUpdates"]; label: string; hint: string }[] = [
   { value: "ask", label: tr("Ask me about new versions"), hint: tr("Security fixes download by themselves; a new version waits until you press Update.") },
   { value: "auto", label: tr("Update automatically"), hint: tr("New versions and security fixes download in the background; open profiles aren’t affected.") },
@@ -39,7 +45,7 @@ export default function EnginesSection() {
       setLists({
         chromium: { installed: r.data.installed, available: r.data.available },
         firefox: r.data.firefox ?? { installed: [], available: [] },
-        stealth: r.data.firefox?.stealth ?? null,
+        stealth: { chromium: r.data.stealth ?? null, firefox: r.data.firefox?.stealth ?? null },
       });
     }
     setSettings((await api.settings?.()) ?? null);
@@ -58,7 +64,7 @@ export default function EnginesSection() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- first load
     void load();
     return api.onProgress((p) => {
-      const key = `${p.engine}/${p.major}`;
+      const key = keyOf(p);
       setProgress((s) => ({ ...s, [key]: p }));
       if (p.stage === "failed" || (p.stage === "extract" && p.percent >= 100)) {
         setProgress((s) => {
@@ -86,11 +92,13 @@ export default function EnginesSection() {
     await load();
   };
 
-  const installStealth = async () => {
-    if (!api.installStealth || !lists.stealth) return;
-    const key = `firefox/${lists.stealth.major}`;
-    setProgress((s) => ({ ...s, [key]: { engine: "firefox", major: lists.stealth!.major, stage: "download", percent: 0 } }));
-    const r = await api.installStealth();
+  const installStealth = async (engine: Kind) => {
+    const offer = lists.stealth[engine];
+    if (!api.installStealth || !offer) return;
+    const start = { engine, major: offer.major, stealth: true, stage: "download", percent: 0 };
+    const key = keyOf(start);
+    setProgress((s) => ({ ...s, [key]: start }));
+    const r = await api.installStealth(engine);
     setProgress((s) => {
       const n = { ...s };
       delete n[key];
@@ -131,6 +139,13 @@ export default function EnginesSection() {
 
   const total = [...lists.chromium.installed, ...lists.firefox.installed].reduce((n, e) => n + e.sizeMb, 0);
 
+  const stealthOn: Record<Kind, boolean> = { chromium: settings?.stealthCore === true, firefox: settings?.stealthFox !== false };
+  const stealthUpdate = (engine: Kind) => {
+    const offer = lists.stealth[engine];
+    const { installed } = lists[engine];
+    return stealthOn[engine] && !!offer && installed.some((e) => e.stealth) && !installed.some((e) => e.version === offer.version) ? 1 : 0;
+  };
+
   // installed engines with a newer build, and a newer stable version than any here
   const updates =
     (["chromium", "firefox"] as const).reduce((n, engine) => {
@@ -142,7 +157,7 @@ export default function EnginesSection() {
           return have ? have.version !== a.version : a.stable && here.length > 0 && here.every((e) => e.major < a.major);
         }).length
       );
-    }, 0) + (settings?.stealthFox !== false && lists.stealth && lists.firefox.installed.some((e) => e.stealth) && !lists.firefox.installed.some((e) => e.version === lists.stealth!.version) ? 1 : 0);
+    }, 0) + stealthUpdate("chromium") + stealthUpdate("firefox");
 
   return (
     <div className="space-y-5">
@@ -184,8 +199,9 @@ export default function EnginesSection() {
       {(["chromium", "firefox"] as const).map((engine) => {
         const { available } = lists[engine];
         const installed = lists[engine].installed.filter((e) => !e.stealth);
-        const stealthHere = lists.firefox.installed.find((e) => e.stealth);
-        const stealthProgress = lists.stealth ? progress[`firefox/${lists.stealth.major}`] : undefined;
+        const stealthHere = lists[engine].installed.find((e) => e.stealth);
+        const stealthOffer = lists.stealth[engine];
+        const stealthProgress = stealthOffer ? progress[keyOf({ engine, major: stealthOffer.major, stealth: true })] : undefined;
         return (
           <div key={engine} className="space-y-2">
             <h4 className="flex items-center gap-2 text-sm font-medium text-foreground">
@@ -193,28 +209,28 @@ export default function EnginesSection() {
               <span className="text-xs font-normal text-muted-foreground">· {SOURCE[engine]}</span>
             </h4>
             <ul className="divide-y divide-border rounded-md border border-border">
-              {engine === "firefox" && settings?.stealthFox !== false && (lists.stealth || stealthHere) && (
+              {stealthOn[engine] && (stealthOffer || stealthHere) && (
                 <li className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm">
                   <span className="w-32 font-medium text-foreground">
-                    {NAME.firefox} {(stealthHere ?? lists.stealth)!.major}
+                    {NAME[engine]} {(stealthHere ?? stealthOffer)!.major}
                     <span className="ml-1.5 rounded-sm bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">{tr("Stealth")}</span>
                   </span>
                   <span className="flex-1 text-xs text-muted-foreground">
                     {stealthHere
-                      ? tr("Ready · {version} · {sizeMb} MB{value}", { version: stealthHere.version, sizeMb: stealthHere.sizeMb, value: lists.stealth && lists.stealth.version !== stealthHere.version ? ` · update to ${lists.stealth.version}` : "" })
-                      : tr("{version} · about 1.3 GB · downloads when a profile on Auto needs it", { version: lists.stealth!.version })}
+                      ? tr("Ready · {version} · {sizeMb} MB{value}", { version: stealthHere.version, sizeMb: stealthHere.sizeMb, value: stealthOffer && stealthOffer.version !== stealthHere.version ? ` · update to ${stealthOffer.version}` : "" })
+                      : STEALTH_NEEDED[engine](stealthOffer!.version)}
                   </span>
                   {stealthProgress ? (
                     <span className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Loader2 size={13} className="animate-spin" />
                       {stealthProgress.stage === "extract" ? tr("Unpacking…") : tr("Downloading {percent}%", { percent: stealthProgress.percent })}
                     </span>
-                  ) : stealthHere && (!lists.stealth || stealthHere.version === lists.stealth.version) ? (
-                    <button type="button" onClick={() => void remove("firefox", stealthHere)} className={`${btn.ghost} h-8 hover:text-destructive`}>
+                  ) : stealthHere && (!stealthOffer || stealthHere.version === stealthOffer.version) ? (
+                    <button type="button" onClick={() => void remove(engine, stealthHere)} className={`${btn.ghost} h-8 hover:text-destructive`}>
                       <Trash2 size={14} /> {tr("Remove")}
                     </button>
                   ) : api.installStealth ? (
-                    <button type="button" onClick={() => void installStealth()} className={`${btn.secondary} h-8`}>
+                    <button type="button" onClick={() => void installStealth(engine)} className={`${btn.secondary} h-8`}>
                       <Download size={14} /> {stealthHere ? tr("Update") : tr("Download")}
                     </button>
                   ) : null}
@@ -286,6 +302,17 @@ export default function EnginesSection() {
               </label>
             ))}
           </fieldset>
+          {(stealthOn.chromium || lists.stealth.chromium || lists.chromium.installed.some((e) => e.stealth)) && (
+            <label className="flex items-start gap-2.5 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={stealthOn.chromium} onChange={(e) => void change({ stealthCore: e.target.checked })} />
+              <span>
+                <span className="font-medium text-foreground">{tr("Stealth DiceCore engine")}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {tr("DiceCore profiles on Auto open in DiceLogin's own Chromium, which changes the canvas, sound, fonts, CPU, memory and graphics card inside the browser itself (about 200 MB). Sites may see a changed fingerprint once. Off: Chrome for Testing.")}
+                </span>
+              </span>
+            </label>
+          )}
           <label className="flex items-start gap-2.5 text-sm">
             <input type="checkbox" className="mt-0.5" checked={settings.stealthFox !== false} onChange={(e) => void change({ stealthFox: e.target.checked })} />
             <span>

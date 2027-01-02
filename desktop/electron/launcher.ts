@@ -2,7 +2,8 @@
 // Renderer profile-এর তথ্য (GET /api/profiles/:id) পাঠায়; এখানে সব মান যাচাই করে spawn করা হয়।
 import net from "net";
 import { hostOs, killTree } from "./platform";
-import { engineSwitches, planEngine } from "./ownEngine";
+import { webrtcArgs } from "./webrtc";
+import { engineSwitches, lastChromeMajor, planEngine, writeChromeFixedFont } from "./ownEngine";
 import { firefoxProtectionPrefs, protectionScript, readProtection } from "./protection";
 import { applyChromePrefs, applyFirefoxPrefs, readPrefs } from "./browserPrefs";
 import { app, ipcMain, BrowserWindow, screen, type IpcMainInvokeEvent } from "electron";
@@ -198,8 +199,9 @@ const pickProgram = (profile: LaunchProfile) =>
     profile.browserType === "firefox" ? "firefox" : "chromium",
     profile.versionMode === "manual" ? "manual" : "auto",
     profile.browserVersion || null,
-    // DiceFox on a computer may open in the stealth engine (phones keep stock Firefox)
-    profile.browserType === "firefox" && !!stealthOsOf(profile.os),
+    // on a computer it may open in the stealth engine (phones keep the standard ones)
+    !!stealthOsOf(profile.os),
+    profile.browserType === "firefox" ? null : lastChromeMajor(path.join(profilesRoot(), profile.id)),
   );
 
 /** "Chrome/146.0.7680.153" from the running browser */
@@ -624,7 +626,8 @@ const openProfile = async (profile: LaunchProfile, rawOpts?: unknown): Promise<L
     ...(process.env.DICELOGIN_CHROME_LOG ? ["--enable-logging=stderr"] : []),
   ];
   // what DiceLogin's own engine does itself; the page script does the rest
-  const plan = planEngine(engineSwitches(chrome), readProtection(profile.protection), hw, profile.os, hostOs());
+  const can = engineSwitches(chrome);
+  const plan = planEngine(can, readProtection(profile.protection), hw, profile.os, hostOs());
   args.push(...plan.args);
   // Extension center — store থেকে (cache) তৈরি; বসানো হয় pipe দিয়ে (Chrome 137+ --load-extension মানে না)
   const ext = await prepareExtensions("chromium", profile.extensions ?? []);
@@ -646,17 +649,14 @@ const openProfile = async (profile: LaunchProfile, rawOpts?: unknown): Promise<L
 
   // Privacy (New profile → Privacy)
   const fp = profile.fingerprint;
-  const webrtcPolicy: Record<string, string> = {
-    protect: "disable_non_proxied_udp",
-    public_only: "default_public_interface_only",
-  };
-  if (fp?.webrtc && webrtcPolicy[fp.webrtc]) args.push(`--force-webrtc-ip-handling-policy=${webrtcPolicy[fp.webrtc]}`);
+  args.push(...webrtcArgs(fp?.webrtc));
   // Time zone, location and language — chosen, or matched to the proxy (looked up through it)
   const env = await resolveEnvironment(fp, localProxy?.upstream ?? profile.proxy);
   if (env.language) args.push(`--lang=${env.language}`, `--accept-lang=${acceptLanguages(env.language).join(",")}`);
 
   // Start page দিয়ে খোলে; account site ও start pages (শুধু http/https) cookie বসানোর পরে
   writeChromeDnt(profileDir, hw.dnt);
+  writeChromeFixedFont(profileDir, plan.fontsOs);
   // bookmarks, downloads, colour and privacy settings — into Chrome's own files while it's closed
   const prefWarnings: string[] = [];
   try {
@@ -726,11 +726,11 @@ const openProfile = async (profile: LaunchProfile, rawOpts?: unknown): Promise<L
     cdp = undefined; // pipe না পেলে cookie ছাড়া সাধারণভাবে চলবে
   }
 
-  const warnings = [...(picked.warning ? [picked.warning] : []), ...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings, ...[osMismatchWarning(profile.os, undefined, true)].filter((w): w is string => !!w)];
+  const warnings = [...(picked.warning ? [picked.warning] : []), ...(proxyWarning ? [proxyWarning] : []), ...ext.warnings, ...env.warnings, ...prefWarnings, ...[osMismatchWarning(profile.os, undefined, !can.has("os-fonts"))].filter((w): w is string => !!w)];
 
   // Time zone / location / language in every tab — before any site opens
   const shield = protectionScript(plan.protection, profile.os);
-  const workerShield = protectionScript(plan.protection, profile.os, plan.workerCores);
+  const workerShield = protectionScript(plan.protection, profile.os, plan.workerCores, plan.workerPlatform);
   try {
     if (!cdp) throw new Error("DevTools pipe unavailable.");
     const denied = [...(hw.blockMedia ? ["videoCapture", "audioCapture"] : []), ...(hw.blockLocalNetwork ? LOCAL_NETWORK : [])];

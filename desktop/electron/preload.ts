@@ -161,9 +161,9 @@ contextBridge.exposeInMainWorld("dicelogin", {
       ipcRenderer.on("engines:check", listener);
       return () => ipcRenderer.removeListener("engines:check", listener);
     },
-    installStealth: () => ipcRenderer.invoke("engines:install-stealth"),
+    installStealth: (engine?: "chromium" | "firefox") => ipcRenderer.invoke("engines:install-stealth", engine),
     settings: () => ipcRenderer.invoke("app:engine-settings"),
-    setSettings: (next: { useSystemBrowsers?: boolean; engineUpdates?: "auto" | "ask" | "off"; stealthFox?: boolean }) => ipcRenderer.invoke("app:set-engine-settings", next),
+    setSettings: (next: { useSystemBrowsers?: boolean; engineUpdates?: "auto" | "ask" | "off"; stealthFox?: boolean; stealthCore?: boolean }) => ipcRenderer.invoke("app:set-engine-settings", next),
     onProgress: (cb: (p: { engine: "chromium" | "firefox"; major: number; stage: string; percent: number }) => void) => {
       const listener = (_: unknown, p: { engine: "chromium" | "firefox"; major: number; stage: string; percent: number }) => cb(p);
       ipcRenderer.on("engines:progress", listener);

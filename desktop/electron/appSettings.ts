@@ -28,6 +28,8 @@ type Settings = {
   autoUpdateEngines?: boolean;
   /** DiceFox profiles on Auto open in the stealth engine (stealthFox.ts; on by default) */
   stealthFox?: boolean;
+  /** DiceCore profiles on Auto open in DiceLogin's own Chromium (ownEngine.ts; off by default) */
+  stealthCore?: boolean;
   /** interface size (zoom factor), see zoom.ts */
   uiZoom?: number;
 };
@@ -72,7 +74,7 @@ export const findFirefox = (): string | null => {
 /** The engine choices shown in Settings → Browser engines */
 export const engineSettings = () => {
   const s = readSettings();
-  return { useSystemBrowsers: s.useSystemBrowsers === true, engineUpdates: s.engineUpdates ?? (s.autoUpdateEngines === false ? ("off" as const) : ("ask" as const)), stealthFox: s.stealthFox !== false };
+  return { useSystemBrowsers: s.useSystemBrowsers === true, engineUpdates: s.engineUpdates ?? (s.autoUpdateEngines === false ? ("off" as const) : ("ask" as const)), stealthFox: s.stealthFox !== false, stealthCore: s.stealthCore === true };
 };
 
 const info = () => ({
@@ -133,6 +135,7 @@ export function registerSettingsIpc() {
     if (typeof n.useSystemBrowsers === "boolean") s.useSystemBrowsers = n.useSystemBrowsers;
     if (ENGINE_UPDATES.includes(n.engineUpdates)) s.engineUpdates = n.engineUpdates as EngineUpdates;
     if (typeof n.stealthFox === "boolean") s.stealthFox = n.stealthFox;
+    if (typeof n.stealthCore === "boolean") s.stealthCore = n.stealthCore;
     writeSettings(s);
     return engineSettings();
   });

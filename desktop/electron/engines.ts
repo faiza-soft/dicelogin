@@ -1,5 +1,6 @@
 // Browser engines DiceLogin downloads and keeps up to date by itself — nothing to install on the computer:
-//   DiceCore → official "Chrome for Testing" builds (https://github.com/GoogleChromeLabs/chrome-for-testing)
+//   DiceCore → official "Chrome for Testing" builds (https://github.com/GoogleChromeLabs/chrome-for-testing); and its
+//              stealth engine, DiceLogin's own Chromium from GitHub (ownEngine.ts), for Auto when it's turned on
 //   DiceFox  → official Firefox builds from archive.mozilla.org (checked against Mozilla's SHA512SUMS); and its
 //              stealth engine, Camoucat from GitHub (checked against GitHub's SHA-256), for Auto (stealthFox.ts)
 // One folder per version, so a profile set to version N really runs N (user-agent, Client Hints and
@@ -15,12 +16,13 @@ import extract from "extract-zip";
 import { cftExecutable, cftPlatform, hostOs } from "./platform";
 import { isTrustedSender } from "./origins";
 import { installFirefoxScript } from "./firefoxDock";
+import { OWN_REPO, isOwnVersion, pickOwnRelease } from "./ownEngine";
 import { STEALTH_REPO, isStealthVersion, pickStealthRelease, stealthExecutable, type StealthOffer } from "./stealthFox";
 
 export type EngineKind = "chromium" | "firefox";
 export type AvailableEngine = { major: number; version: string; url: string; stable: boolean };
 export type InstalledEngine = { major: number; version: string; exe: string; sizeMb: number; stealth?: boolean };
-export type EngineProgress = { engine: EngineKind; major: number; stage: "download" | "extract" | "failed"; percent: number };
+export type EngineProgress = { engine: EngineKind; major: number; stage: "download" | "extract" | "failed"; percent: number; stealth?: boolean };
 
 const CFT_MILESTONES = "https://googlechromelabs.github.io/chrome-for-testing/latest-versions-per-milestone-with-downloads.json";
 const CFT_CHANNELS = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json";
@@ -29,7 +31,7 @@ const FX_RELEASES = "https://product-details.mozilla.org/1.0/firefox.json";
 const FX_ARCHIVE = "https://archive.mozilla.org/pub/firefox/releases";
 const OFFER = 10; // stable and the 9 before it
 
-const VERSION_RE: Record<EngineKind, RegExp> = { chromium: /^\d+\.\d+\.\d+\.\d+$/, firefox: /^\d+\.\d+((\.\d+)|(-beta\.\d+))?$/ };
+const VERSION_RE: Record<EngineKind, RegExp> = { chromium: /^\d+\.\d+\.\d+\.\d+(-dice\.\d+)?$/, firefox: /^\d+\.\d+((\.\d+)|(-beta\.\d+))?$/ };
 
 let enginesDir = "";
 /** Set once from main (app userData) — tests pass their own folder */
@@ -197,14 +199,15 @@ const firefoxAvailable = async (): Promise<AvailableEngine[]> => {
   return firefoxMajors(Object.values(r.releases), v.LATEST_FIREFOX_VERSION).map((e) => ({ ...e, url: `${FX_ARCHIVE}/${e.version}/` }));
 };
 
-let stealthCache: { at: number; offer: StealthOffer | null } | null = null;
+const stealthCache: Partial<Record<EngineKind, { at: number; offer: StealthOffer | null }>> = {};
 
-/** The stealth DiceFox engine to download (null: none for this computer, or GitHub didn't answer) */
-export const stealthAvailable = async (): Promise<StealthOffer | null> => {
-  if (stealthCache && Date.now() - stealthCache.at < 60 * 60 * 1000) return stealthCache.offer;
-  const releases = (await getJson(`https://api.github.com/repos/${STEALTH_REPO}/releases?per_page=30`)) as Parameters<typeof pickStealthRelease>[0];
-  const offer = Array.isArray(releases) ? pickStealthRelease(releases) : null;
-  stealthCache = { at: Date.now(), offer };
+/** The stealth engine to download (null: none for this computer, or GitHub didn't answer) */
+export const stealthAvailable = async (engine: EngineKind = "firefox"): Promise<StealthOffer | null> => {
+  const cached = stealthCache[engine];
+  if (cached && Date.now() - cached.at < 60 * 60 * 1000) return cached.offer;
+  const releases = (await getJson(`https://api.github.com/repos/${engine === "firefox" ? STEALTH_REPO : OWN_REPO}/releases?per_page=30`)) as Parameters<typeof pickStealthRelease>[0];
+  const offer = Array.isArray(releases) ? (engine === "firefox" ? pickStealthRelease(releases) : pickOwnRelease(releases)) : null;
+  stealthCache[engine] = { at: Date.now(), offer };
   return offer;
 };
 
@@ -212,7 +215,8 @@ export const stealthAvailable = async (): Promise<StealthOffer | null> => {
 export const forgetAvailable = () => {
   delete availableCache.chromium;
   delete availableCache.firefox;
-  stealthCache = null;
+  delete stealthCache.chromium;
+  delete stealthCache.firefox;
 };
 
 export const listAvailable = async (engine: EngineKind = "chromium"): Promise<AvailableEngine[]> => {
@@ -266,7 +270,7 @@ export const listInstalled = (withSize = false, engine: EngineKind = "chromium")
       ...e,
       major: Number(e.version.split(".")[0]),
       sizeMb: withSize ? dirSizeMb(path.join(root, e.version)) : 0,
-      ...(isStealthVersion(e.version) ? { stealth: true } : {}),
+      ...(isStealthVersion(e.version) || isOwnVersion(e.version) ? { stealth: true } : {}),
     }))
     .sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
 };
@@ -274,8 +278,8 @@ export const listInstalled = (withSize = false, engine: EngineKind = "chromium")
 /** The installed engine with this major version (newest build), or null — a stock one: a version chosen by hand */
 export const engineFor = (major: number, engine: EngineKind = "chromium") => listInstalled(false, engine).find((e) => e.major === major && !e.stealth) ?? null;
 
-/** The newest stealth DiceFox engine here, or null */
-export const stealthInstalled = () => listInstalled(false, "firefox").find((e) => e.stealth) ?? null;
+/** The newest stealth engine here, or null */
+export const stealthInstalled = (engine: EngineKind = "firefox") => listInstalled(false, engine).find((e) => e.stealth) ?? null;
 
 /** Version of an engine program inside our folder (the folder is named after it) */
 export const engineVersionOfExe = (exe: string) => {
@@ -476,55 +480,71 @@ export const installEngine = (
   return job;
 };
 
-/** Download and unpack the stealth DiceFox engine (about 1.3 GB: fonts of all three systems come with it) */
-export const installStealth = (onProgress: (p: EngineProgress) => void = () => {}): Promise<InstalledEngine> => {
-  const key = "firefox/stealth";
+/** Camoucat: make it runnable, and give it DiceLogin's settings */
+const prepareStealthFox = async (staging: string) => {
+  const program = path.join(staging, stealthExecutable());
+  if (!fs.existsSync(program)) throw new Error("The download didn't contain the stealth DiceFox engine.");
+  const resources = hostOs() === "mac" ? path.join(staging, "Camoucat.app", "Contents", "Resources") : path.dirname(program);
+  if (hostOs() !== "windows") {
+    fs.chmodSync(program, 0o755);
+    if (fs.existsSync(path.join(staging, "camoucat-bin"))) fs.chmodSync(path.join(staging, "camoucat-bin"), 0o755);
+    if (hostOs() === "mac") await run("xattr", ["-dr", "com.apple.quarantine", path.join(staging, "Camoucat.app")]).catch(() => undefined);
+  }
+  const distribution = path.join(resources, "distribution");
+  fs.mkdirSync(distribution, { recursive: true });
+  fs.writeFileSync(path.join(distribution, "policies.json"), JSON.stringify(FIREFOX_POLICIES, null, 2), "utf8");
+  installFirefoxScript(resources);
+};
+
+/** Our own Chromium: its zip has one folder, which gets the name the other DiceCore engines use */
+export const prepareOwnCore = (staging: string) => {
+  const program = path.join(staging, cftExecutable());
+  const top = fs.readdirSync(staging).find((d) => fs.existsSync(path.join(staging, d, path.basename(program))));
+  if (top && !fs.existsSync(program)) fs.renameSync(path.join(staging, top), path.dirname(program));
+  if (!fs.existsSync(program) || !fs.existsSync(path.join(path.dirname(program), "dicelogin-engine.json"))) throw new Error("The download didn't contain the stealth DiceCore engine.");
+};
+
+/** Download and unpack a stealth engine (DiceFox: about 1.3 GB, fonts of all three systems come with it; DiceCore: about 200 MB) */
+export const installStealth = (onProgress: (p: EngineProgress) => void = () => {}, engine: EngineKind = "firefox"): Promise<InstalledEngine> => {
+  const key = `${engine}/stealth`;
+  const name = `stealth ${engine === "firefox" ? "DiceFox" : "DiceCore"}`;
   const running = installing.get(key);
   if (running) return running;
   const job = (async () => {
-    const offer = await stealthAvailable();
-    if (!offer) throw new Error("The stealth DiceFox engine isn't available for this computer.");
-    const have = stealthInstalled();
+    const offer = await stealthAvailable(engine);
+    if (!offer) throw new Error(`The ${name} engine isn't available for this computer.`);
+    const have = stealthInstalled(engine);
     if (have?.version === offer.version) return have;
     const progress = (p: Omit<EngineProgress, "engine" | "major">) => {
-      const full = { engine: "firefox" as const, major: offer.major, ...p };
+      const full = { engine, major: offer.major, stealth: true, ...p };
       onProgress(full);
       report(full);
     };
-    const root = rootOf("firefox");
+    const root = rootOf(engine);
     fs.mkdirSync(root, { recursive: true });
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dl-engine-"));
     const staging = path.join(root, `.${offer.version}.part`);
     try {
       fs.rmSync(staging, { recursive: true, force: true });
-      const zip = path.join(tmp, "camoucat.zip");
+      const zip = path.join(tmp, "engine.zip");
       await withRetries(
         async () => {
           const sha = await download(offer.url, zip, (percent) => progress({ stage: "download", percent }), 5, "sha256");
           if (sha !== offer.sha256) throw new Error("The download was damaged (its checksum doesn't match). Try again.");
         },
-        { onRetry: (err, attempt) => console.warn(`[engines] stealth DiceFox ${offer.version}: download attempt ${attempt} failed (${err.message}), trying again`) },
+        { onRetry: (err, attempt) => console.warn(`[engines] ${name} ${offer.version}: download attempt ${attempt} failed (${err.message}), trying again`) },
       );
       progress({ stage: "extract", percent: 0 });
       await extract(zip, { dir: staging });
-      const program = path.join(staging, stealthExecutable());
-      if (!fs.existsSync(program)) throw new Error("The download didn't contain the stealth DiceFox engine.");
-      const resources = hostOs() === "mac" ? path.join(staging, "Camoucat.app", "Contents", "Resources") : path.dirname(program);
-      if (hostOs() !== "windows") {
-        fs.chmodSync(program, 0o755);
-        if (fs.existsSync(path.join(staging, "camoucat-bin"))) fs.chmodSync(path.join(staging, "camoucat-bin"), 0o755);
-        if (hostOs() === "mac") await run("xattr", ["-dr", "com.apple.quarantine", path.join(staging, "Camoucat.app")]).catch(() => undefined);
-      }
-      const distribution = path.join(resources, "distribution");
-      fs.mkdirSync(distribution, { recursive: true });
-      fs.writeFileSync(path.join(distribution, "policies.json"), JSON.stringify(FIREFOX_POLICIES, null, 2), "utf8");
-      installFirefoxScript(resources);
+      if (engine === "firefox") await prepareStealthFox(staging);
+      else prepareOwnCore(staging);
       const target = path.join(root, offer.version);
       fs.rmSync(target, { recursive: true, force: true });
       fs.renameSync(staging, target);
+      if (engine === "chromium") await grantSandboxAccess(path.join(target, path.dirname(cftExecutable())));
       progress({ stage: "extract", percent: 100 });
-      removeReplaced("firefox");
-      return listInstalled(true, "firefox").find((e) => e.version === offer.version)!;
+      removeReplaced(engine);
+      return listInstalled(true, engine).find((e) => e.version === offer.version)!;
     } catch (err) {
       fs.rmSync(staging, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 });
       throw err;
@@ -533,7 +553,10 @@ export const installStealth = (onProgress: (p: EngineProgress) => void = () => {
     }
   })();
   installing.set(key, job);
-  void job.finally(() => installing.delete(key)).catch(() => stealthCache?.offer && report({ engine: "firefox", major: stealthCache.offer.major, stage: "failed", percent: 0 }));
+  void job.finally(() => installing.delete(key)).catch(() => {
+    const offer = stealthCache[engine]?.offer;
+    if (offer) report({ engine, major: offer.major, stealth: true, stage: "failed", percent: 0 });
+  });
   return job;
 };
 
@@ -631,20 +654,22 @@ export function registerEnginesIpc(dir: string) {
     for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("engines:progress", p);
   });
   const both = async () => {
-    const [chromium, firefox, stealth] = await Promise.all([
+    const [chromium, firefox, stealth, ownCore] = await Promise.all([
       listAvailable("chromium").catch(() => []),
       listAvailable("firefox").catch(() => []),
       stealthAvailable().catch(() => null),
+      stealthAvailable("chromium").catch(() => null),
     ]);
     return {
       // DiceCore at the top level (older screens read it there)
       installed: listInstalled(true, "chromium"),
       available: chromium,
+      stealth: ownCore ? { major: ownCore.major, version: ownCore.version } : null,
       firefox: { installed: listInstalled(true, "firefox"), available: firefox, stealth: stealth ? { major: stealth.major, version: stealth.version } : null },
     };
   };
   ipcMain.handle("engines:list", guarded(both));
   ipcMain.handle("engines:install", guarded(async (_e, major, engine) => installEngine(Number(major), () => {}, kindOf(engine))));
-  ipcMain.handle("engines:install-stealth", guarded(() => installStealth()));
+  ipcMain.handle("engines:install-stealth", guarded((_e, engine) => installStealth(() => {}, engine === "chromium" ? "chromium" : "firefox")));
   ipcMain.handle("engines:remove", guarded((_e, version, engine) => removeEngine(String(version), kindOf(engine))));
 }

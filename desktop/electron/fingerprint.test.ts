@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignChromeUa, alignFirefoxUa, firefoxIdentityPrefs, parseResolution, platformFor, resolveHardware, userAgentMetadata } from "./fingerprint";
+import { chromeBrands, alignChromeUa, alignFirefoxUa, firefoxIdentityPrefs, parseResolution, platformFor, resolveHardware, userAgentMetadata, withChromeBrand } from "./fingerprint";
 
 describe("fingerprint", () => {
   it("aligns user-agents with the installed engine", () => {
@@ -87,5 +87,23 @@ describe("fingerprint", () => {
     expect(resolveHardware(null, "windows").blockLocalNetwork).toBe(true);
     expect(resolveHardware({ portScanProtection: "Enable" }, "windows").blockLocalNetwork).toBe(true);
     expect(resolveHardware({ portScanProtection: "Disable" }, "windows").blockLocalNetwork).toBe(false);
+  });
+});
+
+describe("Google Chrome among the brands of a plain Chromium", () => {
+  const grease = { brand: "Not)A;Brand", version: "24" };
+  const names = (major: string) => withChromeBrand([grease, { brand: "Chromium", version: major }], major).map((b) => b.brand);
+  it("goes where Chrome itself puts it", () => {
+    expect(names("120")).toEqual(["Not)A;Brand", "Chromium", "Google Chrome"]);
+    expect(names("131")).toEqual(["Google Chrome", "Chromium", "Not)A;Brand"]);
+  });
+  it("without the browser's answer: the same list, from its version", () => {
+    // as Chrome 131 and DiceCore 159 send them
+    expect(chromeBrands("131.0.6778.86")).toEqual([{ brand: "Google Chrome", version: "131" }, { brand: "Chromium", version: "131" }, { brand: "Not_A Brand", version: "24" }]);
+    expect(chromeBrands("159.0.8154.112", true)).toEqual([{ brand: "Google Chrome", version: "159.0.8154.112" }, { brand: "Not/A)Brand", version: "8.0.0.0" }, { brand: "Chromium", version: "159.0.8154.112" }]);
+  });
+  it("Chrome's own list stays as it is", () => {
+    const real = [{ brand: "Google Chrome", version: "159" }, grease, { brand: "Chromium", version: "159" }];
+    expect(withChromeBrand(real, "159")).toBe(real);
   });
 });

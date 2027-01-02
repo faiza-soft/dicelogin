@@ -99,10 +99,10 @@ const VOICE_OS: Record<string, RegExp> = {
   linux: /^(espeak|English \(|default)/i,
 };
 
-/** The script for this profile (null = nothing to change). `cores`: workers only, where
- * DevTools' hardwareConcurrency override doesn't reach */
-export const protectionScript = (p: ProtectionSettings | null, os: string, cores?: number): string | null => {
-  if (!p) return cores ? SCRIPT.replace("__CFG__", JSON.stringify({ seed: 0, voicesForeign: [], cores })) : null;
+/** The script for this profile (null = nothing to change). `cores` and `platform`: workers only, where
+ * DevTools' overrides of them don't reach */
+export const protectionScript = (p: ProtectionSettings | null, os: string, cores?: number, platform?: string): string | null => {
+  if (!p) return cores || platform ? SCRIPT.replace("__CFG__", JSON.stringify({ seed: 0, voicesForeign: [], cores, platform })) : null;
   const gpu = p.webgl === "masked" ? gpuFor(os, p.seed) : null;
   const hideWebgpu = p.webgpu === "hide" || (p.webgpu === "auto" && p.webgl === "masked");
   const voicesForeign = p.voices === "os" ? Object.entries(VOICE_OS).filter(([k]) => k !== os).map(([, re]) => re.source) : [];
@@ -121,9 +121,10 @@ export const protectionScript = (p: ProtectionSettings | null, os: string, cores
     network: p.network === "masked" ? { effectiveType: "4g", downlink: 10, rtt: 50, saveData: false, type: "ethernet" } : null,
     voicesForeign,
     cores: cores ?? null,
+    platform: platform ?? null,
   };
   // nothing chosen: no script at all (its wrapped toString alone would only give the profile away)
-  const changes = [cfg.canvas, cfg.webglImage, cfg.audio, cfg.rects, cfg.gpu, cfg.hideWebgpu, cfg.deviceMemory, cfg.battery, cfg.media, cfg.network, cfg.voicesForeign.length, cfg.cores];
+  const changes = [cfg.canvas, cfg.webglImage, cfg.audio, cfg.rects, cfg.gpu, cfg.hideWebgpu, cfg.deviceMemory, cfg.battery, cfg.media, cfg.network, cfg.voicesForeign.length, cfg.cores, cfg.platform];
   if (!changes.some(Boolean)) return null;
   return SCRIPT.replace("__CFG__", JSON.stringify(cfg));
 };
@@ -366,6 +367,7 @@ const SCRIPT = String.raw`(() => {
 
   // ── device details ──
   if (C.cores && G.WorkerNavigator) getter(G.WorkerNavigator.prototype, "hardwareConcurrency", () => C.cores);
+  if (C.platform && G.WorkerNavigator) getter(G.WorkerNavigator.prototype, "platform", () => C.platform);
   if (C.deviceMemory) {
     for (const proto of [G.Navigator && G.Navigator.prototype, G.WorkerNavigator && G.WorkerNavigator.prototype]) getter(proto, "deviceMemory", () => C.deviceMemory);
   }
@@ -393,12 +395,11 @@ const SCRIPT = String.raw`(() => {
         const kinds = ["audioinput", "videoinput", "audiooutput"];
         for (let k = 0; k < kinds.length; k++) {
           const kind = kinds[k];
-          const n = C.media[kind];
+          // before permission Chrome shows one of a kind at most, without its id
+          const n = Math.min(C.media[kind], 1);
           for (let i = 0; i < n; i++) {
             const base = real[i % real.length];
-            const id = [1, 2, 3, 4, 5, 6, 7, 8].map((j) => h(k * 1009 + i * 31 + j).toString(16).padStart(8, "0")).join("");
-            const group = [1, 2, 3, 4, 5, 6, 7, 8].map((j) => h(i * 13 + 5 + j * 977).toString(16).padStart(8, "0")).join("");
-            const fields = { deviceId: id, groupId: group, kind, label: "" };
+            const fields = { deviceId: "", groupId: "", kind, label: "" };
             out.push(new Proxy(base, {
               get(target, key) {
                 if (key in fields) return fields[key];

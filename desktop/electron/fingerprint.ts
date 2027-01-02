@@ -145,7 +145,33 @@ export const alignFirefoxUa = (ua: string, version: string | null) => {
 
 export type Brand = { brand: string; version: string };
 
-/** Real brands from the running browser (keeps Chrome's own GREASE value), or a plausible list */
+// Chrome's own brand list follows from its major version (components/embedder_support/user_agent_utils.cc)
+const brandOrder = (major: number) => [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]][major % 6];
+const inOrder = (major: number, grease: Brand, chromium: Brand, chrome: Brand) => {
+  const order = brandOrder(major);
+  const out: Brand[] = [];
+  [grease, chromium, chrome].forEach((b, i) => (out[order[i]] = b));
+  return out;
+};
+
+/** The brands Chrome of this version sends, with its made-up "GREASE" one. `full`: the versions in full */
+export const chromeBrands = (fullVersion: string, full = false): Brand[] => {
+  const major = Number(fullVersion.split(".")[0]);
+  const chars = [" ", "(", ":", "-", ".", "/", ")", ";", "=", "?", "_"];
+  const grease = { brand: `Not${chars[major % 11]}A${chars[(major + 1) % 11]}Brand`, version: ["8", "99", "24"][major % 3] + (full ? ".0.0.0" : "") };
+  const version = full ? fullVersion : String(major);
+  return inOrder(major, grease, { brand: "Chromium", version }, { brand: "Google Chrome", version });
+};
+
+/** A plain Chromium doesn't name "Google Chrome", but the user-agent says Chrome: added where Chrome itself puts it */
+export const withChromeBrand = (list: Brand[], version: string): Brand[] => {
+  const chromium = list.find((b) => b.brand === "Chromium");
+  const grease = list.find((b) => b.brand !== "Chromium");
+  if (list.length !== 2 || !chromium || !grease) return list;
+  return inOrder(Number(version.split(".")[0]), grease, chromium, { brand: "Google Chrome", version });
+};
+
+/** Real brands from the running browser (keeps Chrome's own GREASE value), or the list Chrome of this version has */
 export const userAgentMetadata = (
   os: string,
   osVersion: string,
@@ -154,10 +180,8 @@ export const userAgentMetadata = (
 ) => {
   const p = platformFor(os, osVersion);
   const major = fullVersion.split(".")[0];
-  const brands = real?.brands?.length ? real.brands : [{ brand: "Chromium", version: major }, { brand: "Google Chrome", version: major }, { brand: "Not)A;Brand", version: "8" }];
-  const fullVersionList = real?.fullVersionList?.length
-    ? real.fullVersionList
-    : brands.map((b) => ({ brand: b.brand, version: /^\d+$/.test(b.version) && b.version === major ? fullVersion : `${b.version}.0.0.0` }));
+  const brands = real?.brands?.length ? withChromeBrand(real.brands, major) : chromeBrands(fullVersion);
+  const fullVersionList = real?.fullVersionList?.length ? withChromeBrand(real.fullVersionList, fullVersion) : chromeBrands(fullVersion, true);
   return {
     brands,
     fullVersionList,

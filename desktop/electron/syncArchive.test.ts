@@ -25,6 +25,7 @@ describe("sync snapshot files", () => {
     const big = crypto.randomBytes(300_000);
     write(src, "Default/Local Storage/leveldb/000003.log", "site-data");
     write(src, "Default/IndexedDB/https_example.com_0.indexeddb.leveldb/CURRENT", big);
+    write(src, "Default/LocalStorage", "site-data-160");
     write(src, "Default/History", "history");
     write(src, "Default/Cache/data_0", "cache-is-skipped");
     write(src, "Default/Preferences", "not-synced");
@@ -36,11 +37,16 @@ describe("sync snapshot files", () => {
 
     const dst = tmp();
     write(dst, "Default/Local Storage/leveldb/OLD.log", "stale");
+    write(dst, "Default/LocalStorage", "stale");
+    write(dst, "Default/LocalStorage-journal", "stale");
     write(dst, "Default/Preferences", "local-prefs");
     const cookies = await restoreSnapshot(snap.file, dst, "chromium", key);
     expect(cookies).toBe('[{"name":"sid"}]');
     expect(fs.readFileSync(path.join(dst, "Default/Local Storage/leveldb/000003.log"), "utf8")).toBe("site-data");
     expect(fs.existsSync(path.join(dst, "Default/Local Storage/leveldb/OLD.log"))).toBe(false);
+    // Chrome 160 keeps it in one file; a journal of the replaced one would damage it
+    expect(fs.readFileSync(path.join(dst, "Default/LocalStorage"), "utf8")).toBe("site-data-160");
+    expect(fs.existsSync(path.join(dst, "Default/LocalStorage-journal"))).toBe(false);
     expect(Buffer.compare(fs.readFileSync(path.join(dst, "Default/IndexedDB/https_example.com_0.indexeddb.leveldb/CURRENT")), big)).toBe(0);
     expect(fs.readFileSync(path.join(dst, "Default/Preferences"), "utf8")).toBe("local-prefs");
     expect(fs.existsSync(path.join(dst, "Default/Cache"))).toBe(false);

@@ -109,8 +109,8 @@ export const chromeVersion = (exe: string): string | null => {
   let v: string | null = null;
   try {
     if (hostOs() === "windows") {
-      // a folder named after the version sits next to chrome.exe
-      const versions = fs.readdirSync(path.dirname(exe)).filter((n) => /^\d+\.\d+\.\d+\.\d+$/.test(n));
+      // a folder named after the version sits next to chrome.exe; an unpacked Chromium has "<version>.manifest"
+      const versions = fs.readdirSync(path.dirname(exe)).flatMap((n) => /^(\d+\.\d+\.\d+\.\d+)(\.manifest)?$/.exec(n)?.[1] ?? []);
       versions.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
       v = versions[0] ?? null;
     } else if (hostOs() === "mac") {

@@ -25,6 +25,13 @@ export const SYNCED: Record<Engine, string[]> = {
     "Default/Local Storage",
     "Default/IndexedDB",
     "Default/Session Storage",
+    // from Chrome 160 on: one database file each, where there was a folder
+    "Default/LocalStorage",
+    "Default/LocalStorage-journal",
+    "Default/LocalStorage-wal",
+    "Default/SessionStorage",
+    "Default/SessionStorage-journal",
+    "Default/SessionStorage-wal",
     "Default/Local Extension Settings",
     "Default/Sync Extension Settings",
     "Default/Bookmarks",
