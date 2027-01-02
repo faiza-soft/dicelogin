@@ -31,7 +31,7 @@ const en = {
   everyPlanTitle: "Included in every plan",
   everyPlan: [
     "DiceCore and DiceFox profiles",
-    "Fingerprint protection (canvas, WebGL, audio, fonts)",
+    "Fingerprint protection (canvas, WebGL, audio and more)",
     "Proxy per profile, proxy checker and IP change",
     "Cloud sync and backups of profiles",
     "Cookie and browser-data import",
@@ -109,7 +109,7 @@ const ru: PricingWords = {
   everyPlanTitle: "Есть в каждом тарифе",
   everyPlan: [
     "Профили DiceCore и DiceFox",
-    "Защита отпечатка (canvas, WebGL, аудио, шрифты)",
+    "Защита отпечатка (canvas, WebGL, аудио и другое)",
     "Прокси для каждого профиля, проверка прокси и смена IP",
     "Облачная синхронизация и резервные копии профилей",
     "Импорт cookie и данных браузера",
@@ -183,7 +183,7 @@ const zh: PricingWords = {
   everyPlanTitle: "每个套餐都包含",
   everyPlan: [
     "DiceCore 和 DiceFox 配置文件",
-    "指纹防护（canvas、WebGL、音频、字体）",
+    "指纹防护（canvas、WebGL、音频等）",
     "每个配置文件独立代理、代理检测和更换 IP",
     "配置文件云同步和备份",
     "导入 Cookie 和浏览器数据",
@@ -249,7 +249,7 @@ const vi: PricingWords = {
   everyPlanTitle: "Có trong mọi gói",
   everyPlan: [
     "Hồ sơ DiceCore và DiceFox",
-    "Bảo vệ dấu vân tay (canvas, WebGL, âm thanh, phông chữ)",
+    "Bảo vệ dấu vân tay (canvas, WebGL, âm thanh và hơn thế nữa)",
     "Proxy cho từng hồ sơ, kiểm tra proxy và đổi IP",
     "Đồng bộ đám mây và sao lưu hồ sơ",
     "Nhập cookie và dữ liệu trình duyệt",
@@ -324,7 +324,7 @@ const pt: PricingWords = {
   everyPlanTitle: "Incluído em todos os planos",
   everyPlan: [
     "Perfis DiceCore e DiceFox",
-    "Proteção de fingerprint (canvas, WebGL, áudio, fontes)",
+    "Proteção de fingerprint (canvas, WebGL, áudio e mais)",
     "Proxy por perfil, verificador de proxy e troca de IP",
     "Sincronização na nuvem e backups dos perfis",
     "Importação de cookies e dados do navegador",
@@ -399,7 +399,7 @@ const es: PricingWords = {
   everyPlanTitle: "Incluido en todos los planes",
   everyPlan: [
     "Perfiles DiceCore y DiceFox",
-    "Protección de huella digital (canvas, WebGL, audio, fuentes)",
+    "Protección de huella digital (canvas, WebGL, audio y más)",
     "Proxy por perfil, comprobador de proxies y cambio de IP",
     "Sincronización en la nube y copias de seguridad de perfiles",
     "Importación de cookies y datos del navegador",
