@@ -428,9 +428,12 @@ app.whenReady().then(async () => {
         check("closing another tab of the site keeps the time zone", tz3 === "Asia/Tokyo -540", tz3);
         const loc = await cdpEval(a.wsEndpoint, "Intl.DateTimeFormat().resolvedOptions().locale", { urlPart: SITE });
         check("Intl locale follows the profile language (de-DE)", loc === "de-DE", loc);
-        const same = inconsistencies(await cdpEval(a.wsEndpoint, CONSISTENCY_EXPR, { urlPart: SITE }));
+        // in a tab of its own: when a DevTools client leaves a tab, Chrome gives it this computer's navigator.platform
+        // back, and the tab above has been read (and left) several times
+        const same = inconsistencies(await cdpEval(a.wsEndpoint, CONSISTENCY_EXPR, { openUrl: `http://${SITE}/same-values` }));
+        await closeTab(a.wsEndpoint, `${SITE}/same-values`);
         check("a Worker and a new iframe say the same as the page (user-agent, platform, languages, CPU, memory, time zone)", same.text === "", same.text);
-        check("… and they say the profile's values", same.main.cores === 6 && same.main.tz === "Asia/Tokyo" && String(same.main.langs).startsWith("de-DE"), same.main);
+        check("… and they say the profile's values", same.main.platform === "Win32" && same.main.cores === 6 && same.main.tz === "Asia/Tokyo" && String(same.main.langs).startsWith("de-DE"), same.main);
         const ident = (await cdpEval(
           a.wsEndpoint,
           "navigator.userAgentData.getHighEntropyValues(['platformVersion','fullVersionList']).then(h => JSON.stringify({ platform: navigator.platform, ch: navigator.userAgentData.platform, chv: h.platformVersion, brands: navigator.userAgentData.brands.map(b => b.brand), w: screen.width, h: screen.height, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, dnt: navigator.doNotTrack, ua: navigator.userAgent, webdriver: navigator.webdriver }))",
